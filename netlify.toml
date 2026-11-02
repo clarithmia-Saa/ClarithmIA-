@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # Serverless functions (Phase 6 connectors). Routes are declared inside each
 # function through `export const config = { path: ... }`:
