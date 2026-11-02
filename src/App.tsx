@@ -48,7 +48,7 @@ import OnboardingWizard, { type OnboardingResult } from '@/components/Onboarding
 import BillingView, { BILLING_DEFAULT, type BillingState, type PendingPlan } from '@/components/BillingView';
 import PricingPage from '@/components/PricingPage';
 import { PlanGrid, type Cycle, type PlanId } from '@/components/PlanGrid';
-import { authRecovery, isSupabaseConfigured } from '@/lib/supabase';
+import { authRecovery, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { canAccessProtected } from '@/lib/auth-recovery';
 
 function userInitials(name?: string, email?: string): string {
@@ -988,6 +988,8 @@ function App() {
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
   const [dashboardTab, setDashboardTab] = useState('insights');
   const [initialBilling, setInitialBilling] = useState<BillingState | undefined>(undefined);
+  const [organizationReady, setOrganizationReady] = useState(!isSupabaseConfigured());
+  const [organizationError, setOrganizationError] = useState<string | null>(null);
   const t = getTranslation(language);
 
   // The singleton controller subscribes before SDK initialization and survives StrictMode.
@@ -997,10 +999,22 @@ function App() {
       const user = auth.session.user;
       const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User');
       setAccount({ name: fullName, email: user.email ?? '' });
-      setOnboardingDone(true);
-      setView((previous) => ['landing', 'signin', 'signup'].includes(previous) ? 'dashboard' : previous);
+      setOrganizationReady(false);
+      void (async () => {
+        const { data, error } = await supabase.from('organization_members').select('organization_id, role').eq('user_id', user.id);
+        if (error) { setOrganizationError('Não foi possível verificar sua organização. Tente novamente.'); return; }
+        if (!data || data.length === 0) { setOnboardingDone(false); setView('onboarding'); setOrganizationReady(true); return; }
+        if (data.length > 1) { setOrganizationError('Esta conta pertence a mais de uma organização. A seleção de organização precisa ser configurada antes de continuar.'); return; }
+        const { data: org, error: orgError } = await supabase.from('organizations').select('name, slug').eq('id', data[0].organization_id).single();
+        if (orgError || !org) { setOrganizationError('Não foi possível carregar os dados da organização.'); return; }
+        setInitialWorkspace({ ...WS_DEFAULTS, name: org.name, slug: org.slug });
+        setOnboardingDone(true); setOrganizationReady(true);
+        setView((previous) => ['landing', 'signin', 'signup', 'onboarding'].includes(previous) ? 'dashboard' : previous);
+      })();
     } else {
       setAccount(null);
+      setOrganizationReady(!isSupabaseConfigured());
+      setOrganizationError(null);
       if (auth.status === 'anonymous') {
         setOnboardingDone(false);
         setView(auth.returnToSignIn ? 'signin' : 'landing');
@@ -1048,11 +1062,7 @@ function App() {
 
   function completeSignUp(result: SignUpResult) {
     setAccount(result);
-    if (pendingPlan) {
-      setInitialBilling({ plan: 'free', cycle: 'monthly', status: 'active' });
-      setOnboardingDone(true);
-      return openDashboard('billing');
-    }
+    if (pendingPlan) setInitialBilling({ plan: 'free', cycle: 'monthly', status: 'active' });
     setView('onboarding');
   }
 
@@ -1062,22 +1072,28 @@ function App() {
     openDashboard(pendingPlan ? 'billing' : 'insights');
   }
 
-  function completeOnboarding(result: OnboardingResult) {
-    setInitialWorkspace({
-      ...WS_DEFAULTS,
-      name: result.name,
-      slug: result.slug,
-      alerts: result.alerts,
-      digest: result.digest,
-      autoTag: result.autoTag,
-    });
-    setOnboardingDone(true);
-    openDashboard('insights');
+  async function provisionAndEnter(name: string, slug: string, preferences?: OnboardingResult) {
+    setOrganizationError(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (isSupabaseConfigured() && !token) throw new Error('Sua sessão expirou. Entre novamente.');
+      if (isSupabaseConfigured()) {
+        const response = await fetch('/api/organizations', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ name, slug }) });
+        const payload = await response.json() as { organization?: { id: string; name: string; slug: string }; error?: { message?: string } };
+        if (!response.ok || !payload.organization) throw new Error(payload.error?.message || 'Não foi possível criar sua organização.');
+        setInitialWorkspace({ ...WS_DEFAULTS, name: payload.organization.name, slug: payload.organization.slug, ...(preferences ? { alerts: preferences.alerts, digest: preferences.digest, autoTag: preferences.autoTag } : {}) });
+      } else setInitialWorkspace({ ...WS_DEFAULTS, name, slug });
+      setOnboardingDone(true); setOrganizationReady(true); openDashboard(pendingPlan ? 'billing' : 'insights');
+    } catch (error) { setOrganizationError(error instanceof Error ? error.message : 'Falha ao configurar a organização.'); setOrganizationReady(true); }
   }
 
+  function completeOnboarding(result: OnboardingResult) { void provisionAndEnter(result.name, result.slug, result); }
+
   function skipOnboarding() {
-    setOnboardingDone(true);
-    openDashboard('insights');
+    const fallbackName = account?.name?.trim() || companyFromEmail(account?.email ?? '') || 'Minha organização';
+    const fallbackSlug = fallbackName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'workspace';
+    void provisionAndEnter(fallbackName, fallbackSlug);
   }
 
   async function handleSignOut() {
@@ -1090,8 +1106,8 @@ function App() {
 
   const noticePlan = pendingPlan ? t.billing.plans[pendingPlan.plan].name : null;
 
-  // Initial loading state while restoring Supabase session
-  if (isSupabaseConfigured() && auth.status === 'checking') {
+  // Initial loading state while restoring session and tenant membership.
+  if (isSupabaseConfigured() && (auth.status === 'checking' || (canAccessProtected(auth) && !organizationReady && !organizationError))) {
     return (
       <div className="landing flex items-center justify-center min-h-screen bg-black text-neutral-300">
         <div className="flex flex-col items-center gap-3">
@@ -1110,6 +1126,10 @@ function App() {
           onUpdate={(password) => authRecovery.updatePassword(password)} onBack={() => authRecovery.signOut()} />
       </ErrorBoundary>
     );
+  }
+
+  if (organizationError) {
+    return <div className="min-h-screen flex flex-col items-center justify-center bg-black text-neutral-200 p-6 text-center"><p role="alert" className="mb-4">{organizationError}</p><button className="ws-btn primary" onClick={() => { setOrganizationError(null); setOrganizationReady(false); void supabase.auth.getSession().then(({ data }) => { if (data.session) { const user = data.session.user; const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User'); setAccount({ name: fullName, email: user.email ?? '' }); setView('onboarding'); setOrganizationReady(true); } }); }}>Tentar novamente</button></div>;
   }
 
   if (view === 'landing') {
