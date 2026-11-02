@@ -978,9 +978,18 @@ function companyFromEmail(email: string) {
 }
 
 function App() {
-  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>('landing');
-  const [recoverySession, setRecoverySession] = useState(false);
-  const recoverySessionRef = useRef(false);
+  const recoveryLinkState = (() => {
+    if (typeof window === 'undefined') return { recovery: false, invalid: false };
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(window.location.search);
+    return {
+      recovery: hash.get('type') === 'recovery',
+      invalid: Boolean(hash.get('error_code') || query.get('error_code')),
+    };
+  })();
+  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>(recoveryLinkState.invalid ? 'signin' : 'landing');
+  const [recoverySession, setRecoverySession] = useState(recoveryLinkState.recovery);
+  const recoverySessionRef = useRef(recoveryLinkState.recovery);
   const [language, setLanguage] = useState<Language>('en');
   const [, setSession] = useState<Session | null>(null);
   const [account, setAccount] = useState<SignUpResult | null>(null);
@@ -1005,7 +1014,11 @@ function App() {
       .getSession()
       .then(({ data: { session: initialSession } }) => {
         if (!mounted) return;
-        if (initialSession?.user && !recoverySessionRef.current) {
+        if (initialSession?.user && recoverySessionRef.current) {
+          setSession(initialSession);
+          setRecoverySession(true);
+          setView('reset-password');
+        } else if (initialSession?.user) {
           setSession(initialSession);
           const fullName =
             (initialSession.user.user_metadata?.full_name as string | undefined) ||
