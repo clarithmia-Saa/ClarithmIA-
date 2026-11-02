@@ -49,11 +49,7 @@ function SignUp({
   onSwitchToSignIn: () => void;
   planNotice?: string;
 }) {
-  const a = t.auth.signUp as typeof t.auth.signUp & {
-    passwordMismatch?: string;
-    confirmPassword?: string;
-    confirmPasswordPlaceholder?: string;
-  };
+  const a = t.auth.signUp;
   const authStrings = t.auth;
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -76,9 +72,9 @@ function SignUp({
   const strengthLabel = strength === 1 ? a.strengthWeak : strength === 2 ? a.strengthFair : strength === 3 ? a.strengthStrong : '';
   const requirements = getPasswordRequirementLabels(language);
 
-  const passwordMismatchText = a.passwordMismatch ?? (language === 'pt' ? 'As senhas não conferem.' : 'Passwords do not match.');
-  const confirmPasswordLabel = a.confirmPassword ?? (language === 'pt' ? 'Confirmar senha' : 'Confirm password');
-  const confirmPasswordPlaceholder = a.confirmPasswordPlaceholder ?? (language === 'pt' ? 'Repita sua senha' : 'Repeat your password');
+  const passwordMismatchText = a.passwordMismatch;
+  const confirmPasswordLabel = a.confirmPassword;
+  const confirmPasswordPlaceholder = a.confirmPasswordPlaceholder;
 
   function clear(key: keyof FieldErrors) {
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
