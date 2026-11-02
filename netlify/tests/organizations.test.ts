@@ -42,4 +42,41 @@ describe('Organizations provisioning endpoint', () => {
     assert.equal(response.status, 400);
     assert.equal(mock.calls.length, 1);
   });
+
+  it('rejects an invalid Supabase session without calling the provisioning RPC', async () => {
+    const mock = mockFetch(() => jsonResponse({ message: 'invalid token' }, 401));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', headers: { authorization: 'Bearer invalid', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Acme', slug: 'acme' }) }));
+    assert.equal(response.status, 401);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('returns a conflict when the requested slug is already taken', async () => {
+    const mock = mockFetch((url) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      return jsonResponse({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409);
+    });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Acme', slug: 'acme' }) }));
+    assert.equal(response.status, 409);
+    const body = await response.json() as { error?: { code?: string } };
+    assert.equal(body.error?.code, 'ORGANIZATION_SLUG_TAKEN');
+    assert.equal(mock.calls.length, 2);
+  });
+
+  it('does not use the service-role key when calling the RPC', async () => {
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get('apikey'), 'anon');
+      assert.equal(headers.get('authorization'), 'Bearer ' + token);
+      assert.equal(headers.get('apikey')?.includes('service'), false);
+      return jsonResponse([{ organization_id: 'org-1', organization_name: 'Acme', organization_slug: 'acme', membership_role: 'admin', created: true }]);
+    });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Acme', slug: 'acme' }) }));
+    assert.equal(response.status, 200);
+    assert.equal(mock.calls.length, 2);
+  });
+
 });
