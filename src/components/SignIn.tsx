@@ -13,6 +13,7 @@ function SignIn({
   onSuccess,
   onSwitchToSignUp,
   planNotice,
+  recoveryUpdated = false,
 }: {
   t: Translation;
   language: Language;
@@ -21,6 +22,7 @@ function SignIn({
   onSuccess: (email: string) => void;
   onSwitchToSignUp: () => void;
   planNotice?: string;
+  recoveryUpdated?: boolean;
 }) {
   const a = t.auth;
   const [mode, setMode] = useState<Mode>('signin');
@@ -32,10 +34,17 @@ function SignIn({
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(window.location.search);
+    const errorCode = params.get('error_code') || query.get('error_code');
+    const description = params.get('error_description') || query.get('error_description') || '';
+    if (errorCode || /expired|invalid.*(link|token)|token.*(expired|invalid)/i.test(description)) {
+      setErrors({ general: a.reset.invalidLink });
+    }
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, []);
+  }, [a.reset.invalidLink]);
 
   async function submitSignIn() {
     if (loading) return;
@@ -99,9 +108,10 @@ function SignIn({
 
     try {
       if (isSupabaseConfigured()) {
-        await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         });
+        if (error) console.warn('[ClarithmIA Auth Reset Error]', error.message);
       }
     } catch (err) {
       console.error('[ClarithmIA Auth Reset Error]', err);
@@ -117,9 +127,10 @@ function SignIn({
     if (timer.current) window.clearTimeout(timer.current);
     try {
       if (isSupabaseConfigured() && auEmailOk(email)) {
-        await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         });
+        if (error) console.warn('[ClarithmIA Auth Resend Error]', error.message);
       }
     } catch {
       // Ignored for security (do not disclose account existence)
@@ -143,6 +154,7 @@ function SignIn({
     <AuthShell t={t} language={language} onLanguageChange={onLanguageChange} onBack={onBack}>
       {mode === 'signin' && (
         <div className="au-view">
+          {recoveryUpdated && <p className="au-notice" role="status">{a.reset.signInAfterUpdate}</p>}
           {planNotice && <p className="au-notice">{planNotice}</p>}
           {!isSupabaseConfigured() && (
             <p className="text-xs text-amber-400/90 bg-amber-950/40 border border-amber-500/30 rounded px-3 py-2 mb-3">

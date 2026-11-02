@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { Language, Translation } from '@/i18n';
 import { AuIcon, AuPasswordField, AuthShell, auEmailOk } from '@/components/AuthShell';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import {
+  getPasswordRequirementLabels,
+  getPasswordStrength,
+  passwordsMatch,
+  validatePasswordPolicy,
+} from '@/lib/password-policy';
 
 export type SignUpResult = { name: string; email: string };
 
@@ -17,19 +23,14 @@ const AU_FREE_DOMAINS = [
   'protonmail.com',
 ];
 
-function auPasswordValid(value: string) {
-  return value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value);
-}
-
-function auStrength(value: string) {
-  if (value.length === 0) return 0;
-  let score = 1;
-  if (auPasswordValid(value)) score = 2;
-  if (auPasswordValid(value) && (value.length >= 12 || /[^A-Za-z0-9]/.test(value))) score = 3;
-  return score;
-}
-
-type FieldErrors = { name?: string; email?: string; password?: string; terms?: string; general?: string };
+type FieldErrors = {
+  name?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+  terms?: string;
+  general?: string;
+};
 
 function SignUp({
   t,
@@ -53,6 +54,7 @@ function SignUp({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
@@ -65,8 +67,14 @@ function SignUp({
     };
   }, []);
 
-  const strength = auStrength(password);
+  const passwordPolicy = validatePasswordPolicy(password);
+  const strength = getPasswordStrength(password);
   const strengthLabel = strength === 1 ? a.strengthWeak : strength === 2 ? a.strengthFair : strength === 3 ? a.strengthStrong : '';
+  const requirements = getPasswordRequirementLabels(language);
+
+  const passwordMismatchText = a.passwordMismatch;
+  const confirmPasswordLabel = a.confirmPassword;
+  const confirmPasswordPlaceholder = a.confirmPasswordPlaceholder;
 
   function clear(key: keyof FieldErrors) {
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
@@ -78,10 +86,18 @@ function SignUp({
     if (fullName.trim().length < 2) next.name = a.errName;
     if (!auEmailOk(email)) next.email = a.errEmail;
     else if (AU_FREE_DOMAINS.includes(email.trim().toLowerCase().split('@')[1])) next.email = a.errCorporate;
-    if (!auPasswordValid(password)) next.password = a.errPassword;
+
+    if (!passwordPolicy.valid) {
+      next.password = a.errPassword;
+    }
+
+    if (!passwordsMatch(password, confirmPassword)) {
+      next.confirmPassword = passwordMismatchText;
+    }
+
     if (!accepted) next.terms = a.errTerms;
     setErrors(next);
-    if (next.name || next.email || next.password || next.terms) return;
+    if (next.name || next.email || next.password || next.confirmPassword || next.terms) return;
 
     setLoading(true);
 
@@ -118,7 +134,6 @@ function SignUp({
         return;
       }
 
-      // If email confirmation is enabled on Supabase, no active session is returned immediately
       if (data?.user && !data.session) {
         setLoading(false);
         setEmailConfirmationRequired(true);
@@ -228,13 +243,14 @@ function SignUp({
                 placeholder={a.passwordPlaceholder}
                 autoComplete="new-password"
                 error={errors.password}
-                hint={a.passwordHint}
+                hint={undefined}
                 onChange={(value) => {
                   setPassword(value);
                   clear('password');
                   if (errors.general) clear('general');
                 }}
               />
+
               <div className={`au-strength s${strength}`} aria-live="polite">
                 <span className="au-bars" aria-hidden="true">
                   <i />
@@ -243,6 +259,75 @@ function SignUp({
                 </span>
                 <b>{strengthLabel}</b>
               </div>
+
+              <div className="au-password-requirements" aria-live="polite">
+                {requirements.map((requirement) => {
+                  const satisfied = (() => {
+                    switch (requirement) {
+                      case '12+ characters':
+                      case '12+ caracteres':
+                        return passwordPolicy.minLength;
+                      case '1 lowercase letter':
+                      case '1 letra minúscula':
+                        return passwordPolicy.hasLowercase;
+                      case '1 uppercase letter':
+                      case '1 letra maiúscula':
+                        return passwordPolicy.hasUppercase;
+                      case '1 number':
+                      case '1 número':
+                        return passwordPolicy.hasNumber;
+                      case '1 symbol':
+                      case '1 símbolo':
+                        return passwordPolicy.hasSymbol;
+                      default:
+                        return false;
+                    }
+                  })();
+
+                  return (
+                    <div
+                      key={requirement}
+                      className={`au-password-check ${satisfied ? 'ok' : ''}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginTop: 6,
+                        fontSize: 12,
+                        color: satisfied ? '#4ade80' : '#94a3b8',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 999,
+                          background: satisfied ? '#4ade80' : '#6b7280',
+                        }}
+                      />
+                      <span>{requirement}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="au-pass-group">
+              <AuPasswordField
+                t={t}
+                id="au-signup-confirm-password"
+                label={confirmPasswordLabel}
+                value={confirmPassword}
+                placeholder={confirmPasswordPlaceholder}
+                autoComplete="new-password"
+                error={errors.confirmPassword}
+                onChange={(value) => {
+                  setConfirmPassword(value);
+                  clear('confirmPassword');
+                  if (errors.general) clear('general');
+                }}
+              />
             </div>
 
             <div className="au-terms-wrap">
