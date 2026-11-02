@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -42,6 +42,7 @@ import WorkspaceView, { WS_DEFAULTS, WS_MEMBERS, type Member, type WorkspaceSett
 import type { FeedbackActionState } from '@/components/FeedbackDetailModal';
 import { MenuDrawer, MobileNav } from '@/components/AppNav';
 import SignIn from '@/components/SignIn';
+import ResetPassword from '@/components/ResetPassword';
 import SignUp, { type SignUpResult } from '@/components/SignUp';
 import OnboardingWizard, { type OnboardingResult } from '@/components/OnboardingWizard';
 import BillingView, { BILLING_DEFAULT, type BillingState, type PendingPlan } from '@/components/BillingView';
@@ -977,7 +978,9 @@ function companyFromEmail(email: string) {
 }
 
 function App() {
-  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard'>('landing');
+  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>('landing');
+  const [recoverySession, setRecoverySession] = useState(false);
+  const recoverySessionRef = useRef(false);
   const [language, setLanguage] = useState<Language>('en');
   const [, setSession] = useState<Session | null>(null);
   const [account, setAccount] = useState<SignUpResult | null>(null);
@@ -1002,7 +1005,7 @@ function App() {
       .getSession()
       .then(({ data: { session: initialSession } }) => {
         if (!mounted) return;
-        if (initialSession?.user) {
+        if (initialSession?.user && !recoverySessionRef.current) {
           setSession(initialSession);
           const fullName =
             (initialSession.user.user_metadata?.full_name as string | undefined) ||
@@ -1024,6 +1027,14 @@ function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY' && newSession?.user) {
+        recoverySessionRef.current = true;
+        setRecoverySession(true);
+        setSession(newSession);
+        setView('reset-password');
+        setAuthLoading(false);
+        return;
+      }
       if (newSession?.user) {
         setSession(newSession);
         const fullName =
@@ -1037,6 +1048,8 @@ function App() {
           setView('dashboard');
         }
       } else if (event === 'SIGNED_OUT') {
+        recoverySessionRef.current = false;
+        setRecoverySession(false);
         setSession(null);
         setAccount(null);
         setOnboardingDone(false);
@@ -1193,6 +1206,28 @@ function App() {
           onSuccess={completeSignIn}
           onSwitchToSignUp={() => setView('signup')}
           planNotice={noticePlan ? t.auth.noticeSignIn.replace('{plan}', noticePlan) : undefined}
+        />
+      </ErrorBoundary>
+    );
+  }
+  if (view === 'reset-password' && recoverySession) {
+    return (
+      <ErrorBoundary label="Reset password">
+        <ResetPassword
+          t={t}
+          language={language}
+          onLanguageChange={setLanguage}
+          onComplete={() => {
+            recoverySessionRef.current = false;
+            setRecoverySession(false);
+            setView('dashboard');
+          }}
+          onBack={() => {
+            recoverySessionRef.current = false;
+            setRecoverySession(false);
+            void supabase.auth.signOut();
+            setView('signin');
+          }}
         />
       </ErrorBoundary>
     );
