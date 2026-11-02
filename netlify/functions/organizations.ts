@@ -8,10 +8,10 @@ export const config = { path: '/api/organizations' };
 export default createHandler({
   name: 'organizations.provision', methods: ['POST'], auth: 'none',
   async handle({ req, deadlineAt, log }) {
-    const match = /^Bearer\\s+(.+)$/i.exec(req.headers.get('authorization')?.trim() ?? '');
+    const match = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization')?.trim() ?? '');
     const token = match?.[1]?.trim();
     if (!token) throw unauthorized('A valid Supabase access token is required.');
-    const url = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+    const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
     const anonKey = optionalEnv('SUPABASE_ANON_KEY');
     if (!url) throw configError('SUPABASE_URL');
     if (!anonKey) throw configError('SUPABASE_ANON_KEY');
@@ -28,11 +28,19 @@ export default createHandler({
     const slug = body.slug.trim().toLowerCase();
     if (name.length < 2 || name.length > 80) throw badRequest('INVALID_ORGANIZATION_NAME', 'Organization name must contain 2 to 80 characters.');
     if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(slug)) throw badRequest('INVALID_ORGANIZATION_SLUG', 'Organization slug is invalid.');
-    const rpc = await fetchJson<Array<{ organization_id: string; organization_name: string; organization_slug: string; membership_role: string; created: boolean }>>({
+    let rpc: Awaited<ReturnType<typeof fetchJson<Array<{ organization_id: string; organization_name: string; organization_slug: string; membership_role: string; created: boolean }>>>>;
+    try {
+      rpc = await fetchJson<Array<{ organization_id: string; organization_name: string; organization_slug: string; membership_role: string; created: boolean }>>({
       upstream: 'Supabase', url: url + '/rest/v1/rpc/provision_organization', method: 'POST',
       headers: { apikey: anonKey, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: { p_name: name, p_slug: slug }, deadlineAt, log,
-    });
+        body: { p_name: name, p_slug: slug }, deadlineAt, log,
+      });
+    } catch (error) {
+      if (error instanceof AppError && error.details?.upstreamStatus === 409) {
+        throw new AppError(409, 'ORGANIZATION_SLUG_TAKEN', 'This organization slug is already in use. Choose another slug.', { retryable: false });
+      }
+      throw error;
+    }
     const row = rpc.data?.[0];
     if (!row || typeof row.organization_id !== 'string') throw new AppError(502, 'INVALID_PROVISIONING_RESPONSE', 'Organization provisioning returned an invalid response.', { retryable: true });
     return { body: { organization: { id: row.organization_id, name: row.organization_name, slug: row.organization_slug, role: row.membership_role }, created: row.created } };
