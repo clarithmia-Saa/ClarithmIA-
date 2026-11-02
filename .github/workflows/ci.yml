@@ -38,15 +38,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
       - name: Typecheck frontend
         run: npm run typecheck
 
       - name: Typecheck Netlify API
         run: npm run typecheck:api
 
+      - name: Typecheck tests
+        run: npm run typecheck:tests
+
       - name: Run API tests
         run: npm run test:api
 
+      - name: Run password policy tests
+        run: npm run test:password
+
+      - name: Run password recovery tests
+        run: npm run test:recovery
+
       - name: Build application
         run: npm run build
-        
