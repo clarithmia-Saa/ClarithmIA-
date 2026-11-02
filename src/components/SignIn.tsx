@@ -13,6 +13,7 @@ function SignIn({
   onSuccess,
   onSwitchToSignUp,
   planNotice,
+  recoveryUpdated = false,
 }: {
   t: Translation;
   language: Language;
@@ -21,6 +22,7 @@ function SignIn({
   onSuccess: (email: string) => void;
   onSwitchToSignUp: () => void;
   planNotice?: string;
+  recoveryUpdated?: boolean;
 }) {
   const a = t.auth;
   const [mode, setMode] = useState<Mode>('signin');
@@ -152,6 +154,7 @@ function SignIn({
     <AuthShell t={t} language={language} onLanguageChange={onLanguageChange} onBack={onBack}>
       {mode === 'signin' && (
         <div className="au-view">
+          {recoveryUpdated && <p className="au-notice" role="status">{a.reset.signInAfterUpdate}</p>}
           {planNotice && <p className="au-notice">{planNotice}</p>}
           {!isSupabaseConfigured() && (
             <p className="text-xs text-amber-400/90 bg-amber-950/40 border border-amber-500/30 rounded px-3 py-2 mb-3">

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022", "ES2022.Intl", "DOM"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src/lib/**/*.test.ts"],
+  "exclude": []
+}

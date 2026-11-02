@@ -54,18 +54,20 @@ export function AuthShell({
   language,
   onLanguageChange,
   onBack,
+  backDisabled = false,
   children,
 }: {
   t: Translation;
   language: Language;
   onLanguageChange: (language: Language) => void;
   onBack: () => void;
+  backDisabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="au-shell">
       <header className="au-top">
-        <button type="button" className="au-back" onClick={onBack}>
+        <button type="button" className="au-back" onClick={onBack} disabled={backDisabled}>
           <AuIcon name="arrowLeft" size={16} />
           {t.auth.backToSite}
         </button>
