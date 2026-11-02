@@ -987,7 +987,7 @@ function App() {
       invalid: Boolean(hash.get('error_code') || query.get('error_code')),
     };
   })();
-  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>(recoveryLinkState.invalid ? 'signin' : 'landing');
+  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>(recoveryLinkState.invalid || recoveryLinkState.recovery ? 'signin' : 'landing');
   const [recoverySession, setRecoverySession] = useState(recoveryLinkState.recovery);
   const recoverySessionRef = useRef(recoveryLinkState.recovery);
   const [language, setLanguage] = useState<Language>('en');
