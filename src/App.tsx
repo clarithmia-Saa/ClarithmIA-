@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -48,7 +48,8 @@ import OnboardingWizard, { type OnboardingResult } from '@/components/Onboarding
 import BillingView, { BILLING_DEFAULT, type BillingState, type PendingPlan } from '@/components/BillingView';
 import PricingPage from '@/components/PricingPage';
 import { PlanGrid, type Cycle, type PlanId } from '@/components/PlanGrid';
-import { supabase, isSupabaseConfigured, type Session } from '@/lib/supabase';
+import { authRecovery, isSupabaseConfigured } from '@/lib/supabase';
+import { canAccessProtected } from '@/lib/auth-recovery';
 
 function userInitials(name?: string, email?: string): string {
   const text = (name && name.trim()) || email || 'User';
@@ -978,22 +979,10 @@ function companyFromEmail(email: string) {
 }
 
 function App() {
-  const recoveryLinkState = (() => {
-    if (typeof window === 'undefined') return { recovery: false, invalid: false };
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const query = new URLSearchParams(window.location.search);
-    return {
-      recovery: hash.get('type') === 'recovery',
-      invalid: Boolean(hash.get('error_code') || query.get('error_code')),
-    };
-  })();
-  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard' | 'reset-password'>(recoveryLinkState.invalid || recoveryLinkState.recovery ? 'signin' : 'landing');
-  const [recoverySession, setRecoverySession] = useState(recoveryLinkState.recovery);
-  const recoverySessionRef = useRef(recoveryLinkState.recovery);
+  const auth = useSyncExternalStore(authRecovery.subscribe, authRecovery.getSnapshot, authRecovery.getSnapshot);
+  const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard'>('landing');
   const [language, setLanguage] = useState<Language>('en');
-  const [, setSession] = useState<Session | null>(null);
   const [account, setAccount] = useState<SignUpResult | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [initialWorkspace, setInitialWorkspace] = useState<WorkspaceSettings | undefined>(undefined);
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
@@ -1001,82 +990,26 @@ function App() {
   const [initialBilling, setInitialBilling] = useState<BillingState | undefined>(undefined);
   const t = getTranslation(language);
 
-  // Restore session from Supabase on mount and listen to auth changes
+  // The singleton controller subscribes before SDK initialization and survives StrictMode.
   useEffect(() => {
-    let mounted = true;
-
-    if (!isSupabaseConfigured()) {
-      setAuthLoading(false);
-      return;
-    }
-
-    supabase.auth
-      .getSession()
-      .then(({ data: { session: initialSession } }) => {
-        if (!mounted) return;
-        if (initialSession?.user && recoverySessionRef.current) {
-          setSession(initialSession);
-          setRecoverySession(true);
-          setView('reset-password');
-        } else if (initialSession?.user) {
-          setSession(initialSession);
-          const fullName =
-            (initialSession.user.user_metadata?.full_name as string | undefined) ||
-            (initialSession.user.user_metadata?.name as string | undefined) ||
-            initialSession.user.email?.split('@')[0] ||
-            'User';
-          setAccount({ name: fullName, email: initialSession.user.email ?? '' });
-          setOnboardingDone(true);
-          setView((prev) => (prev === 'landing' || prev === 'signin' || prev === 'signup' ? 'dashboard' : prev));
-        }
-        setAuthLoading(false);
-      })
-      .catch((err) => {
-        console.error('[ClarithmIA Auth getSession Error]', err);
-        if (mounted) setAuthLoading(false);
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, newSession) => {
-      if (!mounted) return;
-      if (event === 'PASSWORD_RECOVERY' && newSession?.user) {
-        recoverySessionRef.current = true;
-        setRecoverySession(true);
-        setSession(newSession);
-        setView('reset-password');
-        setAuthLoading(false);
-        return;
-      }
-      if (newSession?.user) {
-        setSession(newSession);
-        const fullName =
-          (newSession.user.user_metadata?.full_name as string | undefined) ||
-          (newSession.user.user_metadata?.name as string | undefined) ||
-          newSession.user.email?.split('@')[0] ||
-          'User';
-        setAccount({ name: fullName, email: newSession.user.email ?? '' });
-        if (event === 'SIGNED_IN') {
-          setOnboardingDone(true);
-          setView('dashboard');
-        }
-      } else if (event === 'SIGNED_OUT') {
-        recoverySessionRef.current = false;
-        setRecoverySession(false);
-        setSession(null);
-        setAccount(null);
+    if (!isSupabaseConfigured()) return;
+    if (canAccessProtected(auth) && auth.session) {
+      const user = auth.session.user;
+      const fullName = String(user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User');
+      setAccount({ name: fullName, email: user.email ?? '' });
+      setOnboardingDone(true);
+      setView((previous) => ['landing', 'signin', 'signup'].includes(previous) ? 'dashboard' : previous);
+    } else {
+      setAccount(null);
+      if (auth.status === 'anonymous') {
         setOnboardingDone(false);
-        setView('landing');
+        setView(auth.returnToSignIn ? 'signin' : 'landing');
       }
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
+    }
+  }, [auth]);
 
   function openDashboard(tab: string) {
+    if (isSupabaseConfigured() && !canAccessProtected(authRecovery.getSnapshot())) return;
     setDashboardTab(tab);
     setView('dashboard');
   }
@@ -1148,25 +1081,17 @@ function App() {
   }
 
   async function handleSignOut() {
-    try {
-      if (isSupabaseConfigured()) {
-        await supabase.auth.signOut();
-      }
-    } catch (err) {
-      console.error('[ClarithmIA SignOut Error]', err);
-    } finally {
-      setSession(null);
-      setAccount(null);
-      setOnboardingDone(false);
-      setPendingPlan(null);
-      setView('landing');
-    }
+    if (isSupabaseConfigured() && !await authRecovery.signOut()) return;
+    setAccount(null);
+    setOnboardingDone(false);
+    setPendingPlan(null);
+    setView('signin');
   }
 
   const noticePlan = pendingPlan ? t.billing.plans[pendingPlan.plan].name : null;
 
   // Initial loading state while restoring Supabase session
-  if (authLoading) {
+  if (isSupabaseConfigured() && auth.status === 'checking') {
     return (
       <div className="landing flex items-center justify-center min-h-screen bg-black text-neutral-300">
         <div className="flex flex-col items-center gap-3">
@@ -1174,6 +1099,16 @@ function App() {
           <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
         </div>
       </div>
+    );
+  }
+
+  // Global gate: evaluated before view/navigation/account state, including onboarding.
+  if (isSupabaseConfigured() && !canAccessProtected(auth) && auth.status !== 'anonymous') {
+    return (
+      <ErrorBoundary label="Password recovery">
+        <ResetPassword t={t} language={language} onLanguageChange={setLanguage} auth={auth}
+          onUpdate={(password) => authRecovery.updatePassword(password)} onBack={() => authRecovery.signOut()} />
+      </ErrorBoundary>
     );
   }
 
@@ -1218,29 +1153,8 @@ function App() {
           onBack={leaveAuth}
           onSuccess={completeSignIn}
           onSwitchToSignUp={() => setView('signup')}
+          recoveryUpdated={auth.passwordUpdated}
           planNotice={noticePlan ? t.auth.noticeSignIn.replace('{plan}', noticePlan) : undefined}
-        />
-      </ErrorBoundary>
-    );
-  }
-  if (view === 'reset-password' && recoverySession) {
-    return (
-      <ErrorBoundary label="Reset password">
-        <ResetPassword
-          t={t}
-          language={language}
-          onLanguageChange={setLanguage}
-          onComplete={() => {
-            recoverySessionRef.current = false;
-            setRecoverySession(false);
-            setView('dashboard');
-          }}
-          onBack={() => {
-            recoverySessionRef.current = false;
-            setRecoverySession(false);
-            void supabase.auth.signOut();
-            setView('signin');
-          }}
         />
       </ErrorBoundary>
     );
@@ -1276,7 +1190,7 @@ function App() {
   }
 
   // Route protection for dashboard: if not authenticated in configured mode, redirect to signin
-  if (!account && isSupabaseConfigured()) {
+  if (isSupabaseConfigured() && (!canAccessProtected(auth) || !account)) {
     return (
       <ErrorBoundary label="Sign in">
         <SignIn
@@ -1286,6 +1200,7 @@ function App() {
           onBack={leaveAuth}
           onSuccess={completeSignIn}
           onSwitchToSignUp={() => setView('signup')}
+          recoveryUpdated={auth.passwordUpdated}
           planNotice={noticePlan ? t.auth.noticeSignIn.replace('{plan}', noticePlan) : undefined}
         />
       </ErrorBoundary>

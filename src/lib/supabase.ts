@@ -1,4 +1,14 @@
 import { createClient, type SupabaseClient, type Session } from '@supabase/supabase-js';
+import { AuthRecoveryController, readAuthCallback, RECOVERY_STORAGE_KEY } from './auth-recovery';
+
+// Capture URL intent and persist the blocking hint before createClient processes it.
+const callback = typeof window === 'undefined' ? { recovery: false, invalid: false } : readAuthCallback(window.location);
+const browserStorage = {
+  getItem: (key: string) => window.localStorage.getItem(key),
+  setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
+  removeItem: (key: string) => window.localStorage.removeItem(key),
+};
+export const authRecovery = new AuthRecoveryController(browserStorage, callback);
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
@@ -29,6 +39,13 @@ export const supabase: SupabaseClient = createClient(
     },
   }
 );
+
+if (isSupabaseConfigured()) {
+  authRecovery.start(supabase.auth);
+  window.addEventListener('storage', (event) => {
+    if (event.key === RECOVERY_STORAGE_KEY || event.key === null) authRecovery.syncStorage();
+  });
+}
 
 /**
  * Returns only a real Supabase access token. Demo/fallback credentials are

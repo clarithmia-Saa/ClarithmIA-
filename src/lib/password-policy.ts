@@ -13,12 +13,14 @@ export type PasswordStrength = 0 | 1 | 2 | 3;
 export function validatePasswordPolicy(value: string): PasswordPolicy {
   const candidate = value ?? '';
 
+  // Count perceived characters without altering the password sent to Auth.
+  const length = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(candidate)).length;
   const checks = {
-    minLength: candidate.length >= 12,
+    minLength: length >= 12,
     hasLowercase: /[a-z]/.test(candidate),
     hasUppercase: /[A-Z]/.test(candidate),
     hasNumber: /\d/.test(candidate),
-    hasSymbol: /[^\p{L}\p{N}\s]/u.test(candidate),
+    hasSymbol: /[\p{P}\p{S}]/u.test(candidate),
   };
 
   const unmet = [
