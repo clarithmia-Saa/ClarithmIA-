@@ -123,18 +123,27 @@ test('invalid recovery token cannot use an unrelated existing session', async ()
   assert.equal(f.controller.getSnapshot().status, 'blocked');
 });
 
-test('updateUser error does not clear recovery or sign out', async () => {
+test('updateUser error with unknown server outcome remains in exiting state', async () => {
   const f = await recovery();
   f.auth.updateUser = async () => ({ data: { user: null }, error: { message: 'rejected' } });
   assert.equal(await f.controller.updatePassword('Abcdefghijkl1!'), false); blocked(f);
+  assert.equal(f.controller.getSnapshot().status, 'exiting');
+  assert.equal(f.controller.getSnapshot().passwordUpdated, false);
   assert.equal(f.controller.getSnapshot().error, 'updateError');
   assert.ok(f.store.getItem(RECOVERY_STORAGE_KEY)); assert.equal(f.counts().exits, 0);
+  const reload = fixture(session(), f.store); reload.start(); await settle(); blocked(reload);
+  assert.equal(reload.controller.getSnapshot().status, 'exiting');
+  assert.equal(reload.controller.getSnapshot().passwordUpdated, false);
 });
 
-test('network loss during update does not clear recovery', async () => {
+test('network loss after update request keeps recovery blocked until confirmed logout', async () => {
   const f = await recovery(); f.auth.updateUser = async () => { throw new TypeError('offline'); };
   assert.equal(await f.controller.updatePassword('Abcdefghijkl1!'), false); blocked(f);
+  assert.equal(f.controller.getSnapshot().status, 'exiting');
+  assert.equal(f.controller.getSnapshot().passwordUpdated, false);
   assert.ok(f.store.getItem(RECOVERY_STORAGE_KEY));
+  assert.equal(await f.controller.signOut(), true); blocked(f);
+  assert.equal(f.controller.getSnapshot().status, 'anonymous');
 });
 
 test('successful update requires confirmed logout and a new login; USER_UPDATED is not sufficient', async () => {
