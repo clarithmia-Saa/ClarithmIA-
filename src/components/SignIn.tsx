@@ -32,10 +32,17 @@ function SignIn({
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(window.location.search);
+    const errorCode = params.get('error_code') || query.get('error_code');
+    const description = params.get('error_description') || query.get('error_description') || '';
+    if (errorCode || /expired|invalid.*(link|token)|token.*(expired|invalid)/i.test(description)) {
+      setErrors({ general: a.reset.invalidLink });
+    }
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, []);
+  }, [a.reset.invalidLink]);
 
   async function submitSignIn() {
     if (loading) return;
@@ -99,9 +106,10 @@ function SignIn({
 
     try {
       if (isSupabaseConfigured()) {
-        await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         });
+        if (error) console.warn('[ClarithmIA Auth Reset Error]', error.message);
       }
     } catch (err) {
       console.error('[ClarithmIA Auth Reset Error]', err);
@@ -117,9 +125,10 @@ function SignIn({
     if (timer.current) window.clearTimeout(timer.current);
     try {
       if (isSupabaseConfigured() && auEmailOk(email)) {
-        await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
         });
+        if (error) console.warn('[ClarithmIA Auth Resend Error]', error.message);
       }
     } catch {
       // Ignored for security (do not disclose account existence)
