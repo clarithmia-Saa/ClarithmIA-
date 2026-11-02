@@ -1091,7 +1091,7 @@ function App() {
   function completeOnboarding(result: OnboardingResult) { void provisionAndEnter(result.name, result.slug, result); }
 
   function skipOnboarding() {
-    const fallbackName = account?.name?.trim() || companyFromEmail(account?.email ?? '') || 'Minha organização';
+    const fallbackName = companyFromEmail(account?.email ?? '') || account?.name?.trim() || 'Minha organização';
     const fallbackSlug = fallbackName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'workspace';
     void provisionAndEnter(fallbackName, fallbackSlug);
   }
