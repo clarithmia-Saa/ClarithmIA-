@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import organizations from '../functions/organizations.ts';
+import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
+
+let restoreEnv: () => void = () => {};
+let restoreFetch: () => void = () => {};
+const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.signature';
+const userId = '11111111-1111-4111-8111-111111111111';
+
+beforeEach(() => { restoreEnv = setEnv({ ...BASE_ENV, SUPABASE_URL: 'https://mock.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' }); });
+afterEach(() => { restoreEnv(); restoreFetch(); restoreFetch = () => {}; });
+
+describe('Organizations provisioning endpoint', () => {
+  it('rejects requests without a bearer token', async () => {
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', body: '{}' }));
+    assert.equal(response.status, 401);
+  });
+
+  it('validates the Supabase user and calls the RPC with the user token and anon key', async () => {
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      assert.equal(url.pathname, '/rest/v1/rpc/provision_organization');
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get('authorization'), 'Bearer ' + token);
+      assert.equal(headers.get('apikey'), 'anon');
+      return jsonResponse([{ organization_id: 'org-1', organization_name: 'Acme', organization_slug: 'acme', membership_role: 'admin', created: true }]);
+    });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Acme', slug: 'acme' }) }));
+    assert.equal(response.status, 200);
+    const body = await response.json() as any;
+    assert.equal(body.organization.role, 'admin');
+    assert.equal(body.created, true);
+    assert.equal(mock.calls.length, 2);
+  });
+
+  it('rejects invalid slugs before invoking the RPC', async () => {
+    const mock = mockFetch(() => jsonResponse({ id: userId }));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Acme', slug: '../admin' }) }));
+    assert.equal(response.status, 400);
+    assert.equal(mock.calls.length, 1);
+  });
+});
