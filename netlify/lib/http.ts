@@ -50,7 +50,7 @@ export interface HandlerOptions {
   /** Used in logs, e.g. `connector.zendesk`. */
   name: string;
   methods: readonly string[];
-  auth: 'internal' | 'webhook' | 'sources';
+  auth: 'none' | 'internal' | 'webhook' | 'sources';
   /** Enables CORS headers for browser callers (connector endpoints only). */
   cors?: boolean;
   handle: (ctx: HandlerContext) => Promise<HandlerResult>;
@@ -74,7 +74,8 @@ export function createHandler(options: HandlerOptions): (req: Request) => Promis
         response = new Response(null, { status: 204, headers: { ...cors, 'cache-control': 'no-store' } });
       } else {
         if (!options.methods.includes(req.method)) throw methodNotAllowed(options.methods);
-        if (options.auth === 'internal') await requireInternalAuth(req);
+        if (options.auth === 'none') { /* Route performs its own session authentication. */ }
+        else if (options.auth === 'internal') await requireInternalAuth(req);
         else if (options.auth === 'webhook') await requireWebhookToken(req);
         else if (options.auth === 'sources') await requireSourcesAuth(req);
 
