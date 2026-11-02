@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Language, Translation } from '@/i18n';
 import { AuthShell } from '@/components/AuthShell';
 import { getPasswordRequirementLabels, getPasswordStrength, passwordsMatch, validatePasswordPolicy } from '@/lib/password-policy';
@@ -28,7 +29,7 @@ function ResetPassword({
   const strength = getPasswordStrength(password);
   const requirements = getPasswordRequirementLabels(language);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading || updated) return;
     if (!isSupabaseConfigured() || !policy.valid) {
@@ -85,7 +86,7 @@ function ResetPassword({
                     return <li key={label} className={passed ? 'text-emerald-400' : ''}>{passed ? '✓' : '•'} {label}</li>;
                   })}
                 </ul>
-                {password.length > 0 && <p className="text-xs text-neutral-400 mt-2">{a.signUp.strengthLabel}: {strength === 3 ? a.signUp.strengthStrong : strength === 2 ? a.signUp.strengthFair : a.signUp.strengthWeak}</p>}
+                {password.length > 0 && <p className="text-xs text-neutral-400 mt-2">{strength === 3 ? a.strengthStrong : strength === 2 ? a.strengthFair : a.strengthWeak}</p>}
               </div>
               <div className="ws-field">
                 <label htmlFor="au-confirm-password">{r.confirmPassword}</label>
