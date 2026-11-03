@@ -67,8 +67,8 @@ export const configError = (variable: string) =>
 export const deadlineExceeded = (upstream: string) =>
   new AppError(504, 'DEADLINE_EXCEEDED', `The request to ${upstream} did not finish in time.`, { retryable: true });
 
-export function upstreamError(upstream: string, status: number, upstreamStatus: number, hint?: string): AppError {
-  const base = { upstream, upstreamStatus };
+export function upstreamError(upstream: string, status: number, upstreamStatus: number, hint?: string, upstreamCode?: string): AppError {
+  const base = { upstream, upstreamStatus, ...(upstreamCode ? { upstreamCode } : {}) };
   if (upstreamStatus === 401) {
     return new AppError(status, 'UPSTREAM_AUTH_FAILED', `${upstream} rejected the configured credentials.`, {
       retryable: false,
