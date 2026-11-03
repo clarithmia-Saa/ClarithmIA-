@@ -68,7 +68,7 @@ export async function createIntegration(input: { organizationId: string; provide
 export async function saveIntegrationSecrets(integrationId: string, organizationId: string, secrets: Array<{ type: string; ciphertext: string; keyVersion: number }>): Promise<void> {
   if (secrets.length === 0) return;
   await request<unknown>('integration_secrets?on_conflict=integration_id,secret_type', {
-    method: 'POST', headers: { 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+    method: 'POST', headers: { 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=representation' },
     body: JSON.stringify(secrets.map((secret) => ({
       integration_id: integrationId, organization_id: organizationId, secret_type: secret.type,
       encrypted_value: secret.ciphertext, key_version: secret.keyVersion, rotated_at: new Date().toISOString(),
