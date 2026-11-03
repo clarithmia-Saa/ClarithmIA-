@@ -47,6 +47,12 @@ export default createHandler({
   async handle({ req, url, log, deadlineAt }) {
     const identity = await requireSourcesAuth(req);
     if (identity.source !== 'internal_key') throw unauthorized('An internal service credential is required for connector execution.');
+    const params = await readParams(req, url);
+    const cursor = strParam(params, 'cursor', CURSOR, 500);
+    const limit = intParam(params, 'limit', 100, 1, 200);
+    const dryRun = boolParam(params, 'dryRun');
+    const sinceParam = params.since;
+    if (cursor && sinceParam) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "cursor" or "since", not both.');
     const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
     if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
     const integration = await getIntegration(identity.orgId, integrationId);
@@ -56,13 +62,6 @@ export default createHandler({
     const email = typeof integration.config.email === 'string' ? integration.config.email : '';
     const authorization = accessToken ? `Bearer ${accessToken}` : apiToken && email ? `Basic ${btoa(`${email}/token:${apiToken}`)}` : null;
     if (!authorization) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'Zendesk integration credentials are incomplete.', { retryable: false });
-    const params = await readParams(req, url);
-    const cursor = strParam(params, 'cursor', CURSOR, 500);
-    const limit = intParam(params, 'limit', 100, 1, 200);
-    const dryRun = boolParam(params, 'dryRun');
-    const sinceParam = params.since;
-    if (cursor && sinceParam) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "cursor" or "since", not both.');
-
     const { subdomain, baseUrl } = zendeskTarget(integration.config);
 
     // Zendesk requires start_time to be at least one minute in the past.
