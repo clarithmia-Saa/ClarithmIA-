@@ -109,7 +109,7 @@ describe('Integrations API', () => {
     assert.equal(rpcPayload.p_display_name, 'Renamed');
     assert.equal(rpcPayload.p_secrets.length, 1);
     assert.equal(rpcPayload.p_secrets[0].encrypted_value.includes('new-secret'), false);
-    assert.match(rpcPayload.p_secrets[0].encrypted_value, /^v1\\.a1\\./);
+    assert.match(rpcPayload.p_secrets[0].encrypted_value, /^v1\.a1\./);
     assert.equal(rpcPayload.p_config, null);
   });
   it('deletes through the tenant-scoped atomic RPC', async () => {
