@@ -344,6 +344,7 @@ describe('GET /api/connectors/zendesk', () => {
     const bad = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
     assert.equal(bad.status, 502);
     assert.equal((await body(bad)).error.code, 'UPSTREAM_BAD_RESPONSE');
+    m.restore();
     const missing = await mockZendesk(() => jsonResponse({ tickets: [] }), 'zd-oauth-token-SECRET', 'access_token', {});
     restoreFetch = missing.restore;
     const res = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
@@ -359,7 +360,7 @@ describe('GET /api/connectors/zendesk', () => {
       const res = await zendesk(new Request('https://x.test/api/connectors/zendesk?dryRun=true', { headers: { ...internal, origin: 'https://app.test' } }));
       assert.equal(res.status, 200);
       assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');
-      assert.ok(!m.calls.some((c) => c.url.includes('db.test')));
+      assert.ok(!m.calls.some((c) => c.url.includes('/rest/v1/feedback')));
       const pre = await zendesk(new Request('https://x.test/api/connectors/zendesk', { method: 'OPTIONS', headers: { origin: 'https://app.test' } }));
       assert.equal(pre.status, 204);
       const other = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: { ...internal, origin: 'https://evil.test' } }));
