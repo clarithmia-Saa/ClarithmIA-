@@ -1,4 +1,4 @@
-import { optionalEnv, intEnv } from '../lib/env.ts';
+import { intEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
 import { AppError, badRequest, unauthorized, toAppError, upstreamBadResponse } from '../lib/errors.ts';

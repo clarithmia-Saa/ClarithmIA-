@@ -50,7 +50,7 @@ export async function decryptIntegrationSecret(ciphertext: string, keyVersion: n
 }
 export async function rotateIntegrationSecret(ciphertext: string, currentVersion: number, context: IntegrationSecretContext): Promise<{ ciphertext: string; keyVersion: number }> {
   const parts = ciphertext.split('.');
-  if (parts.length === 4 && parts[1] === 'a1' && currentVersion === activeKeyVersion()) return { ciphertext, keyVersion: currentVersion };
   const plaintext = await decryptIntegrationSecret(ciphertext, currentVersion, context);
+  if (parts.length === 4 && parts[1] === 'a1' && currentVersion === activeKeyVersion()) return { ciphertext, keyVersion: currentVersion };
   return encryptIntegrationSecret(plaintext, context);
 }

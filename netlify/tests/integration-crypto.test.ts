@@ -49,8 +49,6 @@ describe('integration secret encryption', () => {
     await assert.rejects(() => encryptIntegrationSecret(''));
     await assert.rejects(() => encryptIntegrationSecret('x'.repeat(16385)));
   });
-});
-
   it('binds ciphertext to organization, integration and secret type', async () => {
     const encrypted = await encryptIntegrationSecret('bound-secret', context);
     assert.match(encrypted.ciphertext, /^v1\.a1\./);
@@ -64,3 +62,5 @@ describe('integration secret encryption', () => {
     assert.match(upgraded.ciphertext, /^v1\.a1\./);
     assert.equal(await decryptIntegrationSecret(upgraded.ciphertext, upgraded.keyVersion, context), 'legacy-secret');
   });
+
+});
