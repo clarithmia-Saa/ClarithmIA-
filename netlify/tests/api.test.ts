@@ -208,6 +208,7 @@ async function mockZendesk(route: (url: URL, init: RequestInit) => Response | Pr
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') return url.searchParams.get('secret_type') === 'eq.' + secretType ? jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]) : jsonResponse([]);
     return route(url, init);
   });
+  return { calls: mock.calls, restore: () => { mock.restore(); restore(); } };
 }
 const zdTicket = (id: number, extra: Record<string, unknown> = {}) => ({
   id, subject: `Ticket ${id}`, description: `Cannot log in, error on the page. This is urgent! (${id})`,
