@@ -6,6 +6,7 @@ import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
 const ORG_ID = 'org_alpha';
 const JWT = 'header.payload.signature';
+const ROW = { id: '123e4567-e89b-42d3-a456-426614174001', organization_id: ORG_ID, provider: 'x', display_name: 'X', status: 'pending', external_account_id: null, config: {}, last_sync_at: null, created_at: '', updated_at: '' };
 let restoreEnv: () => void = () => {};
 let restoreFetch: () => void = () => {};
 beforeEach(() => { restoreEnv = setEnv({ ...BASE_ENV, SUPABASE_URL: 'https://mock.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', INTEGRATION_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64') }); });
@@ -31,7 +32,7 @@ describe('Integrations API', () => {
   it('lists only integrations resolved for the authenticated organization', async () => {
     const mock = route([{ organization_id: ORG_ID, role: 'admin' }], (url) => {
       assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
-      return jsonResponse([{ id: '123e4567-e89b-42d3-a456-426614174000', organization_id: ORG_ID, provider: 'x', display_name: 'X principal', status: 'connected', external_account_id: null, config: {}, last_sync_at: null, created_at: '', updated_at: '' }]);
+      return jsonResponse([ROW]);
     });
     const response = await integrations(new Request('https://app.test/api/integrations', { headers: authHeaders() }));
     assert.equal(response.status, 200);
@@ -40,39 +41,59 @@ describe('Integrations API', () => {
     assert.equal(result.integrations[0].organization_id, undefined);
     assert.ok(mock.calls.some(call => call.url.includes('/auth/v1/user')));
   });
-  it('rejects viewers from creating integrations', async () => {
-    route([{ organization_id: ORG_ID, role: 'viewer' }]);
-    const response = await integrations(new Request('https://app.test/api/integrations', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider: 'x', displayName: 'X' }) }));
-    assert.equal(response.status, 403);
+  it('rejects viewers and unknown roles from managing integrations', async () => {
+    for (const role of ['viewer', 'member', 'owner']) {
+      route([{ organization_id: ORG_ID, role }]);
+      const response = await integrations(new Request('https://app.test/api/integrations', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider: 'x', displayName: 'X' }) }));
+      assert.equal(response.status, 403, `role ${role}`);
+      restoreFetch();
+    }
   });
-  it('encrypts submitted secrets and never returns plaintext', async () => {
-    let secretPayload: any;
+  it('creates integration and encrypted secrets in one RPC transaction', async () => {
+    let rpcPayload: any;
     route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
-      if (url.pathname.endsWith('/organization_integrations')) return jsonResponse([{ id: '123e4567-e89b-42d3-a456-426614174001', organization_id: ORG_ID, provider: 'x', display_name: 'X', status: 'pending', external_account_id: null, config: {}, last_sync_at: null, created_at: '', updated_at: '' }]);
-      if (url.pathname.endsWith('/integration_secrets')) { secretPayload = JSON.parse(String(init.body)); return jsonResponse([]); }
-      return jsonResponse([]);
+      assert.equal(url.pathname, '/rest/v1/rpc/manage_organization_integration');
+      rpcPayload = JSON.parse(String(init.body));
+      return jsonResponse(ROW);
     });
     const response = await integrations(new Request('https://app.test/api/integrations', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider: 'x', displayName: 'X', secrets: { access_token: 'plain-secret' } }) }));
     assert.equal(response.status, 201);
     const result = await body(response);
     assert.equal(JSON.stringify(result).includes('plain-secret'), false);
-    assert.equal(secretPayload[0].encrypted_value.includes('plain-secret'), false);
-    assert.equal(secretPayload[0].organization_id, ORG_ID);
+    assert.equal(rpcPayload.p_operation, 'create');
+    assert.equal(rpcPayload.p_secrets[0].secret_type, 'access_token');
+    assert.equal(rpcPayload.p_secrets[0].encrypted_value.includes('plain-secret'), false);
+    assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
-  it('returns not found for an integration owned by another organization', async () => {
+  it('scopes reads by organization and returns not found for another tenant', async () => {
     route([{ organization_id: ORG_ID, role: 'admin' }], () => jsonResponse([]));
     const response = await integrations(new Request('https://app.test/api/integrations?id=123e4567-e89b-42d3-a456-426614174001', { headers: authHeaders() }));
     assert.equal(response.status, 404);
   });
-  it('does not accept client-controlled status changes', async () => {
-    route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
-      if (url.pathname.endsWith('/organization_integrations')) {
-        if (init.method === 'PATCH') assert.equal(JSON.parse(String(init.body)).status, undefined);
-        return jsonResponse([{ id: '123e4567-e89b-42d3-a456-426614174001', organization_id: ORG_ID, provider: 'x', display_name: 'X', status: 'pending', config: {} }]);
-      }
-      return jsonResponse([]);
+  it('updates metadata and secrets in a single RPC and ignores client-controlled status', async () => {
+    let rpcPayload: any;
+    route([{ organization_id: ORG_ID, role: 'editor' }], (url, init) => {
+      assert.equal(url.pathname, '/rest/v1/rpc/manage_organization_integration');
+      rpcPayload = JSON.parse(String(init.body));
+      return jsonResponse(ROW);
     });
-    const response = await integrations(new Request('https://app.test/api/integrations?id=123e4567-e89b-42d3-a456-426614174001', { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status: 'connected' }) }));
+    const response = await integrations(new Request('https://app.test/api/integrations?id=' + ROW.id, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ displayName: 'Renamed', status: 'connected', secrets: { access_token: 'new-secret' } }) }));
     assert.equal(response.status, 200);
+    assert.equal(rpcPayload.p_operation, 'update');
+    assert.equal(rpcPayload.p_display_name, 'Renamed');
+    assert.equal(rpcPayload.p_secrets.length, 1);
+    assert.equal(rpcPayload.p_secrets[0].encrypted_value.includes('new-secret'), false);
+    assert.equal(rpcPayload.p_config, null);
+  });
+  it('deletes through the tenant-scoped atomic RPC', async () => {
+    let rpcPayload: any;
+    route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
+      rpcPayload = JSON.parse(String(init.body));
+      return jsonResponse({ deleted: true });
+    });
+    const response = await integrations(new Request('https://app.test/api/integrations?id=' + ROW.id, { method: 'DELETE', headers: authHeaders() }));
+    assert.equal(response.status, 200);
+    assert.equal(rpcPayload.p_operation, 'delete');
+    assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
 });

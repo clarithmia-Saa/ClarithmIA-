@@ -31,7 +31,7 @@ begin
       (organization_id, provider, display_name, external_account_id, config, status)
     values (p_organization_id, p_provider, btrim(p_display_name), p_external_account_id, coalesce(p_config,'{}'::jsonb), 'pending')
     returning id into v_id;
-  elsif p_operation in ('replace_secrets','delete') then
+  elsif p_operation in ('replace_secrets','update','delete') then
     v_id := p_integration_id;
     if v_id is null or not exists (
       select 1 from public.organization_integrations i
@@ -43,6 +43,12 @@ begin
       delete from public.organization_integrations
       where id = v_id and organization_id = p_organization_id;
       return jsonb_build_object('deleted', true);
+    elsif p_operation = 'update' then
+      update public.organization_integrations
+      set display_name = coalesce(nullif(btrim(p_display_name), ''), display_name),
+          config = coalesce(p_config, config),
+          updated_at = now()
+      where id = v_id and organization_id = p_organization_id;
     end if;
   else
     raise exception using errcode = '22023', message = 'unsupported operation';
@@ -55,7 +61,8 @@ begin
   loop
     if coalesce(v_secret->>'secret_type','') !~ '^[a-z][a-z0-9_]{0,63}$'
        or coalesce(v_secret->>'encrypted_value','') = ''
-       or coalesce((v_secret->>'key_version')::integer,0) < 1 then
+       or coalesce((v_secret->>'key_version')::integer,0) < 1
+       or (v_secret->>'key_version')::integer > 32767 then
       raise exception using errcode = '22023', message = 'invalid encrypted secret';
     end if;
     insert into public.integration_secrets

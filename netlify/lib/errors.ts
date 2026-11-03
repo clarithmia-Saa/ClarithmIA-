@@ -67,8 +67,27 @@ export const configError = (variable: string) =>
 export const deadlineExceeded = (upstream: string) =>
   new AppError(504, 'DEADLINE_EXCEEDED', `The request to ${upstream} did not finish in time.`, { retryable: true });
 
-export function upstreamError(upstream: string, status: number, upstreamStatus: number, hint?: string): AppError {
-  const base = { upstream, upstreamStatus };
+export function upstreamError(upstream: string, status: number, upstreamStatus: number, hint?: string, upstreamCode?: string): AppError {
+  const base = { upstream, upstreamStatus, ...(upstreamCode ? { upstreamCode } : {}) };
+  // PostgreSQL/PostgREST RPC errors must retain their semantic HTTP class.
+  // These SQLSTATEs are expected domain/input outcomes, not infrastructure failures.
+  const rpcMappings: Record<string, { status: number; code: string; message: string }> = {
+    P0002: { status: 404, code: 'RESOURCE_NOT_FOUND', message: 'The requested resource was not found.' },
+    '22023': { status: 400, code: 'INVALID_ARGUMENT', message: 'The request contains an invalid argument.' },
+    '22P02': { status: 400, code: 'INVALID_ARGUMENT', message: 'The request contains an invalid argument.' },
+    '23505': { status: 409, code: 'RESOURCE_CONFLICT', message: 'The request conflicts with an existing resource.' },
+    '23503': { status: 409, code: 'RESOURCE_CONFLICT', message: 'The request conflicts with an existing relationship.' },
+    '21000': { status: 409, code: 'RESOURCE_CONFLICT', message: 'The request conflicts with the current resource state.' },
+    '42501': { status: 403, code: 'UPSTREAM_FORBIDDEN', message: 'The operation is not permitted.' },
+    '28000': { status: 401, code: 'UPSTREAM_AUTH_FAILED', message: 'Authentication is required for this operation.' },
+  };
+  const rpcMapping = upstreamCode ? rpcMappings[upstreamCode] : undefined;
+  if (rpcMapping) {
+    return new AppError(rpcMapping.status, rpcMapping.code, rpcMapping.message, {
+      retryable: false,
+      details: base,
+    });
+  }
   if (upstreamStatus === 401) {
     return new AppError(status, 'UPSTREAM_AUTH_FAILED', `${upstream} rejected the configured credentials.`, {
       retryable: false,
