@@ -186,11 +186,14 @@ export class AuthRecoveryController {
     const id = session && sessionClaims(session)?.id;
     this.save({ ...this.record, phase: 'updating' });
     this.publish({ status: 'updating', error: null });
+    let updateAttempted = false;
     try {
       if (!session || !id || this.storageFailed) throw new Error('Session unavailable');
       const verified = await this.auth.getUser(session.access_token);
       if (verified.error || verified.data.user?.id !== this.record.userId ||
         !this.current || sessionClaims(this.current)?.id !== id) throw new Error('Session changed');
+      // From this point onward, an error/exception has an unknown server outcome.
+      updateAttempted = true;
       const result = await this.auth.updateUser({ password });
       if (result.error || result.data.user?.id !== this.record.userId ||
         !this.current || sessionClaims(this.current)?.id !== id) throw new Error('Update not confirmed');
@@ -198,8 +201,16 @@ export class AuthRecoveryController {
       this.publish({ status: 'exiting', passwordUpdated: true });
       return await this.finishSignOut();
     } catch {
-      this.save({ ...this.record!, phase: 'pending' });
-      this.publish({ status: this.current && sessionClaims(this.current)?.id === id ? 'recovery' : 'blocked', error: 'updateError' });
+      if (updateAttempted) {
+        // The password may already have changed remotely. Never reopen recovery
+        // or claim success; keep the protected gate closed until logout is confirmed.
+        this.save({ ...this.record!, phase: 'exiting' });
+        this.publish({ status: 'exiting', passwordUpdated: false, error: 'updateError' });
+      } else {
+        // Failures before sending the password are safe to retry in recovery.
+        this.save({ ...this.record!, phase: 'pending' });
+        this.publish({ status: this.current && sessionClaims(this.current)?.id === id ? 'recovery' : 'blocked', error: 'updateError' });
+      }
       return false;
     } finally { this.busy = false; this.publish({}); }
   }

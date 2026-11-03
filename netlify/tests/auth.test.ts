@@ -140,4 +140,79 @@ describe('Authentication & tenant membership verification', () => {
     assert.equal(identity.orgId, 'org_test_default');
     assert.equal(identity.role, 'admin');
   });
+
+  it('fails closed with a retryable error when Supabase Auth is unavailable', async () => {
+    const m = mockFetch(() => jsonResponse({ message: 'upstream failure' }, 500));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'AUTH_PROVIDER_UNAVAILABLE' && err.retryable === true,
+    );
+    assert.equal(m.calls.length, 1);
+  });
+
+  it('treats a malformed successful Auth response as a provider failure', async () => {
+    const m = mockFetch(() => new Response('{invalid-json', { status: 200 }));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'AUTH_PROVIDER_INVALID_RESPONSE',
+    );
+    assert.equal(m.calls.length, 1);
+  });
+
+  it('rejects a successful Auth response without a valid user UUID', async () => {
+    const m = mockFetch(() => jsonResponse({ id: 'not-a-uuid' }));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 401 && err.code === 'UNAUTHORIZED',
+    );
+    assert.equal(m.calls.length, 1);
+  });
+
+  it('fails closed when the Auth provider request throws', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => { throw new Error('network unavailable'); }) as typeof fetch;
+    restoreFetch = () => { globalThis.fetch = originalFetch; };
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'AUTH_PROVIDER_UNAVAILABLE' && err.retryable === true,
+    );
+  });
+
+  it('fails closed when the membership service returns a server error', async () => {
+    const m = mockFetch((url) => url.pathname === '/auth/v1/user'
+      ? jsonResponse({ id: userId })
+      : jsonResponse({ message: 'database unavailable' }, 500));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'TENANCY_LOOKUP_FAILED' && err.retryable === true,
+    );
+  });
+
+  it('fails closed when the membership service returns malformed JSON', async () => {
+    const m = mockFetch((url) => url.pathname === '/auth/v1/user'
+      ? jsonResponse({ id: userId })
+      : new Response('{invalid-json', { status: 200 }));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'TENANCY_LOOKUP_FAILED' && err.retryable === true,
+    );
+  });
+
 });

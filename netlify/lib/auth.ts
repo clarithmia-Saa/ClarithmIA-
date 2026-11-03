@@ -117,13 +117,18 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
   } catch {
     throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider is unavailable.', { retryable: true });
   }
-  if (!authResponse.ok) throw unauthorized('Invalid or expired Supabase access token.');
+  if (authResponse.status === 401 || authResponse.status === 403) {
+    throw unauthorized('Invalid or expired Supabase access token.');
+  }
+  if (!authResponse.ok) {
+    throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider could not validate the access token.', { retryable: true });
+  }
 
   let user: { id?: unknown; app_metadata?: unknown };
   try {
     user = await authResponse.json() as { id?: unknown; app_metadata?: unknown };
   } catch {
-    throw unauthorized('Invalid Supabase user response.');
+    throw new AppError(503, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid user response.', { retryable: true });
   }
   if (typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) {
     throw unauthorized('Supabase did not return a valid user identity.');
