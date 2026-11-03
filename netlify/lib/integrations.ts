@@ -33,12 +33,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   catch { throw new AppError(502, 'INTEGRATION_STORE_INVALID_RESPONSE', 'Integration storage returned an invalid response.', { retryable: true }); }
 }
 async function manageIntegration<T>(payload: Record<string, unknown>): Promise<T> {
-  const result = await request<T>('rpc/manage_organization_integration', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
+  return request<T>('rpc/manage_organization_integration', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
   });
-  return result;
+}
+function rpcSecrets(secrets: Array<{ type: string; ciphertext: string; keyVersion: number }>) {
+  return secrets.map((secret) => ({
+    secret_type: secret.type, encrypted_value: secret.ciphertext, key_version: secret.keyVersion,
+  }));
 }
 export function isIntegrationProvider(value: unknown): value is IntegrationProvider {
   return typeof value === 'string' && PROVIDERS.has(value as IntegrationProvider);
@@ -71,17 +73,9 @@ export async function createIntegration(input: {
   secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
 }): Promise<IntegrationRecord> {
   const row = await manageIntegration<IntegrationRecord>({
-    p_operation: 'create',
-    p_organization_id: input.organizationId,
-    p_provider: input.provider,
-    p_display_name: input.displayName,
-    p_external_account_id: input.externalAccountId ?? null,
-    p_config: input.config,
-    p_secrets: (input.secrets ?? []).map((secret) => ({
-      secret_type: secret.type,
-      encrypted_value: secret.ciphertext,
-      key_version: secret.keyVersion,
-    })),
+    p_operation: 'create', p_organization_id: input.organizationId, p_provider: input.provider,
+    p_display_name: input.displayName, p_external_account_id: input.externalAccountId ?? null,
+    p_config: input.config, p_secrets: rpcSecrets(input.secrets ?? []),
   });
   if (!row?.id || row.organization_id !== input.organizationId) {
     throw new AppError(502, 'INTEGRATION_CREATE_FAILED', 'Integration could not be created.', { retryable: true });
@@ -91,30 +85,23 @@ export async function createIntegration(input: {
 export async function saveIntegrationSecrets(integrationId: string, organizationId: string, secrets: Array<{ type: string; ciphertext: string; keyVersion: number }>): Promise<void> {
   if (secrets.length === 0) return;
   await manageIntegration({
-    p_operation: 'replace_secrets',
-    p_organization_id: organizationId,
-    p_integration_id: integrationId,
-    p_secrets: secrets.map((secret) => ({
-      secret_type: secret.type,
-      encrypted_value: secret.ciphertext,
-      key_version: secret.keyVersion,
-    })),
+    p_operation: 'replace_secrets', p_organization_id: organizationId,
+    p_integration_id: integrationId, p_secrets: rpcSecrets(secrets),
   });
 }
-export async function updateIntegration(organizationId: string, id: string, patch: { displayName?: string; config?: Record<string, unknown> }): Promise<IntegrationRecord | null> {
-  const query = new URLSearchParams({ organization_id: 'eq.' + organizationId, id: 'eq.' + id, select: columns });
-  const body: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (patch.displayName !== undefined) body.display_name = patch.displayName;
-  if (patch.config !== undefined) body.config = patch.config;
-  const rows = await request<IntegrationRecord[]>('organization_integrations?' + query, { method: 'PATCH', headers: { 'content-type': 'application/json', prefer: 'return=representation' }, body: JSON.stringify(body) });
-  return rows[0] ?? null;
+export async function updateIntegration(organizationId: string, id: string, patch: {
+  displayName?: string; config?: Record<string, unknown>;
+  secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
+}): Promise<IntegrationRecord | null> {
+  return manageIntegration<IntegrationRecord>({
+    p_operation: 'update', p_organization_id: organizationId, p_integration_id: id,
+    p_display_name: patch.displayName ?? null, p_config: patch.config ?? null,
+    p_secrets: rpcSecrets(patch.secrets ?? []),
+  });
 }
 export async function deleteIntegration(organizationId: string, id: string): Promise<boolean> {
   const result = await manageIntegration<{ deleted?: boolean }>({
-    p_operation: 'delete',
-    p_organization_id: organizationId,
-    p_integration_id: id,
-    p_secrets: [],
+    p_operation: 'delete', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
   });
   return result?.deleted === true;
 }
