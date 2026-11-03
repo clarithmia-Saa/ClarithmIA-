@@ -78,7 +78,7 @@ describe('Integrations API', () => {
     route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
       assert.equal(url.pathname, '/rest/v1/rpc/manage_organization_integration');
       rpcPayload = JSON.parse(String(init.body));
-      return jsonResponse(ROW);
+      return jsonResponse({ ...ROW, id: rpcPayload.p_integration_id });
     });
     const response = await integrations(new Request('https://app.test/api/integrations', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ provider: 'x', displayName: 'X', secrets: { access_token: 'plain-secret' } }) }));
     assert.equal(response.status, 201);

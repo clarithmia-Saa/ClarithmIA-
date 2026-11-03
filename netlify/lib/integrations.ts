@@ -78,7 +78,7 @@ export async function createIntegration(input: {
     p_display_name: input.displayName, p_external_account_id: input.externalAccountId ?? null,
     p_config: input.config, p_secrets: rpcSecrets(input.secrets ?? []),
   });
-  if (!row?.id || row.organization_id !== input.organizationId) {
+  if (!row?.id || row.id !== input.id || row.organization_id !== input.organizationId) {
     throw new AppError(502, 'INTEGRATION_CREATE_FAILED', 'Integration could not be created.', { retryable: true });
   }
   return row;
