@@ -122,7 +122,11 @@ export async function rotateOrganizationIntegrationSecrets(organizationId: strin
     for (const row of rows) {
       const context: IntegrationSecretContext = { organizationId: row.organization_id, integrationId: row.integration_id, secretType: row.secret_type };
       const result = await rotateIntegrationSecret(row.encrypted_value, Number(row.key_version), context);
-      if (result.ciphertext === row.encrypted_value && result.keyVersion === Number(row.key_version)) unchanged++; else rotated++;
+      if (result.ciphertext === row.encrypted_value && result.keyVersion === Number(row.key_version)) {
+        unchanged++;
+        continue;
+      }
+      rotated++;
       const secrets = grouped.get(row.integration_id) ?? [];
       secrets.push({ type: row.secret_type, ciphertext: result.ciphertext, keyVersion: result.keyVersion });
       grouped.set(row.integration_id, secrets);
