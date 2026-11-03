@@ -204,6 +204,7 @@ async function mockZendesk(route: (url: URL, init: RequestInit) => Response | Pr
   const restore = setEnv({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', INTEGRATION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') });
   const encrypted = await encryptIntegrationSecret(secret, { organizationId: ZD_ORG, integrationId: ZD_ID, secretType });
   const mock = mockFetch((url, init) => {
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') return new Response(null, { status: 201 });
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_integrations') return jsonResponse([{ id: ZD_ID, organization_id: ZD_ORG, provider: 'zendesk', display_name: 'Zendesk', status: 'connected', external_account_id: null, config, last_sync_at: null, created_at: '', updated_at: '' }]);
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') return url.searchParams.get('secret_type') === 'eq.' + secretType ? jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]) : jsonResponse([]);
     return route(url, init);
