@@ -53,6 +53,8 @@ export default createHandler({
     const dryRun = boolParam(params, 'dryRun');
     const sinceParam = params.since;
     if (cursor && sinceParam) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "cursor" or "since", not both.');
+    const parsedSince = sinceParam !== undefined && sinceParam !== '' ? toIso(sinceParam) : null;
+    if (sinceParam !== undefined && sinceParam !== '' && !parsedSince) throw badRequest('INVALID_PARAMETER', 'Parameter "since" must be an ISO date or epoch timestamp.', { parameter: 'since' });
     const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
     if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
     const integration = await getIntegration(identity.orgId, integrationId);
@@ -68,11 +70,7 @@ export default createHandler({
     const now = Date.now();
     const maxLookbackMs = intEnv('ZENDESK_MAX_LOOKBACK_DAYS', 30, 1, 365) * 86_400_000;
     let startMs = now - 24 * 3_600_000;
-    if (sinceParam !== undefined && sinceParam !== '') {
-      const iso = toIso(sinceParam);
-      if (!iso) throw badRequest('INVALID_PARAMETER', 'Parameter "since" must be an ISO date or epoch timestamp.', { parameter: 'since' });
-      startMs = Date.parse(iso);
-    }
+    if (parsedSince) startMs = Date.parse(parsedSince);
 
     const tracker = startSync('zendesk', log, { subdomain, mode: cursor ? 'cursor' : 'since', limit, dryRun });
     try {
