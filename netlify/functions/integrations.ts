@@ -32,9 +32,10 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw badRequest('INVALID_BODY', 'Request body must be a JSON object.');
   return value as Record<string, unknown>;
 }
-function safeIntegration<T extends { organization_id: string }>(row: T) {
-  const { organization_id: _organizationId, ...publicFields } = row;
-  return publicFields;
+function safeIntegration<T extends { organization_id: string }>(row: T): Omit<T, 'organization_id'> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== 'organization_id'),
+  ) as Omit<T, 'organization_id'>;
 }
 export default createHandler({
   name: 'integrations.manage', methods: ['GET','POST','PATCH','DELETE'], auth: 'none',
