@@ -4,15 +4,18 @@ import zendesk from '../functions/connectors-zendesk.ts';
 import twitter from '../functions/connectors-twitter.ts';
 import webhook from '../functions/webhooks-incoming.ts';
 import { hmacSha256Hex } from '../lib/auth.ts';
+import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
 import { BASE_ENV, INTERNAL_KEY, WEBHOOK_SECRET, captureLogs, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};
 let restoreFetch: () => void = () => {};
 
-beforeEach(() => { restoreEnv = setEnv(BASE_ENV); });
+beforeEach(() => { restoreEnv = setEnv({ ...BASE_ENV, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', INTEGRATION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') }); });
 afterEach(() => { restoreEnv(); restoreFetch(); restoreFetch = () => {}; });
 
-const internal = { 'x-api-key': INTERNAL_KEY };
+const ZD_ORG = 'org_test_default';
+const ZD_ID = '123e4567-e89b-42d3-a456-426614174009';
+const internal = { 'x-api-key': INTERNAL_KEY, 'x-organization-id': ZD_ORG, 'x-integration-id': ZD_ID };
 const hook = (body: unknown, headers: Record<string, string> = {}) =>
   new Request('https://x.test/api/webhooks/incoming', {
     method: 'POST',
@@ -197,6 +200,14 @@ describe('POST /api/webhooks/incoming', () => {
   });
 });
 
+async function mockZendesk(route: (url: URL, init: RequestInit) => Response | Promise<Response>, secret = 'zd-oauth-token-SECRET', secretType = 'access_token', config: Record<string, unknown> = { subdomain: 'acme' }) {
+  const encrypted = await encryptIntegrationSecret(secret, { organizationId: ZD_ORG, integrationId: ZD_ID, secretType });
+  return mockFetch((url, init) => {
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_integrations') return jsonResponse([{ id: ZD_ID, organization_id: ZD_ORG, provider: 'zendesk', display_name: 'Zendesk', status: 'connected', external_account_id: null, config, last_sync_at: null, created_at: '', updated_at: '' }]);
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') return url.searchParams.get('secret_type') === 'eq.' + secretType ? jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]) : jsonResponse([]);
+    return route(url, init);
+  });
+}
 const zdTicket = (id: number, extra: Record<string, unknown> = {}) => ({
   id, subject: `Ticket ${id}`, description: `Cannot log in, error on the page. This is urgent! (${id})`,
   status: 'open', priority: 'high', requester_id: 7, created_at: '2026-10-24T10:00:00Z', updated_at: '2026-10-24T11:00:00Z', tags: ['login'], via: { channel: 'email' }, ...extra,
@@ -210,7 +221,7 @@ describe('GET /api/connectors/zendesk', () => {
   });
 
   it('authenticates with Bearer, syncs tickets incrementally and resolves requesters', async () => {
-    const m = mockFetch((url) => {
+    const m = await mockZendesk((url) => {
       if (url.pathname === '/api/v2/incremental/tickets/cursor.json') {
         return jsonResponse({ tickets: [zdTicket(1), zdTicket(2, { status: 'deleted' }), zdTicket(3, { description: null, subject: null })], after_cursor: 'CUR_2', end_of_stream: false },
           200, { 'x-rate-limit': '10', 'x-rate-limit-remaining': '9' });
@@ -223,10 +234,11 @@ describe('GET /api/connectors/zendesk', () => {
     assert.equal(res.status, 200);
     const json = await body(res);
 
-    assert.equal(m.calls[0]!.headers.authorization, 'Bearer zd-oauth-token-SECRET');
-    assert.ok(m.calls[0]!.url.startsWith('https://acme.zendesk.com/api/v2/incremental/tickets/cursor.json?start_time='));
-    assert.ok(m.calls[0]!.url.includes('per_page=50'));
-    assert.ok(m.calls[1]!.url.includes('ids=7'));
+    const zdCalls = m.calls.filter((call) => call.url.startsWith('https://acme.zendesk.com/'));
+    assert.equal(zdCalls[0]!.headers.authorization, 'Bearer zd-oauth-token-SECRET');
+    assert.ok(zdCalls[0]!.url.startsWith('https://acme.zendesk.com/api/v2/incremental/tickets/cursor.json?start_time='));
+    assert.ok(zdCalls[0]!.url.includes('per_page=50'));
+    assert.ok(zdCalls[1]!.url.includes('ids=7'));
 
     assert.equal(json.connector, 'zendesk');
     assert.equal(json.nextCursor, 'CUR_2');
@@ -247,14 +259,15 @@ describe('GET /api/connectors/zendesk', () => {
   });
 
   it('continues from a cursor and falls back to the API-token Basic auth', async () => {
-    const restore = setEnv({ ZENDESK_ACCESS_TOKEN: undefined, ZENDESK_EMAIL: 'admin@acme.com', ZENDESK_API_TOKEN: 'tok123' });
+    const restore = setEnv({});
     try {
-      const m = mockFetch((url) => url.pathname.includes('incremental') ? jsonResponse({ tickets: [], after_cursor: 'CUR_9', end_of_stream: true }) : jsonResponse({ users: [] }));
+      const m = await mockZendesk((url) => url.pathname.includes('incremental') ? jsonResponse({ tickets: [], after_cursor: 'CUR_9', end_of_stream: true }) : jsonResponse({ users: [] }), 'tok123', 'api_token', { subdomain: 'acme', email: 'admin@acme.com' });
       restoreFetch = m.restore;
       const res = await zendesk(new Request('https://x.test/api/connectors/zendesk?cursor=CUR_2', { headers: internal }));
       assert.equal(res.status, 200);
-      assert.ok(m.calls[0]!.url.includes('cursor=CUR_2'));
-      assert.equal(m.calls[0]!.headers.authorization, `Basic ${btoa('admin@acme.com/token:tok123')}`);
+      const zdCall = m.calls.find((call) => call.url.startsWith('https://acme.zendesk.com/'))!;
+      assert.ok(zdCall.url.includes('cursor=CUR_2'));
+      assert.equal(zdCall.headers.authorization, 'Basic ' + btoa('admin@acme.com/token:tok123'));
       const json = await body(res);
       assert.equal(json.hasMore, false);
       assert.equal(json.sync.status, 'success');
@@ -273,7 +286,7 @@ describe('GET /api/connectors/zendesk', () => {
 
   it('retries transient 503s and then succeeds', async () => {
     let hits = 0;
-    const m = mockFetch((url) => {
+    const m = await mockZendesk((url) => {
       if (url.pathname.includes('incremental')) {
         hits += 1;
         return hits === 1 ? new Response('busy', { status: 503 }) : jsonResponse({ tickets: [zdTicket(5)], after_cursor: 'C', end_of_stream: true });
@@ -289,7 +302,7 @@ describe('GET /api/connectors/zendesk', () => {
 
   it('honours Retry-After on 429 and surfaces RATE_LIMITED when it cannot wait', async () => {
     let hits = 0;
-    const ok = mockFetch((url) => {
+    const ok = await mockZendesk((url) => {
       if (url.pathname.includes('incremental')) {
         hits += 1;
         return hits === 1 ? new Response('slow down', { status: 429, headers: { 'retry-after': '0' } }) : jsonResponse({ tickets: [], after_cursor: null, end_of_stream: true });
@@ -300,7 +313,7 @@ describe('GET /api/connectors/zendesk', () => {
     assert.equal((await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }))).status, 200);
     ok.restore();
 
-    const limited = mockFetch(() => new Response('slow down', { status: 429, headers: { 'retry-after': '120' } }));
+    const limited = await mockZendesk(() => new Response('slow down', { status: 429, headers: { 'retry-after': '120' } }));
     restoreFetch = limited.restore;
     const res = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
     assert.equal(res.status, 429);
@@ -311,7 +324,7 @@ describe('GET /api/connectors/zendesk', () => {
   });
 
   it('maps upstream auth failures to a safe 502 and logs sync.failed', async () => {
-    const m = mockFetch(() => jsonResponse({ error: 'Couldn\'t authenticate you' }, 401));
+    const m = await mockZendesk(() => jsonResponse({ error: 'Couldn\'t authenticate you' }, 401));
     restoreFetch = m.restore;
     const { result: res, logs, raw } = await captureLogs(() => zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal })));
     assert.equal(res.status, 502);
@@ -324,23 +337,22 @@ describe('GET /api/connectors/zendesk', () => {
   });
 
   it('reports a bad upstream payload and missing configuration', async () => {
-    const m = mockFetch(() => new Response('<html>oops</html>', { status: 200 }));
+    const m = await mockZendesk(() => new Response('<html>oops</html>', { status: 200 }));
     restoreFetch = m.restore;
     const bad = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
     assert.equal(bad.status, 502);
     assert.equal((await body(bad)).error.code, 'UPSTREAM_BAD_RESPONSE');
-    const restore = setEnv({ ZENDESK_SUBDOMAIN: undefined });
-    try {
-      const res = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
-      assert.equal(res.status, 500);
-      assert.equal((await body(res)).error.details.variable, 'ZENDESK_SUBDOMAIN');
-    } finally { restore(); }
+    const missing = await mockZendesk(() => jsonResponse({ tickets: [] }), 'zd-oauth-token-SECRET', 'access_token', {});
+    restoreFetch = missing.restore;
+    const res = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: internal }));
+    assert.equal(res.status, 400);
+    assert.equal((await body(res)).error.code, 'INVALID_ZENDESK_CONFIG');
   });
 
   it('supports dryRun (no persistence) and CORS for allowed origins', async () => {
     const restore = setEnv({ SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', CORS_ALLOWED_ORIGINS: 'https://app.test' });
     try {
-      const m = mockFetch((url) => url.pathname.includes('incremental') ? jsonResponse({ tickets: [zdTicket(1)], after_cursor: 'C', end_of_stream: true }) : jsonResponse({ users: [] }));
+      const m = await mockZendesk((url) => url.pathname.includes('incremental') ? jsonResponse({ tickets: [zdTicket(1)], after_cursor: 'C', end_of_stream: true }) : jsonResponse({ users: [] }));
       restoreFetch = m.restore;
       const res = await zendesk(new Request('https://x.test/api/connectors/zendesk?dryRun=true', { headers: { ...internal, origin: 'https://app.test' } }));
       assert.equal(res.status, 200);
@@ -488,7 +500,7 @@ describe('platform behaviour', () => {
   });
 
   it('never leaks internals on unexpected failures', async () => {
-    const m = mockFetch(() => { throw new TypeError('socket hang up: secret-host.internal'); });
+    const m = await mockZendesk(() => { throw new TypeError('socket hang up: secret-host.internal'); });
     restoreFetch = m.restore;
     const restore = setEnv({ UPSTREAM_MAX_RETRIES: '0' });
     try {
