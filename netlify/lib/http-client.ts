@@ -88,6 +88,16 @@ export async function fetchJson<T = unknown>(req: UpstreamRequest): Promise<Upst
 
       const status = response.status;
       const text = await response.text();
+      let upstreamCode: string | undefined;
+      try {
+        const payload: unknown = JSON.parse(text);
+        if (payload && typeof payload === 'object' && 'code' in payload) {
+          const code = (payload as { code?: unknown }).code;
+          if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) upstreamCode = code;
+        }
+      } catch {
+        // Non-JSON upstream errors are handled by the regular status mapper.
+      }
 
       if (status >= 200 && status < 300) {
         let data: unknown = null;
@@ -119,7 +129,7 @@ export async function fetchJson<T = unknown>(req: UpstreamRequest): Promise<Upst
       }
 
       if (RETRYABLE_STATUS.has(status)) {
-        lastError = upstreamError(req.upstream, 502, status);
+        lastError = upstreamError(req.upstream, 502, status, undefined, upstreamCode);
         if (attempt < maxRetries) {
           const waitMs = backoffMs(attempt, baseMs);
           if (Date.now() + waitMs < req.deadlineAt - 200) {
@@ -132,7 +142,7 @@ export async function fetchJson<T = unknown>(req: UpstreamRequest): Promise<Upst
       }
 
       const hint = status === 401 ? req.hints?.unauthorized : status === 403 ? req.hints?.forbidden : undefined;
-      throw upstreamError(req.upstream, 502, status, hint);
+      throw upstreamError(req.upstream, 502, status, hint, upstreamCode);
     } catch (err) {
       clearTimeout(timer);
       if (err instanceof AppError) throw err;
