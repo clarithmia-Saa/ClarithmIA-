@@ -58,7 +58,7 @@ export default createHandler({
       const body = await readBody(req);
       if (!isIntegrationProvider(body.provider)) throw badRequest('INVALID_PROVIDER', 'Unsupported integration provider.');
       if (typeof body.displayName !== 'string' || body.displayName.trim().length < 1 || body.displayName.trim().length > 100) throw badRequest('INVALID_DISPLAY_NAME', 'Display name must contain 1 to 100 characters.');
-      const secrets = await encryptSecrets(body.secrets, false);
+      const secrets = await encryptSecrets(body.secrets, true);
       const row = await createIntegration({
         organizationId: auth.orgId, provider: body.provider, displayName: body.displayName.trim(),
         externalAccountId: typeof body.externalAccountId === 'string' ? body.externalAccountId.trim().slice(0, 200) : null,
