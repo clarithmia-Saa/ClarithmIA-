@@ -1,5 +1,7 @@
-import { optionalEnv, requireEnv, intEnv } from '../lib/env.ts';
-import { AppError, badRequest, configError, toAppError, upstreamBadResponse } from '../lib/errors.ts';
+import { optionalEnv, intEnv } from '../lib/env.ts';
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
+import { AppError, badRequest, unauthorized, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson, type UpstreamResult } from '../lib/http-client.ts';
 import { analyzeBatch } from '../lib/ai.ts';
@@ -20,24 +22,10 @@ interface IncrementalTicketsResponse {
   end_of_stream?: boolean;
 }
 
-function zendeskTarget(): { subdomain: string; baseUrl: string } {
-  const subdomain = requireEnv('ZENDESK_SUBDOMAIN').toLowerCase();
-  if (!SUBDOMAIN.test(subdomain)) throw configError('ZENDESK_SUBDOMAIN (invalid format)');
-  const override = optionalEnv('ZENDESK_BASE_URL');
-  return { subdomain, baseUrl: (override ?? `https://${subdomain}.zendesk.com`).replace(/\/+$/, '') };
-}
-
-/**
- * Preferred: OAuth access token sent as `Authorization: Bearer`.
- * Fallback: Zendesk API token (`email/token:token`) which Zendesk expects as Basic auth.
- */
-function zendeskAuthHeader(): string {
-  const bearer = optionalEnv('ZENDESK_ACCESS_TOKEN');
-  if (bearer) return `Bearer ${bearer}`;
-  const email = optionalEnv('ZENDESK_EMAIL');
-  const apiToken = optionalEnv('ZENDESK_API_TOKEN');
-  if (email && apiToken) return `Basic ${btoa(`${email}/token:${apiToken}`)}`;
-  throw configError('ZENDESK_ACCESS_TOKEN');
+function zendeskTarget(config: Record<string, unknown>): { subdomain: string; baseUrl: string } {
+  const subdomain = String(config.subdomain ?? '').toLowerCase();
+  if (!SUBDOMAIN.test(subdomain)) throw badRequest('INVALID_ZENDESK_CONFIG', 'Zendesk subdomain is missing or invalid.');
+  return { subdomain, baseUrl: `https://${subdomain}.zendesk.com` };
 }
 
 function readRateLimit(headers: Headers): SyncReport['rateLimit'] | undefined {
@@ -54,9 +42,20 @@ function readRateLimit(headers: Headers): SyncReport['rateLimit'] | undefined {
 export default createHandler({
   name: 'connector.zendesk',
   methods: ['GET', 'POST'],
-  auth: 'internal',
+  auth: 'none',
   cors: true,
   async handle({ req, url, log, deadlineAt }) {
+    const identity = await requireSourcesAuth(req);
+    if (identity.source !== 'internal_key') throw unauthorized('An internal service credential is required for connector execution.');
+    const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
+    if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
+    const integration = await getIntegration(identity.orgId, integrationId);
+    if (!integration || integration.provider !== 'zendesk') throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Zendesk integration was not found.', { retryable: false });
+    const accessToken = await getIntegrationSecret(identity.orgId, integrationId, 'access_token');
+    const apiToken = accessToken ? null : await getIntegrationSecret(identity.orgId, integrationId, 'api_token');
+    const email = typeof integration.config.email === 'string' ? integration.config.email : '';
+    const authorization = accessToken ? `Bearer ${accessToken}` : apiToken && email ? `Basic ${btoa(`${email}/token:${apiToken}`)}` : null;
+    if (!authorization) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'Zendesk integration credentials are incomplete.', { retryable: false });
     const params = await readParams(req, url);
     const cursor = strParam(params, 'cursor', CURSOR, 500);
     const limit = intParam(params, 'limit', 100, 1, 200);
@@ -64,8 +63,7 @@ export default createHandler({
     const sinceParam = params.since;
     if (cursor && sinceParam) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "cursor" or "since", not both.');
 
-    const { subdomain, baseUrl } = zendeskTarget();
-    const authorization = zendeskAuthHeader();
+    const { subdomain, baseUrl } = zendeskTarget(integration.config);
 
     // Zendesk requires start_time to be at least one minute in the past.
     const now = Date.now();
@@ -147,7 +145,7 @@ export default createHandler({
       let persistTarget: 'supabase' | 'none' = 'none';
       if (!dryRun) {
         try {
-          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: optionalEnv('DEFAULT_ORGANIZATION_ID') });
+          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: identity.orgId });
           tracker.counts.persisted = persisted.persisted;
           persistTarget = persisted.target;
         } catch (err) {

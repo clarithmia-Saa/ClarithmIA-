@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import integrations from '../functions/integrations.ts';
+import { decryptIntegrationSecret } from '../lib/integration-crypto.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
@@ -84,8 +85,10 @@ describe('Integrations API', () => {
     const result = await body(response);
     assert.equal(JSON.stringify(result).includes('plain-secret'), false);
     assert.equal(rpcPayload.p_operation, 'create');
+    assert.match(rpcPayload.p_integration_id, /^[0-9a-f-]{36}$/i);
     assert.equal(rpcPayload.p_secrets[0].secret_type, 'access_token');
     assert.equal(rpcPayload.p_secrets[0].encrypted_value.includes('plain-secret'), false);
+    assert.equal(await decryptIntegrationSecret(rpcPayload.p_secrets[0].encrypted_value, rpcPayload.p_secrets[0].key_version, { organizationId: ORG_ID, integrationId: rpcPayload.p_integration_id, secretType: 'access_token' }), 'plain-secret');
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
   it('scopes reads by organization and returns not found for another tenant', async () => {
@@ -106,6 +109,7 @@ describe('Integrations API', () => {
     assert.equal(rpcPayload.p_display_name, 'Renamed');
     assert.equal(rpcPayload.p_secrets.length, 1);
     assert.equal(rpcPayload.p_secrets[0].encrypted_value.includes('new-secret'), false);
+    assert.match(rpcPayload.p_secrets[0].encrypted_value, /^v1\\.a1\\./);
     assert.equal(rpcPayload.p_config, null);
   });
   it('deletes through the tenant-scoped atomic RPC', async () => {
