@@ -3,6 +3,11 @@ import { optionalEnv } from './env.ts';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
 function decodeBase64(value: string): Uint8Array {
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
     throw new Error('Integration encryption keys must be base64 encoded.');
@@ -25,7 +30,7 @@ async function encryptionKey(version: number, usage: KeyUsage[]): Promise<Crypto
   if (!raw) throw configError(`INTEGRATION_ENCRYPTION_KEY_V${version}`);
   const bytes = decodeBase64(raw);
   if (bytes.length !== 32) throw new Error(`INTEGRATION_ENCRYPTION_KEY_V${version} must decode to exactly 32 bytes.`);
-  return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, usage);
+  return crypto.subtle.importKey('raw', toArrayBuffer(bytes), { name: 'AES-GCM' }, false, usage);
 }
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -36,7 +41,7 @@ export async function encryptIntegrationSecret(plaintext: string): Promise<{ cip
   if (!plaintext || plaintext.length > 16384) throw new Error('Integration secret is empty or exceeds the allowed size.');
   const keyVersion = activeKeyVersion();
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(keyVersion, ['encrypt']), encoder.encode(plaintext));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: toArrayBuffer(iv) }, await encryptionKey(keyVersion, ['encrypt']), encoder.encode(plaintext));
   return { ciphertext: `v${keyVersion}.${toBase64(iv)}.${toBase64(new Uint8Array(encrypted))}`, keyVersion };
 }
 export async function decryptIntegrationSecret(ciphertext: string, keyVersion: number): Promise<string> {
@@ -46,7 +51,7 @@ export async function decryptIntegrationSecret(ciphertext: string, keyVersion: n
   const iv = decodeBase64(parts[1]!);
   const data = decodeBase64(parts[2]!);
   if (iv.length !== 12 || data.length < 17) throw new Error('Stored integration secret has invalid encrypted data.');
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await encryptionKey(keyVersion, ['decrypt']), data);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: toArrayBuffer(iv) }, await encryptionKey(keyVersion, ['decrypt']), toArrayBuffer(data));
   return decoder.decode(plain);
 }
 export async function rotateIntegrationSecret(ciphertext: string, currentVersion: number): Promise<{ ciphertext: string; keyVersion: number }> {
