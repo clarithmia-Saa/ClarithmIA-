@@ -64,6 +64,24 @@ describe('Organizations provisioning endpoint', () => {
     assert.equal(mock.calls.length, 2);
   });
 
+  it('maps a missing RPC resource (P0002) to HTTP 404 instead of infrastructure failure', async () => {
+    const mock = mockFetch((url) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      return jsonResponse({ code: 'P0002', message: 'organization not found' }, 404);
+    });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Acme', slug: 'acme' }),
+    }));
+    assert.equal(response.status, 404);
+    const body = await response.json() as { error?: { code?: string; retryable?: boolean } };
+    assert.equal(body.error?.code, 'RESOURCE_NOT_FOUND');
+    assert.equal(body.error?.retryable, false);
+    assert.equal(mock.calls.length, 2);
+  });
+
   it('does not use the service-role key when calling the RPC', async () => {
     const mock = mockFetch((url, init) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
