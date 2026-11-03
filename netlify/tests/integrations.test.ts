@@ -49,6 +49,29 @@ describe('Integrations API', () => {
       restoreFetch();
     }
   });
+  it('rejects invalid secrets when creating integrations', async () => {
+    const invalidSecrets = [
+      { unknown_secret: 'value' },
+      { access_token: '' },
+      { access_token: 123 },
+      { access_token: 'x'.repeat(16385) },
+    ];
+    for (const secrets of invalidSecrets) {
+      let rpcCalled = false;
+      route([{ organization_id: ORG_ID, role: 'admin' }], () => {
+        rpcCalled = true;
+        return jsonResponse(ROW);
+      });
+      const response = await integrations(new Request('https://app.test/api/integrations', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ provider: 'x', displayName: 'X', secrets }),
+      }));
+      assert.equal(response.status, 400);
+      assert.equal(rpcCalled, false);
+      restoreFetch();
+    }
+  });
   it('creates integration and encrypted secrets in one RPC transaction', async () => {
     let rpcPayload: any;
     route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
