@@ -19,13 +19,26 @@ export default createHandler({
     try { authResponse = await fetch(url + '/auth/v1/user', { headers: { apikey: anonKey, authorization: 'Bearer ' + token, accept: 'application/json' } }); }
     catch { throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider is unavailable.', { retryable: true }); }
     if (!authResponse.ok) throw unauthorized('Invalid or expired Supabase access token.');
-    const user = await authResponse.json() as { id?: unknown };
-    if (typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) throw unauthorized();
-    let body: Record<string, unknown>;
-    try { body = await req.json() as Record<string, unknown>; } catch { throw badRequest('INVALID_JSON', 'Request body must be valid JSON.'); }
-    if (typeof body.name !== 'string' || typeof body.slug !== 'string') throw badRequest('INVALID_ORGANIZATION', 'Organization name and slug are required.');
-    const name = body.name.trim();
-    const slug = body.slug.trim().toLowerCase();
+    let user: { id?: unknown };
+    try {
+      user = await authResponse.json() as { id?: unknown };
+    } catch {
+      throw new AppError(503, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid user response.', { retryable: true });
+    }
+    if (!user || typeof user !== 'object' || typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) {
+      throw new AppError(503, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid user response.', { retryable: true });
+    }
+    let body: unknown;
+    try { body = await req.json(); } catch { throw badRequest('INVALID_JSON', 'Request body must be valid JSON.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw badRequest('INVALID_ORGANIZATION', 'Request body must be a JSON object.');
+    }
+    const organizationInput = body as Record<string, unknown>;
+    if (typeof organizationInput.name !== 'string' || typeof organizationInput.slug !== 'string') {
+      throw badRequest('INVALID_ORGANIZATION', 'Organization name and slug are required.');
+    }
+    const name = organizationInput.name.trim();
+    const slug = organizationInput.slug.trim().toLowerCase();
     if (name.length < 2 || name.length > 80) throw badRequest('INVALID_ORGANIZATION_NAME', 'Organization name must contain 2 to 80 characters.');
     if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/.test(slug)) throw badRequest('INVALID_ORGANIZATION_SLUG', 'Organization slug is invalid.');
     let rpc: Awaited<ReturnType<typeof fetchJson<Array<{ organization_id: string; organization_name: string; organization_slug: string; membership_role: string; created: boolean }>>>>;
