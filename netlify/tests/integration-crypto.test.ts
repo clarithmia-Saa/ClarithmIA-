@@ -54,6 +54,7 @@ describe('integration secret encryption', () => {
     assert.match(encrypted.ciphertext, /^v1\.a1\./);
     assert.equal(await decryptIntegrationSecret(encrypted.ciphertext, encrypted.keyVersion, context), 'bound-secret');
     await assert.rejects(() => decryptIntegrationSecret(encrypted.ciphertext, encrypted.keyVersion, { ...context, organizationId: 'org-b' }));
+    await assert.rejects(() => decryptIntegrationSecret(encrypted.ciphertext, encrypted.keyVersion, { ...context, integrationId: '123e4567-e89b-42d3-a456-426614174002' }));
     await assert.rejects(() => decryptIntegrationSecret(encrypted.ciphertext, encrypted.keyVersion, { ...context, secretType: 'refresh_token' }));
   });
   it('upgrades legacy envelopes to AAD-bound envelopes', async () => {
