@@ -18,7 +18,8 @@ export default createHandler({
     let authResponse: Response;
     try { authResponse = await fetch(url + '/auth/v1/user', { headers: { apikey: anonKey, authorization: 'Bearer ' + token, accept: 'application/json' } }); }
     catch { throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider is unavailable.', { retryable: true }); }
-    if (!authResponse.ok) throw unauthorized('Invalid or expired Supabase access token.');
+    if (authResponse.status === 401 || authResponse.status === 403) throw unauthorized('Invalid or expired Supabase access token.');
+    if (!authResponse.ok) throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider is unavailable.', { retryable: true });
     let user: { id?: unknown };
     try {
       user = await authResponse.json() as { id?: unknown };
@@ -49,7 +50,7 @@ export default createHandler({
         body: { p_name: name, p_slug: slug }, deadlineAt, log,
       });
     } catch (error) {
-      if (error instanceof AppError && error.details?.upstreamStatus === 409) {
+      if (error instanceof AppError && error.details?.upstreamCode === '23505') {
         throw new AppError(409, 'ORGANIZATION_SLUG_TAKEN', 'This organization slug is already in use. Choose another slug.', { retryable: false });
       }
       throw error;
