@@ -97,4 +97,89 @@ describe('Organizations provisioning endpoint', () => {
     assert.equal(mock.calls.length, 2);
   });
 
+
+  it('rejects null, arrays and primitive JSON bodies without invoking the RPC', async () => {
+    for (const body of ['null', '[]', '"text"', '42']) {
+      const mock = mockFetch(() => jsonResponse({ id: userId }));
+      restoreFetch = mock.restore;
+      const response = await organizations(new Request('https://x.test/api/organizations', {
+        method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body,
+      }));
+      assert.equal(response.status, 400, body);
+      assert.equal(mock.calls.length, 1, body);
+      restoreFetch();
+      restoreFetch = () => {};
+    }
+  });
+
+  it('returns 400 for malformed request JSON', async () => {
+    const mock = mockFetch(() => jsonResponse({ id: userId }));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{',
+    }));
+    assert.equal(response.status, 400);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('maps malformed Supabase Auth JSON to a retryable 503', async () => {
+    const mock = mockFetch(() => new Response('{invalid', { status: 200, headers: { 'content-type': 'application/json' } }));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"name":"Acme","slug":"acme"}',
+    }));
+    assert.equal(response.status, 503);
+    const body = await response.json() as { error?: { code?: string; retryable?: boolean } };
+    assert.equal(body.error?.code, 'AUTH_PROVIDER_INVALID_RESPONSE');
+    assert.equal(body.error?.retryable, true);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('maps Supabase Auth server errors to 503 rather than invalid credentials', async () => {
+    const mock = mockFetch(() => jsonResponse({ message: 'temporarily unavailable' }, 500));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"name":"Acme","slug":"acme"}',
+    }));
+    assert.equal(response.status, 503);
+    const body = await response.json() as { error?: { code?: string } };
+    assert.equal(body.error?.code, 'AUTH_PROVIDER_UNAVAILABLE');
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('maps Auth network failures to 503 and never calls the RPC', async () => {
+    const mock = mockFetch(() => { throw new Error('network unavailable'); });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"name":"Acme","slug":"acme"}',
+    }));
+    assert.equal(response.status, 503);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('rejects invalid organization names before invoking the RPC', async () => {
+    const mock = mockFetch(() => jsonResponse({ id: userId }));
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"name":" ","slug":"acme"}',
+    }));
+    assert.equal(response.status, 400);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('does not label non-unique RPC conflicts as a taken slug', async () => {
+    const mock = mockFetch((url) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      return jsonResponse({ code: '23503', message: 'foreign key violation' }, 409);
+    });
+    restoreFetch = mock.restore;
+    const response = await organizations(new Request('https://x.test/api/organizations', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"name":"Acme","slug":"acme"}',
+    }));
+    assert.equal(response.status, 409);
+    const body = await response.json() as { error?: { code?: string } };
+    assert.equal(body.error?.code, 'RESOURCE_CONFLICT');
+    assert.equal(mock.calls.length, 2);
+  });
+
 });
