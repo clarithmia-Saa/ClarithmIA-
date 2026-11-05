@@ -15,6 +15,8 @@ function netlifyFunctionsDev(): Plugin {
           handlerFile = '/netlify/functions/webhooks-incoming.ts';
         } else if (url.pathname === '/api/webhooks/verify') {
           handlerFile = '/netlify/functions/webhooks-verify.ts';
+        } else if (url.pathname === '/api/organizations') {
+          handlerFile = '/netlify/functions/organizations.ts';
         } else if (url.pathname === '/api/sources') {
           handlerFile = '/netlify/functions/sources.ts';
         } else if (url.pathname === '/api/connectors/twitter') {
