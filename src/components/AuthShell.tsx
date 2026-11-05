@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { Language, Translation } from '@/i18n';
+import { isValidEmailAddress } from '@/lib/email-policy';
 
 type AuIconName = 'eye' | 'eyeOff' | 'arrowLeft' | 'check' | 'mail';
 
@@ -45,9 +46,7 @@ export function AuIcon({ name, size = 18 }: { name: AuIconName; size?: number })
   );
 }
 
-export function auEmailOk(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
-}
+export const auEmailOk = isValidEmailAddress;
 
 export function AuthShell({
   t,
