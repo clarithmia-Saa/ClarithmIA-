@@ -972,12 +972,6 @@ function XBrandIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-function companyFromEmail(email: string) {
-  const domain = email.split('@')[1] ?? '';
-  const label = domain.split('.')[0] ?? '';
-  return label ? label.charAt(0).toUpperCase() + label.slice(1) : '';
-}
-
 function App() {
   const auth = useSyncExternalStore(authRecovery.subscribe, authRecovery.getSnapshot, authRecovery.getSnapshot);
   const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard'>('landing');
@@ -1091,8 +1085,10 @@ function App() {
   function completeOnboarding(result: OnboardingResult) { void provisionAndEnter(result.name, result.slug, result); }
 
   function skipOnboarding() {
-    const fallbackName = companyFromEmail(account?.email ?? '') || account?.name?.trim() || 'Minha organização';
-    const fallbackSlug = fallbackName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'workspace';
+    // Never infer an organization name from an email domain: personal providers
+    // such as Gmail are identity providers, not the user's organization.
+    const fallbackName = 'Minha organização';
+    const fallbackSlug = 'minha-organizacao';
     void provisionAndEnter(fallbackName, fallbackSlug);
   }
 
@@ -1203,7 +1199,7 @@ function App() {
           onLanguageChange={setLanguage}
           onComplete={completeOnboarding}
           onSkip={skipOnboarding}
-          defaultName={account ? companyFromEmail(account.email) : undefined}
+          defaultName={undefined}
         />
       </ErrorBoundary>
     );
