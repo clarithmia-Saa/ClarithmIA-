@@ -59,5 +59,8 @@ jobs:
       - name: Run password recovery tests
         run: npm run test:recovery
 
+      - name: Run security integration tests (skipped without dedicated test credentials)
+        run: npm run test:security:integration
+
       - name: Build application
         run: npm run build
