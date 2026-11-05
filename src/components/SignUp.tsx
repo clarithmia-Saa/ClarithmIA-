@@ -11,18 +11,6 @@ import {
 
 export type SignUpResult = { name: string; email: string };
 
-const AU_FREE_DOMAINS = [
-  'gmail.com',
-  'hotmail.com',
-  'outlook.com',
-  'yahoo.com',
-  'icloud.com',
-  'live.com',
-  'aol.com',
-  'proton.me',
-  'protonmail.com',
-];
-
 type FieldErrors = {
   name?: string;
   email?: string;
@@ -85,7 +73,6 @@ function SignUp({
     const next: FieldErrors = {};
     if (fullName.trim().length < 2) next.name = a.errName;
     if (!auEmailOk(email)) next.email = a.errEmail;
-    else if (AU_FREE_DOMAINS.includes(email.trim().toLowerCase().split('@')[1])) next.email = a.errCorporate;
 
     if (!passwordPolicy.valid) {
       next.password = a.errPassword;
