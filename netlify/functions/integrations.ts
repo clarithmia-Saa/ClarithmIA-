@@ -1,5 +1,5 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
+import { encryptIntegrationSecret, type IntegrationSecretContext } from '../lib/integration-crypto.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
@@ -7,7 +7,7 @@ import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, 
 export const config = { path: '/api/integrations' };
 const SECRET_FIELDS = new Set(['access_token','api_token','client_secret','refresh_token','webhook_secret']);
 type EncryptedSecret = { type: string; ciphertext: string; keyVersion: number };
-async function encryptSecrets(value: unknown, strict: boolean): Promise<EncryptedSecret[]> {
+async function encryptSecrets(value: unknown, strict: boolean, context: Omit<IntegrationSecretContext, 'secretType'>): Promise<EncryptedSecret[]> {
   if (value === undefined) return [];
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw badRequest('INVALID_SECRETS', 'Secrets must be a JSON object.');
   const encrypted: EncryptedSecret[] = [];
@@ -16,7 +16,7 @@ async function encryptSecrets(value: unknown, strict: boolean): Promise<Encrypte
       if (strict) throw badRequest('INVALID_SECRET', 'An integration secret is invalid.');
       continue;
     }
-    const result = await encryptIntegrationSecret(secret);
+    const result = await encryptIntegrationSecret(secret, { ...context, secretType: type });
     encrypted.push({ type, ciphertext: result.ciphertext, keyVersion: result.keyVersion });
   }
   return encrypted;
@@ -32,9 +32,10 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw badRequest('INVALID_BODY', 'Request body must be a JSON object.');
   return value as Record<string, unknown>;
 }
-function safeIntegration<T extends { organization_id: string }>(row: T) {
-  const { organization_id: _organizationId, ...publicFields } = row;
-  return publicFields;
+function safeIntegration<T extends { organization_id: string }>(row: T): Omit<T, 'organization_id'> {
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== 'organization_id'),
+  ) as Omit<T, 'organization_id'>;
 }
 export default createHandler({
   name: 'integrations.manage', methods: ['GET','POST','PATCH','DELETE'], auth: 'none',
@@ -58,9 +59,10 @@ export default createHandler({
       const body = await readBody(req);
       if (!isIntegrationProvider(body.provider)) throw badRequest('INVALID_PROVIDER', 'Unsupported integration provider.');
       if (typeof body.displayName !== 'string' || body.displayName.trim().length < 1 || body.displayName.trim().length > 100) throw badRequest('INVALID_DISPLAY_NAME', 'Display name must contain 1 to 100 characters.');
-      const secrets = await encryptSecrets(body.secrets, false);
+      const integrationId = crypto.randomUUID();
+      const secrets = await encryptSecrets(body.secrets, true, { organizationId: auth.orgId, integrationId });
       const row = await createIntegration({
-        organizationId: auth.orgId, provider: body.provider, displayName: body.displayName.trim(),
+        id: integrationId, organizationId: auth.orgId, provider: body.provider, displayName: body.displayName.trim(),
         externalAccountId: typeof body.externalAccountId === 'string' ? body.externalAccountId.trim().slice(0, 200) : null,
         config: sanitizeIntegrationConfig(body.config), secrets,
       });
@@ -79,7 +81,7 @@ export default createHandler({
       patch.displayName = body.displayName.trim();
     }
     if (body.config !== undefined) patch.config = sanitizeIntegrationConfig(body.config);
-    if (body.secrets !== undefined) patch.secrets = await encryptSecrets(body.secrets, true);
+    if (body.secrets !== undefined) patch.secrets = await encryptSecrets(body.secrets, true, { organizationId: auth.orgId, integrationId: id });
     const updated = await updateIntegration(auth.orgId, id, patch);
     if (!updated) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
     return { body: { integration: safeIntegration(updated) } };

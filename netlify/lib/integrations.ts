@@ -1,6 +1,7 @@
 import { AppError, configError } from './errors.ts';
 import { optionalEnv } from './env.ts';
 import type { Logger } from './logger.ts';
+import { decryptIntegrationSecret, rotateIntegrationSecret, type IntegrationSecretContext } from './integration-crypto.ts';
 
 export type IntegrationProvider = 'x' | 'zendesk' | 'webhook' | 'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin' | 'appstore' | 'playstore';
 export interface IntegrationRecord {
@@ -68,16 +69,16 @@ export async function getIntegration(organizationId: string, integrationId: stri
   return rows[0] ?? null;
 }
 export async function createIntegration(input: {
-  organizationId: string; provider: IntegrationProvider; displayName: string;
+  id: string; organizationId: string; provider: IntegrationProvider; displayName: string;
   externalAccountId?: string | null; config: Record<string, unknown>;
   secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
 }): Promise<IntegrationRecord> {
   const row = await manageIntegration<IntegrationRecord>({
-    p_operation: 'create', p_organization_id: input.organizationId, p_provider: input.provider,
+    p_operation: 'create', p_organization_id: input.organizationId, p_integration_id: input.id, p_provider: input.provider,
     p_display_name: input.displayName, p_external_account_id: input.externalAccountId ?? null,
     p_config: input.config, p_secrets: rpcSecrets(input.secrets ?? []),
   });
-  if (!row?.id || row.organization_id !== input.organizationId) {
+  if (!row?.id || row.id !== input.id || row.organization_id !== input.organizationId) {
     throw new AppError(502, 'INTEGRATION_CREATE_FAILED', 'Integration could not be created.', { retryable: true });
   }
   return row;
@@ -104,4 +105,35 @@ export async function deleteIntegration(organizationId: string, id: string): Pro
     p_operation: 'delete', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
   });
   return result?.deleted === true;
+}
+
+export async function getIntegrationSecret(organizationId: string, integrationId: string, secretType: string): Promise<string | null> {
+  const query = new URLSearchParams({ select: 'encrypted_value,key_version', organization_id: 'eq.' + organizationId, integration_id: 'eq.' + integrationId, secret_type: 'eq.' + secretType, limit: '1' });
+  const rows = await request<Array<{ encrypted_value: string; key_version: number }>>('integration_secrets?' + query);
+  const row = rows[0]; if (!row) return null;
+  return decryptIntegrationSecret(row.encrypted_value, Number(row.key_version), { organizationId, integrationId, secretType });
+}
+export async function rotateOrganizationIntegrationSecrets(organizationId: string): Promise<{ rotated: number; unchanged: number }> {
+  const grouped = new Map<string, Array<{ type: string; ciphertext: string; keyVersion: number }>>();
+  let rotated = 0; let unchanged = 0; let offset = 0;
+  while (true) {
+    const query = new URLSearchParams({ select: 'integration_id,organization_id,secret_type,encrypted_value,key_version', organization_id: 'eq.' + organizationId, order: 'integration_id.asc', limit: '1000' });
+    const rows = await request<Array<{ integration_id: string; organization_id: string; secret_type: string; encrypted_value: string; key_version: number }>>('integration_secrets?' + query, { headers: { range: `${offset}-${offset + 999}` } });
+    for (const row of rows) {
+      const context: IntegrationSecretContext = { organizationId: row.organization_id, integrationId: row.integration_id, secretType: row.secret_type };
+      const result = await rotateIntegrationSecret(row.encrypted_value, Number(row.key_version), context);
+      if (result.ciphertext === row.encrypted_value && result.keyVersion === Number(row.key_version)) {
+        unchanged++;
+        continue;
+      }
+      rotated++;
+      const secrets = grouped.get(row.integration_id) ?? [];
+      secrets.push({ type: row.secret_type, ciphertext: result.ciphertext, keyVersion: result.keyVersion });
+      grouped.set(row.integration_id, secrets);
+    }
+    if (rows.length < 1000) break;
+    offset += rows.length;
+  }
+  for (const [integrationId, secrets] of grouped) await saveIntegrationSecrets(integrationId, organizationId, secrets);
+  return { rotated, unchanged };
 }
