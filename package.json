@@ -14,7 +14,8 @@
     "test:password": "node --experimental-strip-types --test src/lib/password-policy.test.ts",
     "test:recovery": "node --experimental-strip-types --test src/lib/auth-recovery.test.ts",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
-    "test:security:integration": "node --experimental-strip-types --test tests/security/*.test.ts"
+    "test:security:integration": "node --experimental-strip-types --test tests/security/*.test.ts",
+    "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
