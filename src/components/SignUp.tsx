@@ -100,6 +100,9 @@ function SignUp({
         email: email.trim().toLowerCase(),
         password,
         options: {
+          // Return to the exact origin where signup was initiated (Preview or local dev).
+          // This origin must also be allowlisted in Supabase Auth URL Configuration.
+          emailRedirectTo: window.location.origin,
           data: {
             full_name: fullName.trim(),
           },
