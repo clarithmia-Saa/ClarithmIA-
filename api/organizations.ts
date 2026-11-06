@@ -70,6 +70,22 @@ async function readBody(req: VercelRequest): Promise<unknown> {
   }
 }
 
+async function readJsonWithDeadline<T = unknown>(response: Response, deadlineAt: number): Promise<T> {
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0) throw new DOMException('Request deadline exceeded', 'TimeoutError');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      response.json() as Promise<T>,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new DOMException('Upstream response timed out', 'TimeoutError')), remaining);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function fetchWithDeadline(url: URL, init: RequestInit, deadlineAt: number): Promise<Response> {
   const remaining = deadlineAt - Date.now();
   if (remaining <= 0) throw new DOMException('Request deadline exceeded', 'TimeoutError');
@@ -179,7 +195,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
   let user: { id?: unknown };
   try {
-    user = await authResponse.json() as { id?: unknown };
+    user = await readJsonWithDeadline<{ id?: unknown }>(authResponse, deadlineAt);
   } catch (error) {
     logFailure(requestId, 'auth_response_json', error);
     fail(res, 502, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid response.', requestId, true);
@@ -245,7 +261,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse): 
 
   let rpcData: unknown;
   try {
-    rpcData = await rpcResponse.json();
+    rpcData = await readJsonWithDeadline(rpcResponse, deadlineAt);
   } catch (error) {
     logFailure(requestId, 'rpc_response_json', error);
     fail(res, 502, 'INVALID_PROVISIONING_RESPONSE', 'Organization provisioning returned an invalid response.', requestId, true);
