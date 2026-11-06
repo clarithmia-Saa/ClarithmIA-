@@ -166,8 +166,8 @@ describe('Vercel POST /api/organizations', () => {
       return Response.json({ code: '23505', constraint: 'some_other_unique_key' }, { status: 409 });
     }) as typeof fetch;
     const result = await invoke();
-    assert.equal(result.status, 502);
-    assert.equal(result.body.error.code, 'PROVISIONING_FAILED');
+    assert.equal(result.status, 409);
+    assert.equal(result.body.error.code, 'RESOURCE_CONFLICT');
   });
 
   it('returns 413 when a pre-parsed request body exceeds the limit', async () => {
