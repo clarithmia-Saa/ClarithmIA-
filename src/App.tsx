@@ -1074,6 +1074,10 @@ function App() {
       if (isSupabaseConfigured() && !token) throw new Error('Sua sessão expirou. Entre novamente.');
       if (isSupabaseConfigured()) {
         const response = await fetch('/api/organizations', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ name, slug }) });
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.toLowerCase().includes('application/json')) {
+          throw new Error('O serviço de configuração da organização não respondeu corretamente. Tente novamente em instantes.');
+        }
         const payload = await response.json() as { organization?: { id: string; name: string; slug: string }; error?: { message?: string } };
         if (!response.ok || !payload.organization) throw new Error(payload.error?.message || 'Não foi possível criar sua organização.');
         setInitialWorkspace({ ...WS_DEFAULTS, name: payload.organization.name, slug: payload.organization.slug, ...(preferences ? { alerts: preferences.alerts, digest: preferences.digest, autoTag: preferences.autoTag } : {}) });
