@@ -50,8 +50,11 @@ jobs:
       - name: Typecheck tests
         run: npm run typecheck:tests
 
-      - name: Run API tests
+      - name: Run Netlify API tests (legacy coverage during migration)
         run: npm run test:api
+
+      - name: Run Vercel API tests
+        run: npm run test:api:vercel
 
       - name: Run password policy tests
         run: npm run test:password
