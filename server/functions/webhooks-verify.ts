@@ -3,7 +3,6 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 
-export const config = { path: '/api/webhooks/verify' };
 
 export default createHandler({
   name: 'webhook.verify',

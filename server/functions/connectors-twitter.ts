@@ -9,7 +9,6 @@ import { persistFeedback } from '../lib/sink.ts';
 import { startSync } from '../lib/sync.ts';
 import type { NormalizedFeedback, SyncReport } from '../lib/types.ts';
 
-export const config = { path: '/api/connectors/twitter' };
 
 interface MentionsResponse {
   data?: TweetV2[];

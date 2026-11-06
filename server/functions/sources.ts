@@ -5,7 +5,6 @@ import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { isPersistenceConfigured } from '../lib/sink.ts';
 
-export const config = { path: '/api/sources' };
 
 export const VALID_PLATFORMS = [
   'instagram',

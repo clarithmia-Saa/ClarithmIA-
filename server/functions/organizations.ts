@@ -3,7 +3,6 @@ import { createHandler } from '../../server/lib/http.ts';
 import { optionalEnv } from '../../server/lib/env.ts';
 import { fetchJson } from '../../server/lib/http-client.ts';
 
-export const config = { path: '/api/organizations' };
 
 export default createHandler({
   name: 'organizations.provision', methods: ['POST'], auth: 'none',

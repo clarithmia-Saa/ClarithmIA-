@@ -11,7 +11,6 @@ import { persistFeedback } from '../lib/sink.ts';
 import { startSync } from '../lib/sync.ts';
 import type { NormalizedFeedback, SyncReport } from '../lib/types.ts';
 
-export const config = { path: '/api/connectors/zendesk' };
 
 const SUBDOMAIN = /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
 const CURSOR = /^[A-Za-z0-9+/=_.-]+$/;

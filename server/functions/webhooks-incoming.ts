@@ -8,7 +8,6 @@ import { isPersistenceConfigured, persistFeedback } from '../lib/sink.ts';
 import { startSync } from '../lib/sync.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
-export const config = { path: '/api/webhooks/incoming' };
 
 const MAX_REPORTED_REJECTS = 20;
 

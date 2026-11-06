@@ -4,7 +4,6 @@ import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
 
-export const config = { path: '/api/integrations' };
 const SECRET_FIELDS = new Set(['access_token','api_token','client_secret','refresh_token','webhook_secret']);
 type EncryptedSecret = { type: string; ciphertext: string; keyVersion: number };
 async function encryptSecrets(value: unknown, strict: boolean, context: Omit<IntegrationSecretContext, 'secretType'>): Promise<EncryptedSecret[]> {
