@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import organizations from '../functions/organizations.ts';
+import organizations from '../../server/functions/organizations.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};

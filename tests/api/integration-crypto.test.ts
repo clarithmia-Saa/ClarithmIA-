@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { decryptIntegrationSecret, encryptIntegrationSecret, rotateIntegrationSecret, type IntegrationSecretContext } from '../lib/integration-crypto.ts';
+import { decryptIntegrationSecret, encryptIntegrationSecret, rotateIntegrationSecret, type IntegrationSecretContext } from '../../server/lib/integration-crypto.ts';
 import { setEnv } from './helpers.ts';
 
 let restore: () => void = () => {};

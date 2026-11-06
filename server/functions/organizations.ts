@@ -1,7 +1,7 @@
-import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
-import { createHandler } from '../lib/http.ts';
-import { optionalEnv } from '../lib/env.ts';
-import { fetchJson } from '../lib/http-client.ts';
+import { AppError, badRequest, configError, unauthorized } from '../../server/lib/errors.ts';
+import { createHandler } from '../../server/lib/http.ts';
+import { optionalEnv } from '../../server/lib/env.ts';
+import { fetchJson } from '../../server/lib/http-client.ts';
 
 export const config = { path: '/api/organizations' };
 

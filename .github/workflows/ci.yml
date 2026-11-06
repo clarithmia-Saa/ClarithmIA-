@@ -5,9 +5,11 @@ on:
   push:
     branches:
       - fix/security-multitenancy
+      - migration/remove-netlify-to-vercel
   pull_request:
     branches:
       - fix/security-multitenancy
+      - migration/remove-netlify-to-vercel
 
 permissions:
   contents: read

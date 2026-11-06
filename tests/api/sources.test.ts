@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import sources from '../functions/sources.ts';
-import webhookVerify from '../functions/webhooks-verify.ts';
+import sources from '../../server/functions/sources.ts';
+import webhookVerify from '../../server/functions/webhooks-verify.ts';
 import { BASE_ENV, INTERNAL_KEY, WEBHOOK_SECRET, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};

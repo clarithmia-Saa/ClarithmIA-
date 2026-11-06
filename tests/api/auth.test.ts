@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { requireSourcesAuth } from '../lib/auth.ts';
+import { requireSourcesAuth } from '../../server/lib/auth.ts';
 import { BASE_ENV, INTERNAL_KEY, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};

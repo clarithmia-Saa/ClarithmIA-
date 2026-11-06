@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import zendesk from '../functions/connectors-zendesk.ts';
-import twitter from '../functions/connectors-twitter.ts';
-import webhook from '../functions/webhooks-incoming.ts';
-import { hmacSha256Hex } from '../lib/auth.ts';
-import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
+import zendesk from '../../server/functions/connectors-zendesk.ts';
+import twitter from '../../server/functions/connectors-twitter.ts';
+import webhook from '../../server/functions/webhooks-incoming.ts';
+import { hmacSha256Hex } from '../../server/lib/auth.ts';
+import { encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
 import { BASE_ENV, INTERNAL_KEY, WEBHOOK_SECRET, captureLogs, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};

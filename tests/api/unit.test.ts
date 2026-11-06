@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyze } from '../lib/ai.ts';
-import { cleanText, normalizeRating, normalizeWebhookItem, toIso } from '../lib/normalize.ts';
-import { redact } from '../lib/logger.ts';
-import { retryAfterMs } from '../lib/http-client.ts';
-import { constantTimeEqual, hmacSha256Hex, verifySignature } from '../lib/auth.ts';
-import type { NormalizedFeedback } from '../lib/types.ts';
+import { analyze } from '../../server/lib/ai.ts';
+import { cleanText, normalizeRating, normalizeWebhookItem, toIso } from '../../server/lib/normalize.ts';
+import { redact } from '../../server/lib/logger.ts';
+import { retryAfterMs } from '../../server/lib/http-client.ts';
+import { constantTimeEqual, hmacSha256Hex, verifySignature } from '../../server/lib/auth.ts';
+import type { NormalizedFeedback } from '../../server/lib/types.ts';
 
 function feedback(text: string, extra: Partial<NormalizedFeedback> = {}): NormalizedFeedback {
   return {

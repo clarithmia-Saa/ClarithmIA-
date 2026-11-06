@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import integrations from '../functions/integrations.ts';
-import { decryptIntegrationSecret } from '../lib/integration-crypto.ts';
+import integrations from '../../server/functions/integrations.ts';
+import { decryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
