@@ -26,7 +26,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['netlify/tests/**/*.{ts,tsx}'],
+    files: ['tests/api/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
     },
