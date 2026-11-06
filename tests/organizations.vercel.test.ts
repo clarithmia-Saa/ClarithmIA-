@@ -20,6 +20,14 @@ function responseRecorder(): FakeResponse {
   };
 }
 
+const validRow = {
+  organization_id: '22222222-2222-4222-8222-222222222222',
+  organization_name: 'Acme',
+  organization_slug: 'acme',
+  membership_role: 'admin',
+  created: true,
+};
+
 function request(method = 'POST', body: unknown = { name: 'Acme', slug: 'acme' }, authorization = 'Bearer test-access-token') {
   return {
     method,
@@ -53,6 +61,10 @@ async function invoke(req = request()) {
   return { status: res.statusCode, headers: res.headers, body: JSON.parse(res.body || '{}') };
 }
 
+function authOk() {
+  return Response.json({ id: userId });
+}
+
 describe('Vercel POST /api/organizations', () => {
   it('rejects methods other than POST', async () => {
     const result = await invoke(request('GET'));
@@ -63,7 +75,7 @@ describe('Vercel POST /api/organizations', () => {
 
   it('rejects missing or malformed bearer tokens before calling Supabase', async () => {
     let calls = 0;
-    globalThis.fetch = (async () => { calls++; return Response.json({ id: userId }); }) as typeof fetch;
+    globalThis.fetch = (async () => { calls++; return authOk(); }) as typeof fetch;
     const result = await invoke(request('POST', {}, 'Token not-bearer'));
     assert.equal(result.status, 401);
     assert.equal(calls, 0);
@@ -74,21 +86,17 @@ describe('Vercel POST /api/organizations', () => {
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       calls.push({ url, init });
-      if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
-      return Response.json([{
-        organization_id: 'org-1',
-        organization_name: 'Acme',
-        organization_slug: 'acme',
-        membership_role: 'admin',
-        created: true,
-      }]);
+      if (url.pathname === '/auth/v1/user') return authOk();
+      return Response.json([validRow]);
     }) as typeof fetch;
 
     const result = await invoke();
     assert.equal(result.status, 200);
     assert.equal(result.body.ok, true);
-    assert.equal(result.body.organization.id, 'org-1');
+    assert.equal(result.body.organization.id, validRow.organization_id);
     assert.equal(result.body.organization.role, 'admin');
+    assert.ok(result.headers['x-request-id']);
+    assert.equal(result.body.requestId, result.headers['x-request-id']);
     assert.equal(calls.length, 2);
     assert.equal(calls[0].url.origin, 'https://mock.supabase.co');
     assert.equal(calls[0].url.pathname, '/auth/v1/user');
@@ -102,10 +110,7 @@ describe('Vercel POST /api/organizations', () => {
 
   it('rejects invalid organization slugs without invoking the provisioning RPC', async () => {
     let calls = 0;
-    globalThis.fetch = (async () => {
-      calls++;
-      return Response.json({ id: userId });
-    }) as typeof fetch;
+    globalThis.fetch = (async () => { calls++; return authOk(); }) as typeof fetch;
     const result = await invoke(request('POST', { name: 'Acme', slug: '../admin' }));
     assert.equal(result.status, 400);
     assert.equal(result.body.error.code, 'INVALID_ORGANIZATION_SLUG');
@@ -124,15 +129,69 @@ describe('Vercel POST /api/organizations', () => {
     assert.equal(calls, 1);
   });
 
-  it('returns 409 when the organization slug is already taken', async () => {
+  it('returns 409 for a duplicate slug constraint only', async () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       const url = new URL(String(input));
-      if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
-      return Response.json({ code: '23505' }, { status: 409 });
+      if (url.pathname === '/auth/v1/user') return authOk();
+      return Response.json({ code: '23505', constraint: 'organizations_slug_key' }, { status: 409 });
     }) as typeof fetch;
     const result = await invoke();
     assert.equal(result.status, 409);
     assert.equal(result.body.error.code, 'ORGANIZATION_SLUG_TAKEN');
+  });
+
+  it('maps SQLSTATE domain errors to their semantic HTTP statuses', async () => {
+    const cases = [
+      ['21000', 409, 'ORGANIZATION_STATE_CONFLICT'],
+      ['22023', 400, 'INVALID_ARGUMENT'],
+      ['23503', 409, 'RESOURCE_CONFLICT'],
+      ['28000', 401, 'UPSTREAM_AUTH_FAILED'],
+      ['42501', 403, 'UPSTREAM_FORBIDDEN'],
+    ] as const;
+    for (const [code, status, expectedCode] of cases) {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        if (new URL(String(input)).pathname === '/auth/v1/user') return authOk();
+        return Response.json({ code }, { status: 400 });
+      }) as typeof fetch;
+      const result = await invoke();
+      assert.equal(result.status, status, code);
+      assert.equal(result.body.error.code, expectedCode, code);
+      assert.equal(result.body.error.retryable, false, code);
+    }
+  });
+
+  it('does not mislabel unrelated unique violations as a taken slug', async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return authOk();
+      return Response.json({ code: '23505', constraint: 'some_other_unique_key' }, { status: 409 });
+    }) as typeof fetch;
+    const result = await invoke();
+    assert.equal(result.status, 502);
+    assert.equal(result.body.error.code, 'PROVISIONING_FAILED');
+  });
+
+  it('returns 413 when a pre-parsed request body exceeds the limit', async () => {
+    globalThis.fetch = (async () => authOk()) as typeof fetch;
+    const result = await invoke(request('POST', { name: 'A'.repeat(20_000), slug: 'acme' }));
+    assert.equal(result.status, 413);
+    assert.equal(result.body.error.code, 'PAYLOAD_TOO_LARGE');
+  });
+
+  it('rejects malformed JSON', async () => {
+    globalThis.fetch = (async () => authOk()) as typeof fetch;
+    const result = await invoke(request('POST', '{invalid'));
+    assert.equal(result.status, 400);
+    assert.equal(result.body.error.code, 'INVALID_JSON');
+  });
+
+  it('rejects incomplete successful RPC payloads', async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return authOk();
+      return Response.json([{ ...validRow, membership_role: 'owner' }]);
+    }) as typeof fetch;
+    const result = await invoke();
+    assert.equal(result.status, 502);
+    assert.equal(result.body.error.code, 'INVALID_PROVISIONING_RESPONSE');
   });
 
   it('returns a retryable 503 when Supabase Auth is unavailable', async () => {
@@ -143,10 +202,36 @@ describe('Vercel POST /api/organizations', () => {
     assert.equal(result.body.error.retryable, true);
   });
 
-  it('returns 400 for malformed JSON', async () => {
-    globalThis.fetch = (async () => Response.json({ id: userId })) as typeof fetch;
-    const result = await invoke(request('POST', '{invalid'));
-    assert.equal(result.status, 400);
-    assert.equal(result.body.error.code, 'INVALID_JSON');
+  it('returns a retryable timeout response when Supabase Auth exceeds the deadline', async () => {
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    })) as typeof fetch;
+    const result = await invoke();
+    assert.equal(result.status, 504);
+    assert.equal(result.body.error.code, 'AUTH_PROVIDER_TIMEOUT');
+    assert.equal(result.body.error.retryable, true);
+  });
+
+  it('returns a retryable timeout response when the provisioning RPC times out', async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return authOk();
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+    }) as typeof fetch;
+    const result = await invoke();
+    assert.equal(result.status, 504);
+    assert.equal(result.body.error.code, 'PROVISIONING_TIMEOUT');
+    assert.equal(result.body.error.retryable, true);
+  });
+
+  it('rejects malformed RPC JSON', async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (new URL(String(input)).pathname === '/auth/v1/user') return authOk();
+      return new Response('{invalid', { status: 200 });
+    }) as typeof fetch;
+    const result = await invoke();
+    assert.equal(result.status, 502);
+    assert.equal(result.body.error.code, 'INVALID_PROVISIONING_RESPONSE');
   });
 });
