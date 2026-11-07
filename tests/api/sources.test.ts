@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import sources from '../../server/functions/sources.ts';
 import webhookVerify from '../../server/functions/webhooks-verify.ts';
+import { hmacSha256Hex } from '../../server/lib/auth.ts';
 import { BASE_ENV, INTERNAL_KEY, WEBHOOK_SECRET, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};
@@ -253,4 +254,50 @@ describe('Webhook Verification Endpoint (/api/webhooks/verify)', () => {
       restore();
     }
   });
+  it('rejects a missing or invalid HMAC signature when signing is configured', async () => {
+    const restore = setEnv({ WEBHOOK_SIGNING_SECRET: 'webhook-signing-secret-test' });
+    try {
+      const body = JSON.stringify({ test: true });
+      const missing = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_SECRET },
+        body,
+      }));
+      assert.equal(missing.status, 401);
+      assert.equal((await parseBody(missing)).error.code, 'INVALID_SIGNATURE');
+
+      const invalid = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_SECRET, 'x-signature': 'sha256=' + '0'.repeat(64) },
+        body,
+      }));
+      assert.equal(invalid.status, 401);
+      assert.equal((await parseBody(invalid)).error.code, 'INVALID_SIGNATURE');
+    } finally {
+      restore();
+    }
+  });
+
+  it('accepts a valid HMAC signature when signing is configured', async () => {
+    const signingSecret = 'webhook-signing-secret-test';
+    const restore = setEnv({ WEBHOOK_SIGNING_SECRET: signingSecret });
+    try {
+      const body = JSON.stringify({ test: true });
+      const signature = await hmacSha256Hex(signingSecret, body);
+      const response = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-webhook-token': WEBHOOK_SECRET,
+          'x-signature': `sha256=${signature}`,
+        },
+        body,
+      }));
+      assert.equal(response.status, 200);
+      assert.equal((await parseBody(response)).verified, true);
+    } finally {
+      restore();
+    }
+  });
+
 });
