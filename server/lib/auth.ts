@@ -92,15 +92,45 @@ function supabaseConfiguration() {
   return { url, serviceKey, anonKey };
 }
 
-async function supabaseRequest(url: string, key: string, token?: string): Promise<Response> {
-  return fetch(url, {
-    method: 'GET',
-    headers: {
-      apikey: key,
-      authorization: `Bearer ${token ?? key}`,
-      accept: 'application/json',
-    },
-  });
+const AUTH_REQUEST_TIMEOUT_MS = 5_000;
+const MAX_AUTH_RESPONSE_BYTES = 64 * 1024;
+
+async function supabaseRequestJson(url: string, key: string, token?: string): Promise<{ response: Response; body: unknown }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${token ?? key}`,
+        accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_AUTH_RESPONSE_BYTES) {
+      throw new AppError(502, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an oversized response.', { retryable: true });
+    }
+    const raw = await response.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_AUTH_RESPONSE_BYTES) {
+      throw new AppError(502, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an oversized response.', { retryable: true });
+    }
+    let body: unknown = null;
+    if (raw) {
+      try { body = JSON.parse(raw) as unknown; }
+      catch {
+        if (response.ok) throw new AppError(503, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid response.', { retryable: true });
+      }
+    }
+    return { response, body };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (controller.signal.aborted) throw new AppError(503, 'AUTH_PROVIDER_TIMEOUT', 'Authentication provider timed out.', { retryable: true });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -111,12 +141,14 @@ async function supabaseRequest(url: string, key: string, token?: string): Promis
 async function authenticateSupabaseUser(token: string, requestedOrgId: string | null): Promise<SourcesAuthIdentity> {
   const { url, serviceKey, anonKey } = supabaseConfiguration();
 
-  let authResponse: Response;
+  let authResult: { response: Response; body: unknown };
   try {
-    authResponse = await supabaseRequest(`${url}/auth/v1/user`, anonKey, token);
-  } catch {
+    authResult = await supabaseRequestJson(`${url}/auth/v1/user`, anonKey, token);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider is unavailable.', { retryable: true });
   }
+  const authResponse = authResult.response;
   if (authResponse.status === 401 || authResponse.status === 403) {
     throw unauthorized('Invalid or expired Supabase access token.');
   }
@@ -124,10 +156,8 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
     throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Authentication provider could not validate the access token.', { retryable: true });
   }
 
-  let user: { id?: unknown; app_metadata?: unknown };
-  try {
-    user = await authResponse.json() as { id?: unknown; app_metadata?: unknown };
-  } catch {
+  const user = authResult.body as { id?: unknown; app_metadata?: unknown } | null;
+  if (!user || typeof user !== 'object') {
     throw new AppError(503, 'AUTH_PROVIDER_INVALID_RESPONSE', 'Authentication provider returned an invalid user response.', { retryable: true });
   }
   if (typeof user.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) {
@@ -139,29 +169,23 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
   membersUrl.searchParams.set('select', 'organization_id,role');
   if (requestedOrgId) membersUrl.searchParams.set('organization_id', `eq.${requestedOrgId}`);
 
-  let membersResponse: Response;
+  let membershipResult: { response: Response; body: unknown };
   try {
-    membersResponse = await fetch(membersUrl, {
-      method: 'GET',
-      headers: {
-        apikey: serviceKey,
-        authorization: `Bearer ${serviceKey}`,
-        accept: 'application/json',
-      },
-    });
-  } catch {
+    membershipResult = await supabaseRequestJson(membersUrl.href, serviceKey);
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'AUTH_PROVIDER_TIMEOUT') {
+      throw new AppError(503, 'TENANCY_PROVIDER_TIMEOUT', 'Organization membership lookup timed out.', { retryable: true });
+    }
     throw new AppError(503, 'TENANCY_PROVIDER_UNAVAILABLE', 'Organization membership could not be verified.', { retryable: true });
   }
-  if (!membersResponse.ok) {
+  if (!membershipResult.response.ok) {
     throw new AppError(503, 'TENANCY_LOOKUP_FAILED', 'Organization membership could not be verified.', { retryable: true });
   }
 
-  let memberships: Array<{ organization_id?: unknown; role?: unknown }>;
-  try {
-    memberships = await membersResponse.json() as Array<{ organization_id?: unknown; role?: unknown }>;
-  } catch {
+  if (!Array.isArray(membershipResult.body)) {
     throw new AppError(503, 'TENANCY_LOOKUP_FAILED', 'Organization membership response was invalid.', { retryable: true });
   }
+  const memberships = membershipResult.body as Array<{ organization_id?: unknown; role?: unknown }>;
 
   const valid = memberships.filter((item) =>
     typeof item.organization_id === 'string' &&
