@@ -1,5 +1,6 @@
 import { verifySignature } from '../lib/auth.ts';
-import { intEnv, optionalEnv } from '../lib/env.ts';
+import { resolveWebhookIntegration } from '../lib/webhook-integration-auth.ts';
+import { intEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError, payloadTooLarge, toAppError, unprocessable, unsupportedMediaType } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { analyzeBatch } from '../lib/ai.ts';
@@ -32,9 +33,10 @@ function sanitizeSource(raw: string | null): string {
 export default createHandler({
   name: 'webhook.incoming',
   methods: ['POST'],
-  auth: 'webhook',
+  auth: 'none',
   cors: true,
-  async handle({ req, log, deadlineAt }) {
+  async handle({ req, url, log, deadlineAt }) {
+    const integration = await resolveWebhookIntegration(req, url);
     const contentType = req.headers.get('content-type') ?? '';
     if (!/^application\/(.+\+)?json\b/i.test(contentType)) throw unsupportedMediaType('application/json');
 
@@ -44,7 +46,7 @@ export default createHandler({
     const rawBody = await req.text();
     if (new TextEncoder().encode(rawBody).length > maxBytes) throw payloadTooLarge(maxBytes);
 
-    const signingSecret = optionalEnv('WEBHOOK_SIGNING_SECRET');
+    const signingSecret = await (await import('../lib/integrations.ts')).getIntegrationSecret(integration.organization_id, integration.id, 'webhook_signing_secret');
     if (signingSecret && !(await verifySignature(rawBody, req.headers.get('x-signature'), signingSecret))) {
       throw new AppError(401, 'INVALID_SIGNATURE', 'The request signature does not match the payload.', { retryable: false });
     }
@@ -92,15 +94,8 @@ export default createHandler({
 
       let persistTarget: 'supabase' | 'none' = 'none';
       try {
-        const webhookOrganizationId = optionalEnv('WEBHOOK_ORGANIZATION_ID');
-        if (isPersistenceConfigured() && !webhookOrganizationId) {
-          throw configError('WEBHOOK_ORGANIZATION_ID');
-        }
-        const persisted = await persistFeedback(processed, {
-          log,
-          deadlineAt,
-          ...(webhookOrganizationId ? { organizationId: webhookOrganizationId } : {}),
-        });
+        if (!isPersistenceConfigured()) throw configError('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY');
+        const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: integration.organization_id });
         tracker.counts.persisted = persisted.persisted;
         persistTarget = persisted.target;
       } catch (err) {
