@@ -1,5 +1,6 @@
 import { verifySignature } from '../lib/auth.ts';
 import { resolveWebhookIntegration } from '../lib/webhook-integration-auth.ts';
+import { getIntegrationSecret } from '../lib/integrations.ts';
 import { intEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError, payloadTooLarge, toAppError, unprocessable, unsupportedMediaType } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
@@ -46,7 +47,7 @@ export default createHandler({
     const rawBody = await req.text();
     if (new TextEncoder().encode(rawBody).length > maxBytes) throw payloadTooLarge(maxBytes);
 
-    const signingSecret = await (await import('../lib/integrations.ts')).getIntegrationSecret(integration.organization_id, integration.id, 'webhook_signing_secret');
+    const signingSecret = await getIntegrationSecret(integration.organization_id, integration.id, 'webhook_signing_secret');
     if (signingSecret && !(await verifySignature(rawBody, req.headers.get('x-signature'), signingSecret))) {
       throw new AppError(401, 'INVALID_SIGNATURE', 'The request signature does not match the payload.', { retryable: false });
     }
