@@ -14,13 +14,6 @@ afterEach(() => { restoreEnv(); restoreFetch(); restoreFetch = () => {}; });
 const ZD_ORG = 'org_test_default';
 const ZD_ID = '123e4567-e89b-42d3-a456-426614174009';
 const internal = { 'x-api-key': INTERNAL_KEY, 'x-organization-id': ZD_ORG, 'x-integration-id': ZD_ID };
-const hook = (body: unknown, headers: Record<string, string> = {}) =>
-  new Request('https://x.test/api/webhooks/incoming', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_SECRET, ...headers },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
-  });
-
 async function body(res: Response): Promise<any> { return res.json(); }
 
 async function mockZendesk(route: (url: URL, init: RequestInit) => Response | Promise<Response>, secret = 'zd-oauth-token-SECRET', secretType = 'access_token', config: Record<string, unknown> = { subdomain: 'acme' }) {
