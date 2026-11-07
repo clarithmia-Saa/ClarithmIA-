@@ -244,4 +244,35 @@ describe('Authentication & tenant membership verification', () => {
     );
   });
 
+  it('fails closed when the membership lookup times out', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId });
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      });
+    }) as typeof fetch;
+    restoreFetch = () => { globalThis.fetch = originalFetch; };
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'TENANCY_PROVIDER_TIMEOUT' && err.retryable === true,
+    );
+  });
+
+  it('maps oversized membership responses to a retryable tenancy failure', async () => {
+    const m = mockFetch((url) => url.pathname === '/auth/v1/user'
+      ? jsonResponse({ id: userId })
+      : new Response(JSON.stringify([{ organization_id: 'org_acme', role: 'admin', padding: 'x'.repeat(70 * 1024) }]), { status: 200 }));
+    restoreFetch = m.restore;
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'TENANCY_LOOKUP_FAILED' && err.retryable === true,
+    );
+  });
+
 });
