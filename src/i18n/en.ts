@@ -297,6 +297,7 @@ const en = {
     confirmEmailTitle: 'Check your email to confirm your account',
     confirmEmailText: 'We sent a verification link to {email}. Open the email and confirm your address before signing in to your workspace.',
     confirmEmailNotice: 'Verification pending',
+    signupSessionMissing: 'Supabase did not create a session. Make sure email confirmation is disabled in the Auth settings.',
     supabaseNotConfigured: 'Supabase authentication is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.',
     authErrorGeneric: 'An unexpected authentication error occurred. Please try again.',
     invalidCredentials: 'Invalid email or password. Please verify your credentials and try again.',
