@@ -251,84 +251,60 @@ export function ConnectSourceModal({
 
     try {
       if (platform === 'webhook') {
-        const token = (values.secretKey ?? '').trim();
-        // Dedicated validation endpoint: verifies credentials without creating synthetic feedback or invoking AI
-        const response = await fetch('/api/webhooks/verify', {
+        const webhookToken = (values.secretKey ?? '').trim();
+        const sessionToken = await getAuthToken();
+        const createResponse = await fetch('/api/integrations', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            'x-webhook-token': token,
+            authorization: `Bearer ${sessionToken}`,
           },
           body: JSON.stringify({
-            test: true,
-            timestamp: new Date().toISOString(),
+            provider: 'webhook',
+            displayName: platformLabel(t, 'webhook'),
+            secrets: { webhook_secret: webhookToken },
           }),
           signal: ac.signal,
         });
-
-        if (response.status === 200) {
-          const data = await response.json();
-          // Persist the verified source to the backend / Supabase
-          try {
-            const token = await getAuthToken();
-            await fetch('/api/sources', {
-              method: 'POST',
-              headers: {
-                'content-type': 'application/json',
-                authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({
-                platform: 'webhook',
-                status: 'operational',
-                connected: true,
-                displayName: platformLabel(t, 'webhook'),
-                configMetadata: {
-                  endpointUrl: webhookEndpointUrl,
-                  verifiedAt: new Date().toISOString(),
-                },
-              }),
-            });
-          } catch {
-            // Silently handled if persistence offline
-          }
-
-          setSuccessDetails({
-            accepted: 1,
-            persistedTo: data.persistedTo ?? 'none',
-            requestId: data.requestId,
-            connector: 'webhook',
-            timestamp: new Date().toLocaleTimeString(t.language === 'PT' ? 'pt-BR' : 'en-US'),
-          });
-          setPhase('success');
-          onConnected('webhook', {
-            count: '0',
-            lastSync: t.language === 'PT' ? 'agora' : 'just now',
-          });
-        } else if (response.status === 401) {
-          const errData = await response.json().catch(() => null);
+        const created = await createResponse.json().catch(() => null);
+        if (!createResponse.ok || !created?.integration?.id) {
           setPhase('form');
-          setServerError(errData?.error?.message || im.errInvalidToken);
-        } else if (response.status === 500) {
-          const errData = await response.json().catch(() => null);
-          setPhase('form');
-          if (errData?.error?.code === 'CONFIG_MISSING' || errData?.error === 'MISSING_CONFIGURATION') {
-            setServerError(im.errMissingServerSecret);
-          } else {
-            setServerError(
-              errData?.error?.message ||
-              errData?.message ||
-              im.errServerGeneric.replace('{status}', '500').replace('{message}', 'Internal Server Error'),
-            );
-          }
-        } else {
-          const errData = await response.json().catch(() => null);
-          setPhase('form');
-          setServerError(
-            errData?.error?.message ||
-            errData?.message ||
-            im.errServerGeneric.replace('{status}', String(response.status)).replace('{message}', response.statusText || 'Error'),
-          );
+          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create webhook integration'));
+          return;
         }
+
+        const integrationId = String(created.integration.id);
+        const endpointUrl = `${window.location.origin}/api/webhooks/incoming?integration_id=${encodeURIComponent(integrationId)}`;
+        const sourceResponse = await fetch('/api/sources', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${sessionToken}`,
+          },
+          body: JSON.stringify({
+            platform: 'webhook',
+            status: 'operational',
+            connected: true,
+            displayName: platformLabel(t, 'webhook'),
+            configMetadata: { endpointUrl, integrationId },
+          }),
+          signal: ac.signal,
+        });
+        if (!sourceResponse.ok) {
+          // Do not silently report success if source registration failed.
+          setPhase('form');
+          setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'Webhook source could not be registered'));
+          return;
+        }
+
+        setSuccessDetails({
+          accepted: 0,
+          persistedTo: 'supabase',
+          connector: 'webhook',
+          timestamp: new Date().toLocaleTimeString(t.language === 'PT' ? 'pt-BR' : 'en-US'),
+        });
+        setPhase('success');
+        onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now' });
       } else if (platform === 'x' || platform === 'support') {
         // Connector endpoint verification with dryRun
         const endpoint = platform === 'x' ? '/api/connectors/twitter?dryRun=true' : '/api/connectors/zendesk?dryRun=true';
