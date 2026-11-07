@@ -186,6 +186,7 @@ export function ConnectSourceModal({
   const [serverError, setServerError] = useState<string | null>(null);
   const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [webhookEndpoint, setWebhookEndpoint] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const firstField = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -221,7 +222,7 @@ export function ConnectSourceModal({
 
   async function handleCopyWebhookUrl() {
     try {
-      await navigator.clipboard.writeText(webhookEndpointUrl);
+      await navigator.clipboard.writeText(webhookEndpoint ?? webhookEndpointUrl);
       setCopiedUrl(true);
       window.setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
@@ -276,6 +277,7 @@ export function ConnectSourceModal({
 
         const integrationId = String(created.integration.id);
         const endpointUrl = `${window.location.origin}/api/webhooks/incoming?integration_id=${encodeURIComponent(integrationId)}`;
+        setWebhookEndpoint(endpointUrl);
         const sourceResponse = await fetch('/api/sources', {
           method: 'POST',
           headers: {
@@ -426,7 +428,7 @@ export function ConnectSourceModal({
               <div className="im-endpoint-box" style={{ marginBottom: 16 }}>
                 <label>{im.endpointLabel}</label>
                 <div className="im-endpoint-row">
-                  <span className="im-endpoint-code">{webhookEndpointUrl}</span>
+                  <span className="im-endpoint-code">{webhookEndpoint ?? (t.language === 'PT' ? 'Será gerado após conectar' : 'Generated after connecting')}</span>
                   <button
                     type="button"
                     className="im-copy-btn"
@@ -567,6 +569,18 @@ export function ConnectSourceModal({
             <span className="im-success-icon"><Icon name="check" size={30} /></span>
             <h2>{im.successTitle}</h2>
             <p>{platform === 'webhook' ? im.successWebhook : im.successText.replace('{platform}', name)}</p>
+            {platform === 'webhook' && webhookEndpoint && (
+              <div className="im-endpoint-box" style={{ margin: '16px 0', textAlign: 'left' }}>
+                <label>{im.endpointLabel}</label>
+                <div className="im-endpoint-row">
+                  <span className="im-endpoint-code">{webhookEndpoint}</span>
+                  <button type="button" className="im-copy-btn" onClick={handleCopyWebhookUrl} title={im.copyEndpoint}>
+                    <Icon name={copiedUrl ? 'check' : 'copy'} size={14} />
+                    <span>{copiedUrl ? im.copiedEndpoint : im.copyEndpoint}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Real Server Response Metadata */}
             {successDetails && (
