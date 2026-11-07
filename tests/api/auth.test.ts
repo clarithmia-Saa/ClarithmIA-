@@ -215,4 +215,33 @@ describe('Authentication & tenant membership verification', () => {
     );
   });
 
+  it('bounds Supabase Auth response time and fails closed on timeout', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+    })) as typeof fetch;
+    restoreFetch = () => { globalThis.fetch = originalFetch; };
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 503 && err.code === 'AUTH_PROVIDER_TIMEOUT',
+    );
+  });
+
+  it('rejects oversized successful Supabase Auth responses', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ id: userId, padding: 'x'.repeat(70 * 1024) }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })) as typeof fetch;
+    restoreFetch = () => { globalThis.fetch = originalFetch; };
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: { authorization: `Bearer ${validLookingJwt}`, 'x-organization-id': 'org_acme' },
+      })),
+      (err: any) => err.status === 502 && err.code === 'AUTH_PROVIDER_INVALID_RESPONSE',
+    );
+  });
+
 });
