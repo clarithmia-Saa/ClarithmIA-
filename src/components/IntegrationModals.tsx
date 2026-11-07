@@ -302,7 +302,7 @@ export function ConnectSourceModal({
 
         setSuccessDetails({
           accepted: 0,
-          persistedTo: 'supabase',
+          persistedTo: 'none',
           connector: 'webhook',
           timestamp: new Date().toLocaleTimeString(t.language === 'PT' ? 'pt-BR' : 'en-US'),
         });
