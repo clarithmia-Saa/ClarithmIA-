@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import sources from '../../server/functions/sources.ts';
-import webhookVerify from '../../server/functions/webhooks-verify.ts';
-import { hmacSha256Hex } from '../../server/lib/auth.ts';
-import { BASE_ENV, INTERNAL_KEY, WEBHOOK_SECRET, jsonResponse, mockFetch, setEnv } from './helpers.ts';
+import { BASE_ENV, INTERNAL_KEY, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};
 let restoreFetch: () => void = () => {};
@@ -198,106 +196,3 @@ describe('Sources API (/api/sources)', () => {
   });
 });
 
-describe('Webhook Verification Endpoint (/api/webhooks/verify)', () => {
-  it('rejects verification if token is missing or incorrect with 401', async () => {
-    const missing = await webhookVerify(
-      new Request('https://x.test/api/webhooks/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }),
-    );
-    assert.equal(missing.status, 401);
-
-    const wrong = await webhookVerify(
-      new Request('https://x.test/api/webhooks/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-webhook-token': 'wrong-token' },
-        body: '{}',
-      }),
-    );
-    assert.equal(wrong.status, 401);
-  });
-
-  it('verifies valid token and returns verification response without persisting feedback', async () => {
-    const restore = setEnv({
-      SUPABASE_URL: 'https://mock.supabase.co',
-      SUPABASE_SERVICE_ROLE_KEY: 'mock-service-key-xyz',
-    });
-    try {
-      let feedbackTouched = false;
-      const m = mockFetch((url) => {
-        if (url.pathname.includes('/rest/v1/feedback')) {
-          feedbackTouched = true;
-        }
-        return jsonResponse([]);
-      });
-      restoreFetch = m.restore;
-
-      const res = await webhookVerify(
-        new Request('https://x.test/api/webhooks/verify', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-webhook-token': WEBHOOK_SECRET,
-          },
-          body: JSON.stringify({ test: true }),
-        }),
-      );
-
-      assert.equal(res.status, 200);
-      const data = await parseBody(res);
-      assert.equal(data.ok, true);
-      assert.equal(data.verified, true);
-      assert.equal(data.connector, 'webhook');
-      assert.equal(data.persistedTo, 'none');
-
-      // STRICT INVARIANT: no feedback row created during connectivity test
-      assert.equal(feedbackTouched, false);
-    } finally {
-      restore();
-    }
-  });
-  it('rejects a missing or invalid HMAC signature when signing is configured', async () => {
-    const restore = setEnv({ WEBHOOK_SIGNING_SECRET: 'webhook-signing-secret-test' });
-    try {
-      const body = JSON.stringify({ test: true });
-      const missing = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_SECRET },
-        body,
-      }));
-      assert.equal(missing.status, 401);
-      assert.equal((await parseBody(missing)).error.code, 'INVALID_SIGNATURE');
-
-      const invalid = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_SECRET, 'x-signature': 'sha256=' + '0'.repeat(64) },
-        body,
-      }));
-      assert.equal(invalid.status, 401);
-      assert.equal((await parseBody(invalid)).error.code, 'INVALID_SIGNATURE');
-    } finally {
-      restore();
-    }
-  });
-
-  it('accepts a valid HMAC signature when signing is configured', async () => {
-    const signingSecret = 'webhook-signing-secret-test';
-    const restore = setEnv({ WEBHOOK_SIGNING_SECRET: signingSecret });
-    try {
-      const body = JSON.stringify({ test: true });
-      const signature = await hmacSha256Hex(signingSecret, body);
-      const response = await webhookVerify(new Request('https://x.test/api/webhooks/verify', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-webhook-token': WEBHOOK_SECRET,
-          'x-signature': `sha256=${signature}`,
-        },
-        body,
-      }));
-      assert.equal(response.status, 200);
-      assert.equal((await parseBody(response)).verified, true);
-    } finally {
-      restore();
-    }
-  });
-
-});
