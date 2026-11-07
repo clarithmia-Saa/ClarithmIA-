@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import webhookVerify from '../../server/functions/webhooks-verify.ts';
-import { encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
+import { decryptIntegrationSecret, encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 const ORG = 'org_webhook_a';
@@ -16,14 +16,15 @@ beforeEach(() => {
     SUPABASE_URL: 'https://mock.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-test',
     INTEGRATION_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64'),
+    INTEGRATION_ENCRYPTION_KEY_VERSION: '1',
   });
 });
 afterEach(() => { restoreEnv(); restoreFetch(); restoreFetch = () => {}; });
 
 async function setup() {
-  const encrypted = await encryptIntegrationSecret(SECRET, {
-    organizationId: ORG, integrationId: ID, secretType: 'webhook_secret',
-  });
+  const context = { organizationId: ORG, integrationId: ID, secretType: 'webhook_secret' };
+  const encrypted = await encryptIntegrationSecret(SECRET, context);
+  assert.equal(await decryptIntegrationSecret(encrypted.ciphertext, encrypted.keyVersion, context), SECRET);
   const mock = mockFetch((url) => {
     if (url.pathname === '/rest/v1/organization_integrations') {
       return jsonResponse([{
