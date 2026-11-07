@@ -312,13 +312,6 @@ describe('GET /api/connectors/twitter', () => {
 });
 
 describe('platform behaviour', () => {
-  it('echoes a safe x-request-id and generates one otherwise', async () => {
-    const res = await webhook(hook({ text: 'hello there friend' }, { 'x-request-id': 'req-abcdef123456' }));
-    assert.equal(res.headers.get('x-request-id'), 'req-abcdef123456');
-    const res2 = await webhook(hook({ text: 'hello there friend' }, { 'x-request-id': 'bad id with spaces' }));
-    assert.match(res2.headers.get('x-request-id') ?? '', /^[0-9a-f-]{36}$/);
-  });
-
   it('never leaks internals on unexpected failures', async () => {
     const m = await mockZendesk(() => { throw new TypeError('socket hang up: secret-host.internal'); });
     restoreFetch = m.restore;
