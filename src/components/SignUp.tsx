@@ -124,7 +124,7 @@ function SignUp({
       }
 
       if (!data?.user || !data.session) {
-        setErrors({ general: 'O Supabase não criou uma sessão. Verifique se a confirmação de e-mail está desativada no projeto de autenticação.' });
+        setErrors({ general: authStrings.signupSessionMissing });
         setLoading(false);
         return;
       }
