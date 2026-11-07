@@ -299,6 +299,7 @@ const pt: Translation = {
     confirmEmailTitle: 'Verifique seu e-mail para confirmar a conta',
     confirmEmailText: 'Enviamos um link de confirmação para {email}. Abra o e-mail e clique no link para ativar seu acesso ao workspace.',
     confirmEmailNotice: 'Confirmação pendente',
+    signupSessionMissing: 'O Supabase não criou uma sessão. Confirme que a verificação de e-mail está desativada nas configurações de autenticação.',
     supabaseNotConfigured: 'Autenticação Supabase não configurada. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no ambiente.',
     authErrorGeneric: 'Ocorreu um erro inesperado durante a autenticação. Tente novamente.',
     invalidCredentials: 'E-mail ou senha incorretos. Verifique suas credenciais e tente novamente.',
