@@ -68,7 +68,7 @@ export async function getIntegration(organizationId: string, integrationId: stri
   const rows = await request<IntegrationRecord[]>('organization_integrations?' + query);
   return rows[0] ?? null;
 }
-export async function createIntegration(input: {
+export async function getIntegrationById(integrationId: string): Promise<IntegrationRecord | null> {\n  const query = new URLSearchParams({ select: columns, id: 'eq.' + integrationId, limit: '1' });\n  const rows = await request<IntegrationRecord[]>('organization_integrations?' + query);\n  return rows[0] ?? null;\n}\n\nexport async function createIntegration(input: {
   id: string; organizationId: string; provider: IntegrationProvider; displayName: string;
   externalAccountId?: string | null; config: Record<string, unknown>;
   secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
