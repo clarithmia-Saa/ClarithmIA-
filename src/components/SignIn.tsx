@@ -58,10 +58,9 @@ function SignIn({
 
     try {
       if (!isSupabaseConfigured()) {
-        // Safe development fallback when VITE_SUPABASE_URL is not yet set in environment
         console.warn('[ClarithmIA Auth]', a.supabaseNotConfigured);
+        setErrors({ general: a.supabaseNotConfigured });
         setLoading(false);
-        onSuccess(email.trim().toLowerCase());
         return;
       }
 
@@ -87,8 +86,11 @@ function SignIn({
         return;
       }
 
-      if (data?.user) {
+      if (data?.user && data.session) {
         onSuccess(data.user.email ?? email.trim().toLowerCase());
+      } else {
+        setErrors({ general: a.authErrorGeneric });
+        setLoading(false);
       }
     } catch (err: unknown) {
       console.error('[ClarithmIA Auth Error]', err);
