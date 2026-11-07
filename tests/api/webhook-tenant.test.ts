@@ -35,7 +35,10 @@ async function setup() {
       }]);
     }
     if (url.pathname === '/rest/v1/integration_secrets') {
-      return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
+      if (url.searchParams.get('secret_type') === 'eq.webhook_secret') {
+        return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
+      }
+      return jsonResponse([]);
     }
     return jsonResponse([], 404);
   });
