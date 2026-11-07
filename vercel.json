@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/**/*.ts": {
+      "includeFiles": [
+        "server/**/*.ts",
+        "api/_lib/**/*.ts"
+      ]
+    }
+  }
+}
