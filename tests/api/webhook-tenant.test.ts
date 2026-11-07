@@ -61,7 +61,7 @@ describe('Tenant-scoped webhook verification', () => {
   });
 
   it('accepts a token only when its integration UUID resolves to the encrypted tenant secret', async () => {
-    await setup();
+    const { mock } = await setup();
     assert.equal(await getIntegrationSecret(ORG, ID, 'webhook_secret'), SECRET);
     const response = await webhookVerify(new Request(`https://app.test/api/webhooks/verify?integration_id=${ID}`, {
       method: 'POST',
@@ -101,7 +101,7 @@ describe('Tenant-scoped incoming webhooks', () => {
   });
 
   it('persists accepted feedback only to the organization resolved from the integration record', async () => {
-    const mock = await setup();
+    const { mock } = await setup();
     const response = await webhookIncoming(new Request(`https://app.test/api/webhooks/incoming?integration_id=${ID}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-webhook-token': SECRET, 'x-organization-id': 'org_attacker' },
