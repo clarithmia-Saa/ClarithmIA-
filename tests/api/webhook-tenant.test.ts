@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import webhookVerify from '../../server/functions/webhooks-verify.ts';
 import { decryptIntegrationSecret, encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
+import { getIntegrationSecret } from '../../server/lib/integrations.ts';
 
 const ORG = 'org_webhook_a';
 const ID = '123e4567-e89b-42d3-a456-426614174001';
@@ -39,7 +40,7 @@ async function setup() {
     return jsonResponse([], 404);
   });
   restoreFetch = mock.restore;
-  return mock;
+  return { mock, encrypted };
 }
 
 describe('Tenant-scoped webhook verification', () => {
@@ -52,6 +53,7 @@ describe('Tenant-scoped webhook verification', () => {
 
   it('accepts a token only when its integration UUID resolves to the encrypted tenant secret', async () => {
     await setup();
+    assert.equal(await getIntegrationSecret(ORG, ID, 'webhook_secret'), SECRET);
     const response = await webhookVerify(new Request(`https://app.test/api/webhooks/verify?integration_id=${ID}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-webhook-token': SECRET },
