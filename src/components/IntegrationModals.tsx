@@ -171,7 +171,7 @@ export function ConnectSourceModal({
   platform: PlatformId;
   mode: 'connect' | 'configure';
   onClose: () => void;
-  onConnected: (platform: PlatformId, metadata?: { count?: string; lastSync?: string }) => void;
+  onConnected: (platform: PlatformId, metadata?: { count?: string; lastSync?: string; integrationId?: string }) => void;
 }) {
   const im = t.integrations;
   const fields = IM_SCHEMAS[platform];
@@ -307,7 +307,7 @@ export function ConnectSourceModal({
           timestamp: new Date().toLocaleTimeString(t.language === 'PT' ? 'pt-BR' : 'en-US'),
         });
         setPhase('success');
-        onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now' });
+        onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
         // Connector endpoint verification with dryRun
         const endpoint = platform === 'x' ? '/api/connectors/twitter?dryRun=true' : '/api/connectors/zendesk?dryRun=true';
