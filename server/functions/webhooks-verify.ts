@@ -13,10 +13,10 @@ export default createHandler({
     const signingSecret = optionalEnv('WEBHOOK_SIGNING_SECRET');
     const signature = req.headers.get('x-signature');
 
-    if (signingSecret && signature) {
+    if (signingSecret) {
       const rawBody = await req.text();
       if (!(await verifySignature(rawBody, signature, signingSecret))) {
-        throw new AppError(401, 'INVALID_SIGNATURE', 'The request signature does not match the payload.', {
+        throw new AppError(401, 'INVALID_SIGNATURE', 'The request signature is missing or does not match the payload.', {
           retryable: false,
         });
       }
