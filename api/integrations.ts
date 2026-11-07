@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import handler from '../server/functions/integrations.ts';
-import { runWebHandler } from './_lib/adapter.ts';
+import { runWebHandler } from '../server/lib/vercel-adapter.ts';
 
 export default function api(req: IncomingMessage & { body?: unknown }, res: ServerResponse): Promise<void> {
   return runWebHandler(req, res, handler);
