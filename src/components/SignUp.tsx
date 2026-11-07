@@ -46,7 +46,6 @@ function SignUp({
   const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
-  const [emailConfirmationRequired, setEmailConfirmationRequired] = useState(false);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -91,8 +90,8 @@ function SignUp({
     try {
       if (!isSupabaseConfigured()) {
         console.warn('[ClarithmIA Auth]', authStrings.supabaseNotConfigured);
+        setErrors({ general: authStrings.supabaseNotConfigured });
         setLoading(false);
-        onSuccess({ name: fullName.trim(), email: email.trim().toLowerCase() });
         return;
       }
 
@@ -124,9 +123,9 @@ function SignUp({
         return;
       }
 
-      if (data?.user && !data.session) {
+      if (!data?.user || !data.session) {
+        setErrors({ general: 'O Supabase não criou uma sessão. Verifique se a confirmação de e-mail está desativada no projeto de autenticação.' });
         setLoading(false);
-        setEmailConfirmationRequired(true);
         return;
       }
 
@@ -144,7 +143,7 @@ function SignUp({
 
   return (
     <AuthShell t={t} language={language} onLanguageChange={onLanguageChange} onBack={onBack}>
-      {emailConfirmationRequired ? (
+      <div className="au-view">
         <div className="au-view au-sent" role="status" aria-live="polite">
           <span className="au-sent-icon">
             <AuIcon name="mail" size={26} />
@@ -350,7 +349,7 @@ function SignUp({
             </button>
           </p>
         </div>
-      )}
+      </div>
     </AuthShell>
   );
 }
