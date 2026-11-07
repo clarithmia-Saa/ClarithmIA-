@@ -176,6 +176,9 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
     if (error instanceof AppError && error.code === 'AUTH_PROVIDER_TIMEOUT') {
       throw new AppError(503, 'TENANCY_PROVIDER_TIMEOUT', 'Organization membership lookup timed out.', { retryable: true });
     }
+    if (error instanceof AppError && error.code === 'AUTH_PROVIDER_INVALID_RESPONSE') {
+      throw new AppError(503, 'TENANCY_LOOKUP_FAILED', 'Organization membership response was invalid.', { retryable: true });
+    }
     throw new AppError(503, 'TENANCY_PROVIDER_UNAVAILABLE', 'Organization membership could not be verified.', { retryable: true });
   }
   if (!membershipResult.response.ok) {
