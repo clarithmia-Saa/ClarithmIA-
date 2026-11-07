@@ -71,14 +71,6 @@ function SourcesView({ t }: { t: Translation }) {
 
     try {
       const token = await getAuthToken();
-      const webhookSource = sources.find((source) => source.platform === platform);
-      if (platform === 'webhook' && webhookSource?.integrationId) {
-        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(webhookSource.integrationId)}`, {
-          method: 'DELETE',
-          headers: { authorization: `Bearer ${token}` },
-        });
-        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: webhook revocation failed`);
-      }
       const response = await fetch('/api/sources', {
         method: 'GET',
         headers: {
@@ -139,6 +131,14 @@ function SourcesView({ t }: { t: Translation }) {
 
     try {
       const token = await getAuthToken();
+      const webhookSource = sources.find((source) => source.platform === platform);
+      if (platform === 'webhook' && webhookSource?.integrationId) {
+        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(webhookSource.integrationId)}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${token}` },
+        });
+        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: webhook revocation failed`);
+      }
       const response = await fetch('/api/sources', {
         method: 'PATCH',
         headers: {
