@@ -144,21 +144,6 @@ function SignUp({
   return (
     <AuthShell t={t} language={language} onLanguageChange={onLanguageChange} onBack={onBack}>
       <div className="au-view">
-        <div className="au-view au-sent" role="status" aria-live="polite">
-          <span className="au-sent-icon">
-            <AuIcon name="mail" size={26} />
-          </span>
-          <h1>{authStrings.confirmEmailTitle}</h1>
-          <p className="au-sub">{authStrings.confirmEmailText.replace('{email}', email.trim())}</p>
-          <div className="p-3 my-3 text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded text-center">
-            {authStrings.confirmEmailNotice}
-          </div>
-          <button type="button" className="ws-btn primary glow au-submit" onClick={onSwitchToSignIn}>
-            {authStrings.signUp.signInLink}
-          </button>
-        </div>
-      ) : (
-        <div className="au-view">
           {planNotice && <p className="au-notice">{planNotice}</p>}
           {!isSupabaseConfigured() && (
             <p className="text-xs text-amber-400/90 bg-amber-950/40 border border-amber-500/30 rounded px-3 py-2 mb-3">
@@ -348,7 +333,6 @@ function SignUp({
               {a.signInLink}
             </button>
           </p>
-        </div>
       </div>
     </AuthShell>
   );
