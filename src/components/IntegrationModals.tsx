@@ -262,6 +262,7 @@ export function ConnectSourceModal({
           body: JSON.stringify({
             provider: 'webhook',
             displayName: platformLabel(t, 'webhook'),
+            externalAccountId: crypto.randomUUID(),
             secrets: { webhook_secret: webhookToken },
           }),
           signal: ac.signal,
