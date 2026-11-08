@@ -73,3 +73,21 @@ Cada segredo autentica somente a organização associada à sua chave. Se o clie
 As variáveis legadas `INTERNAL_API_KEY` / `INTERNAL_API_KEYS` permanecem temporariamente compatíveis, mas são limitadas a `DEFAULT_ORGANIZATION_ID` e não podem selecionar outro tenant. Rotacione os consumidores para as credenciais por organização e remova as variáveis legadas após a migração. Nunca coloque essas chaves em variáveis `VITE_*`, código cliente ou repositório.
 
 O endpoint interno do conector Twitter legado continua usando a chave global restrita ao tenant padrão; a nova configuração por organização não altera esse fluxo.
+
+
+## Testes HTTP autenticados no Preview
+
+A suíte `test:security:http` chama o deployment Vercel Preview real usando dois access tokens independentes do Supabase secundário. Ela valida ausência/token inválido (401), leitura de sources e integrations no tenant próprio (200), seleção do tenant alheio via `x-organization-id` (403) e pertencimento dos sources retornados.
+
+Configure como **GitHub Actions Secrets**:
+- `VERCEL_HTTP_TEST_URL`: origin HTTPS do deployment Preview;
+- `SUPABASE_TEST_URL`: URL do projeto secundário `gzxvyfhaxeyurdkqdvwm`;
+- `SUPABASE_TEST_USER_A_TOKEN`, `SUPABASE_TEST_USER_B_TOKEN`: access tokens de usuários de teste distintos;
+- `SUPABASE_TEST_ORG_A_ID`, `SUPABASE_TEST_ORG_B_ID`: organizações distintas, cada uma pertencente ao respectivo usuário.
+
+A suíte rejeita qualquer Supabase diferente do projeto secundário esperado e qualquer host que não seja `vercel.app`. Não usa service role, não cria nem modifica registros e não imprime tokens. A CI ignora o teste com aviso quando os secrets não estão configurados; isso é **skipped/inconclusivo**, não aprovação.
+
+Execução local:
+```bash
+npm run test:security:http
+```
