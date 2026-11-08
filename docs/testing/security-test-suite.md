@@ -56,3 +56,20 @@ Sem todas as variáveis, os testes de integração ficam **skipped** (não aprov
 6. Relatório final e plano de manutenção.
 
 A aprovação de uma etapa não implica aprovação das seguintes.
+
+
+## Credenciais internas por organização
+
+Para chamadas server-to-server às rotas de fontes, use `INTERNAL_ORGANIZATION_KEYS` como JSON object no ambiente backend da Vercel:
+
+```json
+{
+  "<organization-uuid>": "<segredo aleatório exclusivo com pelo menos 32 caracteres>"
+}
+```
+
+Cada segredo autentica somente a organização associada à sua chave. Se o cliente enviar `x-organization-id`, o valor deve coincidir com a organização da credencial; o cabeçalho não concede acesso a outro tenant. Segredos repetidos entre organizações, UUIDs inválidos, JSON malformado ou segredos menores que 32 caracteres fazem a configuração falhar fechada.
+
+As variáveis legadas `INTERNAL_API_KEY` / `INTERNAL_API_KEYS` permanecem temporariamente compatíveis, mas são limitadas a `DEFAULT_ORGANIZATION_ID` e não podem selecionar outro tenant. Rotacione os consumidores para as credenciais por organização e remova as variáveis legadas após a migração. Nunca coloque essas chaves em variáveis `VITE_*`, código cliente ou repositório.
+
+O endpoint interno do conector Twitter legado continua usando a chave global restrita ao tenant padrão; a nova configuração por organização não altera esse fluxo.
