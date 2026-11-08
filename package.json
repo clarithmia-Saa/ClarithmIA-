@@ -15,6 +15,7 @@
     "test:recovery": "node --experimental-strip-types --test src/lib/auth-recovery.test.ts",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
     "test:security:integration": "node --experimental-strip-types --test tests/security/*.test.ts",
+    "test:security:http": "node --experimental-strip-types --test tests/security/http-multitenant.integration.test.ts",
     "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts",
     "typecheck:vercel": "tsc --noEmit -p tsconfig.json"
   },
