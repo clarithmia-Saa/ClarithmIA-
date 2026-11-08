@@ -9,6 +9,7 @@ let restoreFetch: () => void = () => {};
 beforeEach(() => {
   restoreEnv = setEnv({
     ...BASE_ENV,
+    INTERNAL_ORGANIZATION_KEYS: undefined,
     SUPABASE_URL: 'https://mock.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'mock-service-role-key',
     SUPABASE_ANON_KEY: 'mock-anon-key',
@@ -139,6 +140,70 @@ describe('Authentication & tenant membership verification', () => {
     assert.equal(identity.source, 'internal_key');
     assert.equal(identity.orgId, 'org_test_default');
     assert.equal(identity.role, 'admin');
+  });
+
+
+  it('scopes internal credentials to the organization mapped to that secret', async () => {
+    const secretA = 'org-a-internal-secret-with-at-least-32-chars';
+    const secretB = 'org-b-internal-secret-with-at-least-32-chars';
+    restoreEnv = setEnv({
+      ...BASE_ENV,
+      INTERNAL_ORGANIZATION_KEYS: JSON.stringify({
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': secretA,
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb': secretB,
+      }),
+    });
+    const identity = await requireSourcesAuth(new Request('https://x.test/api/sources', {
+      method: 'GET',
+      headers: { 'x-api-key': secretA },
+    }));
+    assert.equal(identity.orgId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    assert.equal(identity.source, 'internal_key');
+  });
+
+  it('rejects an organization-scoped key when x-organization-id selects another tenant', async () => {
+    const secret = 'org-a-internal-secret-with-at-least-32-chars';
+    restoreEnv = setEnv({
+      ...BASE_ENV,
+      INTERNAL_ORGANIZATION_KEYS: JSON.stringify({
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': secret,
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb': 'org-b-internal-secret-with-at-least-32-chars',
+      }),
+    });
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: {
+          'x-api-key': secret,
+          'x-organization-id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+      })),
+      (err: any) => err.status === 401 && err.code === 'UNAUTHORIZED',
+    );
+  });
+
+  it('restricts the legacy global internal key to DEFAULT_ORGANIZATION_ID', async () => {
+    await assert.rejects(
+      () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+        headers: {
+          'x-api-key': INTERNAL_KEY,
+          'x-organization-id': 'org_another_tenant',
+        },
+      })),
+      (err: any) => err.status === 401 && err.code === 'UNAUTHORIZED',
+    );
+  });
+
+  it('rejects malformed organization key maps and secrets shorter than 32 characters', async () => {
+    for (const value of ['not-json', JSON.stringify({ invalid: 'short' })]) {
+      restoreEnv = setEnv({ ...BASE_ENV, INTERNAL_ORGANIZATION_KEYS: value });
+      await assert.rejects(
+        () => requireSourcesAuth(new Request('https://x.test/api/sources', {
+          headers: { 'x-api-key': 'some-candidate-secret-value' },
+        })),
+        (err: any) => err.status === 500 && err.code === 'CONFIGURATION_ERROR',
+      );
+      restoreEnv();
+    }
   });
 
   it('fails closed with a retryable error when Supabase Auth is unavailable', async () => {
