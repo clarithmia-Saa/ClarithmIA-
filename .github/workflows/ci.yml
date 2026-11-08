@@ -79,12 +79,15 @@ jobs:
         env:
           VERCEL_HTTP_TEST_URL: ${{ secrets.VERCEL_HTTP_TEST_URL }}
           SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
-          SUPABASE_TEST_USER_A_TOKEN: ${{ secrets.SUPABASE_TEST_USER_A_TOKEN }}
-          SUPABASE_TEST_USER_B_TOKEN: ${{ secrets.SUPABASE_TEST_USER_B_TOKEN }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+          SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+          SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+          SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
           SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
           SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
         run: |
-          if [ -z "$VERCEL_HTTP_TEST_URL" ] || [ -z "$SUPABASE_TEST_URL" ] || [ -z "$SUPABASE_TEST_USER_A_TOKEN" ] || [ -z "$SUPABASE_TEST_USER_B_TOKEN" ] || [ -z "$SUPABASE_TEST_ORG_A_ID" ] || [ -z "$SUPABASE_TEST_ORG_B_ID" ]; then
+          if [ -z "$VERCEL_HTTP_TEST_URL" ] || [ -z "$SUPABASE_TEST_URL" ] || [ -z "$SUPABASE_TEST_ANON_KEY" ] || [ -z "$SUPABASE_TEST_USER_A_EMAIL" ] || [ -z "$SUPABASE_TEST_USER_A_PASSWORD" ] || [ -z "$SUPABASE_TEST_USER_B_EMAIL" ] || [ -z "$SUPABASE_TEST_USER_B_PASSWORD" ] || [ -z "$SUPABASE_TEST_ORG_A_ID" ] || [ -z "$SUPABASE_TEST_ORG_B_ID" ]; then
             echo "::notice::Authenticated Preview HTTP tests skipped: dedicated GitHub Actions secrets are not configured."
             exit 0
           fi
