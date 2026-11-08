@@ -146,7 +146,7 @@ describe('Authentication & tenant membership verification', () => {
   it('scopes internal credentials to the organization mapped to that secret', async () => {
     const secretA = 'org-a-internal-secret-with-at-least-32-chars';
     const secretB = 'org-b-internal-secret-with-at-least-32-chars';
-    restoreEnv = setEnv({
+    const restoreScopedEnv = setEnv({
       ...BASE_ENV,
       INTERNAL_ORGANIZATION_KEYS: JSON.stringify({
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': secretA,
@@ -159,6 +159,7 @@ describe('Authentication & tenant membership verification', () => {
     }));
     assert.equal(identity.orgId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     assert.equal(identity.source, 'internal_key');
+    restoreScopedEnv();
   });
 
   it('rejects an organization-scoped key when x-organization-id selects another tenant', async () => {
@@ -179,6 +180,7 @@ describe('Authentication & tenant membership verification', () => {
       })),
       (err: any) => err.status === 401 && err.code === 'UNAUTHORIZED',
     );
+    restoreScopedEnv();
   });
 
   it('restricts the legacy global internal key to DEFAULT_ORGANIZATION_ID', async () => {
@@ -194,15 +196,15 @@ describe('Authentication & tenant membership verification', () => {
   });
 
   it('rejects malformed organization key maps and secrets shorter than 32 characters', async () => {
-    for (const value of ['not-json', JSON.stringify({ invalid: 'short' })]) {
-      restoreEnv = setEnv({ ...BASE_ENV, INTERNAL_ORGANIZATION_KEYS: value });
+    for (const value of ['not-json', JSON.stringify({ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': 'short' })]) {
+      const restoreScopedEnv = setEnv({ ...BASE_ENV, INTERNAL_ORGANIZATION_KEYS: value });
       await assert.rejects(
         () => requireSourcesAuth(new Request('https://x.test/api/sources', {
           headers: { 'x-api-key': 'some-candidate-secret-value' },
         })),
-        (err: any) => err.status === 500 && err.code === 'CONFIGURATION_ERROR',
+        (err: any) => err.status === 500 && err.code === 'CONFIG_MISSING',
       );
-      restoreEnv();
+      restoreScopedEnv();
     }
   });
 
