@@ -18,6 +18,7 @@ type SourceRow = {
   count: string;
   lastSync: string;
   connected: boolean;
+  integrationId?: string;
 };
 
 type ConnectTarget = { platform: PlatformId; mode: 'connect' | 'configure'; index: number | null };
@@ -44,6 +45,7 @@ interface RawSourceItem {
   feedbacksCount?: number;
   lastSyncAt?: string | null;
   connected?: boolean;
+  configMetadata?: Record<string, unknown>;
 }
 
 function SourcesView({ t }: { t: Translation }) {
@@ -89,6 +91,7 @@ function SourcesView({ t }: { t: Translation }) {
           count: item.feedbacksCount ? Number(item.feedbacksCount).toLocaleString(t.language === 'PT' ? 'pt-BR' : 'en-US') : '0',
           lastSync: formatLastSync(item.lastSyncAt ?? null, t),
           connected: Boolean(item.connected),
+          ...(typeof item.configMetadata?.integrationId === 'string' ? { integrationId: item.configMetadata.integrationId } : {}),
         }));
         setSources(rows);
         setPersistedTarget(data.persistedTo ?? 'none');
@@ -128,6 +131,14 @@ function SourcesView({ t }: { t: Translation }) {
 
     try {
       const token = await getAuthToken();
+      const webhookSource = sources.find((source) => source.platform === platform);
+      if (platform === 'webhook' && webhookSource?.integrationId) {
+        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(webhookSource.integrationId)}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${token}` },
+        });
+        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: webhook revocation failed`);
+      }
       const response = await fetch('/api/sources', {
         method: 'PATCH',
         headers: {
@@ -158,7 +169,7 @@ function SourcesView({ t }: { t: Translation }) {
     }
   }
 
-  function markConnected(platform: PlatformId, index: number | null, meta?: { count?: string; lastSync?: string }) {
+  function markConnected(platform: PlatformId, index: number | null, meta?: { count?: string; lastSync?: string; integrationId?: string }) {
     setSources((prev) => {
       const existing = index !== null ? index : prev.findIndex((s) => s.platform === platform && !s.connected);
       const nextSync = meta?.lastSync ?? (t.language === 'PT' ? 'agora' : 'just now');
@@ -166,11 +177,11 @@ function SourcesView({ t }: { t: Translation }) {
       if (existing >= 0 && prev[existing]) {
         return prev.map((s, i) =>
           i === existing
-            ? { ...s, connected: true, status: 'operational', lastSync: nextSync, count: s.count === '0' ? nextCount : s.count }
+            ? { ...s, connected: true, status: 'operational', lastSync: nextSync, count: s.count === '0' ? nextCount : s.count, ...(meta?.integrationId ? { integrationId: meta.integrationId } : {}) }
             : s,
         );
       }
-      return [...prev, { platform, status: 'operational', count: nextCount, lastSync: nextSync, connected: true }];
+      return [...prev, { platform, status: 'operational', count: nextCount, lastSync: nextSync, connected: true, ...(meta?.integrationId ? { integrationId: meta.integrationId } : {}) }];
     });
   }
 

@@ -5,9 +5,11 @@ on:
   push:
     branches:
       - fix/security-multitenancy
+      - migration/remove-netlify-to-vercel
   pull_request:
     branches:
       - fix/security-multitenancy
+      - migration/remove-netlify-to-vercel
 
 permissions:
   contents: read
@@ -38,19 +40,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Audit dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('Dependency vulnerability summary:', JSON.stringify(a.metadata?.vulnerabilities ?? {}, null, 2)); console.log('Advisories:', JSON.stringify(a.vulnerabilities ?? {}, null, 2));"
+
       - name: Lint
         run: npm run lint
 
       - name: Typecheck frontend
         run: npm run typecheck
 
-      - name: Typecheck Netlify API
+      - name: Typecheck Vercel deployment sources
+        run: npm run typecheck:vercel
+
+      - name: Typecheck server API
         run: npm run typecheck:api
 
       - name: Typecheck tests
         run: npm run typecheck:tests
 
-      - name: Run Netlify API tests (legacy coverage during migration)
+      - name: Run server API tests
         run: npm run test:api
 
       - name: Run Vercel API tests
@@ -64,6 +74,24 @@ jobs:
 
       - name: Run security integration tests (skipped without dedicated test credentials)
         run: npm run test:security:integration
+
+      - name: Run authenticated multi-tenant Preview HTTP tests
+        env:
+          VERCEL_HTTP_TEST_URL: ${{ secrets.VERCEL_HTTP_TEST_URL }}
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+          SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+          SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+          SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
+          SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
+          SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
+        run: |
+          if [ -z "$VERCEL_HTTP_TEST_URL" ] || [ -z "$SUPABASE_TEST_URL" ] || [ -z "$SUPABASE_TEST_ANON_KEY" ] || [ -z "$SUPABASE_TEST_USER_A_EMAIL" ] || [ -z "$SUPABASE_TEST_USER_A_PASSWORD" ] || [ -z "$SUPABASE_TEST_USER_B_EMAIL" ] || [ -z "$SUPABASE_TEST_USER_B_PASSWORD" ] || [ -z "$SUPABASE_TEST_ORG_A_ID" ] || [ -z "$SUPABASE_TEST_ORG_B_ID" ]; then
+            echo "::notice::Authenticated Preview HTTP tests skipped: dedicated GitHub Actions secrets are not configured."
+            exit 0
+          fi
+          npm run test:security:http
 
       - name: Build application
         run: npm run build

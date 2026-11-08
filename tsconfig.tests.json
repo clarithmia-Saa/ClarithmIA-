@@ -7,13 +7,15 @@
     "lib": [
       "ES2022",
       "ES2022.Intl",
-      "DOM"
+      "DOM",
+      "DOM.Iterable"
     ],
     "jsx": "react-jsx"
   },
   "include": [
     "src/lib/**/*.test.ts",
-    "tests/security/**/*.test.ts"
+    "tests/security/**/*.test.ts",
+    "tests/api/**/*.test.ts"
   ],
   "exclude": []
 }

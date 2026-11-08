@@ -9,13 +9,15 @@
     "lint": "eslint .",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "test:api": "node --experimental-strip-types --test netlify/tests/*.test.ts",
-    "typecheck:api": "tsc -p netlify/tsconfig.json",
+    "test:api": "node --experimental-strip-types --test tests/api/*.test.ts",
+    "typecheck:api": "tsc -p tsconfig.server.json",
     "test:password": "node --experimental-strip-types --test src/lib/password-policy.test.ts",
     "test:recovery": "node --experimental-strip-types --test src/lib/auth-recovery.test.ts",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
     "test:security:integration": "node --experimental-strip-types --test tests/security/*.test.ts",
-    "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts"
+    "test:security:http": "node --experimental-strip-types --test tests/security/http-multitenant.integration.test.ts",
+    "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts",
+    "typecheck:vercel": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -41,6 +43,6 @@
     "@types/node": "^22.0.0"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "22.x"
   }
 }
