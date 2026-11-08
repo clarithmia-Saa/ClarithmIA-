@@ -208,30 +208,80 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
   };
 }
 
+/**
+ * Internal service keys are tenant-scoped. The JSON object maps organization UUIDs
+ * to independent high-entropy secrets; a request header can never select another tenant.
+ */
+function readOrganizationKeys(): Array<{ orgId: string; secret: string }> {
+  const raw = optionalEnv('INTERNAL_ORGANIZATION_KEYS');
+  if (!raw) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw) as unknown; }
+  catch { throw configError('INTERNAL_ORGANIZATION_KEYS (must be a JSON object of organization UUIDs to secrets)'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw configError('INTERNAL_ORGANIZATION_KEYS (must be a JSON object of organization UUIDs to secrets)');
+  }
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  if (entries.some(([orgId, secret]) =>
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orgId) ||
+    typeof secret !== 'string' || secret.length < 32
+  )) {
+    throw configError('INTERNAL_ORGANIZATION_KEYS (each organization UUID must map to a secret of at least 32 characters)');
+  }
+  return entries.map(([orgId, secret]) => ({ orgId, secret: secret as string }));
+}
+
+async function authenticateInternalKey(candidate: string, requestedOrgId: string | null): Promise<SourcesAuthIdentity | null> {
+  const scopedKeys = readOrganizationKeys();
+  const scopedMatches: string[] = [];
+  for (const item of scopedKeys) {
+    if (await constantTimeEqual(candidate, item.secret)) scopedMatches.push(item.orgId);
+  }
+  if (scopedMatches.length > 1) throw configError('INTERNAL_ORGANIZATION_KEYS (secrets must be unique per organization)');
+  if (scopedMatches.length === 1) {
+    const orgId = scopedMatches[0]!;
+    if (requestedOrgId && requestedOrgId !== orgId) throw unauthorized('Internal credential is not authorized for the requested organization.');
+    return { orgId, role: 'admin', source: 'internal_key' };
+  }
+
+  // Backward-compatible migration path: legacy global keys are restricted to the
+  // configured default tenant and cannot be redirected with x-organization-id.
+  const legacySecrets = listEnv('INTERNAL_API_KEYS', 'INTERNAL_API_KEY');
+  const defaultOrgId = optionalEnv('DEFAULT_ORGANIZATION_ID');
+  if (legacySecrets.length > 0 && await matchesAnySecret(candidate, legacySecrets)) {
+    if (!defaultOrgId || defaultOrgId === 'default') {
+      throw configError('DEFAULT_ORGANIZATION_ID (must be a real organization ID for legacy internal keys)');
+    }
+    if (requestedOrgId && requestedOrgId !== defaultOrgId) {
+      throw unauthorized('Legacy internal credential is restricted to the default organization.');
+    }
+    return { orgId: defaultOrgId, role: 'admin', source: 'internal_key' };
+  }
+  return null;
+}
+
 /** Authenticates source requests and resolves the organization from trusted membership data. */
 export async function requireSourcesAuth(req: Request): Promise<SourcesAuthIdentity> {
-  const internalSecrets = listEnv('INTERNAL_API_KEYS', 'INTERNAL_API_KEY');
   const candidate = readBearerOrHeader(req, 'x-api-key');
   const authorization = req.headers.get('authorization')?.trim();
   const bearerMatch = authorization ? /^Bearer\s+(.+)$/i.exec(authorization) : null;
   const token = bearerMatch?.[1]?.trim();
+  const requestedOrgId = req.headers.get('x-organization-id')?.trim() || null;
 
-  if (candidate && internalSecrets.length > 0 && (await matchesAnySecret(candidate, internalSecrets))) {
-    const orgId = req.headers.get('x-organization-id')?.trim() || optionalEnv('DEFAULT_ORGANIZATION_ID');
-    if (!orgId || orgId === 'default') throw configError('DEFAULT_ORGANIZATION_ID (must be a real organization ID)');
-    return { orgId, role: 'admin', source: 'internal_key' };
+  if (candidate) {
+    const internalIdentity = await authenticateInternalKey(candidate, requestedOrgId);
+    if (internalIdentity) return internalIdentity;
   }
-  if (token && internalSecrets.length > 0 && (await matchesAnySecret(token, internalSecrets))) {
-    const orgId = req.headers.get('x-organization-id')?.trim() || optionalEnv('DEFAULT_ORGANIZATION_ID');
-    if (!orgId || orgId === 'default') throw configError('DEFAULT_ORGANIZATION_ID (must be a real organization ID)');
-    return { orgId, role: 'admin', source: 'internal_key' };
+  if (token && token !== candidate) {
+    const internalIdentity = await authenticateInternalKey(token, requestedOrgId);
+    if (internalIdentity) return internalIdentity;
   }
 
   if (!token || /^session_/i.test(token) || token.split('.').length !== 3) {
     throw unauthorized('A valid Supabase access token is required.');
   }
 
-  const identity = await authenticateSupabaseUser(token, req.headers.get('x-organization-id')?.trim() || null);
+  const identity = await authenticateSupabaseUser(token, requestedOrgId);
   if (req.method !== 'GET' && identity.role === 'viewer') {
     throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot modify integration sources.', { retryable: false });
   }
