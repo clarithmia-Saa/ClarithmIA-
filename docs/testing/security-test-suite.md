@@ -57,7 +57,6 @@ Sem todas as variáveis, os testes de integração ficam **skipped** (não aprov
 
 A aprovação de uma etapa não implica aprovação das seguintes.
 
-
 ## Credenciais internas por organização
 
 Para chamadas server-to-server às rotas de fontes, use `INTERNAL_ORGANIZATION_KEYS` como JSON object no ambiente backend da Vercel:
@@ -74,26 +73,28 @@ As variáveis legadas `INTERNAL_API_KEY` / `INTERNAL_API_KEYS` permanecem tempor
 
 O endpoint interno do conector Twitter legado continua usando a chave global restrita ao tenant padrão; a nova configuração por organização não altera esse fluxo.
 
-
 ## Testes HTTP autenticados no Preview
 
 A suíte `test:security:http` chama o deployment Vercel Preview real usando dois access tokens independentes do Supabase secundário. Ela valida ausência/token inválido (401), leitura de sources e integrations no tenant próprio (200), seleção do tenant alheio via `x-organization-id` (403) e pertencimento dos sources retornados.
 
-Configure como **GitHub Actions Secrets**:
+Configure como **GitHub Actions Repository Secrets** (Settings → Secrets and variables → Actions → Repository secrets):
+
 - `VERCEL_HTTP_TEST_URL`: origin HTTPS do deployment Preview;
 - `SUPABASE_TEST_URL`: URL do projeto secundário `gzxvyfhaxeyurdkqdvwm`;
 - `SUPABASE_TEST_ANON_KEY`: chave pública do projeto secundário;
 - `SUPABASE_TEST_USER_A_EMAIL`, `SUPABASE_TEST_USER_A_PASSWORD`, `SUPABASE_TEST_USER_B_EMAIL`, `SUPABASE_TEST_USER_B_PASSWORD`: credenciais de dois usuários descartáveis distintos; os access tokens são obtidos no início de cada execução e nunca armazenados como secrets de longa duração;
 - `SUPABASE_TEST_ORG_A_ID`, `SUPABASE_TEST_ORG_B_ID`: organizações distintas, cada uma pertencente ao respectivo usuário.
 
+**Repository Secrets são suficientes para o workflow atual.** Não é necessário duplicar os valores em Environment Secrets, pois o job não declara um `environment:`. Secrets cadastrados em um Environment não são disponibilizados automaticamente a esse job.
+
 A suíte rejeita qualquer Supabase diferente do projeto secundário esperado e qualquer host que não seja `vercel.app`. Não usa service role, não cria nem modifica registros e não imprime tokens. A CI ignora o teste com aviso quando os secrets não estão configurados; isso é **skipped/inconclusivo**, não aprovação.
 
 Execução local:
+
 ```bash
 npm run test:security:http
 ```
 
-
 ## Verificação após cadastrar os GitHub Actions Secrets
 
-Após cadastrar os nove secrets acima, um novo evento `push` na branch de migração executa a etapa HTTP autenticada. Confirme no log da etapa `Run authenticated multi-tenant Preview HTTP tests` que os testes foram realmente executados; a mensagem de `skipped` indica secrets ausentes ou incompletos e não deve ser tratada como aprovação. A execução deve terminar com sucesso e apresentar os casos autenticados aprovados para que a validação HTTP seja considerada concluída.
+Após cadastrar os nove Repository Secrets acima, um novo evento `push` na branch de migração executa a etapa HTTP autenticada. Confirme no log da etapa `Run authenticated multi-tenant Preview HTTP tests` que os testes foram realmente executados; a mensagem de `skipped` indica secrets ausentes ou incompletos e não deve ser tratada como aprovação. A execução deve terminar com sucesso e apresentar os casos autenticados aprovados para que a validação HTTP seja considerada concluída.
