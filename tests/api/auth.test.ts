@@ -164,7 +164,7 @@ describe('Authentication & tenant membership verification', () => {
 
   it('rejects an organization-scoped key when x-organization-id selects another tenant', async () => {
     const secret = 'org-a-internal-secret-with-at-least-32-chars';
-    restoreEnv = setEnv({
+    const restoreScopedEnv = setEnv({
       ...BASE_ENV,
       INTERNAL_ORGANIZATION_KEYS: JSON.stringify({
         'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': secret,
