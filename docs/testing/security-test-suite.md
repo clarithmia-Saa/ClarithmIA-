@@ -92,3 +92,8 @@ Execução local:
 ```bash
 npm run test:security:http
 ```
+
+
+## Verificação após cadastrar os GitHub Actions Secrets
+
+Após cadastrar os nove secrets acima, um novo evento `push` na branch de migração executa a etapa HTTP autenticada. Confirme no log da etapa `Run authenticated multi-tenant Preview HTTP tests` que os testes foram realmente executados; a mensagem de `skipped` indica secrets ausentes ou incompletos e não deve ser tratada como aprovação. A execução deve terminar com sucesso e apresentar os casos autenticados aprovados para que a validação HTTP seja considerada concluída.
