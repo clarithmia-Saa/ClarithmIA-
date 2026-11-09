@@ -7,11 +7,13 @@ on:
       - fix/security-multitenancy
       - migration/remove-netlify-to-vercel
       - test/vercel-multitenant
+      - integration/clean-main
   pull_request:
     branches:
       - fix/security-multitenancy
       - migration/remove-netlify-to-vercel
       - test/vercel-multitenant
+      - integration/clean-main
 
 permissions:
   contents: read
