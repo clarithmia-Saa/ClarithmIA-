@@ -54,6 +54,11 @@ async function request(path: string, token?: string, organizationId?: string): P
   return fetch(new URL(path, baseUrl), { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
 }
 
+async function responseDiagnostic(response: Response): Promise<string> {
+  const body = (await response.clone().text()).slice(0, 1200);
+  return `HTTP ${response.status}; content-type=${response.headers.get('content-type') ?? 'none'}; server=${response.headers.get('server') ?? 'none'}; x-vercel-id=${response.headers.get('x-vercel-id') ?? 'none'}; body=${body}`;
+}
+
 async function expectJson(response: Response): Promise<Record<string, unknown>> {
   const raw = await response.text();
   let body: unknown;
@@ -85,7 +90,7 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
 ] as const) {
   test(`user ${label} can access its own sources and cannot select the other tenant`, { skip: !required && skipReason }, async () => {
     const own = await request('/api/sources', ownToken(), ownOrg);
-    assert.equal(own.status, 200, `Own tenant sources request returned HTTP ${own.status}`);
+    assert.equal(own.status, 200, `Own tenant sources request failed: ${await responseDiagnostic(own)}`);
     const body = await expectJson(own);
     assert.ok(Array.isArray(body.sources));
     for (const source of body.sources as Array<Record<string, unknown>>) assert.equal(source.organizationId, ownOrg);
@@ -95,7 +100,7 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
 
   test(`user ${label} can list integrations only in its own tenant context`, { skip: !required && skipReason }, async () => {
     const own = await request('/api/integrations', ownToken(), ownOrg);
-    assert.equal(own.status, 200, `Own tenant integrations request returned HTTP ${own.status}`);
+    assert.equal(own.status, 200, `Own tenant integrations request failed: ${await responseDiagnostic(own)}`);
     const body = await expectJson(own);
     assert.ok(Array.isArray(body.integrations));
     const cross = await request('/api/integrations', ownToken(), otherOrg);
