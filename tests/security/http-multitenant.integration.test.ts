@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 const config = {
   baseUrl: process.env.VERCEL_HTTP_TEST_URL,
+  bypassSecret: process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
   supabaseUrl: process.env.SUPABASE_TEST_URL,
   anonKey: process.env.SUPABASE_TEST_ANON_KEY,
   emailA: process.env.SUPABASE_TEST_USER_A_EMAIL,
@@ -47,6 +48,7 @@ async function signIn(email: string, password: string): Promise<string> {
 
 async function request(path: string, token?: string, organizationId?: string): Promise<Response> {
   const headers = new Headers({ accept: 'application/json' });
+  headers.set('x-vercel-protection-bypass', config.bypassSecret!);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
   return fetch(new URL(path, baseUrl), { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
