@@ -6,10 +6,12 @@ on:
     branches:
       - fix/security-multitenancy
       - migration/remove-netlify-to-vercel
+      - test/vercel-multitenant
   pull_request:
     branches:
       - fix/security-multitenancy
       - migration/remove-netlify-to-vercel
+      - test/vercel-multitenant
 
 permissions:
   contents: read
