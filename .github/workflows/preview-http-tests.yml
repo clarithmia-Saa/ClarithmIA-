@@ -2,30 +2,43 @@ name: ClarithmIA Preview multi-tenant HTTP tests
 
 on:
   deployment_status:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Vercel Preview origin (https://*.vercel.app)'
+        required: true
+        type: string
+      deployment_sha:
+        description: 'Full 40-character commit SHA deployed to this Preview'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: preview-http-${{ github.event.deployment.sha }}
+  group: preview-http-${{ inputs.deployment_sha || github.event.deployment.sha }}
   cancel-in-progress: false
 
 jobs:
   preview-http:
     name: Verify deployed Preview tenant isolation
     if: >-
-      github.event.deployment_status.state == 'success' &&
-      contains(fromJSON('["test/vercel-multitenant","refs/heads/test/vercel-multitenant","integration/clean-main","refs/heads/integration/clean-main"]'), github.event.deployment.ref) &&
-      contains(fromJSON('["Preview","preview"]'), github.event.deployment.environment) &&
-      github.event.deployment.sha != ''
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.deployment_status.state == 'success' &&
+        contains(fromJSON('["test/vercel-multitenant","refs/heads/test/vercel-multitenant","integration/clean-main","refs/heads/integration/clean-main"]'), github.event.deployment.ref) &&
+        contains(fromJSON('["Preview","preview"]'), github.event.deployment.environment) &&
+        github.event.deployment.sha != ''
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Validate deployment URL and commit
         id: deployment
         env:
-          TARGET_URL: ${{ github.event.deployment_status.target_url || github.event.deployment.environment_url }}
-          DEPLOYMENT_SHA: ${{ github.event.deployment.sha }}
+          TARGET_URL: ${{ inputs.target_url || github.event.deployment_status.target_url || github.event.deployment.environment_url }}
+          DEPLOYMENT_SHA: ${{ inputs.deployment_sha || github.event.deployment.sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
