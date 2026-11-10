@@ -16,7 +16,7 @@ jobs:
     if: >-
       github.event.deployment_status.state == 'success' &&
       github.event.deployment.ref == 'integration/clean-main' &&
-      github.event.deployment.environment == 'Preview' &&
+      toLower(github.event.deployment.environment) == 'preview' &&
       github.event.deployment.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,11 +35,11 @@ jobs:
           if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('Deployment event has no valid commit SHA.');
           if (!raw || raw !== raw.trim()) throw new Error('Deployment event did not provide a clean target URL.');
           const url = new URL(raw);
-          if (url.protocol !== 'https:' || !/(^|\\.)vercel\\.app$/i.test(url.hostname) ||
+          if (url.protocol !== 'https:' || !/(^|\.)vercel\.app$/i.test(url.hostname) ||
               url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
             throw new Error('Deployment target is not a valid Vercel Preview origin.');
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\n`);
           NODE
 
       - name: Checkout exact deployed commit
