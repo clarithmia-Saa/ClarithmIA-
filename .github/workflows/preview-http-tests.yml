@@ -15,8 +15,8 @@ jobs:
     name: Verify deployed Preview tenant isolation
     if: >-
       github.event.deployment_status.state == 'success' &&
-      github.event.deployment.ref == 'integration/clean-main' &&
-      toLower(github.event.deployment.environment) == 'preview' &&
+      contains(fromJSON('["integration/clean-main","refs/heads/integration/clean-main"]'), github.event.deployment.ref) &&
+      contains(fromJSON('["Preview","preview"]'), github.event.deployment.environment) &&
       github.event.deployment.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
