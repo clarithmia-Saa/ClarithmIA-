@@ -15,17 +15,22 @@ const config = {
 };
 const required = Object.values(config).every((value) => typeof value === 'string' && value.trim().length > 0);
 const skipReason = 'Configure the isolated Vercel Preview URL and dedicated secondary-Supabase test-user secrets.';
-let baseUrl = new URL('https://invalid.local');
+let baseUrl: URL | undefined;
 let tokenA = '';
 let tokenB = '';
 
 function validateConfiguration(): void {
   assert.ok(config.baseUrl && config.supabaseUrl);
+  assert.equal(config.baseUrl, config.baseUrl.trim(), 'Preview URL must not contain surrounding whitespace');
   baseUrl = new URL(config.baseUrl);
   const supabaseUrl = new URL(config.supabaseUrl);
   assert.equal(baseUrl.protocol, 'https:');
   assert.match(baseUrl.hostname, /vercel\.app$/i, 'Only a Vercel Preview deployment is allowed');
   assert.equal(baseUrl.pathname, '/', 'Provide the deployment origin, without a path');
+  assert.equal(baseUrl.search, '', 'Preview URL must not contain a query string');
+  assert.equal(baseUrl.hash, '', 'Preview URL must not contain a fragment');
+  assert.equal(baseUrl.username, '', 'Preview URL must not contain credentials');
+  assert.equal(baseUrl.password, '', 'Preview URL must not contain credentials');
   assert.equal(supabaseUrl.protocol, 'https:');
   assert.equal(supabaseUrl.hostname, 'gzxvyfhaxeyurdkqdvwm.supabase.co', 'Use only the dedicated secondary Supabase project');
   assert.notEqual(config.organizationA, config.organizationB);
@@ -51,6 +56,7 @@ async function request(path: string, token?: string, organizationId?: string): P
   headers.set('x-vercel-protection-bypass', config.bypassSecret!);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
+  assert.ok(baseUrl, 'Preview URL configuration must be validated before requests');
   return fetch(new URL(path, baseUrl), { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
 }
 
