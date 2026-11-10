@@ -1,0 +1,92 @@
+name: ClarithmIA Preview multi-tenant HTTP tests
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-http-${{ github.event.deployment.sha }}
+  cancel-in-progress: false
+
+jobs:
+  preview-http:
+    name: Verify deployed Preview tenant isolation
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.ref == 'integration/clean-main' &&
+      github.event.deployment.environment == 'Preview' &&
+      github.event.deployment.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate deployment URL and commit
+        id: deployment
+        env:
+          TARGET_URL: ${{ github.event.deployment_status.target_url || github.event.deployment.environment_url }}
+          DEPLOYMENT_SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          const raw = process.env.TARGET_URL ?? '';
+          const sha = process.env.DEPLOYMENT_SHA ?? '';
+          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('Deployment event has no valid commit SHA.');
+          if (!raw || raw !== raw.trim()) throw new Error('Deployment event did not provide a clean target URL.');
+          const url = new URL(raw);
+          if (url.protocol !== 'https:' || !/(^|\\.)vercel\\.app$/i.test(url.hostname) ||
+              url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+            throw new Error('Deployment target is not a valid Vercel Preview origin.');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\\n`);
+          NODE
+
+      - name: Checkout exact deployed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Verify required test credentials exist
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+          SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+          SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+          SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
+          SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
+          SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
+        run: |
+          set -euo pipefail
+          for name in VERCEL_AUTOMATION_BYPASS_SECRET SUPABASE_TEST_URL SUPABASE_TEST_ANON_KEY SUPABASE_TEST_USER_A_EMAIL SUPABASE_TEST_USER_A_PASSWORD SUPABASE_TEST_USER_B_EMAIL SUPABASE_TEST_USER_B_PASSWORD SUPABASE_TEST_ORG_A_ID SUPABASE_TEST_ORG_B_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required Preview test secret $name is missing."
+              exit 1
+            fi
+          done
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run authenticated multi-tenant Preview HTTP tests
+        env:
+          VERCEL_HTTP_TEST_URL: ${{ steps.deployment.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+          SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+          SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+          SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
+          SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
+          SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
+        run: npm run test:security:http
