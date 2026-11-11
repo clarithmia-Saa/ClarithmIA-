@@ -194,5 +194,47 @@ describe('Sources API (/api/sources)', () => {
       restore();
     }
   });
+
+  it('fails closed when the persistent source catalog cannot be read', async () => {
+    const restore = setEnv({
+      SUPABASE_URL: 'https://mock.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-service-key-xyz',
+      UPSTREAM_MAX_RETRIES: '0',
+    });
+    try {
+      const m = mockFetch(() => jsonResponse({ message: 'database unavailable' }, 503));
+      restoreFetch = m.restore;
+      const res = await sources(new Request('https://x.test/api/sources', { method: 'GET', headers: internalAuth }));
+      assert.equal(res.status, 502);
+      const data = await parseBody(res);
+      assert.equal(data.error.code, 'SOURCES_READ_FAILED');
+      assert.equal(data.persistedTo, undefined);
+    } finally {
+      restore();
+    }
+  });
+
+  it('does not report a PATCH as persisted when no source row was updated', async () => {
+    const restore = setEnv({
+      SUPABASE_URL: 'https://mock.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-service-key-xyz',
+    });
+    try {
+      const m = mockFetch(() => jsonResponse([]));
+      restoreFetch = m.restore;
+      const res = await sources(new Request('https://x.test/api/sources', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', ...internalAuth },
+        body: JSON.stringify({ platform: 'x', action: 'disconnect' }),
+      }));
+      assert.equal(res.status, 404);
+      const data = await parseBody(res);
+      assert.equal(data.error.code, 'SOURCE_NOT_FOUND');
+      assert.equal(data.persistedTo, undefined);
+    } finally {
+      restore();
+    }
+  });
+
 });
 
