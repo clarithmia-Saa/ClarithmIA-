@@ -84,10 +84,10 @@ export async function fetchJson<T = unknown>(req: UpstreamRequest): Promise<Upst
         ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
         signal: controller.signal,
       });
-      clearTimeout(timer);
-
       const status = response.status;
+      // Keep the abort timer active until the response body has been fully consumed.
       const text = await response.text();
+      clearTimeout(timer);
       let upstreamCode: string | undefined;
       try {
         const payload: unknown = JSON.parse(text);

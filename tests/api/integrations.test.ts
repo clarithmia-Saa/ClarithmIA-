@@ -123,4 +123,39 @@ describe('Integrations API', () => {
     assert.equal(rpcPayload.p_operation, 'delete');
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
+  it('rejects integration storage responses that exceed the configured byte limit', async () => {
+    const restore = setEnv({ INTEGRATION_STORE_MAX_RESPONSE_BYTES: '1024' });
+    try {
+      route([{ organization_id: ORG_ID, role: 'admin' }], () => new Response(
+        new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new TextEncoder().encode('x'.repeat(2048))); controller.close(); } }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ));
+      const response = await integrations(new Request('https://app.test/api/integrations', { headers: authHeaders() }));
+      assert.equal(response.status, 502);
+      const result = await body(response);
+      assert.equal(result.error.code, 'INTEGRATION_STORE_RESPONSE_TOO_LARGE');
+    } finally {
+      restore();
+    }
+  });
+  it('times out while consuming a stalled integration storage response body', async () => {
+    const restore = setEnv({ INTEGRATION_STORE_TIMEOUT_MS: '500' });
+    try {
+      route([{ organization_id: ORG_ID, role: 'admin' }], (_url, init) => new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            init.signal?.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError')), { once: true });
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ));
+      const response = await integrations(new Request('https://app.test/api/integrations', { headers: authHeaders() }));
+      assert.equal(response.status, 504);
+      const result = await body(response);
+      assert.equal(result.error.code, 'INTEGRATION_STORE_TIMEOUT');
+    } finally {
+      restore();
+    }
+  });
+
 });

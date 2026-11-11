@@ -87,6 +87,24 @@ describe('Tenant-scoped webhook verification', () => {
 });
 
 
+
+  it('rejects oversized verification payloads before buffering the full body', async () => {
+    const restore = setEnv({ WEBHOOK_MAX_BODY_BYTES: '1024' });
+    try {
+      await setup();
+      const response = await webhookVerify(new Request(`https://app.test/api/webhooks/verify?integration_id=${ID}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-webhook-token': SECRET },
+        body: 'x'.repeat(2048),
+      }));
+      assert.equal(response.status, 413);
+      const result = await response.json() as any;
+      assert.equal(result.error.code, 'PAYLOAD_TOO_LARGE');
+    } finally {
+      restore();
+    }
+  });
+
 describe('Tenant-scoped incoming webhooks', () => {
   it('rejects requests without a valid integration identity and token', async () => {
     const missing = await webhookIncoming(new Request('https://app.test/api/webhooks/incoming', {

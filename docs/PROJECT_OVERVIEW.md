@@ -133,3 +133,49 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 
 ## Estado e limites
 Este documento registra o plano e o estado observado em 11/11/2026. A validação CI e HTTP multi-tenant do commit `5421330cee12ec3face1e082d2c09309225ea727` passou. A reconciliação dos históricos de migrations do Supabase de teste permanece pendente e deve ser feita com procedimento explícito, sem alterar o banco principal. O documento não significa que todos os módulos do produto estejam concluídos. Atualizar esta seção após cada marco com links, commits, execuções e resultados verificáveis.
+
+## Consolidação do Backend — atualização final da auditoria (11/11/2026)
+
+> Esta seção registra o estado mais recente e prevalece sobre observações históricas anteriores deste documento quando houver divergência de contagem ou de estado dos índices.
+
+### Código e APIs — branch `test/vercel-multitenant`
+
+- Revisado o tratamento de leitura de fontes: falhas do Supabase não são mascaradas como catálogo vazio; modo persistente sem registros retorna lista vazia real, sem fabricar fontes ou métricas; POST/PATCH exigem confirmação de persistência.
+- Os handlers de webhook e o adaptador Vercel aplicam limites de tamanho ao corpo recebido. A leitura por stream interrompe o consumo quando o limite é excedido.
+- O cliente HTTP mantém o timeout ativo até concluir a leitura do corpo da resposta, e o armazenamento de integrações possui timeout e limite de bytes também durante a leitura do stream.
+- A rotação de segredos pagina por `integration_id, secret_type`, chave única definida no banco. Cada página é persistida antes de buscar a próxima, mantendo o uso de memória limitado e permitindo repetição segura após falha parcial, por meio do upsert atômico.
+- Os segredos continuam criptografados no backend e não são retornados nas respostas da API.
+
+### Testes acrescentados e validação automatizada
+
+- Acrescentados testes para: timeout durante leitura do body do upstream; timeout do armazenamento de integrações durante leitura do body; resposta de armazenamento acima do limite; leitura de requisição por stream; cancelamento de body acima do limite.
+- Commit validado: `81d5593506056450732ee2ba486f33dcc73c10f2`.
+- CI geral: sucesso — [execução #43084301996](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43084301996). Incluiu instalação, audit de dependências com bloqueio em vulnerabilidades high/critical, lint, typechecks frontend/Vercel/API/testes, testes API, Vercel, política e recuperação de senha, RLS de integração e build.
+- HTTP multi-tenant: sucesso — [execução #43084302283](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43084302283). O workflow encontrou o Preview exato do commit em estado READY, confirmou credenciais de teste e concluiu os testes HTTP autenticados de isolamento.
+- O resultado positivo do `npm audit --audit-level=high` não significa ausência total de avisos: a auditoria anterior identificou 7 vulnerabilidades moderadas em dependências. Não há vulnerabilidades high/critical bloqueando o pipeline. Recomenda-se tratar a atualização dessas dependências em tarefa isolada, com revisão de compatibilidade.
+
+### Estado dos bancos Supabase — consulta somente de leitura
+
+- Supabase teste `gzxvyfhaxeyurdkqdvwm`: 12 migrations registradas.
+- Supabase principal `tawvmtfqvcniaoqovpzq`: 12 migrations registradas.
+- Ambos registram a migration `20261111170107_add_composite_fk_indexes`.
+- Consulta direta a `pg_indexes` confirmou nos dois projetos:
+  - `integration_secrets_integration_org_idx` em `(integration_id, organization_id)`.
+  - `integration_sync_runs_integration_org_idx` em `(integration_id, organization_id)`.
+- As três migrations históricas de integração ainda possuem versões diferentes entre os ledgers de teste e principal. No teste, as versões são `20261104135719`, `20261104135722` e `20261104135725`; no principal, `20261104142459`, `20261104142523` e `20261104142550`. Os nomes/versões não estão reconciliados. Não reescrever ou apagar esse histórico como parte desta consolidação.
+- Nenhuma migration foi aplicada durante esta etapa de fechamento. Nenhuma alteração de schema foi feita nesta atualização documental.
+
+### Advisories restantes (ambos os projetos)
+
+- `integration_secrets`: RLS habilitada sem policies, intencional para impedir acesso direto de `anon` e `authenticated`; o backend usa operações privilegiadas controladas.
+- `provision_organization`: aviso sobre função `SECURITY DEFINER` executável por `authenticated`. Mantida por integrar o onboarding RPC existente; não revogar sem redesenhar e testar o fluxo de provisionamento.
+- Leaked Password Protection: desativado, pois depende de plano pago. Não é requisito para o projeto gratuito.
+- Performance Advisor: 11 índices não utilizados no projeto de teste e 10 no principal. Não removidos: o baixo uso em ambientes de teste não prova que sejam dispensáveis.
+- Referências de remediação: [RLS enabled without policy](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy), [SECURITY DEFINER callable by authenticated](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable), [unused indexes](https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index), [Leaked Password Protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+
+### Limites desta conclusão e próximo marco
+
+- A auditoria de APIs, segurança multi-tenant, persistência, integrações e pipeline de validação foi concluída na branch de teste com os resultados acima.
+- Permanecem como riscos conhecidos e documentados: avisos de Advisor contextualizados, vulnerabilidades moderadas em dependências e divergência de versões históricas das migrations de integração.
+- Isso não certifica que todos os módulos funcionais do produto (conectores externos reais, IA, dashboards, billing e notificações) estejam prontos para produção; esses pertencem às fases funcionais seguintes.
+- A branch `main` e o Supabase principal não foram alterados nesta consolidação. Não houve merge. Qualquer integração futura depende de auditoria final de diferenças e autorização explícita.

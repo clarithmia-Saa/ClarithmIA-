@@ -1,6 +1,6 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { optionalEnv } from '../lib/env.ts';
-import { badRequest, toAppError } from '../lib/errors.ts';
+import { AppError, badRequest, toAppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { isPersistenceConfigured } from '../lib/sink.ts';
@@ -123,8 +123,12 @@ export default createHandler({
         });
         dbRows = Array.isArray(result.data) ? result.data : [];
       } catch (err) {
-        log.warn('sources.list.fetch_failed', { error: toAppError(err).message });
-        dbRows = [];
+        const appError = toAppError(err);
+        log.error('sources.list.fetch_failed', { code: appError.code });
+        throw new AppError(502, 'SOURCES_READ_FAILED', 'Sources could not be loaded from persistent storage.', {
+          retryable: true,
+          details: { cause: appError.code },
+        });
       }
 
       // Map DB rows to SourceRowDto
@@ -145,21 +149,14 @@ export default createHandler({
         }
       }
 
-      // Complete full catalog ensuring all platforms exist
-      const fullSources: SourceRowDto[] = DEFAULT_CATALOG.map((def) => {
-        const fromDb = dbMap.get(def.platform);
-        if (fromDb) return fromDb;
-        return {
-          ...def,
-          id: `${orgId}-${def.platform}`,
-          organizationId: orgId,
-        };
-      });
+      // Persistent mode is authoritative: never fabricate connected sources or metrics
+      // when the organization has no rows. Demo catalog is restricted to local mode above.
+      const persistedSources = [...dbMap.values()];
 
-      log.info('sources.list.success', { orgId, count: fullSources.length, fromDb: dbMap.size });
+      log.info('sources.list.success', { orgId, count: persistedSources.length, fromDb: dbMap.size });
       return {
         body: {
-          sources: fullSources,
+          sources: persistedSources,
           persistedTo: 'supabase',
         },
       };
@@ -208,7 +205,7 @@ export default createHandler({
 
       if (hasPersistence && supabaseUrl && serviceKey) {
         const endpoint = `${supabaseUrl}/rest/v1/sources?on_conflict=platform,organization_id`;
-        await fetchJson({
+        const persisted = await fetchJson<unknown[]>({
           upstream: 'Supabase',
           url: endpoint,
           method: 'POST',
@@ -233,6 +230,9 @@ export default createHandler({
           deadlineAt,
           log,
         });
+        if (!Array.isArray(persisted.data) || persisted.data.length === 0) {
+          throw new AppError(502, 'SOURCE_PERSISTENCE_UNCONFIRMED', 'Supabase did not confirm that the source was saved.', { retryable: true });
+        }
 
         log.info('sources.upsert.persisted', { orgId, platform, connected, status });
         return {
@@ -282,7 +282,7 @@ export default createHandler({
       if (hasPersistence && supabaseUrl && serviceKey) {
         // Disconnecting ONLY updates public.sources. It NEVER touches the feedback table!
         const endpoint = `${supabaseUrl}/rest/v1/sources?platform=eq.${encodeURIComponent(platform)}&organization_id=eq.${encodeURIComponent(orgId)}`;
-        await fetchJson({
+        const persisted = await fetchJson<unknown[]>({
           upstream: 'Supabase',
           url: endpoint,
           method: 'PATCH',
@@ -300,6 +300,9 @@ export default createHandler({
           deadlineAt,
           log,
         });
+        if (!Array.isArray(persisted.data) || persisted.data.length === 0) {
+          throw new AppError(404, 'SOURCE_NOT_FOUND', 'The source does not exist for this organization.', { retryable: false });
+        }
 
         log.info('sources.patch.persisted', { orgId, platform, action: isDisconnect ? 'disconnected' : 'updated' });
         return {

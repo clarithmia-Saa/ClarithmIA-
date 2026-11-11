@@ -2,8 +2,8 @@ import { verifySignature } from '../lib/auth.ts';
 import { resolveWebhookIntegration } from '../lib/webhook-integration-auth.ts';
 import { getIntegrationSecret } from '../lib/integrations.ts';
 import { intEnv } from '../lib/env.ts';
-import { AppError, badRequest, configError, payloadTooLarge, toAppError, unprocessable, unsupportedMediaType } from '../lib/errors.ts';
-import { createHandler } from '../lib/http.ts';
+import { AppError, badRequest, configError, toAppError, unprocessable, unsupportedMediaType } from '../lib/errors.ts';
+import { createHandler, readRequestBody } from '../lib/http.ts';
 import { analyzeBatch } from '../lib/ai.ts';
 import { normalizeWebhookItem } from '../lib/normalize.ts';
 import { isPersistenceConfigured, persistFeedback } from '../lib/sink.ts';
@@ -42,10 +42,7 @@ export default createHandler({
     if (!/^application\/(.+\+)?json\b/i.test(contentType)) throw unsupportedMediaType('application/json');
 
     const maxBytes = intEnv('WEBHOOK_MAX_BODY_BYTES', 262_144, 1024, 5_000_000);
-    const declared = Number(req.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > maxBytes) throw payloadTooLarge(maxBytes);
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).length > maxBytes) throw payloadTooLarge(maxBytes);
+    const rawBody = await readRequestBody(req, maxBytes);
 
     const signingSecret = await getIntegrationSecret(integration.organization_id, integration.id, 'webhook_signing_secret');
     if (signingSecret && !(await verifySignature(rawBody, req.headers.get('x-signature'), signingSecret))) {

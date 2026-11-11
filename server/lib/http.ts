@@ -1,6 +1,6 @@
 import { requireInternalAuth, requireSourcesAuth, requireWebhookToken } from './auth.ts';
 import { intEnv, listEnv } from './env.ts';
-import { methodNotAllowed, toAppError } from './errors.ts';
+import { methodNotAllowed, payloadTooLarge, toAppError } from './errors.ts';
 import { createLogger, serializeError, type Logger } from './logger.ts';
 
 const BASE_HEADERS: Record<string, string> = {
@@ -8,6 +8,35 @@ const BASE_HEADERS: Record<string, string> = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
 };
+
+
+/** Reads a request body without buffering more than the configured byte limit. */
+export async function readRequestBody(req: Request, maxBytes: number): Promise<string> {
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) throw payloadTooLarge(maxBytes);
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw payloadTooLarge(maxBytes);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 
 export function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...BASE_HEADERS, ...extra } });

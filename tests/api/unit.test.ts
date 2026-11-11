@@ -116,4 +116,26 @@ describe('infrastructure helpers', () => {
     assert.equal(await verifySignature('{"a":2}', `sha256=${signature}`, 's3cret'), false);
     assert.equal(await verifySignature('{"a":1}', null, 's3cret'), false);
   });
+  it('keeps the upstream timeout active while consuming a stalled response body', async () => {
+    const { fetchJson } = await import('../../server/lib/http-client.ts');
+    const { AppError } = await import('../../server/lib/errors.ts');
+    const log = { info() {}, warn() {}, error() {}, debug() {} } as any;
+    await assert.rejects(
+      fetchJson({
+        upstream: 'Mock upstream',
+        url: 'https://upstream.test/data',
+        deadlineAt: Date.now() + 3000,
+        timeoutMs: 500,
+        retries: 0,
+        log,
+        fetchImpl: async (_input, init) => new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError')), { once: true });
+          },
+        }), { status: 200 }),
+      }),
+      (error: unknown) => error instanceof AppError && error.code === 'DEADLINE_EXCEEDED',
+    );
+  });
+
 });
