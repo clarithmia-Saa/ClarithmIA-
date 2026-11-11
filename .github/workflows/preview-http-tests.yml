@@ -79,7 +79,8 @@ jobs:
           while (Date.now() < deadline) {
             const api = new URL('https://api.vercel.com/v6/deployments');
             api.searchParams.set('projectId', projectId);
-            api.searchParams.set('meta-githubCommitSha', expectedSha);
+            api.searchParams.set('sha', expectedSha);
+            api.searchParams.set('target', 'preview');
             api.searchParams.set('limit', '20');
 
             const response = await fetch(api, {
