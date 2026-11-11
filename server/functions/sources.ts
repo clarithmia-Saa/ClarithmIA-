@@ -149,22 +149,15 @@ export default createHandler({
         }
       }
 
-      // Complete full catalog ensuring all platforms exist
-      const fullSources: SourceRowDto[] = DEFAULT_CATALOG.map((def) => {
-        const fromDb = dbMap.get(def.platform);
-        if (fromDb) return fromDb;
-        return {
-          ...def,
-          id: `${orgId}-${def.platform}`,
-          organizationId: orgId,
-        };
-      });
+      // Persistent mode is authoritative: never fabricate connected sources or metrics
+      // when the organization has no rows. Demo catalog is restricted to local mode above.
+      const persistedSources = [...dbMap.values()];
 
-      log.info('sources.list.success', { orgId, count: fullSources.length, fromDb: dbMap.size });
+      log.info('sources.list.success', { orgId, count: persistedSources.length, fromDb: dbMap.size });
       return {
         body: {
-          sources: fullSources,
-          persistedTo: dbMap.size > 0 ? 'supabase' : 'none',
+          sources: persistedSources,
+          persistedTo: 'supabase',
         },
       };
     }
