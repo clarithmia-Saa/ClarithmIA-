@@ -73,7 +73,59 @@ jobs:
       - name: Run password recovery tests
         run: npm run test:recovery
 
-      - name: Run Supabase RLS integration tests (skipped without dedicated test credentials)
+      - name: Authenticate dedicated test users for Supabase RLS tests
+        env:
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+          SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+          SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+          SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
+          SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
+          SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_TEST_URL SUPABASE_TEST_ANON_KEY SUPABASE_TEST_USER_A_EMAIL SUPABASE_TEST_USER_A_PASSWORD SUPABASE_TEST_USER_B_EMAIL SUPABASE_TEST_USER_B_PASSWORD SUPABASE_TEST_ORG_A_ID SUPABASE_TEST_ORG_B_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required RLS test secret $name is missing. Configure all eight Repository Secrets."
+              exit 1
+            fi
+          done
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          const base = new URL(process.env.SUPABASE_TEST_URL);
+          if (base.protocol !== 'https:' || base.hostname !== 'gzxvyfhaxeyurdkqdvwm.supabase.co') {
+            throw new Error('RLS integration tests must use the dedicated secondary Supabase project.');
+          }
+          if (process.env.SUPABASE_TEST_ORG_A_ID === process.env.SUPABASE_TEST_ORG_B_ID) {
+            throw new Error('RLS test organizations must be distinct.');
+          }
+          async function token(email, password) {
+            const response = await fetch(new URL('/auth/v1/token?grant_type=password', base), {
+              method: 'POST',
+              headers: { apikey: process.env.SUPABASE_TEST_ANON_KEY, 'content-type': 'application/json' },
+              body: JSON.stringify({ email, password }),
+              signal: AbortSignal.timeout(15000),
+            });
+            if (!response.ok) throw new Error(`Dedicated RLS test user authentication failed (HTTP ${response.status}).`);
+            const body = await response.json();
+            if (typeof body.access_token !== 'string') throw new Error('Supabase did not return an access token.');
+            return body.access_token;
+          }
+          const [a, b] = await Promise.all([
+            token(process.env.SUPABASE_TEST_USER_A_EMAIL, process.env.SUPABASE_TEST_USER_A_PASSWORD),
+            token(process.env.SUPABASE_TEST_USER_B_EMAIL, process.env.SUPABASE_TEST_USER_B_PASSWORD),
+          ]);
+          if (a === b) throw new Error('RLS test users must authenticate as distinct identities.');
+          appendFileSync(process.env.GITHUB_ENV, `SUPABASE_TEST_USER_A_TOKEN=${a}\nSUPABASE_TEST_USER_B_TOKEN=${b}\n`);
+          NODE
+
+      - name: Run Supabase RLS integration tests
+        env:
+          SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_TEST_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
+          SUPABASE_TEST_ORG_A_ID: ${{ secrets.SUPABASE_TEST_ORG_A_ID }}
+          SUPABASE_TEST_ORG_B_ID: ${{ secrets.SUPABASE_TEST_ORG_B_ID }}
         run: npm run test:security:integration
 
       - name: Build application
