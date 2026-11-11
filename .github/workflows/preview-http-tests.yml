@@ -103,11 +103,11 @@ jobs:
           if (!raw) throw new Error('No successful Vercel Preview URL was reported for this exact commit within 15 minutes.');
           if (raw !== raw.trim()) throw new Error('A clean Preview URL is required.');
           const url = new URL(raw);
-          if (url.protocol !== 'https:' || !/(^|\\.)vercel\\.app$/i.test(url.hostname) ||
+          if (url.protocol !== 'https:' || !/(^|\.)vercel\.app$/i.test(url.hostname) ||
               url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
             throw new Error('Target must be the HTTPS origin of a Vercel Preview deployment.');
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\n`);
           NODE
           git fetch --no-tags origin +refs/heads/test/vercel-multitenant:refs/remotes/origin/test/vercel-multitenant
           if ! git merge-base --is-ancestor "$DEPLOYMENT_SHA" origin/test/vercel-multitenant; then
