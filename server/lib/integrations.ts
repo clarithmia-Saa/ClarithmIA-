@@ -72,6 +72,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       if (err instanceof AppError) throw err;
       throw new AppError(502, 'INTEGRATION_STORE_INVALID_RESPONSE', 'Integration storage returned an invalid response.', { retryable: true });
     }
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new AppError(504, 'INTEGRATION_STORE_TIMEOUT', 'Integration storage timed out.', { retryable: true });
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
