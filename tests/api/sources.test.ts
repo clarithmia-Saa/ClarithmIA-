@@ -88,6 +88,24 @@ describe('Sources API (/api/sources)', () => {
     }
   });
 
+  it('returns no fabricated catalog entries when persistent storage has no sources', async () => {
+    const restore = setEnv({
+      SUPABASE_URL: 'https://mock.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-service-key-xyz',
+    });
+    try {
+      const m = mockFetch(() => jsonResponse([]));
+      restoreFetch = m.restore;
+      const res = await sources(new Request('https://x.test/api/sources', { method: 'GET', headers: internalAuth }));
+      assert.equal(res.status, 200);
+      const data = await parseBody(res);
+      assert.deepEqual(data.sources, []);
+      assert.equal(data.persistedTo, 'supabase');
+    } finally {
+      restore();
+    }
+  });
+
   it('rejects POST with invalid platform', async () => {
     const res = await sources(
       new Request('https://x.test/api/sources', {
