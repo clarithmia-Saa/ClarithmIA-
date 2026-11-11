@@ -123,7 +123,7 @@ export async function rotateOrganizationIntegrationSecrets(organizationId: strin
   const grouped = new Map<string, Array<{ type: string; ciphertext: string; keyVersion: number }>>();
   let rotated = 0; let unchanged = 0; let offset = 0;
   while (true) {
-    const query = new URLSearchParams({ select: 'integration_id,organization_id,secret_type,encrypted_value,key_version', organization_id: 'eq.' + organizationId, order: 'integration_id.asc', limit: '1000' });
+    const query = new URLSearchParams({ select: 'integration_id,organization_id,secret_type,encrypted_value,key_version', organization_id: 'eq.' + organizationId, order: 'integration_id.asc,secret_type.asc', limit: '1000' });
     const rows = await request<Array<{ integration_id: string; organization_id: string; secret_type: string; encrypted_value: string; key_version: number }>>('integration_secrets?' + query, { headers: { range: `${offset}-${offset + 999}` } });
     for (const row of rows) {
       const context: IntegrationSecretContext = { organizationId: row.organization_id, integrationId: row.integration_id, secretType: row.secret_type };
