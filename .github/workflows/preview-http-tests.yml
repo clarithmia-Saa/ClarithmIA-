@@ -27,14 +27,21 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (
         github.event.deployment_status.state == 'success' &&
-        contains(fromJSON('["test/vercel-multitenant","refs/heads/test/vercel-multitenant","integration/clean-main","refs/heads/integration/clean-main"]'), github.event.deployment.ref) &&
+        contains(fromJSON('["test/vercel-multitenant","refs/heads/test/vercel-multitenant"]'), github.event.deployment.ref) &&
         contains(fromJSON('["Preview","preview"]'), github.event.deployment.environment) &&
         github.event.deployment.sha != ''
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Validate deployment URL and commit
+      - name: Checkout deployed commit with history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.deployment_sha || github.event.deployment.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate Preview URL and ensure commit belongs to test branch
         id: deployment
         env:
           TARGET_URL: ${{ inputs.target_url || github.event.deployment_status.target_url || github.event.deployment.environment_url }}
@@ -45,21 +52,20 @@ jobs:
           import { appendFileSync } from 'node:fs';
           const raw = process.env.TARGET_URL ?? '';
           const sha = process.env.DEPLOYMENT_SHA ?? '';
-          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('Deployment event has no valid commit SHA.');
-          if (!raw || raw !== raw.trim()) throw new Error('Deployment event did not provide a clean target URL.');
+          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('A full 40-character deployment commit SHA is required.');
+          if (!raw || raw !== raw.trim()) throw new Error('A clean Preview URL is required.');
           const url = new URL(raw);
           if (url.protocol !== 'https:' || !/(^|\.)vercel\.app$/i.test(url.hostname) ||
               url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
-            throw new Error('Deployment target is not a valid Vercel Preview origin.');
+            throw new Error('Target must be the HTTPS origin of a Vercel Preview deployment.');
           }
           appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\n`);
           NODE
-
-      - name: Checkout exact deployed commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.deployment_sha || github.event.deployment.sha }}
-          persist-credentials: false
+          git fetch --no-tags origin +refs/heads/test/vercel-multitenant:refs/remotes/origin/test/vercel-multitenant
+          if ! git merge-base --is-ancestor "$DEPLOYMENT_SHA" origin/test/vercel-multitenant; then
+            echo "::error::The deployed commit is not contained in test/vercel-multitenant."
+            exit 1
+          fi
 
       - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
