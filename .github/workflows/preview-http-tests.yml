@@ -39,7 +39,6 @@ jobs:
         with:
           ref: ${{ inputs.deployment_sha || github.event.deployment.sha }}
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Validate Preview URL and ensure commit belongs to test branch
         id: deployment
