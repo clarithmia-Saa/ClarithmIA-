@@ -173,6 +173,9 @@ export async function rotateOrganizationIntegrationSecrets(organizationId: strin
   while (true) {
     const query = new URLSearchParams({ select: 'integration_id,organization_id,secret_type,encrypted_value,key_version', organization_id: 'eq.' + organizationId, order: 'integration_id.asc,secret_type.asc', limit: '1000' });
     const rows = await request<Array<{ integration_id: string; organization_id: string; secret_type: string; encrypted_value: string; key_version: number }>>('integration_secrets?' + query, { headers: { range: `${offset}-${offset + 999}` } });
+    if (!Array.isArray(rows)) {
+      throw new AppError(502, 'INTEGRATION_STORE_INVALID_RESPONSE', 'Integration storage returned an invalid response.', { retryable: true });
+    }
     for (const row of rows) {
       const context: IntegrationSecretContext = { organizationId: row.organization_id, integrationId: row.integration_id, secretType: row.secret_type };
       const result = await rotateIntegrationSecret(row.encrypted_value, Number(row.key_version), context);
@@ -185,9 +188,14 @@ export async function rotateOrganizationIntegrationSecrets(organizationId: strin
       secrets.push({ type: row.secret_type, ciphertext: result.ciphertext, keyVersion: result.keyVersion });
       grouped.set(row.integration_id, secrets);
     }
+    // Persist each page before fetching the next one: memory stays bounded and a
+    // failed later page can be safely retried because the RPC upserts by secret key.
+    for (const [integrationId, secrets] of grouped) {
+      await saveIntegrationSecrets(integrationId, organizationId, secrets);
+    }
+    grouped.clear();
     if (rows.length < 1000) break;
     offset += rows.length;
   }
-  for (const [integrationId, secrets] of grouped) await saveIntegrationSecrets(integrationId, organizationId, secrets);
   return { rotated, unchanged };
 }
