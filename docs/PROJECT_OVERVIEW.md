@@ -36,25 +36,29 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 1. O PR #10 integrou 14 commits de `test/vercel-multitenant` em `main`, pelo merge commit `e2adb19519c328f486505e498c8494246dd55fb2`.
 2. O workflow geral da Main associado à integração anterior concluiu com sucesso.
 3. O deploy de produção associado ao PR #10 ficou `READY`, com alias `https://clarithm-ia.vercel.app`.
-4. Foi identificada uma divergência entre os prefixos de três migrations locais e as versões já registradas no histórico remoto do Supabase principal.
-5. Em `fix/migration-version-alignment`, os três arquivos de migration foram renomeados para corresponder às versões remotas `20261104142459`, `20261104142523` e `20261104142550`. O SQL foi preservado; a alteração foi somente de nomes de arquivos.
+4. O PR #11 (`Fix Supabase migration version correspondence`) foi revisado e mergeado em 11/11/2026.
+   - Merge commit: `891f065ea2b263848c0be8f80ea0f7dafb3e187a`.
+   - Branch de origem: `fix/migration-version-alignment`; destino: `main`.
+   - CI do commit de origem `0c14797fff0af7b5cc36813b6f4d559c4d1c715f` concluiu com sucesso.
+   - O PR alterava três arquivos de migrations apenas por renomeação, com zero adições e zero remoções de linhas SQL.
+5. Os arquivos de integração agora correspondem às versões já registradas no histórico remoto do Supabase principal: `20261104142459_integration_foundation.sql`, `20261104142523_integration_atomic_operations.sql` e `20261104142550_integration_secret_context_aad.sql`.
 
 ### Em aberto / limitações
-- PR #11 — [Fix Supabase migration version correspondence](https://github.com/clarithmia-Saa/ClarithmIA-/pull/11) — permanece aberto, direcionado à `main`, ainda sem merge. A validação GitHub Actions do commit `0c14797fff0af7b5cc36813b6f4d559c4d1c715f` concluiu com sucesso.
-- O Preview da Vercel do PR #11 ficou `READY`.
+- O merge do PR #11 alterou o código/documentação de migrations na `main`, mas **não aplicou migrations nem alterou o banco Supabase**.
+- O Preview da Vercel do PR #11 ficou `READY`; isso não substitui uma verificação pós-merge da produção.
 - O check de Supabase Preview não foi executado porque a criação de Preview Branches está desativada. Não habilitar esse recurso nem gerar custos sem autorização.
-- O histórico do Supabase principal foi consultado e apresentou 11 migrations. As três versões de integração acima estão registradas remotamente.
+- O histórico do Supabase principal foi consultado antes do merge e apresentou 11 migrations, incluindo as três versões de integração acima. Recomenda-se repetir a consulta somente de leitura após o merge para confirmar o estado atual.
 - A consulta ao Supabase de teste retornou erro de permissão; portanto, seu estado atual ainda precisa ser confirmado.
-- A correção de correspondência não aplicou migrations nem alterou qualquer banco de dados.
+- Nenhuma migration foi aplicada como parte do PR #11.
 - As migrations de teste consideradas descartáveis não devem ser removidas do histórico remoto sem identificação, verificação e autorização específicas.
 
 ## Próximas fases — ordem de execução
 
-### Fase 1 — Fechar a consolidação técnica
-1. Revisar o PR #11 e confirmar que o diff contém somente os três renames esperados.
-2. Confirmar CI e Preview atuais do PR #11.
-3. Apresentar o resultado e aguardar autorização explícita antes do merge.
-4. Após eventual merge autorizado, verificar o commit resultante em `main` e repetir a conferência do histórico de migrations do Supabase principal, sem aplicar migrations automaticamente.
+### Fase 1 — Verificação pós-merge
+1. Confirmar que o PR #11 está fechado como merged e que o commit `891f065ea2b263848c0be8f80ea0f7dafb3e187a` está na `main`.
+2. Verificar a execução de CI e o deploy de produção disparados após o merge.
+3. Consultar o histórico de migrations do Supabase principal em modo somente leitura e comparar com os arquivos da `main`.
+4. Não aplicar migrations automaticamente; reportar qualquer divergência antes de agir.
 
 ### Fase 2 — Revalidar ambientes e configuração
 1. Recuperar/confirmar permissão de leitura do Supabase de teste.
@@ -94,4 +98,4 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 - Segredos e tokens nunca devem ser incluídos neste documento, commits, logs públicos ou frontend.
 
 ## Estado e limites
-Este documento registra o plano e o estado observado em 11/11/2026. Não significa que todos os módulos do produto estejam concluídos. Atualizar esta seção após cada marco com links, commits, execuções e resultados verificáveis.
+Este documento registra o plano e o estado observado em 11/11/2026. O PR #11 foi mergeado, mas a verificação pós-merge de CI/deploy e a conferência atual do banco ainda são passos pendentes. O documento não significa que todos os módulos do produto estejam concluídos. Atualizar esta seção após cada marco com links, commits, execuções e resultados verificáveis.
