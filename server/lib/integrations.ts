@@ -1,5 +1,5 @@
 import { AppError, configError } from './errors.ts';
-import { optionalEnv } from './env.ts';
+import { intEnv, optionalEnv } from './env.ts';
 import type { Logger } from './logger.ts';
 import { decryptIntegrationSecret, rotateIntegrationSecret, type IntegrationSecretContext } from './integration-crypto.ts';
 
@@ -20,18 +20,61 @@ function config(): { url: string; key: string } {
 }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { url, key } = config();
-  let response: Response;
+  const controller = new AbortController();
+  const timeoutMs = intEnv('INTEGRATION_STORE_TIMEOUT_MS', 6000, 500, 25000);
+  const maxBytes = intEnv('INTEGRATION_STORE_MAX_RESPONSE_BYTES', 1_048_576, 1024, 5_000_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    response = await fetch(url + '/rest/v1/' + path, { ...init, headers: {
-      apikey: key, authorization: 'Bearer ' + key, accept: 'application/json', ...(init.headers ?? {}),
-    } });
-  } catch {
-    throw new AppError(503, 'INTEGRATION_STORE_UNAVAILABLE', 'Integration storage is unavailable.', { retryable: true });
+    let response: Response;
+    try {
+      response = await fetch(url + '/rest/v1/' + path, { ...init, signal: controller.signal, headers: {
+        apikey: key, authorization: 'Bearer ' + key, accept: 'application/json', ...(init.headers ?? {}),
+      } });
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new AppError(504, 'INTEGRATION_STORE_TIMEOUT', 'Integration storage timed out.', { retryable: true });
+      }
+      throw new AppError(503, 'INTEGRATION_STORE_UNAVAILABLE', 'Integration storage is unavailable.', { retryable: true });
+    }
+    if (!response.ok) throw new AppError(503, 'INTEGRATION_STORE_FAILED', 'Integration storage could not complete the operation.', { retryable: true, details: { upstreamStatus: response.status } });
+    if (response.status === 204) return [] as T;
+
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      await response.body?.cancel();
+      throw new AppError(502, 'INTEGRATION_STORE_RESPONSE_TOO_LARGE', 'Integration storage response exceeded the allowed size.', { retryable: false });
+    }
+    if (!response.body) return [] as T;
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new AppError(502, 'INTEGRATION_STORE_RESPONSE_TOO_LARGE', 'Integration storage response exceeded the allowed size.', { retryable: false });
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    try {
+      const text = new TextDecoder().decode(bytes);
+      return (text.trim() ? JSON.parse(text) : []) as T;
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw new AppError(502, 'INTEGRATION_STORE_INVALID_RESPONSE', 'Integration storage returned an invalid response.', { retryable: true });
+    }
+  } finally {
+    clearTimeout(timer);
   }
-  if (!response.ok) throw new AppError(503, 'INTEGRATION_STORE_FAILED', 'Integration storage could not complete the operation.', { retryable: true, details: { upstreamStatus: response.status } });
-  if (response.status === 204) return [] as T;
-  try { return await response.json() as T; }
-  catch { throw new AppError(502, 'INTEGRATION_STORE_INVALID_RESPONSE', 'Integration storage returned an invalid response.', { retryable: true }); }
 }
 async function manageIntegration<T>(payload: Record<string, unknown>): Promise<T> {
   return request<T>('rpc/manage_organization_integration', {
