@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: 'Vercel Preview origin (https://*.vercel.app)'
+        description: 'Exact Vercel deployment origin (https://<deployment>.vercel.app)'
         required: true
         type: string
       deployment_sha:
@@ -39,46 +39,99 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout deployed commit with history
+      - name: Checkout requested commit with history
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.deployment_sha || github.event.deployment.sha || github.sha }}
           fetch-depth: 0
 
-      - name: Resolve and validate the exact Vercel Preview deployment
+      - name: Resolve and verify the exact READY Vercel deployment
         id: deployment
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_URL: ${{ github.event.deployment_status.target_url || github.event.deployment.environment_url || '' }}
           DEPLOYMENT_SHA: ${{ inputs.deployment_sha || github.event.deployment.sha || github.sha }}
           TARGET_URL: ${{ inputs.target_url || '' }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPOSITORY: ${{ github.repository }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT_ID: prj_f5tiHw94eaFsiFKCCbJ4SdTymT9f
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
           import { appendFileSync } from 'node:fs';
+
           const sha = process.env.DEPLOYMENT_SHA ?? '';
-          if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error('A full 40-character deployment commit SHA is required.');
-          let raw = process.env.TARGET_URL || process.env.EVENT_URL || '';
+          const token = process.env.VERCEL_TOKEN ?? '';
+          const projectId = process.env.VERCEL_PROJECT_ID ?? '';
+          const requestedUrl = process.env.TARGET_URL ?? '';
 
-          // Vercel does not publish GitHub Deployment statuses for this project.
-          // Its verified branch alias is the stable URL that Vercel moves to the
-          // latest READY deployment for this branch. On push, use that alias
-          // rather than polling GitHub's empty Deployments API.
-          if (!raw && process.env.EVENT_NAME === 'push') {
-            raw = 'https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app';
+          if (!/^[0-9a-f]{40}$/i.test(sha)) {
+            throw new Error('A full 40-character deployment commit SHA is required.');
+          }
+          if (!token) {
+            throw new Error('VERCEL_TOKEN repository secret is required to verify deployment identity.');
+          }
+          if (!projectId) throw new Error('VERCEL_PROJECT_ID is missing.');
+
+          const expectedSha = sha.toLowerCase();
+          const deadline = Date.now() + 15 * 60 * 1000;
+          let deployment;
+
+          // Never test a movable branch alias. Ask Vercel for deployments
+          // belonging to this exact Git SHA and wait until one is READY.
+          while (Date.now() < deadline) {
+            const api = new URL('https://api.vercel.com/v6/deployments');
+            api.searchParams.set('projectId', projectId);
+            api.searchParams.set('meta-githubCommitSha', expectedSha);
+            api.searchParams.set('limit', '20');
+
+            const response = await fetch(api, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.ok) {
+              const detail = await response.text();
+              throw new Error(`Vercel deployment lookup failed (${response.status}): ${detail.slice(0, 500)}`);
+            }
+
+            const payload = await response.json();
+            const candidates = (payload.deployments ?? []).filter(item =>
+              item.projectId === projectId &&
+              (item.meta?.githubCommitSha ?? '').toLowerCase() === expectedSha &&
+              item.target == null
+            );
+
+            deployment = candidates.find(item => item.readyState === 'READY' && item.url);
+            if (deployment) break;
+
+            const failed = candidates.find(item =>
+              ['ERROR', 'CANCELED'].includes(item.readyState)
+            );
+            if (failed) {
+              throw new Error(`The exact Vercel deployment ended in state ${failed.readyState}.`);
+            }
+            await new Promise(resolve => setTimeout(resolve, 15000));
           }
 
-          if (!raw) throw new Error('No successful Vercel Preview URL was reported for this exact commit within 15 minutes.');
-          if (raw !== raw.trim()) throw new Error('A clean Preview URL is required.');
-          const url = new URL(raw);
-          if (url.protocol !== 'https:' || !/(^|\.)vercel\.app$/i.test(url.hostname) ||
-              url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
-            throw new Error('Target must be the HTTPS origin of a Vercel Preview deployment.');
+          if (!deployment) {
+            throw new Error(`No READY Vercel Preview deployment for commit ${sha} was found within 15 minutes.`);
           }
-          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url.origin}\n`);
+
+          const exactUrl = new URL(`https://${deployment.url}`);
+          if (exactUrl.protocol !== 'https:' ||
+              !/(^|\\.)vercel\\.app$/i.test(exactUrl.hostname) ||
+              exactUrl.pathname !== '/' || exactUrl.search || exactUrl.hash) {
+            throw new Error('Vercel returned an invalid deployment URL.');
+          }
+
+          if (requestedUrl) {
+            const supplied = new URL(requestedUrl);
+            if (supplied.origin !== exactUrl.origin) {
+              throw new Error('The supplied target_url does not match the READY deployment for deployment_sha.');
+            }
+          }
+
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${exactUrl.origin}\n`);
+          appendFileSync(process.env.GITHUB_OUTPUT, `deployment_id=${deployment.uid}\n`);
+          console.log(`Verified READY Vercel deployment ${deployment.uid} for commit ${expectedSha}.`);
           NODE
+
           git fetch --no-tags origin +refs/heads/test/vercel-multitenant:refs/remotes/origin/test/vercel-multitenant
           if ! git merge-base --is-ancestor "$DEPLOYMENT_SHA" origin/test/vercel-multitenant; then
             echo "::error::The deployed commit is not contained in test/vercel-multitenant."
