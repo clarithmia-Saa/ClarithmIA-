@@ -48,9 +48,43 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 - O Preview da Vercel do PR #11 ficou `READY`; isso não substitui uma verificação pós-merge da produção.
 - O check de Supabase Preview não foi executado porque a criação de Preview Branches está desativada. Não habilitar esse recurso nem gerar custos sem autorização.
 - O histórico do Supabase principal foi consultado antes do merge e apresentou 11 migrations, incluindo as três versões de integração acima. Recomenda-se repetir a consulta somente de leitura após o merge para confirmar o estado atual.
-- A consulta ao Supabase de teste retornou erro de permissão; portanto, seu estado atual ainda precisa ser confirmado.
-- Nenhuma migration foi aplicada como parte do PR #11.
+- Consulta somente de leitura em 11/11/2026 confirmou 14 registros no histórico de migrations do Supabase de teste e 11 no principal.
+- O repositório contém 11 migrations comuns em `main` e uma migration adicional de índices na branch de teste. O banco de teste também contém dois registros históricos sem arquivos SQL correspondentes no repositório: `remove_untracked_rls_event_trigger` e `tighten_public_table_grants_for_tenant_rls`.
+- A comparação somente de leitura dos snapshots SQL confirmou igualdade entre os dois bancos quanto aos grants de `anon`, `authenticated` e `service_role` nas tabelas públicas, às políticas RLS e ao estado RLS das sete tabelas. Também não há event triggers customizados em nenhum dos projetos; existem apenas os event triggers internos do Supabase.
+- Portanto, os efeitos atualmente observáveis associados a `remove_untracked_rls_event_trigger` e `tighten_public_table_grants_for_tenant_rls` não representam diferença funcional entre os ambientes. Os registros extras continuam presentes apenas no ledger do banco de teste e seu SQL original não foi localizado no histórico acessível do GitHub; preservar os registros, sem inventar migrations inversas ou editar o ledger.
+- Há ainda divergência no ledger das três migrations de integração: no teste, versões `20261104135719`, `20261104135722` e `20261104135725` mantêm nomes antigos `202611030...`; no principal, as versões registradas são `20261104142459`, `20261104142523` e `20261104142550`, correspondentes aos arquivos atuais. Não editar o histórico automaticamente.
+- A migration `20261111170107_add_composite_fk_indexes.sql` está aplicada apenas no Supabase de teste. Nenhuma migration foi aplicada no Supabase principal como parte desta auditoria.
 - As migrations de teste consideradas descartáveis não devem ser removidas do histórico remoto sem identificação, verificação e autorização específicas.
+
+## Atualização — auditoria multi-tenant (11/11/2026)
+
+### Política de custo do projeto
+- O ClarithmIA deve ser desenvolvido e operado com recursos gratuitos. Recursos pagos não são requisitos nem bloqueadores; quando relevantes, serão apenas documentados como opções.
+- Supabase Leaked Password Protection depende do plano Pro ou superior, conforme a documentação oficial. Não habilitar nem recomendar upgrade como requisito: manter o projeto gratuito e registrar o aviso do Advisor como limitação conhecida.
+- Supabase Preview Branches permanecem desativadas para evitar custos.
+
+### Correção aplicada no ambiente de teste
+- Criada a migration `20261111170107_add_composite_fk_indexes.sql` na branch `test/vercel-multitenant`.
+- Aplicada somente no Supabase de teste `gzxvyfhaxeyurdkqdvwm`; versão registrada: `20261111170107` (`add_composite_fk_indexes`).
+- Índices criados e verificados:
+  - `integration_secrets_integration_org_idx` em `(integration_id, organization_id)`.
+  - `integration_sync_runs_integration_org_idx` em `(integration_id, organization_id)`.
+- Nenhuma alteração na `main` ou no Supabase principal.
+
+### Revisão de segurança
+- `integration_secrets` continua com RLS habilitada, sem políticas para acesso direto; não abrir acesso a usuários comuns.
+- `provision_organization` permanece SECURITY DEFINER e executável por `authenticated`, conforme previsto na migration existente e necessário ao fluxo RPC de onboarding. O backend valida o JWT com Supabase Auth e encaminha o token do próprio usuário; não usa service_role. Não revogar EXECUTE sem substituir o fluxo por desenho equivalente.
+- Advisor ainda aponta o aviso de SECURITY DEFINER como revisão contextual e RLS sem policy como informativo/intencional.
+- Leaked Password Protection permanece desativado por ser recurso pago (Pro+).
+- Performance Advisor deixou de apontar FKs sem índice. Ainda lista 11 índices como não utilizados; não removidos, pois métricas de uso em banco de teste vazio não justificam exclusão.
+
+### Validação executada (11/11/2026)
+- CI do commit `5421330cee12ec3face1e082d2c09309225ea727`: sucesso. Incluiu lint, typechecks, auditoria de dependências sem vulnerabilidades high/critical, testes de API, política/recuperação de senha, testes de integração RLS e build.
+- Testes HTTP multi-tenant do mesmo commit: sucesso. O workflow confirmou deployment Preview READY, presença das credenciais de teste e execução dos testes HTTP autenticados entre organizações.
+- Execuções: [CI #43064133164](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43064133164) e [HTTP multi-tenant #43064133082](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43064133082).
+- Os dois índices compostos foram consultados diretamente no Supabase de teste e existem nas colunas esperadas.
+- O Security Advisor continua reportando: RLS sem policy em `integration_secrets` (intencional para bloquear acesso direto), `provision_organization` SECURITY DEFINER executável por authenticated (RPC de onboarding revisada, não revogar sem substituir o fluxo) e Leaked Password Protection desativado (recurso pago, não bloqueador).
+- A validação automatizada de isolamento passou; manter testes regressivos multi-tenant em cada alteração relevante.
 
 ## Próximas fases — ordem de execução
 
@@ -98,4 +132,4 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 - Segredos e tokens nunca devem ser incluídos neste documento, commits, logs públicos ou frontend.
 
 ## Estado e limites
-Este documento registra o plano e o estado observado em 11/11/2026. O PR #11 foi mergeado, mas a verificação pós-merge de CI/deploy e a conferência atual do banco ainda são passos pendentes. O documento não significa que todos os módulos do produto estejam concluídos. Atualizar esta seção após cada marco com links, commits, execuções e resultados verificáveis.
+Este documento registra o plano e o estado observado em 11/11/2026. A validação CI e HTTP multi-tenant do commit `5421330cee12ec3face1e082d2c09309225ea727` passou. A reconciliação dos históricos de migrations do Supabase de teste permanece pendente e deve ser feita com procedimento explícito, sem alterar o banco principal. O documento não significa que todos os módulos do produto estejam concluídos. Atualizar esta seção após cada marco com links, commits, execuções e resultados verificáveis.
