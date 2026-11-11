@@ -30,7 +30,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       response = await fetch(url + '/rest/v1/' + path, { ...init, signal: controller.signal, headers: {
         apikey: key, authorization: 'Bearer ' + key, accept: 'application/json', ...(init.headers ?? {}),
       } });
-    } catch (err) {
+    } catch {
       if (controller.signal.aborted) {
         throw new AppError(504, 'INTEGRATION_STORE_TIMEOUT', 'Integration storage timed out.', { retryable: true });
       }
