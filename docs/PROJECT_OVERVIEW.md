@@ -52,6 +52,33 @@ Toda mudança deve ser desenvolvida e validada primeiro na branch de teste e, qu
 - Nenhuma migration foi aplicada como parte do PR #11.
 - As migrations de teste consideradas descartáveis não devem ser removidas do histórico remoto sem identificação, verificação e autorização específicas.
 
+## Atualização — auditoria multi-tenant (11/11/2026)
+
+### Política de custo do projeto
+- O ClarithmIA deve ser desenvolvido e operado com recursos gratuitos. Recursos pagos não são requisitos nem bloqueadores; quando relevantes, serão apenas documentados como opções.
+- Supabase Leaked Password Protection depende do plano Pro ou superior, conforme a documentação oficial. Não habilitar nem recomendar upgrade como requisito: manter o projeto gratuito e registrar o aviso do Advisor como limitação conhecida.
+- Supabase Preview Branches permanecem desativadas para evitar custos.
+
+### Correção aplicada no ambiente de teste
+- Criada a migration `20261111170107_add_composite_fk_indexes.sql` na branch `test/vercel-multitenant`.
+- Aplicada somente no Supabase de teste `gzxvyfhaxeyurdkqdvwm`; versão registrada: `20261111170107` (`add_composite_fk_indexes`).
+- Índices criados e verificados:
+  - `integration_secrets_integration_org_idx` em `(integration_id, organization_id)`.
+  - `integration_sync_runs_integration_org_idx` em `(integration_id, organization_id)`.
+- Nenhuma alteração na `main` ou no Supabase principal.
+
+### Revisão de segurança
+- `integration_secrets` continua com RLS habilitada, sem políticas para acesso direto; não abrir acesso a usuários comuns.
+- `provision_organization` permanece SECURITY DEFINER e executável por `authenticated`, conforme previsto na migration existente e necessário ao fluxo RPC de onboarding. O backend valida o JWT com Supabase Auth e encaminha o token do próprio usuário; não usa service_role. Não revogar EXECUTE sem substituir o fluxo por desenho equivalente.
+- Advisor ainda aponta o aviso de SECURITY DEFINER como revisão contextual e RLS sem policy como informativo/intencional.
+- Leaked Password Protection permanece desativado por ser recurso pago (Pro+).
+- Performance Advisor deixou de apontar FKs sem índice. Ainda lista 11 índices como não utilizados; não removidos, pois métricas de uso em banco de teste vazio não justificam exclusão.
+
+### Validação pendente
+- Os testes HTTP/RLS multi-tenant existentes exigem dois usuários de teste, duas organizações e credenciais/secrets dedicados; não foram executados neste ambiente por falta de configuração dessas credenciais.
+- A execução real com duas contas distintas continua necessária antes de declarar isolamento multi-tenant validado de ponta a ponta.
+- Reexecutar CI da branch e revisar o resultado após os commits de correção.
+
 ## Próximas fases — ordem de execução
 
 ### Fase 1 — Verificação pós-merge
