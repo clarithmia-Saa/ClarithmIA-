@@ -116,7 +116,7 @@ jobs:
 
           const exactUrl = new URL(`https://${deployment.url}`);
           if (exactUrl.protocol !== 'https:' ||
-              !/(^|\\.)vercel\\.app$/i.test(exactUrl.hostname) ||
+              !/(^|\.)vercel\.app$/i.test(exactUrl.hostname) ||
               exactUrl.pathname !== '/' || exactUrl.search || exactUrl.hash) {
             throw new Error('Vercel returned an invalid deployment URL.');
           }
