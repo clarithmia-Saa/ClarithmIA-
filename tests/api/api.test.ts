@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import zendesk from '../../server/functions/connectors-zendesk.ts';
 import twitter from '../../server/functions/connectors-twitter.ts';
 import { encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
+import { readRequestBody } from '../../server/lib/http.ts';
 import { BASE_ENV, INTERNAL_KEY, captureLogs, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 let restoreEnv: () => void = () => {};
@@ -323,5 +324,43 @@ describe('platform behaviour', () => {
       assert.ok(text.includes('UPSTREAM_UNREACHABLE'));
       assert.ok(!text.includes('secret-host.internal'));
     } finally { restore(); }
+  });
+});
+
+
+describe('bounded request body reader', () => {
+  it('reads a chunked body within the configured byte limit', async () => {
+    const request = new Request('https://app.test/body', {
+      method: 'POST',
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('hello '));
+          controller.enqueue(new TextEncoder().encode('world'));
+          controller.close();
+        },
+      }),
+      duplex: 'half',
+    } as RequestInit);
+    assert.equal(await readRequestBody(request, 11), 'hello world');
+  });
+
+  it('rejects a chunked body that exceeds the limit without buffering the remainder', async () => {
+    let cancelled = false;
+    const request = new Request('https://app.test/body', {
+      method: 'POST',
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('x'.repeat(700)));
+          controller.enqueue(new TextEncoder().encode('y'.repeat(700)));
+        },
+        cancel() { cancelled = true; },
+      }),
+      duplex: 'half',
+    } as RequestInit);
+    await assert.rejects(
+      readRequestBody(request, 1024),
+      (error: unknown) => error instanceof Error && 'status' in error && error.status === 413,
+    );
+    assert.equal(cancelled, true);
   });
 });
