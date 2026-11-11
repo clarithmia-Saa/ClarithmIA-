@@ -164,7 +164,7 @@ export default createHandler({
       return {
         body: {
           sources: fullSources,
-          persistedTo: 'supabase',
+          persistedTo: dbMap.size > 0 ? 'supabase' : 'none',
         },
       };
     }
