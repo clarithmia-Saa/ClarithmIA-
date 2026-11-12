@@ -246,7 +246,7 @@ async function mockXTenant(
       return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') {
-      return new Response(null, { status: 201 });
+      return upstream(url, init);
     }
     return upstream(url, init);
   });
