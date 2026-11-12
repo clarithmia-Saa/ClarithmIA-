@@ -372,6 +372,25 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(JSON.parse(integrationStatusWrite!.body!).status, 'connected');
   });
 
+  it('records failed provider executions and marks only the tenant integration as errored', async () => {
+    const m = await mockXTenant(() => jsonResponse({ error: 'provider unavailable' }, 503));
+    restoreFetch = m.restore;
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?integrationId=' + X_INTEGRATION_A,
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(response.status, 502);
+    const runWrites = m.calls.filter((call) => call.url.includes('/rest/v1/integration_sync_runs'));
+    assert.equal(runWrites.length, 2);
+    assert.equal(runWrites[0]!.method, 'POST');
+    assert.equal(JSON.parse(runWrites[1]!.body!).status, 'failed');
+    assert.equal(JSON.parse(runWrites[1]!.body!).error_code, 'UPSTREAM_UNAVAILABLE');
+    const integrationStatusWrite = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH');
+    assert.ok(integrationStatusWrite);
+    assert.equal(JSON.parse(integrationStatusWrite!.body!).status, 'error');
+    assert.equal(new URL(integrationStatusWrite!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
+  });
+
   it('requires a valid Supabase session and integration ID', async () => {
     const unauthenticated = await xConnector(new Request('https://x.test/api/connectors/x'));
     assert.equal(unauthenticated.status, 401);
