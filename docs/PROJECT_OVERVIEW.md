@@ -837,3 +837,9 @@ A identificação de branco frio/prateado é uma leitura visual aproximada das c
 - Experimento de gradiente vertical anterior preservado no commit `bfce66feb6bd6ae3049fff34ed993e4635776b90`.
 - Este teste atual é a Parte 1. Aguardar avaliação visual do usuário antes de qualquer Parte 2.
 - Não fazer merge nem alterar Main ou Supabase principal.
+
+### Dashboard visual experiment — cold silver / card option B (2026-11-12)
+- KPI cards use option B: near-black fill with a restrained top-to-bottom graphite gradient and a cold-white/silver border gradient; no black stop is used in the border gradient.
+- Sentiment distribution details and feedback-volume bars use solid cold white for neutral/structural elements; positive and negative semantic colors remain distinct.
+- Existing card radius, layout, typography, data logic, and API behavior are unchanged.
+- This is an isolated visual experiment on `test/vercel-multitenant`; no merge to main and no production Supabase changes.
