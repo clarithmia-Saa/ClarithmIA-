@@ -347,3 +347,56 @@ Capacidades funcionais desejadas para especificação e implementação futura:
 - Responsabilidades dos módulos e visão do AI Chat central registradas como diretrizes de produto.
 - Nenhuma alteração de código de aplicação, API, schema ou configuração foi feita por causa desta seção.
 - A próxima atividade é retomar a **Fase 1 — Arquitetura visual e Design System**, começando pela definição da direção visual com o usuário e, em seguida, pela auditoria da estrutura atual do Frontend para planejar as alterações.
+
+
+## Fase 1 — direção visual aprovada e auditoria inicial do Frontend (12/11/2026)
+
+### Direção visual aprovada pelo usuário
+
+- Decisão: **A — preservar a identidade visual atual da ClarithmIA**, realizando modernização seletiva, não uma reformulação total.
+- Paleta de marca a preservar: cinza, prata, preto e ciano.
+- Explorar gradientes de cinza e preto em áreas selecionadas, sem descaracterizar a identidade.
+- Aumentar o refinamento de detalhes em tons de cinza/prata.
+- Modernizar gráficos para aparência mais fluida, limpa e contemporânea.
+- Priorizar interfaces que estejam visualmente defasadas e/ou ainda não funcionem corretamente.
+- Preservar componentes e módulos que já estejam no padrão visual desejado; Sources é citado pelo usuário como exemplo de interface mais atualizada, assim como pequenos blocos presentes em outras abas.
+- Dashboard e Reports são apontados pelo usuário como áreas cujo conteúdo/blocos estão defasados e merecem prioridade de modernização.
+- A classificação das demais áreas será confirmada por auditoria e pela avaliação do usuário; não presumir que toda a tela de um módulo precisa ser refeita.
+
+### Auditoria inicial do código — somente leitura
+
+Branch examinada: `test/vercel-multitenant`, commit-base `b92440c608362aa2e9dcd2f36ad05b7fd14f0a59`.
+
+Estrutura relevante identificada:
+- `src/App.tsx`: contém o componente principal do Dashboard e a composição da navegação autenticada.
+- `src/components/ReportsView.tsx`: implementação dedicada da tela Reports.
+- `src/components/SourcesView.tsx`: implementação dedicada de Sources.
+- `src/components/InboxView.tsx`: implementação dedicada de Inbox.
+- `src/index.css`: folha de estilos global extensa, atualmente com aproximadamente 117 KB.
+- `src/components/AIChatView.tsx`, `WorkspaceView.tsx` e `AppNav.tsx`: componentes dedicados para Chat, Workspace e navegação.
+- O projeto usa React, TypeScript, Vite e lucide-react; scripts disponíveis incluem build, lint e typecheck.
+
+### Sinais encontrados que exigem auditoria funcional antes de redesenhar
+
+- O Dashboard está implementado dentro de `src/App.tsx`, não em um componente isolado.
+- A tela Reports usa atualmente dados apresentados por meio do objeto de traduções (`t.reports`) para métricas, séries e distribuições. Isso precisa ser distinguido de dados reais antes de qualquer decisão de interface.
+- O fluxo de exportação de Reports encontrado nesta leitura altera estados de interface com temporizadores; ainda não foi comprovado que gere arquivos CSV/PDF reais. Tratar como funcionalidade pendente de validação, não como exportação concluída.
+- Sources possui chamadas reais para `/api/sources` e `/api/integrations`, indicando integração com APIs no código; a auditoria desta fase ainda não validou o fluxo ponta a ponta.
+- Inbox utiliza dados fornecidos por traduções no componente examinado; é necessário verificar se isso é conteúdo demonstrativo, fallback ou se existe outra fonte real conectada antes de concluir seu estado funcional.
+- A existência de componentes e handlers não comprova que todas as ações estejam conectadas a dados persistidos. Cada interface deverá ser testada e classificada como funcional, parcialmente funcional, demonstrativa ou pendente.
+
+### Próximo plano de trabalho da Fase 1
+
+1. Completar a leitura do Dashboard, Reports, estilos associados e componentes reutilizados, mapeando o que é visual, o que é dado demonstrativo e o que está conectado a APIs.
+2. Criar uma matriz por módulo/componente: manter, modernizar, corrigir funcionamento ou investigar dependência.
+3. Priorizar Dashboard e Reports para proposta de atualização visual, mantendo Sources como referência de consistência visual onde o usuário já está satisfeito.
+4. Identificar gráficos, bibliotecas e padrões atuais antes de escolher qualquer substituição; evitar dependências pagas e mudanças desnecessárias.
+5. Apresentar ao usuário o diagnóstico e a proposta de telas/elementos antes de implementar alterações visuais.
+6. Após aprovação da proposta, alterar em pequenos lotes e validar build, lint, typecheck, responsividade e Preview.
+
+### Limites desta etapa
+
+- Esta atualização registra a direção aprovada e resultados preliminares de leitura; não representa auditoria funcional completa.
+- Nenhum arquivo de aplicação, API, migration, schema ou configuração foi alterado nesta etapa.
+- Nenhuma mudança foi feita em `main` ou nos projetos Supabase.
+- O Dashboard, Reports e qualquer outro módulo não devem receber dados fictícios como se fossem dados reais.
