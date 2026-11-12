@@ -907,7 +907,7 @@ const pt: Translation = {
       {
         author: 'Marcus Reid',
         handle: '@marcus_reid',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'critical',
         category: 'Desempenho',
         urgency: 'high',
@@ -927,7 +927,7 @@ const pt: Translation = {
       {
         author: 'Elena Volkov',
         handle: '@elena_v',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'positive',
         category: 'UI / UX',
         urgency: 'low',
@@ -967,7 +967,7 @@ const pt: Translation = {
       {
         author: 'Aisha Kone',
         handle: '@aisha_k',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'critical',
         category: 'Desempenho',
         urgency: 'high',
