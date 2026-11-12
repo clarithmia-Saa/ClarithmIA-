@@ -211,3 +211,36 @@
 .dash-bar-column small { color: #d5dde2; }
 .dash-panel-meta { color: #cbd4da; }
 
+/* Part 3 — extend cold-silver frame to lower dashboard panels; keep their fills solid black */
+.dash-analytics .panel {
+  background:
+    linear-gradient(#090b0e,#090b0e) padding-box,
+    linear-gradient(135deg,#fbfcfd 0%,#f0f3f5 34%,#dce3e8 68%,#aeb9c1 100%) border-box;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 10px 26px rgba(0,0,0,.28);
+}
+.dash-analytics .panel-header {
+  border-bottom-color: rgba(236,241,244,.19);
+}
+.dash-state:not(.dash-state-error),
+.dash-empty {
+  background:
+    linear-gradient(#090b0e,#090b0e) padding-box,
+    linear-gradient(135deg,#f8fafb 0%,#e8edf0 42%,#c4ced5 100%) border-box;
+  border: 1px solid transparent;
+  color: #dce3e8;
+}
+.dash-state-error {
+  background: #090b0e;
+}
+.dash-integrations-panel .dash-integration-summary {
+  border-bottom-color: rgba(236,241,244,.2);
+}
+.dash-integrations-panel .dash-integration-row {
+  border-bottom-color: rgba(236,241,244,.13);
+}
+@media(max-width:650px) {
+  .dash-analytics .panel { border-radius: 14px; }
+}
+
