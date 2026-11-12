@@ -667,3 +667,63 @@ A migration cria a função RPC `public.dashboard_analytics(p_organization_id te
 O Supabase registrou a migration como versão `20261112111104`. Para evitar divergência em futuras operações de `supabase db push`, o arquivo local foi renomeado na branch de teste para:
 `supabase/migrations/20261112111104_dashboard_analytics_rpc.sql`.
 O arquivo anterior com prefixo `20261112080700` foi removido da branch. A migration não foi reaplicada nem alterada no banco durante esse ajuste de nome.
+
+
+## Comunicação do Dashboard — API HTTP implementada (12/11/2026)
+
+### Endpoint
+
+Foi adicionada a rota Vercel:
+- `GET /api/dashboard`
+- Handler: `server/functions/dashboard.ts`
+- Adaptador Vercel: `api/dashboard.ts`
+- Testes unitários HTTP: `tests/api/dashboard.test.ts`
+
+Parâmetros:
+- `from`: timestamp ISO-8601 com timezone, obrigatório.
+- `to`: timestamp ISO-8601 com timezone, obrigatório e posterior a `from`.
+- `source`: filtro opcional de fonte, até 100 caracteres.
+
+A rota:
+- Exige sessão real do Supabase; credenciais internas não são aceitas para analytics do Dashboard.
+- Revalida o access token com Supabase Auth e resolve a organização/role consultando `organization_members`, por meio do helper de autenticação já existente.
+- Não aceita `organization_id` do browser; deriva a organização da identidade autenticada.
+- Limita a janela a 366 dias.
+- Invoca `/rest/v1/rpc/dashboard_analytics` usando a anon/public key e o access token do próprio usuário. A service role não é enviada à RPC.
+- Encaminha os erros pelo envelope padronizado de `createHandler` e usa `cache-control: no-store`.
+- Retorna `{ ok: true, analytics: ... }`.
+
+### Cobertura de testes adicionada
+
+`tests/api/dashboard.test.ts` cobre:
+- resposta agregada e encaminhamento do JWT do usuário;
+- ausência de uso da service role na chamada RPC;
+- bloqueio de organização à qual o usuário não pertence;
+- exigência de sessão Supabase real;
+- datas inválidas, intervalo invertido e janela acima de 366 dias;
+- filtro opcional de fonte.
+
+**Importante:** os testes foram adicionados ao repositório, mas ainda não foram executados em ambiente de CI/checkout nesta sessão. Não declarar typecheck/build/teste aprovados até execução efetiva.
+
+### Commits na branch `test/vercel-multitenant`
+
+- Handler: `d5164cb9ff8d799c3d5470ca6d5d54a265309369`
+- Rota Vercel: `6ebba03ba24785f0839cfbde01fa4872ff2faf36`
+- Testes: `9bc67d200c0f1f97954afc10f958598acfebdf32`
+- Correção das expressões regulares de validação: `5726eb94d5a1821c006f60cf9d4768459ca739cd`
+
+### Preview
+
+A Vercel recebeu deployments para os commits da branch `test/vercel-multitenant`. No momento da consulta, o deployment correspondente ao commit `5726eb94d5a1821c006f60cf9d4768459ca739cd` estava em estado `QUEUED`; portanto, ainda não há confirmação de build READY nem de teste HTTP no Preview.
+
+### Próxima validação obrigatória
+
+1. Aguardar o deployment da última revisão concluir.
+2. Inspecionar build logs e confirmar que o bundle das funções serverless inclui `server/**/*.ts`.
+3. Executar `npm run typecheck:api`, `npm run test:api` e `npm run build` no ambiente de CI/checkout.
+4. Testar `GET /api/dashboard` com sessão autenticada real, confirmando resposta 200 e payload analítico; testar também sem token (401) e organização não autorizada (403).
+5. Só então declarar a comunicação Supabase → API → Frontend validada e conectar os componentes do Dashboard.
+
+### Escopo preservado
+
+Somente a branch `test/vercel-multitenant` foi alterada. Nenhuma mudança no Supabase principal, em `main`, ou merge foi realizado.
