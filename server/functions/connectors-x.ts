@@ -194,7 +194,7 @@ export default createHandler({
             errorMessage: appError.expose ? appError.message : 'Synchronization failed.',
             metadata: { normalized: tracker.counts.normalized, analyzed: tracker.counts.analyzed, skipped: tracker.counts.skipped },
           });
-        } catch (recordError) {
+        } catch {
           log.error('sync.run_finalization_failed', { runId: tracker.runId, organizationId: identity.orgId });
         }
       }
