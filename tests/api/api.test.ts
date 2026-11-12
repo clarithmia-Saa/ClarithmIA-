@@ -231,11 +231,28 @@ async function mockXTenant(
       const scopedOrg = url.searchParams.get('organization_id');
       const scopedId = url.searchParams.get('id');
       if (scopedOrg === 'eq.' + organizationId && scopedId === 'eq.' + integrationId) {
+        if (init.method === 'PATCH') return jsonResponse([{ id: integrationId }]);
         return jsonResponse([{
           id: integrationId, organization_id: organizationId, provider: 'x',
           display_name: 'X account', status: 'pending', external_account_id: accountId,
           config: {}, last_sync_at: null, created_at: '', updated_at: '',
         }]);
+      }
+      return jsonResponse([]);
+    }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_sync_runs') {
+      assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
+      assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
+      if (init.method === 'POST') {
+        const payload = JSON.parse(String(init.body));
+        assert.equal(payload.organization_id, organizationId);
+        assert.equal(payload.integration_id, integrationId);
+        return jsonResponse([{ id: payload.id }], 201);
+      }
+      if (init.method === 'PATCH') {
+        const payload = JSON.parse(String(init.body));
+        assert.ok(['success', 'partial', 'failed'].includes(payload.status));
+        return jsonResponse([{ id: url.searchParams.get('id')?.slice(3) }]);
       }
       return jsonResponse([]);
     }
@@ -275,6 +292,8 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.ok(secretCall);
     assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
     assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/feedback')), false);
+    assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/integration_sync_runs')), false);
+    assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH'), false);
   });
 
   it('resolves a second organization to its own integration and encrypted secret', async () => {
@@ -342,6 +361,15 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(persistedRows.length, 1);
     assert.equal(persistedRows[0].organization_id, X_ORG_A);
     assert.equal(persistedRows[0].source, 'x');
+    const runWrites = m.calls.filter((call) => call.url.includes('/rest/v1/integration_sync_runs'));
+    assert.equal(runWrites.length, 2);
+    assert.equal(runWrites[0]!.method, 'POST');
+    assert.equal(runWrites[1]!.method, 'PATCH');
+    assert.ok(runWrites.every((call) => new URL(call.url).searchParams.get('organization_id') === 'eq.' + X_ORG_A));
+    assert.equal(JSON.parse(runWrites[1]!.body!).status, 'success');
+    const integrationStatusWrite = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH');
+    assert.ok(integrationStatusWrite);
+    assert.equal(JSON.parse(integrationStatusWrite!.body!).status, 'connected');
   });
 
   it('requires a valid Supabase session and integration ID', async () => {
