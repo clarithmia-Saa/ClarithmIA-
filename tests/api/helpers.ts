@@ -21,6 +21,7 @@ export const BASE_ENV: Record<string, string | undefined> = {
   DEFAULT_ORGANIZATION_ID: 'org_test_default',
   WEBHOOK_ORGANIZATION_ID: 'org_test_default',
   SUPABASE_ANON_KEY: 'mock-anon-key',
+  INTEGRATION_ENCRYPTION_KEY_V1: 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=',
   WEBHOOK_SECRET: WEBHOOK_SECRET,
   WEBHOOK_SIGNING_SECRET: undefined,
   ZENDESK_SUBDOMAIN: 'acme',
