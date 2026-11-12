@@ -13,8 +13,8 @@ index 2fe50f6..5ff13ef 100644
  
  # Connectors and Integrations
  INTERNAL_API_KEY=
- TWITTER_BEARER_TOKEN=
- TWITTER_USER_ID=
+ X_BEARER_TOKEN=
+ X_USER_ID=
  WEBHOOK_SECRET=
 +WEBHOOK_SIGNING_SECRET=
  ZENDESK_ACCESS_TOKEN=
@@ -105,10 +105,10 @@ index 0cce4ff..a3e18ee 100644
 +- A migração `20261029000000_security_tenancy_hardening.sql` reforça RLS e escopo da deduplicação.
 +  Linhas antigas marcadas como `default` não são atribuídas automaticamente a uma empresa:
 +  revise-as e associe-as manualmente a uma organização verificada antes de disponibilizá-las.
-diff --git a/netlify/functions/connectors-twitter.ts b/netlify/functions/connectors-twitter.ts
+diff --git a/netlify/functions/connectors-X.ts b/netlify/functions/connectors-X.ts
 index c95bf39..0d9f553 100644
---- a/netlify/functions/connectors-twitter.ts
-+++ b/netlify/functions/connectors-twitter.ts
+--- a/netlify/functions/connectors-X.ts
++++ b/netlify/functions/connectors-X.ts
 @@ -146,7 +146,7 @@ export default createHandler({
        let persistTarget: 'supabase' | 'none' = 'none';
        if (!dryRun) {
