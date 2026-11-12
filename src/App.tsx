@@ -505,60 +505,6 @@ function Sidebar({
   );
 }
 
-function SentimentChart({ t }: { t: Translation }) {
-  return (
-    <div className="chart-wrap">
-      <div className="chart-y">
-        <span>100%</span>
-        <span>75%</span>
-        <span>50%</span>
-        <span>25%</span>
-        <span>0%</span>
-      </div>
-      <svg className="chart" viewBox="0 0 700 220" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="positiveFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#8ce3d0" stopOpacity=".24" />
-            <stop offset="1" stopColor="#8ce3d0" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="negativeFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#ef8585" stopOpacity=".16" />
-            <stop offset="1" stopColor="#ef8585" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0,123 C45,112 60,135 100,108 S160,96 200,112 S260,74 300,89 S360,64 400,80 S460,50 500,66 S560,42 600,48 S665,27 700,34 L700,220 L0,220Z"
-          fill="url(#positiveFill)"
-        />
-        <path
-          d="M0,173 C50,165 67,178 100,160 S160,174 200,154 S260,171 300,157 S360,168 400,140 S460,159 500,136 S560,150 600,128 S665,143 700,121 L700,220 L0,220Z"
-          fill="url(#negativeFill)"
-        />
-        <path
-          className="line-positive"
-          d="M0,123 C45,112 60,135 100,108 S160,96 200,112 S260,74 300,89 S360,64 400,80 S460,50 500,66 S560,42 600,48 S665,27 700,34"
-        />
-        <path
-          className="line-neutral"
-          d="M0,145 C50,140 67,145 100,138 S160,130 200,142 S260,119 300,132 S360,112 400,123 S460,106 500,119 S560,95 600,106 S665,82 700,90"
-        />
-        <path
-          className="line-negative"
-          d="M0,173 C50,165 67,178 100,160 S160,174 200,154 S260,171 300,157 S360,168 400,140 S460,159 500,136 S560,150 600,128 S665,143 700,121"
-        />
-        <circle cx="600" cy="48" r="4" className="point-positive" />
-        <circle cx="600" cy="106" r="4" className="point-neutral" />
-        <circle cx="600" cy="128" r="4" className="point-negative" />
-      </svg>
-      <div className="chart-x">
-        {t.dashboard.allDays.map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Dashboard({
   onExit,
   initialWorkspace,
@@ -587,7 +533,6 @@ function Dashboard({
   const [collapsed, setCollapsed] = useState(false);
   const [active, setActive] = useState(initialTab ?? 'insights');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [range, setRange] = useState('7d');
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
   const [members, setMembers] = useState<Member[]>(WS_MEMBERS);
   const [billing, setBilling] = useState<BillingState>(initialBilling ?? BILLING_DEFAULT);
@@ -601,13 +546,6 @@ function Dashboard({
     settings: t.dashboard.settings,
     billing: t.billing.title,
   };
-  const rangeOptions = [
-    { id: '7d', label: t.dashboard.allRanges[0] },
-    { id: '30d', label: t.dashboard.allRanges[1] },
-    { id: 'quarter', label: t.dashboard.allRanges[2] },
-  ];
-  const insightColors = ['red', 'cyan', 'green'];
-  const sourceColors = ['blue', 'sky', 'gold', 'green'];
 
   const initials = userInitials(account?.name, account?.email);
 
@@ -725,69 +663,6 @@ function Dashboard({
       <button className="exit-demo" onClick={onExit}>
         <ChevronLeft size={15} /> {t.actions.backToSite}
       </button>
-    </div>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  suffix,
-  change,
-  icon: IconComponent,
-  tone,
-  note,
-}: {
-  label: string;
-  value: string;
-  suffix?: string;
-  change: string;
-  icon: typeof Activity;
-  tone: string;
-  note: string;
-}) {
-  return (
-    <article className="metric-card">
-      <div className={`metric-icon ${tone}`}>
-        <IconComponent size={19} />
-      </div>
-      <div className="metric-content">
-        <span>{label}</span>
-        <div>
-          <strong>{value}</strong>
-          {suffix && <small>{suffix}</small>}
-          <i className={tone === 'red' ? 'down' : ''}>{change}</i>
-        </div>
-        <small className="metric-note">{note}</small>
-      </div>
-      <div className="metric-spark">
-        {Array.from({ length: 7 }, (_, index) => (
-          <span key={index} />
-        ))}
-      </div>
-    </article>
-  );
-}
-
-function SourceRow({
-  icon: IconComponent,
-  label,
-  count,
-  color,
-}: {
-  icon: (props: { size?: number }) => React.ReactNode;
-  label: string;
-  count: string;
-  color: string;
-}) {
-  return (
-    <div className="source-row">
-      <span className={`source-icon ${color}`}>
-        <IconComponent size={15} />
-      </span>
-      <span>{label}</span>
-      <strong>{count}</strong>
-      <span className="source-status" />
     </div>
   );
 }
