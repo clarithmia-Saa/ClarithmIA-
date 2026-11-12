@@ -208,3 +208,145 @@ Decisões recomendadas para primeira versão:
 ## 9. Próxima etapa
 
 Etapa 2: desenhar e implementar endpoint/RPC próprios para Reports, respeitando este contrato, com testes de autenticação, isolamento A/B, filtros, agregações, período vazio e limites de datas. Nenhuma migration ou alteração de banco deve ser aplicada sem revisão e autorização específica.
+
+
+## 10. Escopo da primeira versão (MVP)
+
+A primeira versão funcional do Reports prioriza confiabilidade, desempenho e isolamento multitenant. O MVP inclui:
+
+1. Volume total de feedback no período.
+2. Tendência temporal diária, com séries por sentimento.
+3. Distribuição de sentimento (contagem e percentual).
+4. Distribuição por canal, mantendo origem/provedor como dimensão distinta.
+5. Indicadores de urgência (high + critical e critical).
+6. Filtros de período, origem, canal e sentimento; categoria poderá ser incluída se a UX exigir.
+7. Estados reais de carregamento, vazio e erro; cards e gráficos coerentes.
+8. Exportação CSV e PDF somente depois que a API estiver estável, usando os mesmos filtros e resultados da tela.
+9. Testes de autenticação, autorização, isolamento entre organizações, filtros, agregações, datas e exportação.
+
+Ficam explicitamente fora do MVP: NPS, média de avaliação sem escala validada, resolução de problemas, SLA, tempo de primeira resposta, previsões, benchmarks entre organizações, relatórios agendados e análises generativas. A interface não deve apresentar valores demonstrativos como se fossem dados reais. Métricas futuras devem aparecer como indisponíveis, em desenvolvimento ou ser ocultadas, conforme decisão de UX.
+
+## 11. Catálogo de funções futuras e recomendadas
+
+Este catálogo registra oportunidades do produto. Registrar uma função aqui não significa que ela esteja implementada, aprovada para uma versão específica ou que sua fonte de dados já exista.
+
+### 11.1 Métricas de experiência e avaliação
+
+| Função futura | Objetivo | Dependências / condição para ativação |
+|---|---|---|
+| NPS | Medir propensão à recomendação | Pergunta padronizada 0–10, origem e escala validadas; regras de detratores/neutros/promotores |
+| CSAT | Medir satisfação após interação | Pergunta de satisfação padronizada, escala e momento da coleta definidos |
+| CES | Medir esforço percebido pelo cliente | Pergunta específica e escala consistente |
+| Nota média / distribuição de ratings | Resumir avaliações | Normalização por provedor; não misturar escalas incompatíveis |
+| Evolução de satisfação | Observar mudanças ao longo do tempo | Histórico consistente e volume mínimo por janela |
+| Sentimento por tópico/categoria | Identificar temas com percepção positiva/negativa | Taxonomia consistente e classificação com qualidade monitorada |
+
+### 11.2 Métricas operacionais e resolução
+
+| Função futura | Objetivo | Dependências / condição para ativação |
+|---|---|---|
+| Problemas resolvidos e taxa de resolução | Medir efetividade operacional | Entidade de ticket/caso, estados e vínculo com feedback |
+| Tempo médio/mediano de resolução | Medir velocidade de solução | opened_at, resolved_at, reaberturas e regras de pausa |
+| SLA cumprido/violado | Acompanhar compromissos de atendimento | Política de SLA por prioridade/canal, calendário útil e timestamps |
+| Tempo de primeira resposta | Medir agilidade inicial | Eventos de mensagem/resposta e timestamps confiáveis |
+| Backlog e casos pendentes | Monitorar demanda não encerrada | Estados operacionais, responsáveis e histórico de transições |
+| Reabertura e resolução no primeiro contato | Medir qualidade da solução | Histórico de status e eventos de atendimento |
+| Carga por equipe/responsável | Apoiar gestão operacional | Atribuição de casos, permissões e histórico de responsáveis |
+
+Não derivar indicadores operacionais de urgência, sentimento ou sync runs. A escolha entre integrar uma plataforma de tickets e criar workflow nativo ClarithmIA é uma decisão futura de arquitetura/produto.
+
+### 11.3 Análises comparativas e segmentação
+
+- Comparação com período anterior equivalente, com diferença absoluta e percentual e tratamento explícito de denominador zero.
+- Comparação por canal, origem/provedor, categoria, tópico, prioridade e período.
+- Análise por coorte, quando houver identificador e eventos suficientes.
+- Distribuição por dia da semana e horário, respeitando timezone escolhido.
+- Detecção de picos e variações atípicas, com limiares transparentes e explicáveis.
+- Segmentação por produto, unidade, região ou equipe somente quando essas dimensões existirem no modelo e forem autorizadas.
+- Benchmarks externos ou entre organizações somente com base legal, opt-in quando aplicável, agregação, anonimização e proteção contra reidentificação. Nunca expor dados de um tenant a outro.
+
+### 11.4 Temas, voz do cliente e inteligência
+
+- Ranking de tópicos recorrentes e evolução de temas.
+- Detecção de novos assuntos e mudanças de tendência.
+- Agrupamento de feedbacks semelhantes e identificação de causas recorrentes.
+- Resumo executivo do período com evidências rastreáveis aos agregados consultados.
+- Perguntas em linguagem natural sobre os dados da própria organização.
+- Recomendações de ações priorizadas por impacto, frequência e urgência.
+- Detecção de sentimento/tópicos com revisão de qualidade, amostragem e possibilidade de correção humana.
+
+Recursos de IA devem ser opcionais, explicar período e filtros considerados, apontar a base quantitativa, não inventar causalidade e respeitar as mesmas permissões tenant-scoped. Texto bruto de feedback não deve ser enviado a serviços externos sem avaliação específica de privacidade, segurança, custo e autorização.
+
+### 11.5 Relatórios, exportações e distribuição
+
+- Exportação CSV e PDF com período, filtros, timezone e data de geração.
+- Exportação XLSX, se houver demanda e justificativa de manutenção.
+- Relatórios salvos com nome, proprietário e escopo de compartilhamento.
+- Agendamento de relatórios e envio por email.
+- Alertas configuráveis para picos de feedback negativo, urgência crítica ou mudanças relevantes.
+- Compartilhamento por link com expiração, revogação e controle de acesso; nunca usar URL pública previsível para dados privados.
+- Modelos de relatórios por objetivo (experiência, canais, reputação, operação).
+- API de leitura/exportação para integrações, com autenticação, limites e auditoria.
+
+Agendamento, email, alertas e processamento em background dependem de infraestrutura disponível e análise de custo. Priorizar recursos existentes e manter custo-zero como restrição, sem assumir serviços pagos.
+
+### 11.6 Usabilidade e gestão analítica
+
+- Filtros combináveis e presets de período.
+- Drill-down de agregado para registros individuais somente com autorização e minimização de dados.
+- Comparação lado a lado de segmentos.
+- Relatórios salvos e favoritos.
+- Preferência de timezone e idioma por usuário/organização.
+- Indicadores de cobertura, atraso de ingestão e última sincronização.
+- Explicação contextual de cada métrica (definição, fórmula, fonte e limitações).
+- Acessibilidade, responsividade e estados consistentes em todos os gráficos.
+- Paginação/limites para consultas detalhadas e grandes intervalos.
+
+### 11.7 Qualidade e observabilidade dos dados
+
+- Painel de saúde das integrações: última execução, sucesso/falha, registros lidos e persistidos.
+- Taxa de preenchimento de sentimento, urgência, canal, origem e rating.
+- Monitoramento de duplicidade, atrasos e falhas de ingestão.
+- Identificação de mudanças de schema e valores inesperados.
+- Linhagem da métrica: fonte, filtros, horário de cálculo e versão da regra.
+- Testes de reconciliação entre contagens agregadas e registros autorizados.
+- Alertas internos para regressões de dados e falhas de sincronização.
+
+Dados de sincronização devem permanecer separados de métricas de feedback. Um painel de qualidade pode relacionar os dois por contexto, mas não somar ou confundir suas unidades.
+
+## 12. Priorização sugerida para evolução
+
+A priorização abaixo é recomendação de planejamento, não promessa de entrega nem autorização para alterar banco/produção.
+
+| Prioridade | Evolução | Pré-requisito principal |
+|---|---|---|
+| P0 — MVP | Cinco indicadores aprovados, filtros básicos, estados reais e isolamento | Contrato atual e endpoint/RPC testados |
+| P1 — Confiabilidade | CSV/PDF reais, comparação de período, timezone configurável, saúde da ingestão | API estável, testes e dados de sync confiáveis |
+| P2 — Experiência | Tópicos/categorias avançados, CSAT/CES/NPS e relatórios salvos | Taxonomia e escalas padronizadas |
+| P3 — Operação | Tickets, resolução, SLA, backlog e tempos de atendimento | Modelo operacional ou integração de tickets |
+| P4 — Inteligência | Anomalias, resumos e perguntas em linguagem natural | Qualidade, rastreabilidade, avaliação de IA, privacidade e orçamento |
+| P5 — Ecossistema | Agendamento, alertas, API externa e benchmarks seguros | Infraestrutura, controles de acesso, auditoria e análise de custo |
+
+## 13. Requisitos transversais para todas as versões
+
+- **Multitenancy:** organização sempre derivada e validada no servidor; isolamento em consultas, cache, exportações, tarefas agendadas e logs.
+- **Permissões:** definir papéis para visualizar, exportar, configurar e compartilhar relatórios; não presumir que todo membro pode exportar dados.
+- **Privacidade:** minimização de dados, retenção adequada, exclusão/anonimização conforme política aplicável e proteção de dados pessoais.
+- **Segurança:** RLS, validação de entrada, limites de consulta, proteção contra enumeração e auditoria de ações sensíveis.
+- **Consistência:** cards, gráficos, exportações e APIs usam a mesma regra versionada de cálculo.
+- **Desempenho:** paginação, limites temporais, índices justificados por consulta e cache segregado por organização e filtros.
+- **Observabilidade:** erros e métricas técnicas sem registrar tokens, texto sensível ou conteúdo pessoal.
+- **Custo:** preferência por recursos já contratados/disponíveis; nenhuma dependência paga nova sem análise e autorização.
+- **Acessibilidade e UX:** unidades, definições, períodos, timezone, estados vazios e limitações sempre claros.
+- **Governança:** mudanças em fórmulas precisam de documentação, testes de regressão e identificação da versão da métrica.
+
+## 14. Registro de decisões de escopo
+
+- [x] NPS registrado como função futura, fora do MVP, até validação da escala.
+- [x] Resolução de problemas registrada como função futura, fora do MVP, até existir ciclo de vida operacional.
+- [x] Média de rating registrada como candidata, condicionada à normalização.
+- [x] CSAT, CES, SLA, primeira resposta, backlog e demais métricas operacionais registrados como possibilidades futuras.
+- [x] Comparações, segmentação, temas, inteligência, relatórios salvos, agendamento, alertas e API registrados no roadmap.
+- [x] Qualidade de dados, permissões, privacidade, auditoria, acessibilidade e custo registrados como requisitos transversais.
+- [x] MVP limitado às cinco métricas aprovadas, sem dados fictícios.
+- [ ] Cada função futura deverá passar por priorização e definição própria antes de implementação.
