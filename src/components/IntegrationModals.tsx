@@ -34,8 +34,6 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'serviceAccount', kind: 'textarea' },
   ],
   x: [
-    { id: 'apiKey', kind: 'secret' },
-    { id: 'apiSecret', kind: 'secret' },
     { id: 'bearerToken', kind: 'secret' },
   ],
   instagram: [
@@ -309,39 +307,58 @@ export function ConnectSourceModal({
         setPhase('success');
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
-        // Connector endpoint verification with dryRun
-        const endpoint = platform === 'x' ? '/api/connectors/x?dryRun=true' : '/api/connectors/zendesk?dryRun=true';
+        const sessionToken = await getAuthToken();
+        let integrationId: string | undefined;
+        if (platform === 'x') {
+          const createResponse = await fetch('/api/integrations', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+            body: JSON.stringify({
+              provider: 'x',
+              displayName: platformLabel(t, 'x'),
+              secrets: { bearer_token: (values.bearerToken ?? '').trim() },
+            }),
+            signal: ac.signal,
+          });
+          const created = await createResponse.json().catch(() => null);
+          if (!createResponse.ok || !created?.integration?.id) {
+            setPhase('form');
+            setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create X integration'));
+            return;
+          }
+          integrationId = String(created.integration.id);
+        }
+        const endpoint = platform === 'x'
+          ? `/api/connectors/x?dryRun=true&integrationId=${encodeURIComponent(integrationId!)}`
+          : '/api/connectors/zendesk?dryRun=true';
         const response = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${sessionToken}`,
+            ...(integrationId ? { 'x-integration-id': integrationId } : {}),
+          },
           signal: ac.signal,
         });
-
         if (response.status === 200) {
           const data = await response.json();
-          // Persist the verified source to the backend / Supabase
-          try {
-            const token = await getAuthToken();
-            await fetch('/api/sources', {
+          if (integrationId) {
+            const sourceResponse = await fetch('/api/sources', {
               method: 'POST',
-              headers: {
-                'content-type': 'application/json',
-                authorization: `Bearer ${token}`,
-              },
+              headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
               body: JSON.stringify({
-                platform,
-                status: 'operational',
-                connected: true,
-                displayName: platformLabel(t, platform),
-                configMetadata: {
-                  verifiedAt: new Date().toISOString(),
-                },
+                platform: 'x', status: 'operational', connected: true,
+                displayName: platformLabel(t, 'x'),
+                configMetadata: { integrationId, verifiedAt: new Date().toISOString() },
               }),
+              signal: ac.signal,
             });
-          } catch {
-            // Handled
+            if (!sourceResponse.ok) {
+              setPhase('form');
+              setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'X source could not be registered'));
+              return;
+            }
           }
-
           setSuccessDetails({
             accepted: data.synced ?? 0,
             persistedTo: data.persistedTo ?? 'none',
@@ -352,27 +369,13 @@ export function ConnectSourceModal({
           onConnected(platform, {
             count: String(data.synced ?? 0),
             lastSync: t.language === 'PT' ? 'agora' : 'just now',
+            ...(integrationId ? { integrationId } : {}),
           });
         } else {
           const errData = await response.json().catch(() => null);
           setPhase('form');
           const errMsg = errData?.error?.message || errData?.message || '';
-          const errCode = errData?.error?.code || errData?.error || '';
-          if (
-            errCode === 'CONFIG_MISSING' ||
-            errCode === 'MISSING_CONFIGURATION' ||
-            errMsg.includes('X_BEARER_TOKEN') ||
-            errMsg.includes('ZENDESK_ACCESS_TOKEN') ||
-            errMsg.includes('INTERNAL_API_KEY')
-          ) {
-            const envVar = platform === 'x' ? 'X_BEARER_TOKEN' : 'ZENDESK_ACCESS_TOKEN';
-            setServerError(im.missingServerEnv.replace('{envVar}', envVar));
-          } else {
-            setServerError(
-              errMsg ||
-              im.errServerGeneric.replace('{status}', String(response.status)).replace('{message}', response.statusText || 'Error'),
-            );
-          }
+          setServerError(errMsg || im.errServerGeneric.replace('{status}', String(response.status)).replace('{message}', response.statusText || 'Error'));
         }
       } else {
         // External social / app store providers requiring developer portal credentials
