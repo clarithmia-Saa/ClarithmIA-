@@ -810,3 +810,30 @@ Esta entrega é exclusivamente visual; não altera dados, fórmulas, APIs, auten
 - Implementação: somente a declaração `background` de `.dash-analytics` foi alterada no arquivo `src/dashboard-analytics.css`.
 - Commit do experimento: `bfce66feb6bd6ae3049fff34ed993e4635776b90`, branch `test/vercel-multitenant`.
 - O resultado depende de inspeção do Preview publicado; não considerar aprovado até comparar visualmente.
+
+
+## Experimento visual — branco prateado e superfícies pretas (12/11/2026)
+
+### Referência visual
+O PDF fornecido pelo usuário (`dashboard_clarithmia_feedback.pdf`, quatro capturas) mostra:
+- Dashboard com base quase preta e cartões muito escuros.
+- Inbox/Feedback details com fundo preto, superfícies pretas/grafite discretas e elementos claros de alto contraste.
+- Barras, botão de ação e alguns contornos em branco frio/prateado, não em branco quente/amarelado.
+- Cores semânticas permanecem pontuais (ex.: vermelho para crítico, verde para positivo); não há evidência de que a superfície inteira deva receber essas cores.
+
+A identificação de branco frio/prateado é uma leitura visual aproximada das capturas; o PDF não fornece tokens CSS ou valores hex oficiais.
+
+### Parte 1 implementada — primeiro teste
+- Fundo geral do Dashboard alterado para preto sólido (#07090b), removendo o gradiente metálico do fundo.
+- Cartões KPI passam a ter superfície preta (#080a0c), sem tom cinza metálico no preenchimento.
+- Bordas dos KPI usam gradiente frio branco → prata → grafite escuro, com filete superior discreto.
+- Painéis e estados passam a superfícies quase pretas, com contorno branco/prateado de baixa intensidade.
+- Cores semânticas de ícones e gráficos permanecem inalteradas.
+- Alteração exclusivamente CSS; nenhuma API, dado, métrica ou comportamento foi alterado.
+- Commit: `1560853949141dd665b475a1d504627d2f511df9` em `src/dashboard-analytics.css`, branch `test/vercel-multitenant`.
+
+### Preservação e plano por partes
+- Estado Dark Metallic anterior preservado no commit `2aac898863fb1ed7de3fafe2b547ac7a87424e4d`.
+- Experimento de gradiente vertical anterior preservado no commit `bfce66feb6bd6ae3049fff34ed993e4635776b90`.
+- Este teste atual é a Parte 1. Aguardar avaliação visual do usuário antes de qualquer Parte 2.
+- Não fazer merge nem alterar Main ou Supabase principal.
