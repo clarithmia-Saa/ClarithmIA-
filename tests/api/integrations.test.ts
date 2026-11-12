@@ -124,7 +124,7 @@ describe('Integrations API', () => {
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
   it('lists paginated sync history scoped to the authenticated organization and integration', async () => {
-    let historyQuery: URL | null = null;
+    const historyQueries: URL[] = [];
     route([{ organization_id: ORG_ID, role: 'viewer' }], (url) => {
       if (url.pathname.endsWith('/organization_integrations')) {
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
@@ -132,7 +132,7 @@ describe('Integrations API', () => {
         return jsonResponse([ROW]);
       }
       if (url.pathname.endsWith('/integration_sync_runs')) {
-        historyQuery = url;
+        historyQueries.push(url);
         return jsonResponse([
           { id: 'run-3', status: 'success', started_at: '2026-11-12T10:03:00Z', finished_at: '2026-11-12T10:04:00Z', records_fetched: 3, records_persisted: 3, error_code: null, error_message: null },
           { id: 'run-2', status: 'partial', started_at: '2026-11-12T10:02:00Z', finished_at: '2026-11-12T10:02:30Z', records_fetched: 2, records_persisted: 1, error_code: null, error_message: null },
@@ -151,11 +151,11 @@ describe('Integrations API', () => {
     assert.equal(result.syncRuns[0].id, 'run-3');
     assert.equal(result.syncRuns[1].id, 'run-2');
     assert.deepEqual(result.pagination, { limit: 2, offset: 3, hasMore: true });
-    assert.ok(historyQuery);
-    assert.equal(historyQuery!.searchParams.get('organization_id'), 'eq.' + ORG_ID);
-    assert.equal(historyQuery!.searchParams.get('integration_id'), 'eq.' + ROW.id);
-    assert.equal(historyQuery!.searchParams.get('limit'), '3');
-    assert.equal(historyQuery!.searchParams.get('offset'), '3');
+    assert.equal(historyQueries.length, 1);
+    assert.equal(historyQueries[0]!.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+    assert.equal(historyQueries[0]!.searchParams.get('integration_id'), 'eq.' + ROW.id);
+    assert.equal(historyQueries[0]!.searchParams.get('limit'), '3');
+    assert.equal(historyQueries[0]!.searchParams.get('offset'), '3');
   });
   it('does not query sync history when the integration belongs to another organization', async () => {
     let historyQueried = false;
