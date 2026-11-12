@@ -1,8 +1,9 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { encryptIntegrationSecret, type IntegrationSecretContext } from '../lib/integration-crypto.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
+import { intParam } from '../lib/params.ts';
 import { createHandler } from '../lib/http.ts';
-import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
+import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrationSyncRuns, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
 
 const SECRET_FIELDS = new Set(['bearer_token','access_token','api_token','client_secret','refresh_token','webhook_secret','webhook_signing_secret']);
 type EncryptedSecret = { type: string; ciphertext: string; keyVersion: number };
@@ -42,6 +43,15 @@ export default createHandler({
     const auth = await identity(req);
     const id = url.searchParams.get('id');
     if (req.method === 'GET') {
+      if (url.searchParams.get('syncRuns') === 'true') {
+        if (!id || !isIntegrationId(id)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integration id is required for synchronization history.');
+        const integration = await getIntegration(auth.orgId, id);
+        if (!integration) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
+        const limit = intParam(Object.fromEntries(url.searchParams.entries()), 'limit', 20, 1, 100);
+        const offset = intParam(Object.fromEntries(url.searchParams.entries()), 'offset', 0, 0, 1000000);
+        const history = await listIntegrationSyncRuns(auth.orgId, id, limit, offset);
+        return { body: { syncRuns: history.runs, pagination: { limit, offset, hasMore: history.hasMore } } };
+      }
       if (id) {
         if (!isIntegrationId(id)) throw badRequest('INVALID_INTEGRATION_ID', 'Integration id is invalid.');
         const row = await getIntegration(auth.orgId, id);
