@@ -310,7 +310,7 @@ export function ConnectSourceModal({
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
         // Connector endpoint verification with dryRun
-        const endpoint = platform === 'x' ? '/api/connectors/twitter?dryRun=true' : '/api/connectors/zendesk?dryRun=true';
+        const endpoint = platform === 'x' ? '/api/connectors/x?dryRun=true' : '/api/connectors/zendesk?dryRun=true';
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -361,11 +361,11 @@ export function ConnectSourceModal({
           if (
             errCode === 'CONFIG_MISSING' ||
             errCode === 'MISSING_CONFIGURATION' ||
-            errMsg.includes('TWITTER_BEARER_TOKEN') ||
+            errMsg.includes('X_BEARER_TOKEN') ||
             errMsg.includes('ZENDESK_ACCESS_TOKEN') ||
             errMsg.includes('INTERNAL_API_KEY')
           ) {
-            const envVar = platform === 'x' ? 'TWITTER_BEARER_TOKEN' : 'ZENDESK_ACCESS_TOKEN';
+            const envVar = platform === 'x' ? 'X_BEARER_TOKEN' : 'ZENDESK_ACCESS_TOKEN';
             setServerError(im.missingServerEnv.replace('{envVar}', envVar));
           } else {
             setServerError(
