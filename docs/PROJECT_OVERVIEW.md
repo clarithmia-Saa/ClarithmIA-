@@ -843,3 +843,9 @@ A identificação de branco frio/prateado é uma leitura visual aproximada das c
 - Sentiment distribution details and feedback-volume bars use solid cold white for neutral/structural elements; positive and negative semantic colors remain distinct.
 - Existing card radius, layout, typography, data logic, and API behavior are unchanged.
 - This is an isolated visual experiment on `test/vercel-multitenant`; no merge to main and no production Supabase changes.
+
+### Dashboard visual refinement — remaining panels (2026-11-12)
+- Extended the cold-white-dominant silver frame treatment to the remaining Dashboard panels: Sentiment distribution, Feedback volume over time, and Integration health.
+- Their interiors remain solid near-black (#090b0e); the subtle graphite-to-black fill gradient remains exclusive to the four upper KPI cards.
+- Empty/loading states use solid near-black interiors with the same restrained cold-silver outline. Error semantics and functional status colors remain intact.
+- No layout, data, KPI formulas, API, or interaction behavior changed. Change is isolated to `src/dashboard-analytics.css` on `test/vercel-multitenant`; no merge to main.
