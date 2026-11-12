@@ -175,7 +175,7 @@ export async function normalizeZendeskTicket(
 
 /* --------------------------------- X ------------------------------------ */
 
-export interface TweetV2 {
+export interface XPostV2 {
   id?: string;
   text?: string;
   author_id?: string;
@@ -187,7 +187,7 @@ export interface TweetV2 {
   public_metrics?: Record<string, number>;
 }
 
-export interface TwitterUserV2 {
+export interface XUserV2 {
   id?: string;
   username?: string;
   name?: string;
@@ -195,9 +195,9 @@ export interface TwitterUserV2 {
   public_metrics?: Record<string, number>;
 }
 
-export async function normalizeTweet(
-  tweet: TweetV2,
-  users: Map<string, TwitterUserV2>,
+export async function normalizeXPost(
+  tweet: XPostV2,
+  users: Map<string, XUserV2>,
   ctx: { ownUserId: string; receivedAt: string },
 ): Promise<NormalizedFeedback | { skip: string }> {
   if (!tweet.id) return { skip: 'missing_id' };
@@ -210,8 +210,8 @@ export async function normalizeTweet(
   const handle = author?.username ? `@${author.username}` : undefined;
 
   return build({
-    source: 'twitter',
-    channel: 'twitter',
+    source: 'x',
+    channel: 'x',
     externalId: tweet.id,
     author: {
       ...(tweet.author_id ? { id: tweet.author_id } : {}),
