@@ -161,6 +161,89 @@ export async function deleteIntegration(organizationId: string, id: string): Pro
   return result?.deleted === true;
 }
 
+export interface IntegrationSyncRunInput {
+  organizationId: string;
+  integrationId: string;
+  runId: string;
+  startedAt: string;
+}
+export interface IntegrationSyncRunResult {
+  status: 'success' | 'partial' | 'failed';
+  finishedAt: string;
+  recordsFetched: number;
+  recordsPersisted: number;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+/** Create a tenant-scoped durable record before contacting the external provider. */
+export async function createIntegrationSyncRun(input: IntegrationSyncRunInput): Promise<void> {
+  const rows = await request<Array<{ id: string }>>('integration_sync_runs?select=id', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      id: input.runId,
+      integration_id: input.integrationId,
+      organization_id: input.organizationId,
+      status: 'running',
+      started_at: input.startedAt,
+      records_fetched: 0,
+      records_persisted: 0,
+      metadata: {},
+    }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== input.runId) {
+    throw new AppError(502, 'SYNC_RUN_CREATE_FAILED', 'The synchronization run could not be recorded.', { retryable: true });
+  }
+}
+
+/** Finish a run and update only the integration owned by the same organization. */
+export async function finishIntegrationSyncRun(
+  input: IntegrationSyncRunInput,
+  result: IntegrationSyncRunResult,
+): Promise<void> {
+  const metadata = result.metadata ?? {};
+  const runQuery = new URLSearchParams({
+    id: 'eq.' + input.runId,
+    integration_id: 'eq.' + input.integrationId,
+    organization_id: 'eq.' + input.organizationId,
+  });
+  const rows = await request<Array<{ id: string }>>('integration_sync_runs?' + runQuery, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      status: result.status,
+      finished_at: result.finishedAt,
+      records_fetched: Math.max(0, Math.trunc(result.recordsFetched)),
+      records_persisted: Math.max(0, Math.trunc(result.recordsPersisted)),
+      error_code: result.errorCode ?? null,
+      error_message: result.errorMessage?.slice(0, 500) ?? null,
+      metadata,
+    }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== input.runId) {
+    throw new AppError(502, 'SYNC_RUN_UPDATE_FAILED', 'The synchronization run could not be finalized.', { retryable: true });
+  }
+
+  const integrationQuery = new URLSearchParams({
+    id: 'eq.' + input.integrationId,
+    organization_id: 'eq.' + input.organizationId,
+  });
+  const updated = await request<Array<{ id: string }>>('organization_integrations?' + integrationQuery, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      status: result.status === 'failed' ? 'error' : 'connected',
+      ...(result.status === 'failed' ? {} : { last_sync_at: result.finishedAt }),
+      updated_at: result.finishedAt,
+    }),
+  });
+  if (!Array.isArray(updated) || updated.length !== 1 || updated[0]?.id !== input.integrationId) {
+    throw new AppError(502, 'INTEGRATION_STATUS_UPDATE_FAILED', 'The integration status could not be updated.', { retryable: true });
+  }
+}
+
 export async function getIntegrationSecret(organizationId: string, integrationId: string, secretType: string): Promise<string | null> {
   const query = new URLSearchParams({ select: 'encrypted_value,key_version', organization_id: 'eq.' + organizationId, integration_id: 'eq.' + integrationId, secret_type: 'eq.' + secretType, limit: '1' });
   const rows = await request<Array<{ encrypted_value: string; key_version: number }>>('integration_secrets?' + query);
