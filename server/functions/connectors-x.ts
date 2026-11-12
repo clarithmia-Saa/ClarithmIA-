@@ -1,4 +1,6 @@
-import { optionalEnv, requireEnv } from '../lib/env.ts';
+import { optionalEnv } from '../lib/env.ts';
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
@@ -17,7 +19,6 @@ interface MentionsResponse {
   errors?: { title?: string; detail?: string; type?: string }[];
 }
 
-const USERNAME = /^[A-Za-z0-9_]{1,15}$/;
 const NUMERIC_ID = /^\d{1,25}$/;
 const PAGINATION_TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
 
@@ -47,9 +48,16 @@ const HINTS = {
 export default createHandler({
   name: 'connector.x',
   methods: ['GET', 'POST'],
-  auth: 'internal',
+  auth: 'none',
   cors: true,
   async handle({ req, url, log, deadlineAt }) {
+    const identity = await requireSourcesAuth(req);
+    const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
+    if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
+    const integration = await getIntegration(identity.orgId, integrationId);
+    if (!integration || integration.provider !== 'x') throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'X integration was not found.', { retryable: false });
+    const bearer = await getIntegrationSecret(identity.orgId, integrationId, 'bearer_token');
+    if (!bearer) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'X bearer token is missing.', { retryable: false });
     const params = await readParams(req, url);
     const limit = intParam(params, 'limit', 50, 5, 100);
     const sinceId = strParam(params, 'sinceId', NUMERIC_ID);
@@ -73,30 +81,11 @@ export default createHandler({
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
 
     try {
-      let userId = userIdParam ?? optionalEnv('X_USER_ID');
-      if (!userId) {
-        const username = (usernameParam ?? optionalEnv('X_USERNAME'))?.replace(/^@/, '');
-        if (!username) {
-          throw badRequest('MISSING_ACCOUNT', 'Provide "userId" / "username" or configure X_USER_ID / X_USERNAME.');
-        }
-        if (!USERNAME.test(username)) throw badRequest('INVALID_PARAMETER', 'Invalid X username.', { parameter: 'username' });
-        const cached = userIdCache.get(username.toLowerCase());
-        if (cached) userId = cached;
-        else {
-          const lookup = await fetchJson<{ data?: { id?: string } }>({
-            upstream: 'X API',
-            url: `${base}/users/by/username/${encodeURIComponent(username)}`,
-            headers,
-            deadlineAt,
-            log,
-            hints: HINTS,
-          });
-          const resolved = lookup.data?.data?.id;
-          if (!resolved) throw new AppError(404, 'ACCOUNT_NOT_FOUND', `No X account found for @${username}.`, { retryable: false });
-          userIdCache.set(username.toLowerCase(), resolved);
-          userId = resolved;
-        }
-      }
+      const account = await fetchJson<{ data?: { id?: string } }>({
+        upstream: 'X API', url: `${base}/users/me`, headers, deadlineAt, log, hints: HINTS,
+      });
+      const userId = account.data?.data?.id;
+      if (!userId || !NUMERIC_ID.test(userId)) throw new AppError(502, 'X_ACCOUNT_LOOKUP_FAILED', 'X did not return a valid authenticated account.', { retryable: true });
 
       const query = new URLSearchParams({
         max_results: String(limit),
@@ -145,7 +134,7 @@ export default createHandler({
       let persistTarget: 'supabase' | 'none' = 'none';
       if (!dryRun) {
         try {
-          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: optionalEnv('DEFAULT_ORGANIZATION_ID') });
+          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: identity.orgId });
           tracker.counts.persisted = persisted.persisted;
           persistTarget = persisted.target;
         } catch (err) {
