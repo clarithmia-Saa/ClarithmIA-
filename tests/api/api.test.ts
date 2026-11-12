@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import zendesk from '../../server/functions/connectors-zendesk.ts';
-import twitter from '../../server/functions/connectors-twitter.ts';
+import xConnector from '../../server/functions/connectors-x.ts';
 import { encryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
 import { readRequestBody } from '../../server/lib/http.ts';
 import { BASE_ENV, INTERNAL_KEY, captureLogs, jsonResponse, mockFetch, setEnv } from './helpers.ts';
@@ -187,23 +187,23 @@ describe('GET /api/connectors/zendesk', () => {
   });
 });
 
-const tweet = (id: string, extra: Record<string, unknown> = {}) => ({
+const xPost = (id: string, extra: Record<string, unknown> = {}) => ({
   id, text: `@brand the app keeps crashing, please fix this asap (${id})`, author_id: '42', created_at: '2026-10-24T09:00:00.000Z', lang: 'en',
   conversation_id: id, public_metrics: { like_count: 3 }, ...extra,
 });
 
-describe('GET /api/connectors/twitter', () => {
+describe('GET /api/connectors/x', () => {
   it('fetches mentions with the Bearer token, expansions and pagination metadata', async () => {
     const m = mockFetch((url) => {
       assert.equal(url.pathname, '/2/users/999/mentions');
       return jsonResponse({
-        data: [tweet('100'), tweet('101', { author_id: '999', text: 'our own reply to someone' }), tweet('102', { text: '   ' })],
+        data: [xPost('100'), xPost('101', { author_id: '999', text: 'our own reply to someone' }), xPost('102', { text: '   ' })],
         includes: { users: [{ id: '42', username: 'angry_dev', name: 'Angry Dev', verified: true, public_metrics: { followers_count: 1200 } }] },
         meta: { result_count: 3, newest_id: '102', oldest_id: '100', next_token: 'NEXT_PAGE' },
       }, 200, { 'x-rate-limit-limit': '180', 'x-rate-limit-remaining': '179', 'x-rate-limit-reset': String(Math.floor(Date.now() / 1000) + 900) });
     });
     restoreFetch = m.restore;
-    const res = await twitter(new Request('https://x.test/api/connectors/twitter?limit=25&sinceId=90', { headers: internal }));
+    const res = await xConnector(new Request('https://x.test/api/connectors/x?limit=25&sinceId=90', { headers: internal }));
     assert.equal(res.status, 200);
     const json = await body(res);
 
@@ -222,22 +222,22 @@ describe('GET /api/connectors/twitter', () => {
     assert.equal(json.cursor.sinceId, '102');
     assert.equal(json.cursor.paginationToken, 'NEXT_PAGE');
     assert.equal(json.hasMore, true);
-    assert.equal(json.sync.skipped.own_tweet, 1);
+    assert.equal(json.sync.skipped.own_xPost, 1);
     assert.equal(json.sync.skipped.empty_text, 1);
     assert.equal(json.sync.rateLimit.remaining, 179);
   });
 
   it('resolves a username to a user id once and caches it', async () => {
-    const restore = setEnv({ TWITTER_USER_ID: undefined, TWITTER_USERNAME: 'MyBrand' });
+    const restore = setEnv({ X_USER_ID: undefined, X_USERNAME: 'MyBrand' });
     try {
       const m = mockFetch((url) => url.pathname.startsWith('/2/users/by/username/')
         ? jsonResponse({ data: { id: '555', username: 'MyBrand' } })
         : jsonResponse({ meta: { result_count: 0 } }));
       restoreFetch = m.restore;
-      const first = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+      const first = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
       assert.equal(first.status, 200);
       assert.ok(m.calls[1]!.url.includes('/users/555/mentions'));
-      const second = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+      const second = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
       assert.equal(second.status, 200);
       assert.equal(m.calls.filter((c) => c.url.includes('/by/username/')).length, 1);
       assert.equal((await body(second)).items.length, 0);
@@ -245,20 +245,20 @@ describe('GET /api/connectors/twitter', () => {
   });
 
   it('validates input and configuration', async () => {
-    const both = await twitter(new Request('https://x.test/api/connectors/twitter?sinceId=1&startTime=2026-10-01', { headers: internal }));
+    const both = await xConnector(new Request('https://x.test/api/connectors/x?sinceId=1&startTime=2026-10-01', { headers: internal }));
     assert.equal(both.status, 400);
-    const small = await twitter(new Request('https://x.test/api/connectors/twitter?limit=2', { headers: internal }));
+    const small = await xConnector(new Request('https://x.test/api/connectors/x?limit=2', { headers: internal }));
     assert.equal(small.status, 400);
-    const badId = await twitter(new Request('https://x.test/api/connectors/twitter?sinceId=abc', { headers: internal }));
+    const badId = await xConnector(new Request('https://x.test/api/connectors/x?sinceId=abc', { headers: internal }));
     assert.equal(badId.status, 400);
-    const restore = setEnv({ TWITTER_BEARER_TOKEN: undefined });
+    const restore = setEnv({ X_BEARER_TOKEN: undefined });
     try {
-      const noToken = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+      const noToken = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
       assert.equal(noToken.status, 500);
     } finally { restore(); }
-    const restore2 = setEnv({ TWITTER_USER_ID: undefined, TWITTER_USERNAME: undefined });
+    const restore2 = setEnv({ X_USER_ID: undefined, X_USERNAME: undefined });
     try {
-      const noAccount = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+      const noAccount = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
       assert.equal(noAccount.status, 400);
       assert.equal((await body(noAccount)).error.code, 'MISSING_ACCOUNT');
     } finally { restore2(); }
@@ -267,14 +267,14 @@ describe('GET /api/connectors/twitter', () => {
   it('turns upstream 401/403 into actionable, non-leaky errors', async () => {
     const unauthorized = mockFetch(() => jsonResponse({ title: 'Unauthorized', status: 401 }, 401));
     restoreFetch = unauthorized.restore;
-    const a = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+    const a = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
     assert.equal(a.status, 502);
     assert.equal((await body(a)).error.code, 'UPSTREAM_AUTH_FAILED');
     unauthorized.restore();
 
     const forbidden = mockFetch(() => jsonResponse({ title: 'Forbidden', status: 403 }, 403));
     restoreFetch = forbidden.restore;
-    const b = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+    const b = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
     assert.equal(b.status, 502);
     const json = await body(b);
     assert.equal(json.error.code, 'UPSTREAM_FORBIDDEN');
@@ -290,20 +290,20 @@ describe('GET /api/connectors/twitter', () => {
         : jsonResponse({ data: [], meta: { result_count: 0 } });
     });
     restoreFetch = shortWait.restore;
-    assert.equal((await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }))).status, 200);
+    assert.equal((await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }))).status, 200);
     shortWait.restore();
 
     const longWait = mockFetch(() => new Response('limit', { status: 429, headers: { 'x-rate-limit-reset': String(Math.floor(Date.now() / 1000) + 600) } }));
     restoreFetch = longWait.restore;
-    const res = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+    const res = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
     assert.equal(res.status, 429);
     assert.ok(Number(res.headers.get('retry-after')) >= 590);
   });
 
   it('keeps going when X returns partial errors and reports them as warnings', async () => {
-    const m = mockFetch(() => jsonResponse({ data: [tweet('1')], errors: [{ title: 'Not Found Error', detail: 'Could not find user with ids: [42].' }], meta: { result_count: 1, newest_id: '1' } }));
+    const m = mockFetch(() => jsonResponse({ data: [xPost('1')], errors: [{ title: 'Not Found Error', detail: 'Could not find user with ids: [42].' }], meta: { result_count: 1, newest_id: '1' } }));
     restoreFetch = m.restore;
-    const res = await twitter(new Request('https://x.test/api/connectors/twitter', { headers: internal }));
+    const res = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
     const json = await body(res);
     assert.equal(res.status, 200);
     assert.equal(json.sync.status, 'partial');
