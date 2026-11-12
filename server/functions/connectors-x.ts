@@ -22,9 +22,6 @@ interface MentionsResponse {
 const NUMERIC_ID = /^\d{1,25}$/;
 const PAGINATION_TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
 
-// Username -> id lookups are stable, so warm function instances can cache them.
-const userIdCache = new Map<string, string>();
-
 function apiBase(): string {
   return (optionalEnv('X_API_BASE') ?? 'https://api.x.com/2').replace(/\/+$/, '');
 }
