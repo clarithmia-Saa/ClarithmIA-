@@ -123,6 +123,63 @@ describe('Integrations API', () => {
     assert.equal(rpcPayload.p_operation, 'delete');
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
   });
+  it('lists paginated sync history scoped to the authenticated organization and integration', async () => {
+    let historyQuery: URL | null = null;
+    route([{ organization_id: ORG_ID, role: 'viewer' }], (url) => {
+      if (url.pathname.endsWith('/organization_integrations')) {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        assert.equal(url.searchParams.get('id'), 'eq.' + ROW.id);
+        return jsonResponse([ROW]);
+      }
+      if (url.pathname.endsWith('/integration_sync_runs')) {
+        historyQuery = url;
+        return jsonResponse([
+          { id: 'run-3', status: 'success', started_at: '2026-11-12T10:03:00Z', finished_at: '2026-11-12T10:04:00Z', records_fetched: 3, records_persisted: 3, error_code: null, error_message: null },
+          { id: 'run-2', status: 'partial', started_at: '2026-11-12T10:02:00Z', finished_at: '2026-11-12T10:02:30Z', records_fetched: 2, records_persisted: 1, error_code: null, error_message: null },
+          { id: 'run-1', status: 'failed', started_at: '2026-11-12T10:01:00Z', finished_at: '2026-11-12T10:01:10Z', records_fetched: 0, records_persisted: 0, error_code: 'UPSTREAM_ERROR', error_message: 'Provider unavailable' },
+        ]);
+      }
+      throw new Error('Unexpected storage request: ' + url.pathname);
+    });
+    const response = await integrations(new Request(
+      'https://app.test/api/integrations?syncRuns=true&id=' + ROW.id + '&limit=2&offset=3',
+      { headers: authHeaders() },
+    ));
+    assert.equal(response.status, 200);
+    const result = await body(response);
+    assert.equal(result.syncRuns.length, 2);
+    assert.equal(result.syncRuns[0].id, 'run-3');
+    assert.equal(result.syncRuns[1].id, 'run-2');
+    assert.deepEqual(result.pagination, { limit: 2, offset: 3, hasMore: true });
+    assert.ok(historyQuery);
+    assert.equal(historyQuery!.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+    assert.equal(historyQuery!.searchParams.get('integration_id'), 'eq.' + ROW.id);
+    assert.equal(historyQuery!.searchParams.get('limit'), '3');
+    assert.equal(historyQuery!.searchParams.get('offset'), '3');
+  });
+  it('does not query sync history when the integration belongs to another organization', async () => {
+    let historyQueried = false;
+    route([{ organization_id: ORG_ID, role: 'viewer' }], (url) => {
+      if (url.pathname.endsWith('/organization_integrations')) return jsonResponse([]);
+      if (url.pathname.endsWith('/integration_sync_runs')) historyQueried = true;
+      return jsonResponse([]);
+    });
+    const response = await integrations(new Request(
+      'https://app.test/api/integrations?syncRuns=true&id=' + ROW.id,
+      { headers: authHeaders() },
+    ));
+    assert.equal(response.status, 404);
+    assert.equal(historyQueried, false);
+  });
+  it('bounds sync history pagination parameters', async () => {
+    route([{ organization_id: ORG_ID, role: 'viewer' }], (url) => url.pathname.endsWith('/organization_integrations') ? jsonResponse([ROW]) : jsonResponse([]));
+    const response = await integrations(new Request(
+      'https://app.test/api/integrations?syncRuns=true&id=' + ROW.id + '&limit=101',
+      { headers: authHeaders() },
+    ));
+    assert.equal(response.status, 400);
+    assert.equal((await body(response)).error.code, 'INVALID_PARAMETER');
+  });
   it('rejects integration storage responses that exceed the configured byte limit', async () => {
     const restore = setEnv({ INTEGRATION_STORE_MAX_RESPONSE_BYTES: '1024' });
     try {
