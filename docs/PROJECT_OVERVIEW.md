@@ -284,3 +284,66 @@ Atualizar esta seção ao fim de cada fase ou marco relevante, informando:
 - falhas, limitações e decisões pendentes do usuário.
 
 **Próxima ação imediata:** ouvir e registrar as ideias do usuário para a identidade visual e as interfaces antes de iniciar alterações visuais. A auditoria técnica do Frontend pode orientar o planejamento, mas não deve antecipar nem substituir essa decisão.
+
+
+## Diretrizes de produto — responsabilidades dos módulos e papel central da IA (12/11/2026)
+
+Esta seção registra as decisões de produto discutidas para orientar o desenho das interfaces e as fases futuras. Ela **não autoriza nem representa uma alteração da arquitetura técnica, do Backend consolidado, do banco de dados ou dos contratos de API**. Qualquer mudança técnica futura deverá passar por auditoria, planejamento e validação na branch de teste.
+
+### Responsabilidades dos módulos
+
+- **Dashboard — visão executiva e monitoramento:** apresentar por padrão uma visão consolidada da organização, reunindo indicadores e sinais relevantes de todas as integrações conectadas. Deve facilitar a compreensão rápida da saúde da experiência do cliente, com KPIs gerais, sentimento, volume e evolução recente, tendências, alertas, fontes e feedbacks recentes relevantes. Pode permitir filtrar por período e por fonte para investigar uma integração específica, sem se transformar em uma ferramenta de análise histórica profunda.
+- **Sources — origens e integrações:** conectar, configurar e acompanhar as fontes de dados, seus estados operacionais e informações individuais de cada integração. Deve permitir compreender a origem dos feedbacks e consultar o contexto específico de uma fonte.
+- **Inbox — operação sobre feedbacks individuais:** centralizar a consulta, filtragem, organização e gestão dos feedbacks recebidos, incluindo seus metadados, categorias, sentimentos, urgência e ações autorizadas. Não deve ser substituída por listagens resumidas no Dashboard ou por respostas conversacionais da IA.
+- **Reports — investigação analítica e comunicação de resultados:** oferecer análises aprofundadas, históricas e comparativas, segmentação por período, canal/fonte e categorias, identificação de padrões e problemas recorrentes, além de relatórios e exportações (por exemplo, CSV/PDF) quando suportados. A personalização de relatórios poderá evoluir por etapas: começar com relatórios e análises predefinidos e avaliar posteriormente a montagem personalizada pelo usuário. Reports não deve duplicar o papel de monitoramento rápido do Dashboard.
+- **AI Chat — inteligência conversacional transversal:** funcionar como a interface central para perguntar, investigar, cruzar e interpretar informações da organização, explicar padrões e apoiar decisões. Deve conectar conceitualmente os módulos sem substituir suas experiências especializadas.
+- **Workspace — administração da organização:** concentrar informações da organização, membros, convites, papéis, permissões e preferências administrativas conforme os recursos existentes.
+
+### Distinção entre Dashboard e Reports
+
+Os dois módulos podem utilizar as mesmas métricas e a mesma camada de dados, mas devem oferecer experiências e objetivos diferentes:
+
+- Dashboard responde: **“Como está a experiência dos meus clientes?”**. Prioriza visão consolidada, leitura rápida, monitoramento e identificação de sinais que merecem atenção.
+- Reports responde: **“O que aconteceu, como evoluiu, onde ocorreu e quais fatores ajudam a explicar o resultado?”**. Prioriza análise aprofundada, histórico, comparação, segmentação e apresentação/exportação de conclusões.
+- Indicadores podem aparecer nos dois módulos quando necessário, mas com níveis de profundidade diferentes. No Dashboard, são resumos e alertas; em Reports, são exploráveis, comparáveis e contextualizados.
+- Filtros globais de período e fonte podem existir no Dashboard para segmentação rápida. Reports deve oferecer filtros e comparações mais avançados.
+- O Dashboard pode destacar feedbacks recentes/críticos, mas a consulta e gestão operacional de feedbacks continuam sendo responsabilidade da Inbox.
+
+### Papel do AI Chat como motor central do produto
+
+A visão de produto é que a IA ajude o usuário a entender o que está acontecendo, por que está acontecendo e o que pode fazer a respeito. Os módulos continuam entregando valor por conta própria; o Chat agrega inteligência transversal.
+
+Capacidades funcionais desejadas para especificação e implementação futura:
+
+1. **Inteligência conversacional:** responder perguntas sobre os dados da organização, com explicações contextualizadas.
+2. **Cruzamento entre integrações:** comparar canais/fontes e identificar semelhanças, diferenças e tendências.
+3. **Investigação de feedbacks:** localizar conjuntos de feedbacks por tema, sentimento, período ou fonte, resumir padrões e apontar evidências.
+4. **Apoio a Reports:** ajudar a construir análises e relatórios a partir de solicitações em linguagem natural; Reports continua responsável pela exploração, organização, personalização e exportação dos relatórios.
+5. **Recomendações estratégicas:** sugerir prioridades e próximos passos com justificativas baseadas nos dados disponíveis, distinguindo fatos, inferências e hipóteses.
+6. **Assistência contextual nos módulos:** oferecer pontos de entrada relacionados à tela atual, como explicar uma variação no Dashboard, investigar um gráfico em Reports ou resumir feedbacks selecionados na Inbox.
+7. **Experiência central própria:** manter uma área de Chat acessível pela navegação, com conversas e contexto da organização, além dos acessos contextuais distribuídos pelos módulos.
+
+### Princípios de integração e confiabilidade da IA
+
+- A IA deve consumir dados e capacidades autorizados já existentes, sem criar cópias inconsistentes ou fontes paralelas de verdade.
+- O contexto deve respeitar organização, usuário, papel, permissões e filtros aplicáveis. Nenhuma resposta pode revelar dados de outra organização.
+- Respostas analíticas devem apresentar, sempre que possível, período, fontes e evidências que sustentem as conclusões; ausência de dados deve ser comunicada, nunca preenchida com números inventados.
+- A IA deve distinguir resultados observados de hipóteses ou recomendações.
+- Ações que alterem dados, configurações ou estado operacional exigem confirmação explícita do usuário e validação de autorização no servidor.
+- Segredos e credenciais de provedores de IA permanecem no servidor. O navegador não pode receber chaves privilegiadas.
+- A implementação deverá priorizar soluções gratuitas e manter provedores/serviços pagos como opcionais, nunca como requisito obrigatório do projeto.
+- Essas capacidades são objetivos de produto, não uma afirmação de que todos já estejam implementados ou suportados pelo Backend atual. Antes da Fase 5, auditar os endpoints, provedores, contratos, limites e mecanismos de segurança realmente disponíveis.
+
+### Limites de escopo e ordem de execução
+
+- Estas decisões **não alteram a ordem das seis fases** de Frontend e integração Full Stack já documentadas.
+- Não iniciar agora a implementação do Chat de IA nem modificar o Backend consolidado para antecipar essas capacidades.
+- Primeiro definir e validar a direção visual e a arquitetura de interface (Fase 1); depois implementar as interfaces e integrar os módulos gradualmente, conforme as fases existentes.
+- A Fase 5 continua reservada ao Chat de IA, após a consolidação dos módulos e a auditoria do Backend de IA existente.
+- Qualquer necessidade de mudança técnica deverá ser documentada como proposta, auditada e autorizada antes da implementação.
+
+### Estado do planejamento em 12/11/2026
+
+- Responsabilidades dos módulos e visão do AI Chat central registradas como diretrizes de produto.
+- Nenhuma alteração de código de aplicação, API, schema ou configuração foi feita por causa desta seção.
+- A próxima atividade é retomar a **Fase 1 — Arquitetura visual e Design System**, começando pela definição da direção visual com o usuário e, em seguida, pela auditoria da estrutura atual do Frontend para planejar as alterações.
