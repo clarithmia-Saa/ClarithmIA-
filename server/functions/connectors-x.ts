@@ -75,7 +75,6 @@ export default createHandler({
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
     const syncRun: IntegrationSyncRunInput = { organizationId: identity.orgId, integrationId, runId: tracker.runId, startedAt: new Date().toISOString() };
     let durableRunCreated = false;
-    let hasPartialProviderErrors = false;
 
     try {
       if (!dryRun) {
@@ -109,7 +108,6 @@ export default createHandler({
       if (!body || typeof body !== 'object') throw upstreamBadResponse('X API');
       if (body.data !== undefined && !Array.isArray(body.data)) throw upstreamBadResponse('X API');
       for (const issue of body.errors ?? []) {
-        hasPartialProviderErrors = true;
         tracker.warn(`X API: ${issue.title ?? issue.type ?? 'partial error'}${issue.detail ? ` - ${issue.detail.slice(0, 120)}` : ''}`);
       }
 
@@ -150,20 +148,27 @@ export default createHandler({
       const nextToken = body.meta?.next_token ?? null;
       const newestId = body.meta?.newest_id ?? null;
       const rateLimit = readRateLimit(res.headers);
-      if (!dryRun && durableRunCreated) {
-        await finishIntegrationSyncRun(syncRun, {
-          status: hasPartialProviderErrors || (tracker.counts.persisted === 0 && tracker.counts.fetched > 0) ? 'partial' : 'success',
-          finishedAt: new Date().toISOString(),
-          recordsFetched: tracker.counts.fetched,
-          recordsPersisted: tracker.counts.persisted,
-          metadata: { normalized: tracker.counts.normalized, analyzed: tracker.counts.analyzed, skipped: tracker.counts.skipped, hasMore: Boolean(nextToken) },
-        });
-      }
       const report = tracker.finish({
         hasMore: Boolean(nextToken),
         cursor: { sinceId: newestId, paginationToken: nextToken },
         ...(rateLimit ? { rateLimit } : {}),
       });
+      if (!dryRun && durableRunCreated) {
+        await finishIntegrationSyncRun(syncRun, {
+          status: report.status,
+          finishedAt: report.finishedAt,
+          recordsFetched: tracker.counts.fetched,
+          recordsPersisted: tracker.counts.persisted,
+          metadata: {
+            normalized: tracker.counts.normalized,
+            analyzed: tracker.counts.analyzed,
+            skipped: tracker.counts.skipped,
+            hasMore: Boolean(nextToken),
+            warnings: report.warnings.length,
+            errors: report.errors.length,
+          },
+        });
+      }
 
       return {
         body: {
