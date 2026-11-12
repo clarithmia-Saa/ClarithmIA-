@@ -653,3 +653,17 @@ A migration cria a função RPC `public.dashboard_analytics(p_organization_id te
 - Alterada somente a branch `test/vercel-multitenant` no GitHub.
 - Alterado somente o Supabase de teste `gzxvyfhaxeyurdkqdvwm`.
 - Nenhuma alteração em `main`, no Supabase principal, em migrations anteriores ou em dados existentes.
+
+
+### Validação inicial da RPC (12/11/2026)
+
+- A chamada foi executada em transação com role `authenticated` e claim JWT de um membro admin da organização de teste; retornou o JSON esperado com 30 dias, série diária preenchida com zeros, sentimento zerado e integrações vazias. A transação foi revertida; nenhum dado foi escrito.
+- Uma tentativa de consultar outra organização usando o mesmo usuário foi rejeitada com SQLSTATE `42501` (`Not authorized for this organization`). Isso confirma a barreira de associação no teste de sessão autenticada.
+- Os grants foram confirmados novamente: `authenticated` pode executar; `anon` não pode.
+- A série diária com zero valores é o comportamento atual quando não existem feedbacks no período. `positive_percent` retorna `null` quando o denominador é zero, evitando apresentar 0% como uma taxa calculada.
+
+### Alinhamento do nome local com o histórico remoto
+
+O Supabase registrou a migration como versão `20261112111104`. Para evitar divergência em futuras operações de `supabase db push`, o arquivo local foi renomeado na branch de teste para:
+`supabase/migrations/20261112111104_dashboard_analytics_rpc.sql`.
+O arquivo anterior com prefixo `20261112080700` foi removido da branch. A migration não foi reaplicada nem alterada no banco durante esse ajuste de nome.
