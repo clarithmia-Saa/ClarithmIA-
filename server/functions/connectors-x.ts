@@ -81,11 +81,10 @@ export default createHandler({
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
 
     try {
-      const account = await fetchJson<{ data?: { id?: string } }>({
-        upstream: 'X API', url: `${base}/users/me`, headers, deadlineAt, log, hints: HINTS,
-      });
-      const userId = account.data?.data?.id;
-      if (!userId || !NUMERIC_ID.test(userId)) throw new AppError(502, 'X_ACCOUNT_LOOKUP_FAILED', 'X did not return a valid authenticated account.', { retryable: true });
+      const userId = integration.external_account_id;
+      if (!userId || !NUMERIC_ID.test(userId)) {
+        throw new AppError(400, 'X_ACCOUNT_ID_MISSING', 'Configure a valid X account ID for this integration.', { retryable: false });
+      }
 
       const query = new URLSearchParams({
         max_results: String(limit),
