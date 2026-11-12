@@ -905,7 +905,7 @@ const en = {
       {
         author: 'Marcus Reid',
         handle: '@marcus_reid',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'critical',
         category: 'Performance',
         urgency: 'high',
@@ -925,7 +925,7 @@ const en = {
       {
         author: 'Elena Volkov',
         handle: '@elena_v',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'positive',
         category: 'UI / UX',
         urgency: 'low',
@@ -965,7 +965,7 @@ const en = {
       {
         author: 'Aisha Kone',
         handle: '@aisha_k',
-        channel: 'twitter',
+        channel: 'x',
         sentiment: 'critical',
         category: 'Performance',
         urgency: 'high',
