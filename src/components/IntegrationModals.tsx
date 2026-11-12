@@ -259,7 +259,6 @@ export function ConnectSourceModal({
         await fetch(`/api/integrations?id=${encodeURIComponent(id)}`, {
           method: 'DELETE',
           headers: { authorization: `Bearer ${pendingXSessionToken}` },
-          signal: ac.signal,
         });
       } catch {
         // Best-effort cleanup; the original connection error remains primary.
