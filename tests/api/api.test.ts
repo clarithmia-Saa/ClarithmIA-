@@ -177,8 +177,7 @@ describe('GET /api/connectors/zendesk', () => {
       restoreFetch = m.restore;
       const res = await zendesk(new Request('https://x.test/api/connectors/zendesk?dryRun=true', { headers: { ...internal, origin: 'https://app.test' } }));
       assert.equal(res.status, 200);
-      assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');      assert.ok(!m.calls.some((c) => c.url.includes('/rest/v1/feedback')));
-      const pre = await zendesk(new Request('https://x.test/api/connectors/zendesk', { method: 'OPTIONS', headers: { origin: 'https://app.test' } }));
+      assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');      assert.ok(!m.calls.some((c) => c.url.includes('/rest/v1/feedback')));      const pre = await zendesk(new Request('https://x.test/api/connectors/zendesk', { method: 'OPTIONS', headers: { origin: 'https://app.test' } }));
       assert.equal(pre.status, 204);
       const other = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: { ...internal, origin: 'https://evil.test' } }));
       assert.equal(other.headers.get('access-control-allow-origin'), null);
@@ -201,7 +200,7 @@ const X_SECRET_A = 'tenant-a-x-bearer-token-SECRET';
 
 async function mockXTenant(
   upstream: (url: URL, init: RequestInit) => Response | Promise<Response> = () => jsonResponse({ data: [], meta: { result_count: 0 } }),
-  options: { integrationId?: string; accountId?: string; membershipOrg?: string } = {},
+  options: { integrationId?: string; accountId?: string; membershipOrg?: string; integrationOwnerOrg?: string } = {},
 ) {
   const integrationId = options.integrationId ?? X_INTEGRATION_A;
   const organizationId = options.membershipOrg ?? X_ORG_A;
@@ -229,7 +228,7 @@ async function mockXTenant(
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_integrations') {
       const scopedOrg = url.searchParams.get('organization_id');
       const scopedId = url.searchParams.get('id');
-      if (scopedOrg === 'eq.' + organizationId && scopedId === 'eq.' + integrationId) {
+      if (scopedOrg === 'eq.' + organizationId && scopedId === 'eq.' + integrationId && (options.integrationOwnerOrg ?? organizationId) === organizationId) {
         if (init.method === 'PATCH') return jsonResponse([{ id: integrationId }]);
         return jsonResponse([{
           id: integrationId, organization_id: organizationId, provider: 'x',
@@ -323,7 +322,7 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
   it('rejects an integration ID owned by another organization without reading its secret or calling X', async () => {
     const m = await mockXTenant(() => {
       throw new Error('X API must not be called for a cross-tenant integration ID');
-    }, { integrationId: X_INTEGRATION_B });
+    }, { integrationId: X_INTEGRATION_B, integrationOwnerOrg: X_ORG_B });
     restoreFetch = m.restore;
     const response = await xConnector(new Request(
       'https://x.test/api/connectors/x?integrationId=' + X_INTEGRATION_B,
@@ -357,14 +356,16 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
       { headers: { authorization: 'Bearer ' + X_SESSION } },
     ));
     assert.equal(response.status, 200);
-    assert.equal((await body(response)).persistedTo, 'supabase');    assert.equal(persistedRows.length, 1);
-    assert.equal(persistedRows[0].organization_id, X_ORG_A);
+    assert.equal((await body(response)).persistedTo, 'supabase');    assert.equal(persistedRows.length, 1);    assert.equal(persistedRows[0].organization_id, X_ORG_A);
     assert.equal(persistedRows[0].source, 'x');
     const runWrites = m.calls.filter((call) => call.url.includes('/rest/v1/integration_sync_runs'));
     assert.equal(runWrites.length, 2);
     assert.equal(runWrites[0]!.method, 'POST');
     assert.equal(runWrites[1]!.method, 'PATCH');
-    assert.ok(runWrites.every((call) => new URL(call.url).searchParams.get('organization_id') === 'eq.' + X_ORG_A));
+    assert.equal(JSON.parse(runWrites[0]!.body!).organization_id, X_ORG_A);
+    assert.equal(JSON.parse(runWrites[0]!.body!).integration_id, X_INTEGRATION_A);
+    assert.equal(new URL(runWrites[1]!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
+    assert.equal(new URL(runWrites[1]!.url).searchParams.get('integration_id'), 'eq.' + X_INTEGRATION_A);
     assert.equal(JSON.parse(runWrites[1]!.body!).status, 'success');
     const integrationStatusWrite = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH');
     assert.ok(integrationStatusWrite);
