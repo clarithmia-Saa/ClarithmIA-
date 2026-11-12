@@ -71,7 +71,7 @@ Cada segredo autentica somente a organização associada à sua chave. Se o clie
 
 As variáveis legadas `INTERNAL_API_KEY` / `INTERNAL_API_KEYS` permanecem temporariamente compatíveis, mas são limitadas a `DEFAULT_ORGANIZATION_ID` e não podem selecionar outro tenant. Rotacione os consumidores para as credenciais por organização e remova as variáveis legadas após a migração. Nunca coloque essas chaves em variáveis `VITE_*`, código cliente ou repositório.
 
-O endpoint interno do conector Twitter legado continua usando a chave global restrita ao tenant padrão; a nova configuração por organização não altera esse fluxo.
+O endpoint interno do conector X legado continua usando a chave global restrita ao tenant padrão; a nova configuração por organização não altera esse fluxo.
 
 ## Testes HTTP autenticados no Preview
 
