@@ -64,8 +64,6 @@ export default createHandler({
     const paginationToken = strParam(params, 'paginationToken', PAGINATION_TOKEN);
     const startTimeRaw = params.startTime;
     const dryRun = boolParam(params, 'dryRun');
-    const usernameParam = strParam(params, 'username', USERNAME);
-    const userIdParam = strParam(params, 'userId', NUMERIC_ID);
 
     let startTime: string | undefined;
     if (startTimeRaw !== undefined && startTimeRaw !== '') {
@@ -75,7 +73,6 @@ export default createHandler({
     }
     if (sinceId && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "sinceId" or "startTime", not both.');
 
-    const bearer = requireEnv('X_BEARER_TOKEN');
     const headers = { authorization: `Bearer ${bearer}` };
     const base = apiBase();
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
