@@ -994,3 +994,15 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Preview Vercel não substitui a execução de `npm run test:api`, `npm run typecheck:api`, `npm run typecheck:tests`, `npm run typecheck` e `npm run build`.
 - Nenhum teste de runtime foi declarado aprovado nesta etapa. A próxima ação é executar a suíte completa e corrigir eventuais falhas antes de avançar para persistência de `integration_sync_runs`.
 - Nenhuma migration, alteração de dados Supabase, leitura de segredo de produção ou merge para `main` foi realizada.
+
+## X connector — Etapa 3: persistência do ciclo de sincronização (2026-11-12)
+
+- Cada execução não simulada cria um registro em `integration_sync_runs` com UUID da execução, integração, organização autenticada e horário inicial.
+- Ao concluir, atualiza o registro com estado, horário final, contagens, erro sanitizado e metadados operacionais; em seguida atualiza o estado e `last_sync_at` da integração.
+- Todas as operações de criação/finalização e atualização da integração são filtradas simultaneamente por `organization_id` e `integration_id`; o ID do run também é validado na finalização.
+- Falhas do provedor ou da persistência tentam finalizar a execução como `failed` e marcar a integração como `error`. Falha secundária ao registrar a finalização é logada sem mascarar o erro original.
+- `dryRun=true` não cria registros, não atualiza estado da integração e não persiste feedbacks.
+- Testes adicionados para execução bem-sucedida, falha do provedor, isolamento por organização e ausência de escrita em dry-run.
+- Commits: `1135512` (helpers tenant-scoped), `7854ede` (integração no conector X), `0dfc621` (testes de ciclo), `2512e66` e `2c02f1d` (ajuste da asserção de erro).
+- Não foi criada nem aplicada migration: a tabela `integration_sync_runs` já existe na migration `20261104142459_integration_foundation.sql`. Nenhum banco foi alterado.
+- Validação de runtime ainda pendente: os commits e testes foram gravados no GitHub, mas não houve execução local de `npm ci`, `npm run test:api`, typechecks, lint ou build nesta sessão.
