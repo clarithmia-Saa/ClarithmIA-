@@ -1017,4 +1017,5 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Testes adicionados para paginação, tenant scoping, bloqueio de integração de outra organização e limites de parâmetros.
 - Commits: `74f9bdb` (consulta paginada), `60a0364` (endpoint autenticado), `19a43e5` e `4b5aca8` (testes).
 - Nenhuma migration, alteração de banco, frontend, merge ou mudança em produção foi realizada nesta etapa.
+- Ajuste adicional em `65d37d0`: o estado persistido da execução passa a derivar do relatório final do tracker (`success`, `partial` ou `failed`), incluindo warnings/erros registrados, em vez de inferir sucesso apenas pelas contagens. 
 - Validação automatizada ainda pendente; Preview Vercel e status de CI devem ser associados ao SHA final antes de declarar a etapa aprovada.
