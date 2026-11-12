@@ -249,6 +249,23 @@ export function ConnectSourceModal({
     const ac = new AbortController();
     abortControllerRef.current = ac;
 
+    let pendingXIntegrationId: string | undefined;
+    let pendingXSessionToken: string | undefined;
+    const rollbackPendingXIntegration = async () => {
+      if (!pendingXIntegrationId || !pendingXSessionToken) return;
+      const id = pendingXIntegrationId;
+      pendingXIntegrationId = undefined;
+      try {
+        await fetch(`/api/integrations?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${pendingXSessionToken}` },
+          signal: ac.signal,
+        });
+      } catch {
+        // Best-effort cleanup; the original connection error remains primary.
+      }
+    };
+
     try {
       if (platform === 'webhook') {
         const webhookToken = (values.secretKey ?? '').trim();
@@ -329,6 +346,8 @@ export function ConnectSourceModal({
             return;
           }
           integrationId = String(created.integration.id);
+          pendingXIntegrationId = integrationId;
+          pendingXSessionToken = sessionToken;
         }
         const endpoint = platform === 'x'
           ? `/api/connectors/x?dryRun=true&integrationId=${encodeURIComponent(integrationId!)}`
@@ -356,10 +375,12 @@ export function ConnectSourceModal({
               signal: ac.signal,
             });
             if (!sourceResponse.ok) {
+              await rollbackPendingXIntegration();
               setPhase('form');
               setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'X source could not be registered'));
               return;
             }
+            pendingXIntegrationId = undefined;
           }
           setSuccessDetails({
             accepted: data.synced ?? 0,
@@ -374,6 +395,7 @@ export function ConnectSourceModal({
             ...(integrationId ? { integrationId } : {}),
           });
         } else {
+          await rollbackPendingXIntegration();
           const errData = await response.json().catch(() => null);
           setPhase('form');
           const errMsg = errData?.error?.message || errData?.message || '';
@@ -385,6 +407,7 @@ export function ConnectSourceModal({
         setServerError(im.externalProviderNoticeDesc);
       }
     } catch (err: unknown) {
+      await rollbackPendingXIntegration();
       if (ac.signal.aborted) {
         setPhase('form');
         setServerError(im.errNetworkOrAborted);
