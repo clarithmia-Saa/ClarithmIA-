@@ -179,3 +179,108 @@ Este documento registra o plano e o estado observado em 11/11/2026. A validaçã
 - Permanecem como riscos conhecidos e documentados: avisos de Advisor contextualizados, vulnerabilidades moderadas em dependências e divergência de versões históricas das migrations de integração.
 - Isso não certifica que todos os módulos funcionais do produto (conectores externos reais, IA, dashboards, billing e notificações) estejam prontos para produção; esses pertencem às fases funcionais seguintes.
 - A branch `main` e o Supabase principal não foram alterados nesta consolidação. Não houve merge. Qualquer integração futura depende de auditoria final de diferenças e autorização explícita.
+
+
+## Próxima etapa — desenvolvimento do Frontend e integração Full Stack
+
+Esta é a sequência de execução vigente para a próxima etapa do produto. Ela complementa o histórico de backend acima e prevalece sobre planos anteriores que indiquem outra ordem para o desenvolvimento do Frontend.
+
+### Princípios de execução
+
+- Trabalhar exclusivamente na branch `test/vercel-multitenant`. Não modificar `main` e não fazer merge sem autorização explícita.
+- Preservar o Backend já consolidado. Antes de adaptar ou reescrever qualquer API, auditar sua implementação, contratos, autenticação, autorização, persistência e testes existentes.
+- Adaptar o Frontend à arquitetura e aos contratos reais do Backend sempre que possível; corrigir o Backend apenas quando a auditoria demonstrar uma falha ou incompatibilidade real.
+- Desenvolver em ciclos curtos: **auditoria → implementação → integração real → testes → correções → validação → próximo módulo**. Não construir todas as telas com dados fictícios para só depois conectar o Backend.
+- Priorizar ferramentas e recursos gratuitos. Nenhuma etapa pode depender de plano pago; recursos pagos podem ser citados apenas como opcionais.
+- Não inserir segredos no código, no Frontend, em commits ou neste documento. Usar somente variáveis públicas apropriadas no navegador e manter chaves privilegiadas exclusivamente no servidor.
+- Não declarar uma etapa concluída sem evidências verificáveis de código, testes, Preview e, quando aplicável, validação manual no dispositivo.
+
+### Fase 1 — Arquitetura visual e Design System
+
+1. Auditar a estrutura atual do Frontend, estilos, componentes, rotas, navegação, dependências e responsividade.
+2. Definir com o usuário a direção visual: preservar a identidade atual da ClarithmIA como base ou realizar uma reformulação mais ampla. Não iniciar mudanças visuais abrangentes antes de ouvir e registrar as ideias do usuário.
+3. Organizar tokens visuais, tipografia, cores, espaçamentos, estados, componentes reutilizáveis e padrões de interação.
+4. Definir a estrutura responsiva para celular, tablet e desktop, priorizando uso real em dispositivos móveis.
+5. Validar a base visual e registrar decisões antes de avançar para as telas dos módulos.
+
+**Critério de saída:** direção visual aprovada pelo usuário, estrutura de componentes documentada e base responsiva validada no Preview.
+
+### Fase 2 — Interfaces principais e fluxos de entrada
+
+1. Implementar ou revisar a Landing Page.
+2. Implementar cadastro, login, logout e recuperação de senha.
+3. Integrar os fluxos de autenticação ao Supabase Auth já configurado, incluindo estados de carregamento, erros e sessões.
+4. Implementar o Onboarding e conectá-lo ao fluxo real de provisionamento de organização e associação de usuário já existente no Backend.
+5. Implementar a estrutura do Dashboard, layout autenticado, navegação e proteção de rotas.
+6. Testar os fluxos completos em telas móveis e desktop, sem simular sucesso quando a operação real falhar.
+
+**Critério de saída:** usuário consegue percorrer os fluxos reais de entrada e chegar ao ambiente autenticado, com persistência e autorização verificadas.
+
+### Fase 3 — Integração Full Stack dos módulos principais
+
+Executar módulo por módulo, mantendo o ciclo de auditoria, implementação, integração e validação:
+
+1. **Inbox:** listagem real de feedbacks, filtros, estados vazios, paginação e ações autorizadas.
+2. **Sources:** cadastro e gerenciamento de fontes, status de conexão e integração com endpoints e webhooks existentes.
+3. **Reports:** métricas, tendências, filtros e relatórios baseados em dados persistidos e consultas reais.
+4. **Workspace:** contexto e recursos da organização, membros e permissões conforme os contratos existentes.
+5. **Billing e configurações:** apresentar limites e configurações compatíveis com o produto gratuito; não tornar cobrança ou funcionalidades pagas requisitos para uso ou conclusão do projeto.
+
+Para cada módulo:
+- auditar primeiro endpoints, tipos, respostas, erros, políticas RLS e permissões;
+- mapear a interface aos contratos reais;
+- implementar estados de carregamento, vazio, sucesso e falha;
+- conectar ao Supabase/APIs sem introduzir dados fictícios no fluxo de produção;
+- testar isolamento entre organizações e permissões por papel quando houver dados organizacionais;
+- registrar arquivos, testes, resultados e pendências.
+
+**Critério de saída:** cada módulo implementado e validado individualmente com dados reais, sem regressão nos módulos já concluídos.
+
+### Fase 4 — Auditoria e validação integrada
+
+1. Percorrer os fluxos completos: cadastro, autenticação, onboarding, navegação e operações dos módulos.
+2. Validar persistência, consistência dos dados, tratamento de falhas e recuperação de sessão.
+3. Reexecutar testes de autorização, RLS e isolamento multi-tenant, incluindo tentativas negativas de acesso cruzado entre organizações.
+4. Verificar responsividade, acessibilidade básica, estados de interface e compatibilidade entre navegadores/dispositivos disponíveis.
+5. Executar lint, typecheck, testes automatizados, build e workflows de CI; inspecionar o Preview correspondente ao commit.
+6. Corrigir falhas na branch de teste e repetir as validações afetadas.
+
+**Critério de saída:** fluxos integrados aprovados, testes relevantes verdes e riscos restantes explicitamente documentados.
+
+### Fase 5 — Chat de IA
+
+O Chat de IA será desenvolvido depois da consolidação das interfaces e dos módulos principais, evitando acoplar a experiência conversacional a contratos ainda instáveis.
+
+1. Auditar o Backend de IA já existente e identificar endpoints, provedores, limites, contexto e mecanismos de segurança.
+2. Definir a experiência visual do Chat e seus estados de conversa.
+3. Integrar a interface à orquestração/backend existente, sem expor chaves ou credenciais no navegador.
+4. Permitir uso contextual dos dados da organização apenas após validar autorização e isolamento multi-tenant.
+5. Avaliar integração com Inbox, Reports e Workspace conforme capacidades já suportadas.
+6. Implementar tratamento de erros, limites, histórico e estados de carregamento.
+7. Testar segurança, custo operacional e alternativas gratuitas; não depender de serviços pagos para considerar o projeto funcional.
+
+**Critério de saída:** Chat integrado ao Backend real, com contexto autorizado, tratamento de falhas e custos/limitações documentados.
+
+### Fase 6 — Consolidação e preparação para release
+
+1. Fazer auditoria geral de código, dependências, segurança, acessibilidade, desempenho e experiência responsiva.
+2. Executar regressão completa dos módulos e fluxos críticos.
+3. Atualizar documentação técnica, variáveis de ambiente necessárias (sem valores secretos), instruções de execução e resultados de validação.
+4. Revisar diferenças entre a branch de teste e `main`, CI, Preview e impactos externos.
+5. Apresentar relatório final com falhas, riscos e evidências.
+6. Solicitar autorização explícita antes de qualquer PR/merge para `main) ou alteração no Supabase principal.
+
+**Critério de saída:** release preparado e auditado; merge e mudanças em produção continuam bloqueados até autorização expressa do usuário.
+
+### Registro de andamento
+
+Atualizar esta seção ao fim de cada fase ou marco relevante, informando:
+- fase e tarefa concluída;
+- arquivos/componentes e APIs afetados;
+- commit da branch de teste;
+- testes e workflows executados, com links e resultados;
+- URL/estado do Preview quando houver;
+- validações manuais ainda necessárias;
+- falhas, limitações e decisões pendentes do usuário.
+
+**Próxima ação imediata:** ouvir e registrar as ideias do usuário para a identidade visual e as interfaces antes de iniciar alterações visuais. A auditoria técnica do Frontend pode orientar o planejamento, mas não deve antecipar nem substituir essa decisão.
