@@ -384,7 +384,7 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(runWrites.length, 2);
     assert.equal(runWrites[0]!.method, 'POST');
     assert.equal(JSON.parse(runWrites[1]!.body!).status, 'failed');
-    assert.equal(JSON.parse(runWrites[1]!.body!).error_code, 'UPSTREAM_UNAVAILABLE');
+    assert.equal(JSON.parse(runWrites[1]!.body!).error_code, 'UPSTREAM_ERROR');
     const integrationStatusWrite = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH');
     assert.ok(integrationStatusWrite);
     assert.equal(JSON.parse(integrationStatusWrite!.body!).status, 'error');
