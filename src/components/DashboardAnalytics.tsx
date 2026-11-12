@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import '@/dashboard-analytics.css';
 import { AlertCircle, CheckCircle2, Clock3, Database, MessageSquare, RefreshCw, ShieldAlert, Smile, TrendingUp } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
