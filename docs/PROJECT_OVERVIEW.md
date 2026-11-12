@@ -966,3 +966,31 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - End-to-end UI verification remains pending. A failed dry-run after integration creation may leave a disconnected integration record; cleanup/rollback handling should be added and tested.
 - Confirm the X API app-only bearer token has access to the configured account's mentions endpoint and that the supplied account ID belongs to the intended X account.
 - No Supabase project was modified, no secrets were read from production, and no merge to main was performed.
+
+## X connector — Etapa 2.1 e rollback de conexão (2026-11-12)
+
+### Testes automatizados atualizados
+- Substituídos os testes legados do conector X que dependiam de `INTERNAL_API_KEY`, `X_BEARER_TOKEN`, `X_USER_ID` e `X_USERNAME` globais.
+- Novo mock de autenticação valida sessão Supabase e membership; integração e segredo são carregados com escopo de organização.
+- Cobertos: leitura da integração e descriptografia do Bearer Token do tenant; operação independente de uma segunda organização; rejeição de ID pertencente a outro tenant antes de ler segredo ou chamar a API X; rejeição de sessão/ID inválidos; validação do account ID; dry-run sem persistência; persistência com `organization_id` autenticado.
+- A suíte permanece em `tests/api/api.test.ts`; execução ainda pendente em ambiente Node 22 com dependências instaladas.
+
+### Rollback da criação da integração X
+- A interface mantém o ID da integração recém-criada como pendente durante a verificação.
+- Se o dry-run falhar, a Source não puder ser registrada ou ocorrer exceção/aborto, a interface tenta excluir a integração via `DELETE /api/integrations?id=...`, usando a sessão autenticada.
+- A tentativa de limpeza usa uma requisição independente do AbortController da verificação, para que um cancelamento não impeça o rollback.
+- O erro original continua sendo apresentado; falha de limpeza é best-effort e não mascara a causa inicial.
+- O estado pendente só é liberado após a verificação e o registro da Source concluírem com sucesso.
+
+### Commits desta etapa
+- `d741baf31bb25d683c87624d5ea0422c5c46d597` — testes do fluxo tenant-scoped.
+- `a013a90e283c78e27509b0e73fbd733cc3dc60de` — mock de persistência observável nos testes.
+- `f9d00d0bd37ddef458f9fad5172dac3e39c93bdd` — rollback de integração incompleta.
+- `78f49d81a1c0b487f189a0c5aade51382c70d82f` — rollback independente de requisição abortada.
+- `684e2d0f0de8f0a64fad9309b15c261e1eb604ef` — cobertura de uma segunda organização.
+
+### Validação e limites
+- Vercel Preview foi acionado para os commits da branch; os deployments mais recentes ainda estavam em fila/build no momento deste registro.
+- Preview Vercel não substitui a execução de `npm run test:api`, `npm run typecheck:api`, `npm run typecheck:tests`, `npm run typecheck` e `npm run build`.
+- Nenhum teste de runtime foi declarado aprovado nesta etapa. A próxima ação é executar a suíte completa e corrigir eventuais falhas antes de avançar para persistência de `integration_sync_runs`.
+- Nenhuma migration, alteração de dados Supabase, leitura de segredo de produção ou merge para `main` foi realizada.
