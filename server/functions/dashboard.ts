@@ -43,7 +43,7 @@ export default createHandler({
 
     const sourceValue = url.searchParams.get('source');
     const source = sourceValue?.trim() || null;
-    if (source && (source.length > 100 || /[\u0000-\u001f]/.test(source))) {
+    if (source && (source.length > 100 || [...source].some((character) => character.charCodeAt(0) < 32))) {
       throw badRequest('INVALID_SOURCE_FILTER', 'The source filter is invalid.');
     }
 
