@@ -470,3 +470,117 @@ A recomendação é preservar essa hierarquia como base, sem reconstruir o Dashb
 - Não foi concluído o mapeamento de todos os endpoints disponíveis para KPIs e insights.
 - A ausência de uma chamada no componente Dashboard não prova que não exista um endpoint ou serviço reutilizável em outro arquivo; isso será objeto da próxima auditoria de serviços/API.
 - Nenhuma alteração de código de aplicação foi realizada.
+
+
+## Auditoria de APIs, serviços e Supabase para alimentar o Dashboard (12/11/2026)
+
+Escopo: branch `test/vercel-multitenant`; leitura dos handlers `server/functions/sources.ts` e `server/functions/integrations.ts`, serviços `server/lib/integrations.ts`, `server/lib/sink.ts`, `server/lib/ai.ts`, `server/lib/sync.ts`, autenticação, migrations e schema do Supabase de teste `gzxvyfhaxeyurdkqdvwm`. Foram feitas consultas SQL somente de leitura e consulta dos advisors. Nenhuma migration, dado, API ou configuração foi alterada.
+
+### Resultado executivo
+
+- O Backend já possui persistência multi-tenant de feedbacks analisados e metadados de integrações, suficientes como base para construir KPIs, distribuição de sentimento, urgência, tendências temporais e resumo de fontes.
+- **Não foi identificado endpoint de analytics/dashboard pronto** nem consulta agregada dedicada para entregar esses indicadores ao Frontend. O Dashboard não deve tentar montar uma análise completa no browser por meio de downloads indiscriminados de feedback.
+- A camada de ingestão grava feedbacks em `public.feedback` com `organization_id`, sentimento, score, categoria, tópicos, urgência, confiança, resumo e timestamps.
+- A estrutura do banco está preparada, mas o banco de teste consultado está sem feedbacks, fontes e integrações persistidos. Portanto, ainda não há dados reais para validar os números do Dashboard neste ambiente.
+
+### Serviços e endpoints existentes
+
+**`GET /api/sources`**
+- Autentica o usuário e resolve sua organização.
+- Em modo persistente, lê `public.sources` filtrando por `organization_id` e retorna contagem de feedbacks, status, conexão, última sincronização e metadados sanitizados.
+- Em modo sem persistência, pode retornar `DEFAULT_CATALOG` com fontes e contagens demonstrativas. O Frontend deve verificar `persistedTo` e não apresentar esse catálogo como dado real.
+- `POST` e `PATCH` permitem criar/atualizar e desconectar registros de `sources`. Desconectar preserva o histórico de feedbacks.
+- A tabela `sources` é uma representação de catálogo/estado da UI e não deve ser confundida com `organization_integrations`, que guarda integrações gerenciadas e credenciais associadas.
+
+**`GET /api/integrations`**
+- Lista integrações da organização autenticada; também permite obter uma integração por ID.
+- O serviço consulta `organization_integrations` com filtro de organização e sanitiza configurações.
+- A gestão de integrações é restrita a admin/editor; segredos são criptografados no servidor e armazenados separadamente.
+- Este endpoint fornece estado/configuração de integrações, não volume analítico de feedback por integração.
+
+**Ingestão e persistência de feedback**
+- `server/lib/sink.ts` persiste em `public.feedback`, com upsert por `organization_id,dedupe_key`.
+- Os campos persistidos incluem origem/canal, texto e metadados do feedback, data de criação/recebimento, rótulo e score de sentimento, categoria, tópicos, score/nível/motivos de urgência, confiança, resumo e modelo de análise.
+- A persistência exige `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`; a chave privilegiada fica no servidor.
+- Os conectores Zendesk e X e o webhook chamam a pipeline de análise e persistência. A cobertura efetiva de provedores e suas condições de execução deve ser verificada separadamente antes de prometer todas as fontes da UI como conectores operacionais.
+
+**Análise de IA existente**
+- `server/lib/ai.ts` identifica-se expressamente como um substituto determinístico/simulado para uma pipeline real de IA.
+- Usa léxico bilíngue PT/EN e regras para sentimento, categoria, urgência, confiança e resumo; modelo identificado como `clarithmia-sim-1`.
+- Assim, os campos de análise já podem alimentar gráficos e filtros, mas não devem ser descritos como resultados de um LLM ou como AI Insights estratégicos gerados por IA avançada.
+
+**Histórico de sincronização**
+- `server/lib/sync.ts` constrói relatórios de execução e emite eventos estruturados de log com contagens, duração, erros, avisos, cursor e rate limit.
+- A tabela `public.integration_sync_runs` existe no schema, mas não foi encontrada, nesta leitura, evidência de que `startSync` persista seus relatórios nessa tabela. Não assumir histórico consultável até confirmar uma gravação.
+- A tabela estava vazia no banco de teste.
+
+### Schema e estado observado do Supabase de teste
+
+Tabelas relevantes confirmadas:
+- `public.feedback`: possui organização, origem/canal, datas, sentimento, score, categoria, tópicos, urgência, confiança e resumo.
+- `public.sources`: estado operacional, conexão, contagem, última sincronização e metadados por organização.
+- `public.organization_integrations`: provedor, nome, estado, configuração e última sincronização por organização.
+- `public.integration_secrets`: segredos criptografados separados.
+- `public.integration_sync_runs`: estrutura para execuções de sincronização.
+- `public.organizations` e `public.organization_members`: tenancy e papéis.
+
+Contagens consultadas no projeto de teste `gzxvyfhaxeyurdkqdvwm` em 12/11/2026:
+- `feedback`: 0 registros.
+- `sources`: 0 registros.
+- `organization_integrations`: 0 registros.
+- `integration_sync_runs`: 0 registros.
+- `organizations`: 4 registros.
+- `organization_members`: 2 registros.
+
+Esses números são um retrato do banco de teste no momento da consulta, não estatísticas do produto nem do projeto Supabase principal.
+
+### Métricas que podem ser derivadas sem mudar o modelo de dados
+
+Com consultas agregadas filtradas obrigatoriamente pela organização autenticada e pelo intervalo solicitado, o schema atual permite calcular:
+
+- Total de feedbacks: contagem de `feedback.id`.
+- Distribuição positiva/neutra/negativa: contagem por `sentiment_label`.
+- Tendência temporal: contagem agrupada por dia/semana usando `created_at`.
+- Alertas críticos/altos: contagem por `urgency_level`.
+- Temas/categorias: agrupamento por `category` e análise de `topics`.
+- Fontes/canais: agrupamento por `source` e/ou `channel`.
+- Desempenho operacional das integrações: estado e `last_sync_at` de `organization_integrations` e/ou `sources`.
+
+**Limites semânticos:** o schema não contém um campo explícito de NPS nem um indicador validado de “satisfação geral” equivalente a NPS. Média de `sentiment_score`, percentual de feedback positivo e média de `rating` são métricas distintas e devem ser rotuladas corretamente. Também não há campo de impacto financeiro/negócio validado. Não apresentar esses indicadores como se existissem.
+
+### Segurança e advisors observados no Supabase de teste
+
+RLS está habilitado nas tabelas públicas examinadas. As políticas observadas incluem leitura de feedback por membros da organização e leitura de integrações/execuções. `integration_secrets` não possui política RLS, o que é compatível com a intenção de acesso exclusivo pelo backend/service role, mas requer manter a tabela fora do alcance de clientes e validar grants/exposição do Data API.
+
+Os advisors de segurança retornaram:
+1. INFO `rls_enabled_no_policy`: `public.integration_secrets` tem RLS sem política. Revisar grants e exposição; não criar política ampla para resolver o aviso.
+2. WARN `authenticated_security_definer_function_executable`: `public.provision_organization(text,text)` é SECURITY DEFINER e executável por authenticated. Confirmar que a exposição é intencional, pois a função valida `auth.uid()` e faz provisionamento atômico; se o fluxo permitir, restringir ainda mais a superfície.
+3. WARN `auth_leaked_password_protection`: proteção contra senhas comprometidas está desabilitada.
+
+Advisors de performance listaram 11 índices ainda não utilizados, incluindo índices de feedback, sources, secrets e sync runs. Como o banco está sem feedbacks e integrações, isso pode refletir ausência de carga; não remover índices nesta fase sem tráfego representativo e plano de consulta.
+
+### Lacunas e riscos para o Dashboard
+
+1. Não existe API agregada pronta de Dashboard/analytics identificada nesta auditoria.
+2. O Frontend não deve buscar todos os feedbacks para calcular os KPIs localmente; isso escala mal e aumenta exposição/complexidade.
+3. O caminho recomendado é uma API server-side de leitura analítica, com autenticação, organização derivada da sessão, filtros validados e agregações no banco. Antes de criá-la, revisar helpers e contratos de autenticação existentes e avaliar se uma view/RPC segura ou consultas PostgREST server-side são suficientes.
+4. Não há histórico de sync persistido comprovado, então não alimentar tendências operacionais com dados de logs efêmeros.
+5. A análise de sentimento/categoria/urgência existe, mas é heurística simulada; Insights estratégicos reais ficam fora do que o serviço atual comprova.
+6. O catálogo de Sources pode usar dados demonstrativos quando a persistência não está configurada; o Dashboard deve tratar `persistedTo='none'` explicitamente.
+7. O banco de teste está vazio nas tabelas analíticas, então será necessário validar estados vazios e, posteriormente, realizar teste controlado de ingestão com dados sintéticos claramente identificados, sem misturá-los a métricas de produção.
+
+### Próxima implementação recomendada — ainda sujeita a aprovação
+
+- Primeiro desenhar o contrato mínimo da API de resumo do Dashboard: intervalo, filtros opcionais de fonte/canal e resposta com KPIs, série temporal, sentimento, urgência e resumo de fontes.
+- Definir exatamente a semântica dos KPIs (feedback total, % positivo, média de rating se houver, alertas críticos) e evitar chamar sentimento de NPS.
+- Reaproveitar autenticação e isolamento por organização existentes; organização nunca deve ser confiada a um organization_id arbitrário enviado pelo browser.
+- Implementar agregações no servidor/banco, sem expor service role ao frontend e sem baixar a tabela completa.
+- Somente depois conectar os componentes visuais e validar com registros de teste.
+- Tratar histórico de sincronização e AI Insights como escopos separados, pois a persistência e a inteligência estratégica ainda não estão comprovadas.
+
+### Limites e preservação
+
+- Auditoria somente de leitura; nenhuma migration, SQL DDL/DML, API ou configuração foi alterada.
+- Nenhuma alteração no projeto Supabase principal `tawvmtfqvcniaoqovpzq`.
+- Nenhuma alteração em `main` ou merge.
+- A próxima etapa é apresentar o contrato de dados proposto e obter aprovação antes de implementar qualquer API.
