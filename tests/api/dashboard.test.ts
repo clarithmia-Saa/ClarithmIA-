@@ -21,7 +21,7 @@ function mockSupabase(membership: Array<Record<string, unknown>>, rpcStatus = 20
     calls.push({ url: url.href, headers: Object.fromEntries(new Headers(init.headers).entries()), ...(typeof init.body === 'string' ? { body: init.body } : {}) });
     if (url.pathname === '/auth/v1/user') return jsonResponse({ id: USER_ID });
     if (url.pathname === '/rest/v1/organization_members') {
-      const requestedOrg = url.searchParams.get('organization_id')?.replace(/^eq\\./, '');
+      const requestedOrg = url.searchParams.get('organization_id')?.replace(/^eq\./, '');
       return jsonResponse(requestedOrg ? membership.filter((item) => item.organization_id === requestedOrg) : membership);
     }
     if (url.pathname === '/rest/v1/rpc/dashboard_analytics') {
