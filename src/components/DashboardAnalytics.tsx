@@ -116,10 +116,16 @@ export default function DashboardAnalytics({ language, onNavigate }: Props) {
 
       <div className="dash-kpi-grid">
         {cards.map(({ label, value, icon: Icon, tone, note }) => (
-          <article className="dash-kpi-card" key={label}>
-            <div className={'dash-kpi-icon ' + tone}><Icon size={18} /></div>
-            <div className="dash-kpi-copy"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>
-            <div className="dash-kpi-glow" />
+          <article className={'dash-kpi-card dash-kpi-' + tone} key={label}>
+            <div className="dash-kpi-top">
+              <span className="dash-kpi-label">{label}</span>
+              <div className={'dash-kpi-icon ' + tone}><Icon size={17} strokeWidth={1.8} /></div>
+            </div>
+            <div className="dash-kpi-copy">
+              <strong>{value}</strong>
+              {note && <small>{note}</small>}
+            </div>
+            <div className="dash-kpi-accent" aria-hidden="true" />
           </article>
         ))}
       </div>
