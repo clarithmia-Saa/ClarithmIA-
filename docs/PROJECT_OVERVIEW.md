@@ -849,3 +849,29 @@ A identificação de branco frio/prateado é uma leitura visual aproximada das c
 - Their interiors remain solid near-black (#090b0e); the subtle graphite-to-black fill gradient remains exclusive to the four upper KPI cards.
 - Empty/loading states use solid near-black interiors with the same restrained cold-silver outline. Error semantics and functional status colors remain intact.
 - No layout, data, KPI formulas, API, or interaction behavior changed. Change is isolated to `src/dashboard-analytics.css` on `test/vercel-multitenant`; no merge to main.
+
+# Reports — visual reference inherited from approved Main Dashboard (2026-11-12)
+
+## Purpose
+This section records the approved visual decisions from Main Dashboard as the design-system reference for the Reports modernization. It does not approve a Reports layout or authorize implementation changes by itself.
+
+## Approved visual decisions to carry over
+1. **Overall identity:** dark mode with predominantly black page background and black analytical surfaces.
+2. **Surface hierarchy:**
+   - The four upper KPI cards on Main Dashboard use the subtle graphite-to-black fill gradient (option B).
+   - Analytical panels remain solid near-black. The KPI gradient is exclusive to the upper KPI cards and must not become a general panel fill.
+3. **Cold White / Silver finish:**
+   - Borders use a cold-white-dominant gradient with metallic silver as a complement.
+   - Black is excluded from the border gradient.
+   - Use restrained highlights, fine outlines, and subtle separators rather than bright metallic effects.
+4. **Cards and panels:** rounded corners, thin silver-white outlines, restrained shadows, clear separation, and consistent spacing.
+5. **Typography and hierarchy:** cold white for titles and key values; light silver/gray for secondary descriptions, labels, and metadata; prominent numerical values; compact, understated labels.
+6. **Semantic colors remain functional:** cyan for informational/interactive accents, green for positive states, gold for urgency/attention, and red for critical/negative states. These must not be replaced by neutral silver.
+7. **Charts:** neutral structural details may use solid cold white; separators and axes use restrained silver/white; semantic series retain their meaningful colors; dates, axes, and legends must remain legible against black surfaces.
+8. **Consistency without cloning:** Reports should inherit the Dashboard's visual language, not automatically copy its page composition or component purposes.
+
+## Reports-specific decisions still open
+The following are not approved by this record and require product/design discussion before implementation: Reports KPI definitions, report-specific filters and comparison controls, chart composition, export workflow, and the final arrangement of panels.
+
+## Guardrail
+This is a documentation-only record on `test/vercel-multitenant`. It does not authorize a Reports code change, a merge to main, or changes to the primary Supabase project.
