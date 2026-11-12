@@ -1,0 +1,181 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clock3, Database, MessageSquare, RefreshCw, ShieldAlert, Smile, TrendingUp } from 'lucide-react';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+
+type DashboardAnalyticsData = {
+  period: { from: string; to: string; timezone: string };
+  kpis: { total_feedback: number; positive_percent: number | null; high_urgency_count: number; critical_count: number };
+  sentiment: { positive: number; neutral: number; negative: number };
+  series: Array<{ date: string; total: number; positive: number; neutral: number; negative: number }>;
+  integrations: {
+    total: number; connected: number; error: number; pending: number;
+    items: Array<{ id: string; provider: string; display_name: string; status: string; last_sync_at: string | null; latest_sync_status: string | null; latest_sync_finished_at: string | null; latest_records_persisted: number; latest_sync_error_code: string | null }>;
+  };
+};
+
+type Props = { language: 'en' | 'pt'; onNavigate: (tab: string) => void };
+
+const number = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
+const dateLabel = (value: string, locale: string) => new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'));
+
+export default function DashboardAnalytics({ language, onNavigate }: Props) {
+  const pt = language === 'pt';
+  const [range, setRange] = useState<'7d' | '30d' | '90d'>('7d');
+  const [data, setData] = useState<DashboardAnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let current = true;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      setData(null);
+      try {
+        if (!isSupabaseConfigured()) throw new Error(pt ? 'O Supabase não está configurado neste ambiente.' : 'Supabase is not configured in this environment.');
+        const { data: sessionResult, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionResult.session?.access_token) throw new Error(pt ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+        const session = sessionResult.session;
+        const { data: membership, error: membershipError } = await supabase
+          .from('organization_members')
+          .select('organization_id')
+          .eq('user_id', session.user.id)
+          .maybeSingle();
+        if (membershipError || !membership?.organization_id) throw new Error(pt ? 'Não foi possível identificar sua organização.' : 'Could not identify your organization.');
+
+        const today = new Date();
+        const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
+        const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
+        const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000);
+        const params = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() });
+        const response = await fetch('/api/dashboard?' + params.toString(), {
+          method: 'GET',
+          headers: {
+            authorization: 'Bearer ' + session.access_token,
+            'x-organization-id': membership.organization_id,
+            accept: 'application/json',
+          },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const payload = await response.json() as { ok?: boolean; analytics?: DashboardAnalyticsData; error?: { message?: string } };
+        if (!response.ok || !payload.analytics) throw new Error(payload.error?.message || (pt ? 'Não foi possível carregar os indicadores.' : 'Could not load dashboard analytics.'));
+        if (current) setData(payload.analytics);
+      } catch (cause) {
+        if (cause instanceof Error && cause.name === 'AbortError') return;
+        if (current) setError(cause instanceof Error ? cause.message : (pt ? 'Falha inesperada ao carregar o Dashboard.' : 'Unexpected error while loading the Dashboard.'));
+      } finally {
+        if (current) setLoading(false);
+      }
+    }
+    void load();
+    return () => { current = false; controller.abort(); };
+  }, [range, reload, pt]);
+
+  const total = data?.kpis.total_feedback ?? 0;
+  const sentimentTotal = data ? data.sentiment.positive + data.sentiment.neutral + data.sentiment.negative : 0;
+  const maxDaily = useMemo(() => Math.max(1, ...(data?.series.map((item) => item.total) ?? [1])), [data]);
+  const locale = pt ? 'pt-BR' : 'en-US';
+
+  const labels = pt
+    ? { title: 'Visão geral', subtitle: 'Resumo operacional e sinais de experiência do cliente.', period: 'Período', total: 'Feedbacks recebidos', positive: 'Sentimento positivo', urgent: 'Alta urgência', critical: 'Críticos', overview: 'Distribuição de sentimento', trend: 'Volume ao longo do tempo', integrations: 'Saúde das integrações', connected: 'Conectadas', errors: 'Com erro', pending: 'Pendentes', empty: 'Ainda não há feedbacks neste período.', noIntegrations: 'Nenhuma integração cadastrada.', loading: 'Carregando indicadores...', retry: 'Tentar novamente', sources: 'Gerenciar fontes', timezone: 'Os dias são agrupados em UTC.', noPositive: 'Sem dados para calcular', lastSync: 'Última sincronização', records: 'registros persistidos' }
+    : { title: 'Overview', subtitle: 'Operational summary and customer experience signals.', period: 'Period', total: 'Feedback received', positive: 'Positive sentiment', urgent: 'High urgency', critical: 'Critical', overview: 'Sentiment distribution', trend: 'Feedback volume over time', integrations: 'Integration health', connected: 'Connected', errors: 'With errors', pending: 'Pending', empty: 'There is no feedback in this period yet.', noIntegrations: 'No integrations configured.', loading: 'Loading analytics...', retry: 'Try again', sources: 'Manage sources', timezone: 'Days are grouped in UTC.', noPositive: 'Not enough data to calculate', lastSync: 'Last sync', records: 'records persisted' };
+
+  const cards = [
+    { label: labels.total, value: loading ? '—' : number(total), icon: MessageSquare, tone: 'cyan' },
+    { label: labels.positive, value: loading || !data || data.kpis.positive_percent === null ? '—' : data.kpis.positive_percent.toFixed(1) + '%', icon: Smile, tone: 'green', note: data && total === 0 ? labels.noPositive : undefined },
+    { label: labels.urgent, value: loading ? '—' : number(data?.kpis.high_urgency_count ?? 0), icon: AlertCircle, tone: 'gold' },
+    { label: labels.critical, value: loading ? '—' : number(data?.kpis.critical_count ?? 0), icon: ShieldAlert, tone: 'red' },
+  ];
+
+  return (
+    <div className="dashboard-content dash-analytics">
+      <div className="dash-analytics-heading">
+        <div>
+          <span className="panel-kicker">{pt ? 'CLARITHMIA · DASHBOARD' : 'CLARITHMIA · DASHBOARD'}</span>
+          <h1>{labels.title}</h1>
+          <p>{labels.subtitle}</p>
+        </div>
+        <div className="dash-analytics-actions">
+          <label>{labels.period}</label>
+          <select value={range} onChange={(event) => setRange(event.target.value as typeof range)} aria-label={labels.period}>
+            <option value="7d">{pt ? 'Últimos 7 dias' : 'Last 7 days'}</option>
+            <option value="30d">{pt ? 'Últimos 30 dias' : 'Last 30 days'}</option>
+            <option value="90d">{pt ? 'Últimos 90 dias' : 'Last 90 days'}</option>
+          </select>
+          <button type="button" className="dash-refresh" onClick={() => setReload((value) => value + 1)} disabled={loading} aria-label={pt ? 'Atualizar' : 'Refresh'}>
+            <RefreshCw size={15} className={loading ? 'dash-spinning' : ''} />
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="dash-state dash-state-error" role="alert"><AlertCircle size={18} /><span>{error}</span><button onClick={() => setReload((value) => value + 1)}>{labels.retry}</button></div>}
+
+      <div className="dash-kpi-grid">
+        {cards.map(({ label, value, icon: Icon, tone, note }) => (
+          <article className="dash-kpi-card" key={label}>
+            <div className={'dash-kpi-icon ' + tone}><Icon size={18} /></div>
+            <div className="dash-kpi-copy"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>
+            <div className="dash-kpi-glow" />
+          </article>
+        ))}
+      </div>
+
+      {loading && <div className="dash-state"><span className="dash-loader" />{labels.loading}</div>}
+
+      {!loading && data && total === 0 && <div className="dash-empty"><Database size={20} /><div><strong>{labels.empty}</strong><span>{pt ? 'Os indicadores serão preenchidos quando os canais começarem a receber feedbacks.' : 'Analytics will populate when connected channels start receiving feedback.'}</span></div></div>}
+
+      <div className="dash-analytics-grid">
+        <section className="panel dash-sentiment-panel">
+          <div className="panel-header"><div><span className="panel-kicker">{pt ? 'ANÁLISE' : 'ANALYSIS'}</span><h2>{labels.overview}</h2></div><span className="dash-panel-meta">{sentimentTotal ? number(sentimentTotal) + (pt ? ' feedbacks' : ' feedbacks') : '—'}</span></div>
+          <div className="dash-sentiment-total"><strong>{data?.kpis.positive_percent == null ? '—' : data.kpis.positive_percent.toFixed(1) + '%'}</strong><span>{labels.positive}</span></div>
+          <div className="dash-sentiment-bar" aria-label={labels.overview}>
+            <span className="positive" style={{ width: sentimentTotal ? (data!.sentiment.positive / sentimentTotal * 100) + '%' : '0%' }} />
+            <span className="neutral" style={{ width: sentimentTotal ? (data!.sentiment.neutral / sentimentTotal * 100) + '%' : '0%' }} />
+            <span className="negative" style={{ width: sentimentTotal ? (data!.sentiment.negative / sentimentTotal * 100) + '%' : '0%' }} />
+          </div>
+          <div className="dash-sentiment-legend">
+            <span><i className="positive" />{pt ? 'Positivo' : 'Positive'} <b>{number(data?.sentiment.positive ?? 0)}</b></span>
+            <span><i className="neutral" />{pt ? 'Neutro' : 'Neutral'} <b>{number(data?.sentiment.neutral ?? 0)}</b></span>
+            <span><i className="negative" />{pt ? 'Negativo' : 'Negative'} <b>{number(data?.sentiment.negative ?? 0)}</b></span>
+          </div>
+        </section>
+
+        <section className="panel dash-trend-panel">
+          <div className="panel-header"><div><span className="panel-kicker">{pt ? 'TENDÊNCIA' : 'TREND'}</span><h2>{labels.trend}</h2></div><span className="dash-panel-meta">{labels.timezone}</span></div>
+          {data?.series.length ? <div className="dash-bars" role="img" aria-label={labels.trend}>
+            {data.series.map((item) => <div className="dash-bar-column" key={item.date} title={dateLabel(item.date, locale) + ': ' + number(item.total)}>
+              <div className="dash-bar-track"><span style={{ height: Math.max(item.total ? 3 : 0, item.total / maxDaily * 100) + '%' }} /></div>
+              <small>{dateLabel(item.date, locale)}</small>
+            </div>)}
+          </div> : <div className="dash-chart-empty">{loading ? ' ' : labels.empty}</div>}
+        </section>
+      </div>
+
+      <section className="panel dash-integrations-panel">
+        <div className="panel-header"><div><span className="panel-kicker">{pt ? 'CONECTIVIDADE' : 'CONNECTIVITY'}</span><h2>{labels.integrations}</h2></div><button className="see-all" onClick={() => onNavigate('sources')}>{labels.sources} <TrendingUp size={14} /></button></div>
+        <div className="dash-integration-summary">
+          <div><strong>{number(data?.integrations.connected ?? 0)}</strong><span>{labels.connected}</span></div>
+          <div><strong>{number(data?.integrations.error ?? 0)}</strong><span>{labels.errors}</span></div>
+          <div><strong>{number(data?.integrations.pending ?? 0)}</strong><span>{labels.pending}</span></div>
+          <div><strong>{number(data?.integrations.total ?? 0)}</strong><span>{pt ? 'Total' : 'Total'}</span></div>
+        </div>
+        {data?.integrations.items.length ? <div className="dash-integration-list">
+          {data.integrations.items.map((item) => {
+            const connected = item.status === 'connected';
+            const failed = item.status === 'error';
+            const status = connected ? (pt ? 'Conectada' : 'Connected') : failed ? (pt ? 'Com erro' : 'Error') : (pt ? 'Pendente' : 'Pending');
+            return <article className="dash-integration-row" key={item.id}>
+              <span className={'dash-integration-status ' + (connected ? 'ok' : failed ? 'error' : 'pending')}>{connected ? <CheckCircle2 size={15} /> : failed ? <AlertCircle size={15} /> : <Clock3 size={15} />}</span>
+              <div><strong>{item.display_name || item.provider}</strong><small>{item.provider}</small></div>
+              <span className={'dash-integration-label ' + (connected ? 'ok' : failed ? 'error' : 'pending')}>{status}</span>
+              <small className="dash-integration-sync">{item.last_sync_at ? labels.lastSync + ': ' + new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.last_sync_at)) : (pt ? 'Sem sincronização' : 'No sync yet')}</small>
+            </article>;
+          })}
+        </div> : !loading && <div className="dash-no-integrations">{labels.noIntegrations}</div>}
+      </section>
+    </div>
+  );
+}
