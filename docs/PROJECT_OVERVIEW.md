@@ -782,3 +782,19 @@ Somente a branch `test/vercel-multitenant` foi alterada. Nenhum merge, mudança 
 - Nenhum indicador, fórmula, dado ou integração alterado; mudança exclusivamente visual/estrutural dos quatro cartões.
 - Commits: JSX `722112206d78b6ecd8fe343a3758ea3733ba4989`; CSS `94f2aad72dc8d3e914e75ffe75d1965c221cced7`.
 - Aguardando novo deployment Preview para validação visual final.
+
+
+## Direção Dark Metallic — refinamento do Dashboard (12/11/2026)
+
+O usuário aprovou a proposta completa de refinamento visual, com a seguinte distinção obrigatória entre fundo e componentes:
+
+- **Fundo geral do Dashboard:** gradiente escuro de preto, grafite e reflexos prateados discretos, limitado ao contêiner `.dash-analytics`. Não aplicar manchas/gradientes coloridos sobre o conteúdo.
+- **Cartões KPI:** superfícies próprias em grafite metálico/preto, bordas prateadas discretas, cantos mais arredondados (16px desktop; 14px mobile), sombra e realce superior sutis.
+- **Painéis:** superfícies grafite separadas do fundo, bordas arredondadas e contraste independente.
+- **Cores funcionais preservadas:** ciano, verde, dourado e vermelho continuam restritos a ícones, indicadores, estados e gráficos conforme seu significado.
+- **Legibilidade:** nenhum gradiente ou overlay sobre textos, números ou gráficos; nenhum glassmorphism/color wash exagerado.
+- **Responsividade e acessibilidade:** ajustes mobile preservados e movimento reduzido respeitado.
+
+Implementação CSS: commit `2aac898863fb1ed7de3fafe2b547ac7a87424e4d`, arquivo `src/dashboard-analytics.css`, branch `test/vercel-multitenant`.
+
+Esta entrega é exclusivamente visual; não altera dados, fórmulas, APIs, autenticação ou estrutura do Dashboard. A validação final depende do novo deployment Preview e inspeção visual real.
