@@ -798,3 +798,15 @@ O usuário aprovou a proposta completa de refinamento visual, com a seguinte dis
 Implementação CSS: commit `2aac898863fb1ed7de3fafe2b547ac7a87424e4d`, arquivo `src/dashboard-analytics.css`, branch `test/vercel-multitenant`.
 
 Esta entrega é exclusivamente visual; não altera dados, fórmulas, APIs, autenticação ou estrutura do Dashboard. A validação final depende do novo deployment Preview e inspeção visual real.
+
+
+## Experimento de fundo vertical metálico do Dashboard (12/11/2026)
+
+- O usuário pediu para preservar integralmente o estado visual anterior antes do experimento. A versão Dark Metallic anterior permanece registrada no commit `2aac898863fb1ed7de3fafe2b547ac7a87424e4d`; restaurar esse commit/trecho de CSS se o experimento for rejeitado.
+- Referência visual analisada: PDF `dashboard_4_imagens.pdf`, especialmente página 4 (Chat IA), cuja composição apresenta transição vertical suave entre topo dark e região inferior colorida.
+- Novo experimento aprovado: alterar **somente o fundo geral** do Dashboard para uma transição vertical, com preto/dark no topo e grafite/cinza metálico/prata progressivamente mais claro na parte inferior.
+- Não modificar cartões KPI, painéis, gráficos, textos, ícones, cores semânticas, espaçamento, bordas, tipografia ou comportamento.
+- Não aplicar overlay, reflexos coloridos ou manchas sobre o conteúdo. Os elementos continuam com suas próprias superfícies e contraste.
+- Implementação: somente a declaração `background` de `.dash-analytics` foi alterada no arquivo `src/dashboard-analytics.css`.
+- Commit do experimento: `bfce66feb6bd6ae3049fff34ed993e4635776b90`, branch `test/vercel-multitenant`.
+- O resultado depende de inspeção do Preview publicado; não considerar aprovado até comparar visualmente.
