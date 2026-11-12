@@ -1,6 +1,6 @@
 import { optionalEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
+import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, type IntegrationSyncRunInput } from '../lib/integrations.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
@@ -73,8 +73,14 @@ export default createHandler({
     const headers = { authorization: `Bearer ${bearer}` };
     const base = apiBase();
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
+    const syncRun: IntegrationSyncRunInput = { organizationId: identity.orgId, integrationId, runId: tracker.runId, startedAt: new Date().toISOString() };
+    let durableRunCreated = false;
 
     try {
+      if (!dryRun) {
+        await createIntegrationSyncRun(syncRun);
+        durableRunCreated = true;
+      }
       const userId = integration.external_account_id;
       if (!userId || !NUMERIC_ID.test(userId)) {
         throw new AppError(400, 'X_ACCOUNT_ID_MISSING', 'Configure a valid X account ID for this integration.', { retryable: false });
@@ -142,6 +148,15 @@ export default createHandler({
       const nextToken = body.meta?.next_token ?? null;
       const newestId = body.meta?.newest_id ?? null;
       const rateLimit = readRateLimit(res.headers);
+      if (!dryRun && durableRunCreated) {
+        await finishIntegrationSyncRun(syncRun, {
+          status: tracker.counts.persisted === 0 && tracker.counts.fetched > 0 ? 'partial' : 'success',
+          finishedAt: new Date().toISOString(),
+          recordsFetched: tracker.counts.fetched,
+          recordsPersisted: tracker.counts.persisted,
+          metadata: { normalized: tracker.counts.normalized, analyzed: tracker.counts.analyzed, skipped: tracker.counts.skipped, hasMore: Boolean(nextToken) },
+        });
+      }
       const report = tracker.finish({
         hasMore: Boolean(nextToken),
         cursor: { sinceId: newestId, paginationToken: nextToken },
@@ -161,6 +176,21 @@ export default createHandler({
     } catch (err) {
       const appError = toAppError(err);
       tracker.error(appError.code, appError.expose ? appError.message : 'internal error');
+      if (!dryRun && durableRunCreated) {
+        try {
+          await finishIntegrationSyncRun(syncRun, {
+            status: 'failed',
+            finishedAt: new Date().toISOString(),
+            recordsFetched: tracker.counts.fetched,
+            recordsPersisted: tracker.counts.persisted,
+            errorCode: appError.code,
+            errorMessage: appError.expose ? appError.message : 'Synchronization failed.',
+            metadata: { normalized: tracker.counts.normalized, analyzed: tracker.counts.analyzed, skipped: tracker.counts.skipped },
+          });
+        } catch (recordError) {
+          log.error('sync.run_finalization_failed', { runId: tracker.runId, organizationId: identity.orgId });
+        }
+      }
       tracker.finish();
       throw err;
     }
