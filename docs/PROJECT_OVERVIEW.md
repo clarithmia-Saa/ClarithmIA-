@@ -400,3 +400,73 @@ Estrutura relevante identificada:
 - Nenhum arquivo de aplicação, API, migration, schema ou configuração foi alterado nesta etapa.
 - Nenhuma mudança foi feita em `main` ou nos projetos Supabase.
 - O Dashboard, Reports e qualquer outro módulo não devem receber dados fictícios como se fossem dados reais.
+
+
+## Diagnóstico do Dashboard — auditoria de código (12/11/2026)
+
+Escopo: leitura de `src/App.tsx` (componente Dashboard, Sidebar, SentimentChart, MetricCard e SourceRow) e estilos de `src/index.css`, na branch `test/vercel-multitenant`. Auditoria estática; não equivale a teste de navegador ou validação de dados em ambiente autenticado.
+
+### Estrutura visual existente
+
+O Dashboard atual já possui uma composição reconhecível e aproveitável:
+- Cabeçalho com breadcrumb, idioma, busca visual, notificações e avatar/configurações.
+- Saudação e ação visual para conectar uma fonte.
+- Três cards de KPI: feedback processado, satisfação e alertas críticos.
+- Painel de análise de sentimentos com legenda, seletor de período e gráfico de linhas.
+- Painel de conectividade com total de fontes e lista de origens.
+- Painel de AI Insights com prioridade, horário, resumo e indicador.
+- Navegação lateral em telas maiores e navegação móvel dedicada.
+
+A recomendação é preservar essa hierarquia como base, sem reconstruir o Dashboard do zero.
+
+### Achados funcionais confirmados no código
+
+1. **KPIs demonstrativos:** os valores `12,842`, `84.6` e `07` estão definidos diretamente no JSX. Não foi identificada, no componente Dashboard examinado, consulta que os alimente com dados reais.
+2. **Gráfico demonstrativo:** `SentimentChart` utiliza caminhos SVG e coordenadas fixas. Não recebe séries de dados como propriedades.
+3. **Filtro de período incompleto:** o estado `range` é atualizado pelo seletor, mas não é consumido pelo gráfico nem altera os indicadores. Portanto, a seleção não recalcula a visualização.
+4. **Fontes demonstrativas:** o total `08`, os volumes individuais e as cores/status são definidos no componente. Os nomes vêm de `t.dashboard.sourceNames`. Não foi identificada consulta a API no componente Dashboard para obter essas métricas.
+5. **Insights demonstrativos:** títulos e descrições vêm de `t.dashboard.insightTitles` e `insightTexts`; prioridade, horário, variação e tags também são montados localmente. Não há evidência de que sejam insights calculados por IA ou derivados de feedbacks reais.
+6. **Ações sem implementação identificada no JSX:** botão de conectar fonte, menu de opções de fontes, ver todas as fontes, ver todos os insights e botões individuais dos insights não possuem handlers associados no trecho analisado.
+7. **Busca e notificações:** os controles aparecem visualmente no cabeçalho, mas não possuem fluxo de busca ou notificações associado no JSX examinado.
+8. **Navegação:** Dashboard, Inbox, Sources, Reports e AI Chat são alternados pelo estado `active`. O Dashboard é renderizado no ramo final da condição, após os módulos especializados.
+9. **Dados de usuário/workspace:** o nome do workspace e informações básicas da conta são passados ao layout, mas isso não significa que os KPIs estejam vinculados ao workspace.
+
+### Achados visuais e de experiência
+
+- A hierarquia de informação é clara, mas os KPIs e painéis podem receber acabamento mais contemporâneo, com gradientes sutis de preto/cinza, bordas e superfícies em prata/cinza e ciano reservado para destaque.
+- O gráfico atual tem aparência ilustrativa e precisa evoluir para uma visualização alimentada por séries reais, com eixos, legenda, estados vazios e tooltip acessível.
+- O painel de fontes deve mostrar estado real por integração e permitir navegar para Sources.
+- Os insights devem apresentar evidências e encaminhar para a Inbox/Reports ou Chat contextual, em vez de exibir tendências fixas sem origem verificável.
+- Preservar o layout base e modernizar os cards, gráficos, tipografia, espaçamento e estados interativos em lotes pequenos.
+- Os estilos de responsividade existentes em `src/index.css` incluem regras para telas estreitas, mas a experiência precisa ser validada visualmente no Preview, especialmente navegação móvel, gráficos e densidade dos cards. A leitura do CSS não comprova comportamento correto em todos os dispositivos.
+
+### Proposta de classificação
+
+| Elemento | Decisão recomendada |
+|---|---|
+| Cabeçalho e saudação | Manter estrutura; revisar ações e refinamento |
+| KPI cards | Modernizar e conectar a métricas reais |
+| Gráfico de sentimento | Modernizar e conectar a séries reais; filtro funcional |
+| Painel de fontes | Preservar conceito; substituir valores fixos por estado real |
+| AI Insights | Preservar conceito; definir origem/evidência e navegação |
+| Busca/notificações | Implementar somente após definir escopo e endpoints disponíveis |
+| Ação conectar fonte | Reutilizar fluxo já existente em Sources, se compatível |
+| Responsividade | Validar em Preview e corrigir problemas encontrados |
+
+### Ordem sugerida de correção
+
+1. Auditar APIs, serviços e contratos existentes para identificar quais métricas do Dashboard podem ser obtidas sem alterar o Backend.
+2. Definir estados de carregamento, erro, ausência de integrações e ausência de feedbacks.
+3. Conectar KPIs e fontes a dados autorizados da organização; não usar números de demonstração como se fossem reais.
+4. Fazer o filtro de período alterar efetivamente as consultas/séries.
+5. Modernizar os gráficos e cards mantendo a paleta cinza, prata, preto e ciano.
+6. Ligar ações de navegação aos módulos correspondentes e reaproveitar fluxos existentes.
+7. Validar build, lint, typecheck, responsividade e comportamento real no Preview.
+
+### Limitações da auditoria
+
+- Não foi executado cadastro/login nem navegação autenticada no Preview nesta auditoria.
+- Não foram testados os fluxos com dados reais de uma organização.
+- Não foi concluído o mapeamento de todos os endpoints disponíveis para KPIs e insights.
+- A ausência de uma chamada no componente Dashboard não prova que não exista um endpoint ou serviço reutilizável em outro arquivo; isso será objeto da próxima auditoria de serviços/API.
+- Nenhuma alteração de código de aplicação foi realizada.
