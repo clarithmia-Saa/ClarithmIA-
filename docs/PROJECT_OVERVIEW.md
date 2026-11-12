@@ -950,3 +950,19 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 1. Make X execution resolve the authenticated organization and its own integration credentials; remove default-organization routing.
 2. Persist sync runs and update integration sync status.
 3. Add tests for tenant isolation, dry-run behavior, persistence, and failure handling.
+
+## X connector — tenant-scoped credentials (correction stage 2, 2026-11-12)
+
+- X connector execution now authenticates through `requireSourcesAuth`, resolves the integration using the authenticated `orgId`, and rejects integration IDs that do not belong to that organization or are not provider `x`.
+- The bearer token is retrieved from `integration_secrets` through `getIntegrationSecret(orgId, integrationId, 'bearer_token')`; it is encrypted at rest using the existing integration-secret mechanism.
+- Feedback persistence now explicitly uses `identity.orgId`; the connector no longer selects a destination organization from `DEFAULT_ORGANIZATION_ID`.
+- X connection UI now asks for the account ID and bearer token, creates an organization-owned integration, and performs a dry-run verification using the authenticated session and integration ID.
+- `bearer_token` is now an accepted encrypted integration-secret type.
+- Account ID is supplied as the integration's `external_account_id`; it is not accepted from arbitrary connector request parameters.
+
+### Validation status and remaining work
+- GitHub file writes completed on `test/vercel-multitenant`.
+- Automated tests, typecheck, and build have not yet been executed. Existing X connector tests still need to be adapted to the new Supabase user-session + organization membership + integration-secret flow before test results can be considered valid.
+- End-to-end UI verification remains pending. A failed dry-run after integration creation may leave a disconnected integration record; cleanup/rollback handling should be added and tested.
+- Confirm the X API app-only bearer token has access to the configured account's mentions endpoint and that the supplied account ID belongs to the intended X account.
+- No Supabase project was modified, no secrets were read from production, and no merge to main was performed.
