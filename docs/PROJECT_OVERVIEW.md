@@ -1003,6 +1003,6 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Falhas do provedor ou da persistência tentam finalizar a execução como `failed` e marcar a integração como `error`. Falha secundária ao registrar a finalização é logada sem mascarar o erro original.
 - `dryRun=true` não cria registros, não atualiza estado da integração e não persiste feedbacks.
 - Testes adicionados para execução bem-sucedida, falha do provedor, isolamento por organização e ausência de escrita em dry-run.
-- Commits: `1135512` (helpers tenant-scoped), `7854ede` (integração no conector X), `0dfc621` (testes de ciclo), `2512e66` e `2c02f1d` (ajuste da asserção de erro).
+- Commits: `1135512` (helpers tenant-scoped), `7854ede` (integração no conector X), `0dfc621` (testes de ciclo), `2512e66` e `2c02f1d` (ajuste da asserção de erro), `3e0e3c6` (preservação de respostas parciais do provedor).
 - Não foi criada nem aplicada migration: a tabela `integration_sync_runs` já existe na migration `20261104142459_integration_foundation.sql`. Nenhum banco foi alterado.
 - Validação de runtime ainda pendente: os commits e testes foram gravados no GitHub, mas não houve execução local de `npm ci`, `npm run test:api`, typechecks, lint ou build nesta sessão.
