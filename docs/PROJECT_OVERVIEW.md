@@ -923,3 +923,30 @@ This decision does not authorize adopting paid infrastructure or paid third-part
 
 ## Status
 This is a product and architecture planning decision, not approval to implement billing, subscriptions, paid integrations, or feature restrictions now. Work remains on `test/vercel-multitenant`; no merge to main and no primary Supabase changes are authorized by this note.
+
+# X connector naming and migration (2026-11-12)
+
+## Naming decision
+The product-facing and codebase canonical platform name is **X** only. Avoid the former platform brand spelling in UI copy, identifiers, source/channel values, API route names, environment variable names, tests, and current documentation.
+
+## Completed on `test/vercel-multitenant`
+- Renamed the API route to `/api/connectors/x` and handler to `server/functions/connectors-x.ts`.
+- Removed the former route and handler files.
+- Renamed normalization types/functions to `XPostV2`, `XUserV2`, and `normalizeXPost`.
+- Canonical persisted `source` and `channel` values for newly normalized records are `x`.
+- Updated Inbox channel typing, filters, labels, sample records, and integration verification endpoint.
+- Renamed server environment variables to `X_BEARER_TOKEN`, `X_USER_ID`, `X_USERNAME`, and `X_API_BASE`.
+- Updated API and Vercel route tests, environment example, and security documentation.
+- Removed obsolete social-card metadata that contained the former brand name.
+
+## Data and deployment considerations
+- The test Supabase project was queried read-only; no rows were found in feedback or organization integration tables at the time of this migration, so no data rewrite was required there.
+- The primary Supabase project was not queried or modified. Existing production records, if any, require a separately approved and carefully scoped data migration from legacy source/channel values to `x`.
+- Before deploying, configure the Vercel server environment with the new `X_*` variable names. The code no longer reads the former variable names. Never place bearer tokens in frontend-exposed variables.
+- The X connector still has a separate multi-tenant integration correction pending: replace global environment-based credential/organization selection with the authenticated organization's stored integration and encrypted credentials. Do not treat the rename as completion of that security correction.
+- Automated tests/build have not yet been executed in this editing environment; successful GitHub file writes are not test evidence.
+
+## Next correction stages
+1. Make X execution resolve the authenticated organization and its own integration credentials; remove default-organization routing.
+2. Persist sync runs and update integration sync status.
+3. Add tests for tenant isolation, dry-run behavior, persistence, and failure handling.
