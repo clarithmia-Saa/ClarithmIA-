@@ -883,7 +883,7 @@ const pt: Translation = {
     sentimentNeutral: 'Neutro',
     sentimentCritical: 'Crítico',
     channelAppStore: 'App Store',
-    channelTwitter: 'X',
+    channelX: 'X',
     channelSupport: 'Suporte',
     labelCategory: 'Categoria',
     labelUrgency: 'Urgência',
