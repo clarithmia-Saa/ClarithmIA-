@@ -584,3 +584,72 @@ Advisors de performance listaram 11 índices ainda não utilizados, incluindo í
 - Nenhuma alteração no projeto Supabase principal `tawvmtfqvcniaoqovpzq`.
 - Nenhuma alteração em `main` ou merge.
 - A próxima etapa é apresentar o contrato de dados proposto e obter aprovação antes de implementar qualquer API.
+
+
+## Fase Banco do Dashboard — primeira entrega (12/11/2026)
+
+### Indicadores oficiais aprovados
+
+O usuário aprovou o conjunto inicial do Dashboard:
+- Total de feedbacks recebidos.
+- Percentual de sentimento positivo.
+- Distribuição positiva, neutra e negativa.
+- Feedbacks críticos e de alta urgência.
+- Evolução do volume de feedbacks.
+- Integrações conectadas e estado de sincronização.
+
+Semântica:
+- Percentual positivo = feedbacks com `sentiment_label='positive'` / total de feedbacks no período. Não é NPS nem nota média de satisfação.
+- Alta urgência = níveis `high` e `critical`; críticos = somente `critical`.
+- A série temporal é agrupada por dia em UTC.
+- Status de integração vem de `organization_integrations`; detalhes da última sincronização são retornados quando houver registros em `integration_sync_runs`.
+- Nenhum dado demonstrativo deve ser apresentado como real.
+
+### Primeira entrega do banco
+
+Foi criada e aplicada no Supabase de teste `gzxvyfhaxeyurdkqdvwm` a migration:
+- Arquivo: `supabase/migrations/20261112080700_dashboard_analytics_rpc.sql`
+- Nome registrado no histórico remoto: `dashboard_analytics_rpc`
+- Versão registrada: `20261112111104`
+- Commit da migration no GitHub, branch `test/vercel-multitenant`: `654e28930bb6c3832dbd7dfa4212a593b2ba6cd4`
+
+A migration cria a função RPC `public.dashboard_analytics(p_organization_id text, p_from timestamptz, p_to timestamptz, p_source text default null)`, que retorna JSON com:
+- Período e filtro aplicado.
+- KPIs: total, percentual positivo, alta urgência e críticos.
+- Distribuição de sentimentos.
+- Série diária com total e contagens por sentimento.
+- Resumo e itens das integrações, incluindo status e metadados da última execução de sincronização.
+
+### Segurança implementada e verificada
+
+- Função configurada como `SECURITY INVOKER`, preservando as políticas RLS das tabelas consultadas.
+- Exige usuário autenticado e membership explícito na organização solicitada.
+- Rejeita período nulo/invertido e limita consultas a no máximo 366 dias.
+- Filtro opcional de fonte é aplicado aos feedbacks.
+- Revogado EXECUTE de `PUBLIC` e `anon`; concedido a `authenticated`.
+- Verificação no banco confirmou: `prosecdef=false`, authenticated EXECUTE=true, anon EXECUTE=false.
+- A função não recebe nem expõe service role.
+
+### Limites desta entrega
+
+- A migration foi aplicada apenas no Supabase de teste; o projeto Supabase principal permanece intocado.
+- O banco de teste continua sem registros de feedbacks e integrações, então não foi possível validar valores agregados com dados reais.
+- A execução da função sob sessão JWT de usuário membro e não membro ainda precisa de teste de integração autenticado. A inspeção de privilégios e da função não substitui esse teste.
+- A migration cria o read model no banco; **a API HTTP da Vercel e a integração do Frontend ainda não foram implementadas**.
+- A série usa UTC explicitamente. Se o Dashboard precisar exibir agrupamento por fuso local do workspace, isso será uma decisão futura e deverá alterar contrato/testes.
+- O retorno das integrações não é filtrado pelo intervalo analítico; ele representa o estado atual das integrações da organização, independentemente do período de feedback.
+
+### Próximas etapas da Fase Banco/API
+
+1. Fazer teste autenticado com usuário membro e tentativa de acesso a organização alheia.
+2. Testar período inválido, limite de 366 dias e filtro por fonte.
+3. Definir o fuso horário de exibição e a política de limites do gráfico.
+4. Criar endpoint server-side autenticado na Vercel que invoque a RPC com a sessão do usuário, sem expor service role ao browser.
+5. Conectar o Dashboard e validar estados vazios, carregamento, erro e dados reais controlados.
+6. Só depois avançar para modernização visual e validação de Preview.
+
+### Escopo preservado
+
+- Alterada somente a branch `test/vercel-multitenant` no GitHub.
+- Alterado somente o Supabase de teste `gzxvyfhaxeyurdkqdvwm`.
+- Nenhuma alteração em `main`, no Supabase principal, em migrations anteriores ou em dados existentes.
