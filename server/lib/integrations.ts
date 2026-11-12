@@ -161,6 +161,37 @@ export async function deleteIntegration(organizationId: string, id: string): Pro
   return result?.deleted === true;
 }
 
+export interface IntegrationSyncRunRecord {
+  id: string;
+  status: 'running' | 'success' | 'partial' | 'failed';
+  started_at: string;
+  finished_at: string | null;
+  records_fetched: number;
+  records_persisted: number;
+  error_code: string | null;
+  error_message: string | null;
+}
+export async function listIntegrationSyncRuns(
+  organizationId: string,
+  integrationId: string,
+  limit: number,
+  offset: number,
+): Promise<{ runs: IntegrationSyncRunRecord[]; hasMore: boolean }> {
+  const query = new URLSearchParams({
+    select: 'id,status,started_at,finished_at,records_fetched,records_persisted,error_code,error_message',
+    organization_id: 'eq.' + organizationId,
+    integration_id: 'eq.' + integrationId,
+    order: 'started_at.desc,id.desc',
+    limit: String(limit + 1),
+    offset: String(offset),
+  });
+  const rows = await request<IntegrationSyncRunRecord[]>('integration_sync_runs?' + query);
+  if (!Array.isArray(rows)) {
+    throw new AppError(502, 'SYNC_RUN_LIST_FAILED', 'Synchronization history could not be loaded.', { retryable: true });
+  }
+  return { runs: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
 export interface IntegrationSyncRunInput {
   organizationId: string;
   integrationId: string;
