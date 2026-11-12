@@ -770,3 +770,15 @@ Somente a branch `test/vercel-multitenant` foi alterada. Nenhuma mudança no Sup
 ### Escopo preservado
 
 Somente a branch `test/vercel-multitenant` foi alterada. Nenhum merge, mudança em `main` ou alteração no Supabase principal foi realizado.
+
+
+## Refinamento dos cartões KPI do Dashboard (12/11/2026)
+
+- Reorganizada a estrutura interna dos quatro cartões: rótulo e ícone na faixa superior, valor com hierarquia maior na base.
+- Aumentado o respiro e a altura dos cartões, com borda e fundo em gradiente discreto, brilho superior sutil e acento inferior tonal.
+- Cores semânticas preservadas e refinadas: ciano (volume), verde (sentimento positivo), dourado (urgência) e vermelho (críticos).
+- Hover discreto, sem animações excessivas; números com algarismos tabulares para reduzir deslocamento visual.
+- Responsividade mobile ajustada para a nova composição.
+- Nenhum indicador, fórmula, dado ou integração alterado; mudança exclusivamente visual/estrutural dos quatro cartões.
+- Commits: JSX `722112206d78b6ecd8fe343a3758ea3733ba4989`; CSS `94f2aad72dc8d3e914e75ffe75d1965c221cced7`.
+- Aguardando novo deployment Preview para validação visual final.
