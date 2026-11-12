@@ -881,7 +881,7 @@ const en = {
     sentimentNeutral: 'Neutral',
     sentimentCritical: 'Critical',
     channelAppStore: 'App Store',
-    channelTwitter: 'X',
+    channelX: 'X',
     channelSupport: 'Support',
     labelCategory: 'Category',
     labelUrgency: 'Urgency',
