@@ -727,3 +727,46 @@ A Vercel recebeu deployments para os commits da branch `test/vercel-multitenant`
 ### Escopo preservado
 
 Somente a branch `test/vercel-multitenant` foi alterada. Nenhuma mudança no Supabase principal, em `main`, ou merge foi realizado.
+
+
+## Dashboard — primeira conexão do Frontend (12/11/2026)
+
+### Implementação iniciada na branch de teste
+
+- Novo componente: `src/components/DashboardAnalytics.tsx`.
+- Estilos isolados: `src/dashboard-analytics.css`.
+- A rota principal do Dashboard (`active === 'main'`) foi substituída pelos indicadores vindos da API; Inbox, Sources, Reports, AI Insights, Billing e Settings foram preservados.
+- O componente restaura a sessão Supabase, resolve a única organização associada ao usuário via `organization_members` e chama `GET /api/dashboard` com Bearer token, `x-organization-id` e `cache: no-store`.
+- Períodos disponíveis: 7, 30 e 90 dias; o contrato envia timestamps ISO-8601 com timezone.
+- Indicadores: total de feedbacks, percentual positivo, alta urgência, críticos, distribuição de sentimento, série diária UTC e saúde das integrações.
+- Estados implementados: carregamento, erro com nova tentativa, ausência de feedbacks e ausência de integrações.
+- Nenhum KPI fictício do antigo painel foi mantido no novo Dashboard principal. O percentual positivo continua distinto de NPS e não é apresentado quando não há denominador.
+- Direção visual preservada: base preta/cinza, detalhes prateados e ciano, cartões discretos e responsividade.
+
+### Commits da conexão Frontend
+
+- Componente: `c14e70201f41a4ccdd714defbdbb3586afbb956c`.
+- Estilos: `eb538fa03d6df5d29dd2f811befb9551809b8dfe`.
+- Importação dos estilos: `172bda28ca6d6de0075be596b068bf922a428d36`.
+- Ligação ao Dashboard principal: `e5eb6f3f4def0ff0cfef0e31899a9edc86c5a9f2`.
+
+### Estado de validação
+
+- Deployment anterior, commit `9dbcac50877e7456237ce33711c60bbb163181f4`: Vercel `READY`; logs confirmam clone da branch de teste, `vite build` concluído e deployment completado.
+- O build anterior não inclui os commits do novo componente Frontend.
+- O CI GitHub consultado para o commit anterior não retornou workflow runs associados.
+- Testes automatizados da API ainda não foram executados nesta sessão; o build Vercel anterior apenas comprovou a compilação Vite da versão anterior.
+- A leitura dos runtime logs foi bloqueada por 403 da API de observabilidade Vercel; isso não representa ausência de erros.
+- Não houve teste HTTP autenticado da nova rota nem teste visual com login real nesta etapa.
+
+### Próxima etapa obrigatória
+
+1. Acompanhar o Preview do commit que contém a conexão Frontend e confirmar novo build `READY`.
+2. Executar typecheck e testes de API/Frontend em ambiente de checkout autorizado.
+3. Validar com sessão real: resposta 200, estado vazio do banco, período, e respostas 401/403.
+4. Confirmar visualmente os estados de loading, error, empty e populated no Preview.
+5. Só então considerar a conexão Supabase → API → Dashboard validada e iniciar a modernização visual aprofundada de Dashboard e Reports.
+
+### Escopo preservado
+
+Somente a branch `test/vercel-multitenant` foi alterada. Nenhum merge, mudança em `main` ou alteração no Supabase principal foi realizado.
