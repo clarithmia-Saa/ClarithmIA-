@@ -177,8 +177,7 @@ describe('GET /api/connectors/zendesk', () => {
       restoreFetch = m.restore;
       const res = await zendesk(new Request('https://x.test/api/connectors/zendesk?dryRun=true', { headers: { ...internal, origin: 'https://app.test' } }));
       assert.equal(res.status, 200);
-      assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');
-      assert.ok(!m.calls.some((c) => c.url.includes('/rest/v1/feedback')));
+      assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');      assert.ok(!m.calls.some((c) => c.url.includes('/rest/v1/feedback')));
       const pre = await zendesk(new Request('https://x.test/api/connectors/zendesk', { method: 'OPTIONS', headers: { origin: 'https://app.test' } }));
       assert.equal(pre.status, 204);
       const other = await zendesk(new Request('https://x.test/api/connectors/zendesk', { headers: { ...internal, origin: 'https://evil.test' } }));
@@ -241,15 +240,16 @@ async function mockXTenant(
       return jsonResponse([]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_sync_runs') {
-      assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
-      assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
       if (init.method === 'POST') {
         const payload = JSON.parse(String(init.body));
         assert.equal(payload.organization_id, organizationId);
         assert.equal(payload.integration_id, integrationId);
+        assert.equal(payload.status, 'running');
         return jsonResponse([{ id: payload.id }], 201);
       }
       if (init.method === 'PATCH') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
+        assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
         const payload = JSON.parse(String(init.body));
         assert.ok(['success', 'partial', 'failed'].includes(payload.status));
         return jsonResponse([{ id: url.searchParams.get('id')?.slice(3) }]);
@@ -357,8 +357,7 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
       { headers: { authorization: 'Bearer ' + X_SESSION } },
     ));
     assert.equal(response.status, 200);
-    assert.equal((await body(response)).persistedTo, 'supabase');
-    assert.equal(persistedRows.length, 1);
+    assert.equal((await body(response)).persistedTo, 'supabase');    assert.equal(persistedRows.length, 1);
     assert.equal(persistedRows[0].organization_id, X_ORG_A);
     assert.equal(persistedRows[0].source, 'x');
     const runWrites = m.calls.filter((call) => call.url.includes('/rest/v1/integration_sync_runs'));
@@ -396,7 +395,7 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(unauthenticated.status, 401);
     const invalidId = await xConnector(new Request(
       'https://x.test/api/connectors/x?integrationId=not-a-uuid',
-      { headers: { authorization: 'Bearer ' + X_SESSION } },
+      { headers: { 'x-api-key': INTERNAL_KEY, 'x-organization-id': 'org_test_default' } },
     ));
     assert.equal(invalidId.status, 400);
   });
