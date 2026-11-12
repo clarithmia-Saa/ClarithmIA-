@@ -875,3 +875,51 @@ The following are not approved by this record and require product/design discuss
 
 ## Guardrail
 This is a documentation-only record on `test/vercel-multitenant`. It does not authorize a Reports code change, a merge to main, or changes to the primary Supabase project.
+
+# Product strategy — full capabilities first, plan segmentation later (2026-11-12)
+
+## Strategic decision
+Build and validate the ClarithmIA product capabilities comprehensively before deciding which capabilities belong in which future paid plans. Do not prematurely omit, cripple, or architect features solely because a future pricing tier has not yet been defined. Plan segmentation is a later product/business phase, after the functionality, data model, value, operating costs, and dependencies are understood.
+
+This decision does not authorize adopting paid infrastructure or paid third-party services as implementation requirements. Continue respecting the project's cost-zero development constraint; optional paid capabilities may be documented as optional, never as essential dependencies without explicit approval.
+
+## Product architecture principles for future monetization
+- Keep core business logic and domain capabilities independent from pricing and subscription checks.
+- Avoid scattering plan-name or plan-limit conditionals through UI components, APIs, database logic, and background jobs.
+- When monetization is introduced, centralize feature entitlements and plan limits behind a clear authorization/entitlement layer, with server-side enforcement. UI visibility alone is not security.
+- Define capabilities and usage dimensions first (e.g. report types, export formats, history depth, comparison features, team workflows, volume limits); decide plan allocation only after product value and cost are assessed.
+- Preserve a complete internal capability model so future tiers can enable/limit capabilities by configuration rather than requiring rewrites.
+- Do not promise or display a paid-only feature as operational before it is implemented, tested, and its entitlement behavior is validated.
+- Keep development and testing possible without paid subscriptions, paid vendor plans, or unavailable premium infrastructure.
+
+## Reports metrics retained for product planning
+
+### NPS (Net Promoter Score)
+- Keep NPS in the product roadmap; do not discard it.
+- NPS must come from genuine responses to a recommendation question on a 0–10 scale, with promoter (9–10), passive (7–8), and detractor (0–6) classification.
+- Calculate NPS as percentage of promoters minus percentage of detractors. Do not infer NPS from AI sentiment or ordinary positive-feedback percentage.
+- Inbox may expose the individual response and its context; Reports may aggregate NPS, show historical movement, and compare periods.
+- Before presenting NPS as a real metric, implement and validate the response source, sample size/context, calculation, and missing-data behavior.
+
+### Bug / issue resolution
+- Keep issue-resolution analytics in the product roadmap; do not discard them.
+- Inbox is the operational origin: a feedback can lead to a ticket/issue, assignment, escalation, customer reply, roadmap action, and subsequent status changes where those workflows are genuinely implemented.
+- Reports may measure resolved rate, time to resolution, open backlog, reopened issues, and historical resolution trends.
+- A critical feedback is not automatically a confirmed bug; a created ticket is not automatically resolved.
+- Reliable metrics require persisted issue/ticket identity, lifecycle status, ownership, and event timestamps. Define denominator, time window, reopened/cancelled handling, and resolution criteria before implementing formulas.
+
+## Cross-product responsibility model
+- **Inbox:** individual feedback investigation and operational handling; source of ticket/issue lifecycle events when supported.
+- **Main Dashboard:** current operational overview (feedback volume, sentiment, urgency, critical items, integrations).
+- **Reports:** historical, comparative, and strategic analysis (NPS when genuine survey data exists; issue-resolution outcomes when lifecycle data exists; trends and exports).
+- Shared filters or metrics may exist where useful, but each page must have a distinct job. Do not duplicate Dashboard cards in Reports without adding historical/comparative value.
+
+## Monetization sequencing
+1. Build complete useful capabilities with reliable data and clear semantics.
+2. Validate user workflows, quality, security, and operational cost.
+3. Identify feature value, usage dimensions, and cost drivers.
+4. Propose future plans and map centralized entitlements/limits to plans.
+5. Implement and test plan enforcement only after the plan strategy is explicitly approved.
+
+## Status
+This is a product and architecture planning decision, not approval to implement billing, subscriptions, paid integrations, or feature restrictions now. Work remains on `test/vercel-multitenant`; no merge to main and no primary Supabase changes are authorized by this note.
