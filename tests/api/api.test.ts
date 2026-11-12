@@ -225,7 +225,7 @@ async function mockXTenant(
       return jsonResponse({ id: X_USER });
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_members') {
-      return jsonResponse([{ organization_id: X_ORG_A, role: 'admin' }]);
+      return jsonResponse([{ organization_id: organizationId, role: 'admin' }]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_integrations') {
       const scopedOrg = url.searchParams.get('organization_id');
@@ -275,6 +275,30 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.ok(secretCall);
     assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
     assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/feedback')), false);
+  });
+
+  it('resolves a second organization to its own integration and encrypted secret', async () => {
+    const m = await mockXTenant(() => jsonResponse({ data: [], meta: { result_count: 0 } }), {
+      integrationId: X_INTEGRATION_B,
+      membershipOrg: X_ORG_B,
+      accountId: '1001',
+    });
+    restoreFetch = m.restore;
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?dryRun=true&integrationId=' + X_INTEGRATION_B,
+      { headers: { authorization: 'Bearer ' + X_SESSION, 'x-organization-id': X_ORG_B } },
+    ));
+    assert.equal(response.status, 200);
+    const integrationCall = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations'));
+    assert.ok(integrationCall);
+    assert.equal(new URL(integrationCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_B);
+    const secretCall = m.calls.find((call) => call.url.includes('/rest/v1/integration_secrets'));
+    assert.ok(secretCall);
+    assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_B);
+    const xCall = m.calls.find((call) => call.url.startsWith('https://api.x.com/2/'));
+    assert.ok(xCall);
+    assert.equal(xCall!.headers.authorization, 'Bearer ' + X_SECRET_A);
+    assert.ok(xCall!.url.includes('/users/1001/mentions'));
   });
 
   it('rejects an integration ID owned by another organization without reading its secret or calling X', async () => {
