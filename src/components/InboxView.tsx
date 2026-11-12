@@ -12,7 +12,7 @@ type ActionsMap = Record<number, FeedbackActionState>;
 
 const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
   appstore: 'appWindow',
-  twitter: 'x',
+  x: 'x',
   support: 'lifeBuoy',
 };
 
@@ -63,7 +63,7 @@ function InboxView({
   const channelOptions: { id: FeedbackChannel | 'all'; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
     { id: 'appstore', label: t.inbox.channelAppStore },
-    { id: 'twitter', label: t.inbox.channelTwitter },
+    { id: 'x', label: t.inbox.channelX },
     { id: 'support', label: t.inbox.channelSupport },
   ];
 
@@ -148,7 +148,7 @@ function InboxView({
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'twitter' ? t.inbox.channelTwitter : t.inbox.channelSupport}</span>
+                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
