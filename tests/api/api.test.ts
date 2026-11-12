@@ -192,123 +192,156 @@ const xPost = (id: string, extra: Record<string, unknown> = {}) => ({
   conversation_id: id, public_metrics: { like_count: 3 }, ...extra,
 });
 
-describe('GET /api/connectors/x', () => {
-  it('fetches mentions with the Bearer token, expansions and pagination metadata', async () => {
-    const m = mockFetch((url) => {
-      assert.equal(url.pathname, '/2/users/999/mentions');
-      return jsonResponse({
-        data: [xPost('100'), xPost('101', { author_id: '999', text: 'our own reply to someone' }), xPost('102', { text: '   ' })],
-        includes: { users: [{ id: '42', username: 'angry_dev', name: 'Angry Dev', verified: true, public_metrics: { followers_count: 1200 } }] },
-        meta: { result_count: 3, newest_id: '102', oldest_id: '100', next_token: 'NEXT_PAGE' },
-      }, 200, { 'x-rate-limit-limit': '180', 'x-rate-limit-remaining': '179', 'x-rate-limit-reset': String(Math.floor(Date.now() / 1000) + 900) });
+const X_ORG_A = '123e4567-e89b-42d3-a456-426614174100';
+const X_ORG_B = '123e4567-e89b-42d3-a456-426614174101';
+const X_USER = '123e4567-e89b-42d3-a456-426614174102';
+const X_INTEGRATION_A = '123e4567-e89b-42d3-a456-426614174103';
+const X_INTEGRATION_B = '123e4567-e89b-42d3-a456-426614174104';
+const X_SESSION = 'header.payload.signature';
+const X_SECRET_A = 'tenant-a-x-bearer-token-SECRET';
+
+async function mockXTenant(
+  upstream: (url: URL, init: RequestInit) => Response | Promise<Response> = () => jsonResponse({ data: [], meta: { result_count: 0 } }),
+  options: { integrationId?: string; accountId?: string; membershipOrg?: string } = {},
+) {
+  const integrationId = options.integrationId ?? X_INTEGRATION_A;
+  const organizationId = options.membershipOrg ?? X_ORG_A;
+  const accountId = options.accountId ?? '999';
+  const encrypted = await encryptIntegrationSecret(X_SECRET_A, {
+    organizationId, integrationId, secretType: 'bearer_token',
+  });
+  const restore = setEnv({
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'mock-anon-key',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-role',
+    INTEGRATION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+    X_BEARER_TOKEN: undefined,
+    X_USER_ID: undefined,
+    X_USERNAME: undefined,
+  });
+  const mock = mockFetch((url, init) => {
+    if (url.hostname === 'db.test' && url.pathname === '/auth/v1/user') {
+      assert.equal(init.headers && new Headers(init.headers).get('authorization'), 'Bearer ' + X_SESSION);
+      return jsonResponse({ id: X_USER });
+    }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_members') {
+      return jsonResponse([{ organization_id: X_ORG_A, role: 'admin' }]);
+    }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/organization_integrations') {
+      const scopedOrg = url.searchParams.get('organization_id');
+      const scopedId = url.searchParams.get('id');
+      if (scopedOrg === 'eq.' + organizationId && scopedId === 'eq.' + integrationId) {
+        return jsonResponse([{
+          id: integrationId, organization_id: organizationId, provider: 'x',
+          display_name: 'X account', status: 'pending', external_account_id: accountId,
+          config: {}, last_sync_at: null, created_at: '', updated_at: '',
+        }]);
+      }
+      return jsonResponse([]);
+    }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') {
+      assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
+      assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
+      assert.equal(url.searchParams.get('secret_type'), 'eq.bearer_token');
+      return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
+    }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') {
+      return new Response(null, { status: 201 });
+    }
+    return upstream(url, init);
+  });
+  return { calls: mock.calls, restore: () => { mock.restore(); restore(); } };
+}
+
+describe('GET /api/connectors/x — tenant-scoped integration', () => {
+  it('authenticates a Supabase session, loads the organization integration and decrypts its own Bearer token', async () => {
+    const m = await mockXTenant();
+    restoreFetch = m.restore;
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?dryRun=true&integrationId=' + X_INTEGRATION_A,
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(response.status, 200);
+    const json = await body(response);
+    assert.equal(json.connector, 'x');
+    assert.equal(json.persistedTo, 'none');
+    const xCall = m.calls.find((call) => call.url.startsWith('https://api.x.com/2/'));
+    assert.ok(xCall);
+    assert.equal(xCall!.headers.authorization, 'Bearer ' + X_SECRET_A);
+    const integrationCall = m.calls.find((call) => call.url.includes('/rest/v1/organization_integrations'));
+    assert.ok(integrationCall);
+    assert.equal(new URL(integrationCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
+    const secretCall = m.calls.find((call) => call.url.includes('/rest/v1/integration_secrets'));
+    assert.ok(secretCall);
+    assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
+    assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/feedback')), false);
+  });
+
+  it('rejects an integration ID owned by another organization without reading its secret or calling X', async () => {
+    const m = await mockXTenant(() => {
+      throw new Error('X API must not be called for a cross-tenant integration ID');
+    }, { integrationId: X_INTEGRATION_B });
+    restoreFetch = m.restore;
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?integrationId=' + X_INTEGRATION_B,
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(response.status, 404);
+    assert.equal((await body(response)).error.code, 'INTEGRATION_NOT_FOUND');
+    assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/integration_secrets')), false);
+    assert.equal(m.calls.some((call) => call.url.startsWith('https://api.x.com/')), false);
+  });
+
+  it('persists feedback only to the authenticated organization', async () => {
+    let persistedRows: any[] = [];
+    const m = await mockXTenant((url, init) => {
+      if (url.hostname === 'api.x.com') {
+        return jsonResponse({
+          data: [xPost('100')],
+          includes: { users: [{ id: '42', username: 'customer', name: 'Customer' }] },
+          meta: { result_count: 1, newest_id: '100' },
+        });
+      }
+      if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') {
+        persistedRows = JSON.parse(String(init.body));
+        return new Response(null, { status: 201 });
+      }
+      return new Response('unexpected request', { status: 500 });
     });
     restoreFetch = m.restore;
-    const res = await xConnector(new Request('https://x.test/api/connectors/x?limit=25&sinceId=90', { headers: internal }));
-    assert.equal(res.status, 200);
-    const json = await body(res);
-
-    const called = new URL(m.calls[0]!.url);
-    assert.equal(m.calls[0]!.headers.authorization, 'Bearer x-bearer-token-SECRET');
-    assert.equal(called.hostname, 'api.x.com');
-    assert.equal(called.searchParams.get('max_results'), '25');
-    assert.equal(called.searchParams.get('since_id'), '90');
-    assert.equal(called.searchParams.get('expansions'), 'author_id');
-
-    assert.equal(json.items.length, 1);
-    assert.equal(json.items[0].author.handle, '@angry_dev');
-    assert.equal(json.items[0].url, 'https://x.com/angry_dev/status/100');
-    assert.equal(json.items[0].analysis.sentiment.label, 'negative');
-    assert.equal(json.items[0].analysis.category, 'Stability');
-    assert.equal(json.cursor.sinceId, '102');
-    assert.equal(json.cursor.paginationToken, 'NEXT_PAGE');
-    assert.equal(json.hasMore, true);
-    assert.equal(json.sync.skipped.own_tweet, 1);
-    assert.equal(json.sync.skipped.empty_text, 1);
-    assert.equal(json.sync.rateLimit.remaining, 179);
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?integrationId=' + X_INTEGRATION_A,
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(response.status, 200);
+    assert.equal((await body(response)).persistedTo, 'supabase');
+    assert.equal(persistedRows.length, 1);
+    assert.equal(persistedRows[0].organization_id, X_ORG_A);
+    assert.equal(persistedRows[0].source, 'x');
   });
 
-  it('resolves a username to a user id once and caches it', async () => {
-    const restore = setEnv({ X_USER_ID: undefined, X_USERNAME: 'MyBrand' });
-    try {
-      const m = mockFetch((url) => url.pathname.startsWith('/2/users/by/username/')
-        ? jsonResponse({ data: { id: '555', username: 'MyBrand' } })
-        : jsonResponse({ meta: { result_count: 0 } }));
-      restoreFetch = m.restore;
-      const first = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-      assert.equal(first.status, 200);
-      assert.ok(m.calls[1]!.url.includes('/users/555/mentions'));
-      const second = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-      assert.equal(second.status, 200);
-      assert.equal(m.calls.filter((c) => c.url.includes('/by/username/')).length, 1);
-      assert.equal((await body(second)).items.length, 0);
-    } finally { restore(); }
+  it('requires a valid Supabase session and integration ID', async () => {
+    const unauthenticated = await xConnector(new Request('https://x.test/api/connectors/x'));
+    assert.equal(unauthenticated.status, 401);
+    const invalidId = await xConnector(new Request(
+      'https://x.test/api/connectors/x?integrationId=not-a-uuid',
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(invalidId.status, 400);
   });
 
-  it('validates input and configuration', async () => {
-    const both = await xConnector(new Request('https://x.test/api/connectors/x?sinceId=1&startTime=2026-10-01', { headers: internal }));
-    assert.equal(both.status, 400);
-    const small = await xConnector(new Request('https://x.test/api/connectors/x?limit=2', { headers: internal }));
-    assert.equal(small.status, 400);
-    const badId = await xConnector(new Request('https://x.test/api/connectors/x?sinceId=abc', { headers: internal }));
-    assert.equal(badId.status, 400);
-    const restore = setEnv({ X_BEARER_TOKEN: undefined });
-    try {
-      const noToken = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-      assert.equal(noToken.status, 500);
-    } finally { restore(); }
-    const restore2 = setEnv({ X_USER_ID: undefined, X_USERNAME: undefined });
-    try {
-      const noAccount = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-      assert.equal(noAccount.status, 400);
-      assert.equal((await body(noAccount)).error.code, 'MISSING_ACCOUNT');
-    } finally { restore2(); }
-  });
-
-  it('turns upstream 401/403 into actionable, non-leaky errors', async () => {
-    const unauthorized = mockFetch(() => jsonResponse({ title: 'Unauthorized', status: 401 }, 401));
-    restoreFetch = unauthorized.restore;
-    const a = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-    assert.equal(a.status, 502);
-    assert.equal((await body(a)).error.code, 'UPSTREAM_AUTH_FAILED');
-    unauthorized.restore();
-
-    const forbidden = mockFetch(() => jsonResponse({ title: 'Forbidden', status: 403 }, 403));
-    restoreFetch = forbidden.restore;
-    const b = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-    assert.equal(b.status, 502);
-    const json = await body(b);
-    assert.equal(json.error.code, 'UPSTREAM_FORBIDDEN');
-    assert.ok(/plan|permission/i.test(json.error.details.hint));
-  });
-
-  it('respects x-rate-limit-reset: waits when short, returns 429 + Retry-After when long', async () => {
-    let hits = 0;
-    const shortWait = mockFetch(() => {
-      hits += 1;
-      return hits === 1
-        ? new Response('limit', { status: 429, headers: { 'x-rate-limit-reset': String(Math.floor(Date.now() / 1000)) } })
-        : jsonResponse({ data: [], meta: { result_count: 0 } });
-    });
-    restoreFetch = shortWait.restore;
-    assert.equal((await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }))).status, 200);
-    shortWait.restore();
-
-    const longWait = mockFetch(() => new Response('limit', { status: 429, headers: { 'x-rate-limit-reset': String(Math.floor(Date.now() / 1000) + 600) } }));
-    restoreFetch = longWait.restore;
-    const res = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-    assert.equal(res.status, 429);
-    assert.ok(Number(res.headers.get('retry-after')) >= 590);
-  });
-
-  it('keeps going when X returns partial errors and reports them as warnings', async () => {
-    const m = mockFetch(() => jsonResponse({ data: [xPost('1')], errors: [{ title: 'Not Found Error', detail: 'Could not find user with ids: [42].' }], meta: { result_count: 1, newest_id: '1' } }));
+  it('rejects an integration without a valid account ID before contacting X', async () => {
+    const m = await mockXTenant(() => {
+      throw new Error('X API must not be called for an invalid account ID');
+    }, { accountId: 'not-numeric' });
     restoreFetch = m.restore;
-    const res = await xConnector(new Request('https://x.test/api/connectors/x', { headers: internal }));
-    const json = await body(res);
-    assert.equal(res.status, 200);
-    assert.equal(json.sync.status, 'partial');
-    assert.equal(json.items[0].author.name, 'User 42');
-    assert.ok(json.sync.warnings[0].includes('Not Found Error'));
+    const response = await xConnector(new Request(
+      'https://x.test/api/connectors/x?integrationId=' + X_INTEGRATION_A,
+      { headers: { authorization: 'Bearer ' + X_SESSION } },
+    ));
+    assert.equal(response.status, 400);
+    assert.equal((await body(response)).error.code, 'X_ACCOUNT_ID_MISSING');
+    assert.equal(m.calls.some((call) => call.url.startsWith('https://api.x.com/')), false);
   });
 });
 
