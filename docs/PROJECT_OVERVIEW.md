@@ -1019,3 +1019,27 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Nenhuma migration, alteração de banco, frontend, merge ou mudança em produção foi realizada nesta etapa.
 - Ajuste adicional em `65d37d0`: o estado persistido da execução passa a derivar do relatório final do tracker (`success`, `partial` ou `failed`), incluindo warnings/erros registrados, em vez de inferir sucesso apenas pelas contagens. 
 - Validação automatizada ainda pendente; Preview Vercel e status de CI devem ser associados ao SHA final antes de declarar a etapa aprovada.
+
+
+# CI and branch audit correction (2026-11-12)
+
+## Authoritative repository state
+- Pull request #14 ("Consolidar Backend: hardening das APIs e validação final") was merged into `main` on 2026-11-11 at 19:24:24 UTC. Merge commit: `a0d31abde0a40581b31e7e01733b3e8708863dcc`. Any earlier statement in this document saying that this consolidation was not merged is historical and superseded by this record.
+- At the audit on 2026-11-12, `main` pointed to `a0d31abde0a40581b31e7e01733b3e8708863dcc`; `test/vercel-multitenant` pointed to `774a0d26221574f8fe59d4176d6515193ae2f90e`. The branches had diverged: test was 86 commits ahead and 2 behind main. Do not merge, rebase, reset, or force-update either branch without a separate review and explicit authorization.
+
+## Workflow observability
+- The repository Actions API endpoint `GET /repos/clarithmia-Saa/ClarithmIA-/actions/runs?branch=test%2Fvercel-multitenant&per_page=100` is the authoritative way to list branch runs, including `push` and `deployment_status` events. Filter each returned run by its full `head_sha`; inspect its jobs at `GET /repos/clarithmia-Saa/ClarithmIA-/actions/runs/{run_id}/jobs`.
+- The connected helper `fetch_commit_workflow_runs` is not authoritative for absence: it filters to pull-request-triggered runs and only returns the first page. An empty result must never be interpreted as proof that no workflow ran.
+- For release validation, require the CI run and Preview HTTP run to have the exact same full 40-character SHA as the branch HEAD. A READY Preview alone is not proof that CI passed.
+
+## Evidence on the audited HEAD before this correction
+- HEAD: `774a0d26221574f8fe59d4176d6515193ae2f90e` (`docs(x): record tracker-derived sync status correction`).
+- CI run #43269944353 failed at `npm run lint`; subsequent typechecks, tests, and build were skipped. The lint errors were: unused `recordError` in `server/functions/connectors-x.ts`; `no-control-regex` in `server/functions/dashboard.ts`; and unused imports, state, arrays, and obsolete dashboard components in `src/App.tsx`.
+- Preview HTTP run #43269944103 succeeded, including exact-SHA READY deployment verification and authenticated multi-tenant HTTP tests.
+- Vercel deployment `dpl_8JYb8wEAhVCCmLtjLqKcdDqDpqXy` was READY for the exact HEAD SHA.
+- Therefore the backend was not yet fully validated: Preview HTTP passed, but CI did not reach the test/build stages.
+
+## Scope and safety
+- The corrections following this audit are restricted to `test/vercel-multitenant`.
+- No Supabase migration, schema/data operation, production deployment, merge, or branch reconciliation is authorized by this record.
+- Update this section with the new commit SHA and exact CI/Preview run IDs only after their results are available.
