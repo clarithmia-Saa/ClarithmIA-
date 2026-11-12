@@ -34,6 +34,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'serviceAccount', kind: 'textarea' },
   ],
   x: [
+    { id: 'accountId', kind: 'text' },
     { id: 'bearerToken', kind: 'secret' },
   ],
   instagram: [
@@ -316,6 +317,7 @@ export function ConnectSourceModal({
             body: JSON.stringify({
               provider: 'x',
               displayName: platformLabel(t, 'x'),
+              externalAccountId: (values.accountId ?? '').trim(),
               secrets: { bearer_token: (values.bearerToken ?? '').trim() },
             }),
             signal: ac.signal,
