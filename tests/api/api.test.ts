@@ -208,7 +208,7 @@ describe('GET /api/connectors/x', () => {
     const json = await body(res);
 
     const called = new URL(m.calls[0]!.url);
-    assert.equal(m.calls[0]!.headers.authorization, 'Bearer tw-bearer-token-SECRET');
+    assert.equal(m.calls[0]!.headers.authorization, 'Bearer x-bearer-token-SECRET');
     assert.equal(called.hostname, 'api.x.com');
     assert.equal(called.searchParams.get('max_results'), '25');
     assert.equal(called.searchParams.get('since_id'), '90');
@@ -222,7 +222,7 @@ describe('GET /api/connectors/x', () => {
     assert.equal(json.cursor.sinceId, '102');
     assert.equal(json.cursor.paginationToken, 'NEXT_PAGE');
     assert.equal(json.hasMore, true);
-    assert.equal(json.sync.skipped.own_xPost, 1);
+    assert.equal(json.sync.skipped.own_tweet, 1);
     assert.equal(json.sync.skipped.empty_text, 1);
     assert.equal(json.sync.rateLimit.remaining, 179);
   });
