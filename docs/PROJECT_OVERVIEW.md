@@ -1006,3 +1006,15 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Commits: `1135512` (helpers tenant-scoped), `7854ede` (integração no conector X), `0dfc621` (testes de ciclo), `2512e66` e `2c02f1d` (ajuste da asserção de erro), `3e0e3c6` (preservação de respostas parciais do provedor).
 - Não foi criada nem aplicada migration: a tabela `integration_sync_runs` já existe na migration `20261104142459_integration_foundation.sql`. Nenhum banco foi alterado.
 - Validação de runtime ainda pendente: os commits e testes foram gravados no GitHub, mas não houve execução local de `npm ci`, `npm run test:api`, typechecks, lint ou build nesta sessão.
+
+## X connector — Etapa 4: histórico de sincronizações por organização (2026-11-12)
+
+- A API de integrações agora aceita `GET /api/integrations?syncRuns=true&id=<integrationId>` para consultar o histórico da integração.
+- A consulta exige sessão Supabase válida e primeiro confirma que a integração pertence à organização autenticada; somente depois lê os runs.
+- A listagem filtra por `organization_id` e `integration_id`, ordena por início decrescente e usa paginação limitada (`limit` entre 1 e 100; `offset` até 1.000.000).
+- A resposta expõe apenas ID, estado, horários, contagens e erro sanitizado; não expõe segredos nem metadados arbitrários.
+- A leitura é permitida a membros autenticados da organização, sem exigir papel de admin/editor; operações de escrita continuam sujeitas ao controle de função existente.
+- Testes adicionados para paginação, tenant scoping, bloqueio de integração de outra organização e limites de parâmetros.
+- Commits: `74f9bdb` (consulta paginada), `60a0364` (endpoint autenticado), `19a43e5` e `4b5aca8` (testes).
+- Nenhuma migration, alteração de banco, frontend, merge ou mudança em produção foi realizada nesta etapa.
+- Validação automatizada ainda pendente; Preview Vercel e status de CI devem ser associados ao SHA final antes de declarar a etapa aprovada.
