@@ -317,3 +317,24 @@ This narrows the problem: Actions can start a hosted runner at least once, but s
 6. Only then present the final per-project repair map for explicit approval.
 
 Do not run `migration repair`, `db push`, `reset`, or DDL until the backup and restore gates are complete.
+
+
+## Authorized backup execution attempt after secrets setup — 2026-11-13
+
+The user confirmed that both GitHub Actions database URL secrets had been configured and authorized the next step. A new push-triggered run of the read-only preflight was initiated on the correction branch:
+- Run: [43459107276](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43459107276)
+- Conclusion: `startup_failure`
+- Jobs API: zero jobs.
+
+The workflow therefore failed before checkout, CLI installation, secret-presence checks, or any connection attempt. The configured secrets' values and correctness have not been tested, and no database URL or credential was read by the tools. This result does not indicate bad credentials.
+
+The separate runner diagnostic was retriggered:
+- Run: [43459067064](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43459067064)
+- Conclusion: `startup_failure`
+- Jobs API: zero jobs.
+
+This follows one earlier successful minimal runner run and multiple subsequent startup failures. The issue is currently at GitHub Actions runner provisioning/startup, not a proven Supabase/CLI/database failure.
+
+No backup dump was created, no SHA-256 manifest was produced, and no restore rehearsal was performed. No Supabase database or migration ledger was modified. The main branch remains untouched.
+
+Next safe path: use a trusted local environment with Supabase CLI v3 and Docker to run `scripts/supabase/backup-project.sh` once per project, or resolve the GitHub Actions startup failure before another hosted attempt. Do not ask the user to paste connection strings into chat. Once exports are generated, verify SHA-256 and perform restore rehearsals before any migration repair.
