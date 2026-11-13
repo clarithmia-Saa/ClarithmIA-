@@ -41,3 +41,11 @@ Do not apply new migrations to either database until the historical ledger misma
 
 - Work authorized for the current task is limited to GitHub `test/vercel-multitenant` and read-only database inspection unless the user explicitly authorizes a specific database operation.
 - GitHub `main`, production deployment, destructive database operations, and Supabase project resets remain out of scope.
+
+## Migration-ledger reconciliation status (2026-11-13)
+
+The latest targeted read-only inspection confirms that both test and principal currently expose the Dashboard and Reports analytics RPCs, with matching inspected definitions. Older statements in this document saying that Dashboard is missing from principal or Reports is missing from both databases are superseded.
+
+The migration ledgers remain divergent. Do not infer full schema equivalence from matching analytics functions or equal migration counts. The detailed version mapping and blockers are maintained in `docs/SUPABASE_MIGRATION_HISTORY_RECONCILIATION.md`.
+
+No migration repair has been authorized or performed. Before any repair, require immutable SQL provenance for each historical mapping, verified recoverable backups, a rehearsed per-project transition plan, and explicit approval. Never edit the internal migration ledger directly. Keep `main` and production untouched.
