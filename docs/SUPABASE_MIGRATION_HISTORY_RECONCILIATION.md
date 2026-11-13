@@ -204,3 +204,56 @@ Supabase CLI v3 became the default in November 2026. Database commands now targe
 Current correction branch HEAD: `89710b706bdc57e48056ae579e999095bb771463`.
 
 The next step is to inspect the preflight run in GitHub Actions and correct any authentication/CLI errors without broadening its permissions. Only after read-only preflight succeeds should a separate backup-export workflow be designed. No backup or repair workflow is authorized or present yet.
+
+
+## Backup phase implementation — 2026-11-13
+
+### Plan and backup entitlement finding
+
+The Supabase organization `zndqamfrjigwbpiwrtfj` is currently on the `free` tier. Supabase's current backup documentation states that Free projects do not receive automatic daily database backups and recommends manual exports with the Supabase CLI. PITR is a paid-plan add-on. This is a plan-level finding; it does not prove that no manually created exports exist elsewhere.
+
+References:
+- [Supabase database backups](https://supabase.com/docs/guides/platform/backups)
+- [Free plan backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups)
+- [CLI backup and restore guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+
+### Latest read-only data-preservation checks
+
+Both projects were re-read and remain `ACTIVE_HEALTHY`, PostgreSQL 17.11, with 14 migration records each. A fresh read-only count query returned:
+- Test: `storage.buckets=0`, `storage.objects=0`, `vault.secrets=0`.
+- Principal: `storage.buckets=0`, `storage.objects=0`, `vault.secrets=0`.
+
+These counts reduce current Storage/Vault data concerns but do not replace a full export. Storage object bytes are not included in database dumps; if objects appear before backup, export them separately.
+
+### GitHub Actions runner investigation
+
+The read-only preflight workflow has produced four runs on the correction branch. The latest run `43454537980` ended with `startup_failure`; its Jobs API returned zero jobs. The prior runs `43453960852`, `43453934454`, and `43453880182` also have zero jobs. No runner, job, step or job log was created, so this is not a Supabase CLI/authentication failure and no database command ran.
+
+A jobless `startup_failure` prevents diagnosing a step-level error from logs. GitHub's API may expose only run metadata in this state. Do not keep making speculative workflow edits or claim that a runner executed. Inspect the Actions UI for the workflow-level validation/startup reason, or resolve via GitHub support if no reason is shown.
+
+- [Latest preflight run](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43454537980)
+- [Earlier run 3](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43453960852)
+- [GitHub workflow log guidance](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs)
+
+### Backup script prepared
+
+Added `scripts/supabase/backup-project.sh`. It:
+- requires explicit `PROJECT_REF`, `DB_URL`, and an empty secure `OUTPUT_DIR`;
+- refuses to overwrite an existing output directory;
+- exports roles, schema, data, and the `supabase_migrations` schema/data separately using `supabase db dump --remote="$DB_URL"`;
+- writes a manifest and SHA-256 checksums, then verifies them;
+- never prints the connection string and never runs a database mutation.
+
+The script has been committed but has NOT been executed. It requires a trusted environment with Supabase CLI v3, Docker (used by the CLI dump container), network access, and a securely stored database connection string. The resulting dumps must be encrypted and stored off-repository; never upload them to Git or ordinary build logs/artifacts without an approved secure retention policy.
+
+Important coverage boundary: Supabase CLI dumps exclude managed schemas such as `auth`, `storage`, and extension-owned schemas. Before declaring a complete recovery package, separately inventory and preserve any project-owned customizations to managed schemas (for example custom auth/storage triggers and policies). The current bucket/object/Vault counts are zero, but do not prove there are no custom managed-schema objects.
+
+### Immediate next actions
+
+1. Open the latest Actions run in GitHub UI and capture its workflow-level startup error; stop editing the workflow until that reason is known.
+2. Execute the backup script in a trusted local/CI environment with one project at a time, using separately obtained DB URLs and secure destinations. Do not put DB URLs or passwords in GitHub files or chat.
+3. Verify all five dumps and `SHA256SUMS`; preserve outputs outside the repository.
+4. Restore into a disposable PostgreSQL 17/Supabase-compatible environment and compare schema, data, roles, and migration ledger. This rehearsal is not yet performed.
+5. Only after both projects have independent verified recovery packages, return to final repair-map approval.
+
+No Supabase project, migration ledger, schema, or data was modified during this backup preparation. No backup was exported and no restore rehearsal was run.
