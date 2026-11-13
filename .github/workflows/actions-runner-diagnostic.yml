@@ -1,0 +1,30 @@
+name: GitHub Actions Runner Diagnostic
+
+on:
+  push:
+    branches:
+      - fix/migration-history-reconciliation
+    paths:
+      - .github/workflows/actions-runner-diagnostic.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: actions-runner-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  runner-smoke-test:
+    name: Minimal GitHub-hosted runner smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm runner startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "GitHub Actions runner started successfully."
+          echo "OS: $(uname -s)"
+          echo "Architecture: $(uname -m)"
+          echo "UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
