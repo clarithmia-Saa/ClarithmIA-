@@ -189,3 +189,18 @@ Supabase CLI v3 became the default in November 2026. Database commands now targe
 6. Repair test only, verify the ledger and schema/data invariants, then obtain explicit go-ahead before principal repair.
 7. Verify both ledgers align to the canonical Git timestamps and enforce test-first / principal-follow-up for every future migration.
 
+
+
+### Implementation progress — correction branch (2026-11-13)
+
+- Created isolated branch `fix/migration-history-reconciliation` from test branch HEAD `3c809b33f82113d118fa631384948e29f18f4e06`.
+- Added this decision/procedure record to the reconciliation document.
+- Added `.github/workflows/supabase-migration-history-preflight.yml`. It is deliberately read-only, runs only on pushes to this correction branch (or manual dispatch where available), targets test and principal explicitly, and only runs `supabase migration list --remote=<ref>`.
+- The workflow uses `supabase/setup-cli@v3` with the `v3.stable` channel and performs CLI help checks before listing history.
+- Repository inspection found no committed `supabase/config.toml` or `supabase/config.json`. The workflow therefore initializes a disposable CLI workspace in the runner temp directory and copies the tracked migration files there; it does not add a speculative Supabase config to the product repository.
+- The connected GitHub tools do not expose workflow dispatch or Actions run listing for this event. The commit status endpoint returned no legacy status contexts; that is not proof that the workflow ran or passed. Verify its run in GitHub Actions UI before relying on it.
+- No project secrets were read or changed. The workflow expects an existing GitHub Actions secret named `SUPABASE_ACCESS_TOKEN`; its presence and permissions have not been verified.
+
+Current correction branch HEAD: `89710b706bdc57e48056ae579e999095bb771463`.
+
+The next step is to inspect the preflight run in GitHub Actions and correct any authentication/CLI errors without broadening its permissions. Only after read-only preflight succeeds should a separate backup-export workflow be designed. No backup or repair workflow is authorized or present yet.
