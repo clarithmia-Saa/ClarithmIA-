@@ -141,3 +141,51 @@ No version is approved for `reverted` or `applied` at this stage. The version ma
 5. Rehearse the proposed CLI repair against disposable databases restored from the respective backups, then re-check schema, grants, policies, triggers, functions and application behavior.
 
 Until those records exist, the safe recommendation is to leave both ledgers untouched and continue using the documented test-first migration policy. A future canonical migration lineage can be selected for new forward-only migrations without rewriting the historical ledger.
+
+
+## Correction phase opened — 2026-11-13
+
+Working branch: `fix/migration-history-reconciliation`, created from `test/vercel-multitenant` at `3c809b33f82113d118fa631384948e29f18f4e06`. This isolates the correction work; `main` is not a target.
+
+### Decisions recorded for future development
+
+1. Git migration filenames/timestamps and SQL files are the canonical migration lineage.
+2. Every new schema change is first applied and validated on the test Supabase project.
+3. Once test validation passes, the exact same migration file, timestamp and SQL are applied to the principal project promptly (near-simultaneously), with independent post-apply verification.
+4. The test and principal ledgers must remain aligned on the same migration versions. Do not independently rename/recreate migration files per environment.
+5. `main` remains untouched during this correction effort; work stays on the test/correction branch until explicitly reviewed and merged.
+6. Never repair historical metadata by direct SQL, reset, empty migration, or re-running historical DDL.
+
+### SHA-256 comparison clarification
+
+The comparison mechanism is now available without local CLI: PostgreSQL `pgcrypto.digest(..., 'sha256')` can calculate hashes for SQL text retrieved from GitHub and statements stored in each remote ledger. The known SHA-256 test vector for `abc` succeeded on both projects.
+
+The prior summary counts were inconsistent and are explicitly superseded. The latest summarized per-file results indicate:
+- Test: 13/14 byte-exact file-to-ledger matches; all 14 equivalent after whitespace normalization.
+- Principal: 8/14 byte-exact matches; all 14 equivalent after whitespace and SQL line-comment normalization.
+
+These aggregate counts are not yet a signed-off repair proof. The raw per-file hash report must be regenerated and attached before final approval. Normalization is diagnostic only; it does not establish historical executed-SQL provenance or byte identity.
+
+### Current correction-phase boundaries
+
+- No Supabase project, migration ledger, schema, data, or secret has been modified.
+- No repair command has been run.
+- A dedicated GitHub correction branch now exists.
+- Next implementation item is a manually dispatched, read-only preflight workflow. It must only install/inspect the CLI and list local/remote migration versions. It must not call `migration repair`, `db push`, `apply_migration`, reset, or any schema mutation.
+- Backup/export and restoration rehearsal are separate gated work. Do not add a repair job until the export contents, artifact retention, restore procedure, and exact per-project repair map have been verified.
+- No repair can proceed without explicit approval of the final per-project list of versions to mark `reverted` and `applied`.
+
+### Supabase CLI v3 safety requirements
+
+Supabase CLI v3 became the default in November 2026. Database commands now target local by default; hosted targets require explicit `--remote=<project-ref>`. Hosted mutations require explicit consent and unattended runs require `--yes`. Any future automation must pin the CLI action/version deliberately, pass the target ref explicitly, and never rely on an implicit linked/default project. See the [CLI v3 breaking-change notice](https://supabase.com/changelog/supabase-cli-v3) and [migration repair reference](https://supabase.com/docs/reference/cli/supabase-migration-repair).
+
+### Correction workflow
+
+1. Read-only preflight on both projects.
+2. Capture and verify independent logical exports (schema, data, and custom roles as applicable); preserve Storage object bytes separately if any exist.
+3. Restore each export into an isolated disposable PostgreSQL/Supabase-compatible environment and validate it.
+4. Regenerate the exact 28-row SHA-256 report and recover historical SQL provenance where possible.
+5. Produce and review independent repair maps for test and principal.
+6. Repair test only, verify the ledger and schema/data invariants, then obtain explicit go-ahead before principal repair.
+7. Verify both ledgers align to the canonical Git timestamps and enforce test-first / principal-follow-up for every future migration.
+
