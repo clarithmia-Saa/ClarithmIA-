@@ -350,3 +350,43 @@ A priorização abaixo é recomendação de planejamento, não promessa de entre
 - [x] Qualidade de dados, permissões, privacidade, auditoria, acessibilidade e custo registrados como requisitos transversais.
 - [x] MVP limitado às cinco métricas aprovadas, sem dados fictícios.
 - [ ] Cada função futura deverá passar por priorização e definição própria antes de implementação.
+
+
+## 15. Implementação da Etapa 2 — primeira entrega do backend
+
+Status desta revisão: implementação inicial versionada na branch `test/vercel-multitenant`; migration ainda não aplicada ao banco e validação CI pendente.
+
+### 15.1 Endpoint
+
+- Rota: `GET /api/reports`.
+- Implementação: `api/reports.ts` e `server/functions/reports.ts`.
+- Exige sessão Supabase real; credencial interna não substitui sessão de usuário.
+- A organização é resolvida por `requireSourcesAuth` a partir da membership autenticada; o cabeçalho `x-organization-id` apenas seleciona uma organização à qual o usuário já pertence.
+- A chamada RPC usa a chave anon/public e o Bearer token do usuário; não usa service role para leitura analítica.
+- Parâmetros obrigatórios: `from`, `to` (ISO-8601 com timezone).
+- Filtros opcionais: `source`, `channel`, `sentiment`, `category`.
+- Intervalo: início inclusivo, fim exclusivo, máximo de 366 dias; sentimento aceita somente positive, neutral ou negative.
+
+### 15.2 RPC e resposta
+
+- Função: `public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text)`.
+- Fonte: somente linhas reais de `public.feedback`; não usa `integration_sync_runs`.
+- Segurança: `SECURITY INVOKER`, valida `auth.uid()` e membership, restringe `organization_id` e preserva RLS da tabela.
+- Retorna período/filtros aplicados, volume total, tendência diária por sentimento, distribuição de sentimento (contagem e percentual), distribuição por canal, distribuição de urgência e contagens high+critical/critical.
+- Dias sem registros são preenchidos com zero; percentuais sem denominador são null.
+- NPS e resolução retornam marcadores explícitos de bloqueio; não são calculados.
+
+### 15.3 Testes adicionados
+
+`tests/api/reports.test.ts` cobre sessão obrigatória, membership, tenant A/B, não invocação do RPC em acesso cruzado, uso do token do usuário, filtros independentes, datas inválidas/invertidas/acima de 366 dias, sentimento inválido, estado vazio e mapeamento de erro de autorização sem vazar detalhes SQL.
+
+Esses testes são testes de endpoint com RPC mockada. Eles não substituem execução da função SQL real nem teste de RLS contra o banco.
+
+### 15.4 Pendências de validação
+
+- A migration `20261112223500_reports_analytics_rpc.sql` está versionada, mas não foi aplicada a nenhum banco.
+- A migration deve ser revisada e aplicada primeiro no ambiente de teste dedicado, após autorização operacional específica; não aplicar em produção nesta etapa.
+- Executar CI para o mesmo SHA, incluindo lint, typechecks e `npm run test:api`.
+- Executar teste de integração contra RPC/RLS real com dois usuários e duas organizações no Supabase de teste.
+- Verificar deployment Preview e testar `GET /api/reports` com sessão válida.
+- O frontend demonstrativo e as exportações simuladas permanecem fora desta etapa de backend; não considerar exportação implementada.
