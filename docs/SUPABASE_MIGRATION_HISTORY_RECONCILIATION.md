@@ -8,7 +8,7 @@ Scope: GitHub branch `test/vercel-multitenant`, Supabase test project `gzxvyfhax
 
 The migration failure is a migration-ledger/version mismatch, not a demonstrated SQL execution failure.
 
-The two Supabase projects currently have equivalent core table columns and tenant RLS policy names for the inspected objects. The test project has one additional function, `public.dashboard_analytics(...)`, which is not present in the principal project. Neither project currently records the Reports RPC migration as applied.
+The two Supabase projects currently have equivalent core table columns and tenant RLS policy names for the inspected objects. Both projects now expose `public.dashboard_analytics(...)` and `public.reports_analytics(...)`. These two functions have matching definition hashes and matching execution grants in both projects. The Dashboard RPC was added to principal during this authorized sequence; Reports was applied to test first, verified, and then applied to principal.
 
 The local migration filenames are not consistently aligned to either remote ledger:
 - The first eight local filenames use dates from 2026-10-25 through 2026-11-02, while both remote projects record different applied version IDs for those same migration names.
@@ -33,8 +33,8 @@ The local migration filenames are not consistently aligned to either remote ledg
 | integration_atomic_operations | 20261104142523 | 20261104135722 | 20261104142523 |
 | integration_secret_context_aad | 20261104142550 | 20261104135725 | 20261104142550 |
 | add_composite_fk_indexes | 20261111170107 | 20261111170107 | 20261111170107 |
-| dashboard_analytics_rpc | 20261112111104 | 20261112111104 | not applied |
-| reports_analytics_rpc | 20261112223500 | not applied | not applied |
+| dashboard_analytics_rpc | 20261112111104 | 20261112111104 | 20261113023008 (`dashboard_analytics_rpc_reconcile`) |
+| reports_analytics_rpc | 20261112223500 | 20261113023026 | 20261113023037 |
 
 Remote migration names and versions were read independently from each project's migration ledger. Local SQL files were inspected for the corresponding logical migration names. This table is a mapping, not proof that every historical SQL file is byte-for-byte identical to what originally ran remotely.
 
@@ -85,7 +85,7 @@ Do not:
 
 The user authorized corrections on GitHub branch `test/vercel-multitenant` and established the policy that database changes must be applied to test first and then almost simultaneously to principal after test validation. GitHub `main` must remain untouched.
 
-This investigation did not modify either database. The Supabase toolset available in this session exposes migration listing, SQL execution, and migration application, but no supported `migration repair` operation. Do not substitute direct edits to Supabase's internal migration ledger. A controlled CLI repair workflow must be prepared and reviewed before any ledger mutation.
+This investigation did not modify either database. The Supabase toolset available in this session exposes migration listing, SQL execution, and migration application, but no supported `migration repair` operation or caller-specified migration version. Its migration-application action generated distinct version IDs across the two projects even though the same SQL was used. Do not substitute direct edits to Supabase's internal migration ledger. A controlled CLI workflow must be prepared and reviewed before any ledger mutation.
 
 ## Evidence from validation runs
 
