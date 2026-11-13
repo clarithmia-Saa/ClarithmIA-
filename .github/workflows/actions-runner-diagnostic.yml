@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "GitHub Actions runner started successfully."
+          echo "GitHub Actions runner started successfully (authorized follow-up diagnostic)."
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"
           echo "UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
