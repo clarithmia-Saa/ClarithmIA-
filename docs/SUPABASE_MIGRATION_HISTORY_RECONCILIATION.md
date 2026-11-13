@@ -1,100 +1,92 @@
 # Supabase migration history reconciliation
 
-Status: investigation completed; reconciliation plan pending execution approval.
-Inspection date: 2026-11-13.
-Scope: GitHub branch `test/vercel-multitenant`, Supabase test project `gzxvyfhaxeyurdkqdvwm`, principal project `tawvmtfqvcniaoqovpzq`.
+Status: historical mapping identified; ledger repair blocked pending SQL provenance and recoverable-backup rehearsal.
+Last verified: 2026-11-13.
+Scope: GitHub branch `test/vercel-multitenant`; test project `gzxvyfhaxeyurdkqdvwm`; principal project `tawvmtfqvcniaoqovpzq`.
 
 ## Executive finding
 
-The migration failure is a migration-ledger/version mismatch, not a demonstrated SQL execution failure.
+The two projects have migration-ledger version drift. Equal row counts do not imply equal migration histories. Several remote versions differ from the canonical local filename versions and from each other.
 
-The two Supabase projects currently have equivalent core table columns and tenant RLS policy names for the inspected objects. Both projects now expose `public.dashboard_analytics(...)` and `public.reports_analytics(...)`. These two functions have matching definition hashes and matching execution grants in both projects. The Dashboard RPC was added to principal during this authorized sequence; Reports was applied to test first, verified, and then applied to principal.
+A fresh read-only inspection confirmed that both projects currently expose:
+- `public.dashboard_analytics(text,timestamptz,timestamptz,text)`
+- `public.reports_analytics(text,timestamptz,timestamptz,text,text,text,text)`
+- `public.provision_organization(text,text)`
 
-The local migration filenames are not consistently aligned to either remote ledger:
-- The first eight local filenames use dates from 2026-10-25 through 2026-11-02, while both remote projects record different applied version IDs for those same migration names.
-- The three integration migrations in the local directory use versions `20261104142459`, `20261104142523`, and `20261104142550`. These match the principal project's recorded versions, but the test project records `20261104135719`, `20261104135722`, and `20261104135725`.
-- `add_composite_fk_indexes` is recorded as `20261111170107` in both projects and has a matching local file.
-- `dashboard_analytics_rpc` is recorded only in test as `20261112111104`; the local file exists. The principal database does not currently expose that function.
-- `reports_analytics_rpc` exists locally as `20261112223500` but is not recorded as applied in either project.
+The Dashboard and Reports function definitions have matching hashes between the two projects in the inspected snapshot. Both analytics functions are SECURITY INVOKER. This confirms those function definitions are currently present and equivalent; it does not establish the historical SQL provenance of their migration records.
+
+The earlier statements in this document claiming Dashboard was absent from principal and Reports absent from both projects were stale and are superseded by this section.
 
 ## Remote migration ledger comparison
 
-| Logical migration name | Local filename version | Test remote version | Principal remote version |
+The last independently captured ledger comparison contains these mappings:
+
+| Logical migration | Local filename version | Test remote version | Principal remote version |
 |---|---:|---:|---:|
-| 20261025000000_feedback | 20261025000000 | 20261104135652 | 20261028153111 |
-| 20261026000000_sources_and_connectors | 20261026000000 | 20261104135654 | 20261028153114 |
-| 20261027000000_sources_tenancy_and_persistence | 20261027000000 | 20261104135656 | 20261028153117 |
-| 20261028000000_strict_tenancy_and_rls | 20261028000000 | 20261104135658 | 20261028153119 |
-| 20261029000000_security_tenancy_hardening | 20261029000000 | 20261104135704 | 20261028153139 |
-| 20261030000000_sources_rls_policy_tuning | 20261030000000 | 20261104135707 | 20261028153202 |
-| 20261031000000_move_tenancy_helpers_to_private_schema | 20261031000000 | 20261104135711 | 20261028153244 |
-| 20261102000000_organization_provisioning | 20261102000000 | 20261104135714 | 20261102194434 |
+| feedback | 20261025000000 | 20261104135652 | 20261028153111 |
+| sources_and_connectors | 20261026000000 | 20261104135654 | 20261028153114 |
+| sources_tenancy_and_persistence | 20261027000000 | 20261104135656 | 20261028153117 |
+| strict_tenancy_and_rls | 20261028000000 | 20261104135658 | 20261028153119 |
+| security_tenancy_hardening | 20261029000000 | 20261104135704 | 20261028153139 |
+| sources_rls_policy_tuning | 20261030000000 | 20261104135707 | 20261028153202 |
+| move_tenancy_helpers_to_private_schema | 20261031000000 | 20261104135711 | 20261028153244 |
+| organization_provisioning | 20261102000000 | 20261104135714 | 20261102194434 |
 | integration_foundation | 20261104142459 | 20261104135719 | 20261104142459 |
 | integration_atomic_operations | 20261104142523 | 20261104135722 | 20261104142523 |
 | integration_secret_context_aad | 20261104142550 | 20261104135725 | 20261104142550 |
 | add_composite_fk_indexes | 20261111170107 | 20261111170107 | 20261111170107 |
-| dashboard_analytics_rpc | 20261112111104 | 20261112111104 | 20261113023008 (`dashboard_analytics_rpc_reconcile`) |
+| dashboard_analytics_rpc | 20261112111104 | 20261112111104 | 20261113023008 (name: dashboard_analytics_rpc_reconcile) |
 | reports_analytics_rpc | 20261112223500 | 20261113023026 | 20261113023037 |
 
-Remote migration names and versions were read independently from each project's migration ledger. Local SQL files were inspected for the corresponding logical migration names. This table is a mapping, not proof that every historical SQL file is byte-for-byte identical to what originally ran remotely.
+This is a version/name mapping, not proof that the remote SQL for each historical record is byte-for-byte identical to the current local migration file. Re-fetch both ledgers immediately before any future repair; this table is not a live status guarantee.
 
-## Live schema comparison
+## Current schema observations and limitations
 
-The read-only inspection found matching columns for:
-- `public.feedback`
-- `public.sources`
-- `public.organizations`
-- `public.organization_members`
-- `public.organization_integrations`
-- `public.integration_sync_runs`
+The latest targeted metadata inspection compared tables/RLS flags, functions, policies, constraints and indexes in schemas `public` and `private`. The analytics function definitions and their SECURITY INVOKER properties matched in both projects.
 
-The inspected tenant RLS policy names and commands also matched across both projects for feedback, sources, organizations, and organization_members.
+This is not a complete schema/data/configuration equivalence proof. It does not verify every trigger, extension, storage object, grant, secret, row, auth setting, or every historical executed SQL statement. Do not describe the two projects as fully identical based on this targeted check.
 
-Functions:
-- Both projects have `public.provision_organization(text,text)`.
-- Only test currently has `public.dashboard_analytics(text,timestamptz,timestamptz,text)`.
-- Neither currently has `public.reports_analytics(text,timestamptz,timestamptz,text,text,text,text)`.
+## Repair blockers
 
-This was a targeted metadata comparison, not a full schema dump or proof of identical constraints, indexes, triggers, function bodies, grants, secrets, or data.
+Do not execute `supabase migration repair` yet. The following evidence is still required:
 
-## Why a blind repair is unsafe
+1. Reconstruct immutable provenance for every historical remote version: commit history, exact SQL content that was executed, and any migration renames/replays.
+2. Verify every proposed logical mapping against the actual executed SQL, not merely remote migration names or current schema effects.
+3. Obtain and verify recoverable backups for both projects, and document restoration steps.
+4. Rehearse the exact per-project ledger transition against a disposable local database or other approved non-production clone.
+5. Prepare a per-project transition table showing each version to mark reverted/applied and the reason. Do not assume that the same transition applies to both ledgers.
+6. Confirm the repair operation changes only migration metadata and does not execute schema SQL; then re-read the ledger and compare schema fingerprints.
 
-Supabase CLI migration matching is version-based. The remote projects contain different version IDs for the same logical historical changes. Simply renaming the local SQL files to one project's timestamps would make the other project's historical versions appear missing. Copying SQL files under both timestamp sets into one shared migration directory could cause the CLI to attempt to execute already-applied DDL a second time.
+The migration repair command must be run through a controlled Supabase CLI environment. The currently connected Supabase tools expose migration listing, SQL execution and migration application, but do not expose a supported migration-repair action or caller-selected version argument. Do not emulate CLI repair with SQL.
 
-Do not:
-- reset either project;
-- edit `supabase_migrations.schema_migrations` directly;
-- use `migration repair` before a complete per-project mapping and verification;
-- create empty marker migrations to silence the CLI;
-- rename or rewrite already-applied migration SQL;
-- run `db push` while the version mismatch remains unresolved.
+## Prohibited shortcuts
 
-## Recommended reconciliation sequence
+- No project reset.
+- No direct edits to `supabase_migrations.schema_migrations`.
+- No empty marker migrations.
+- No renaming, deleting, or rewriting migrations already applied to a shared environment.
+- No `db push` while the version mismatch is unresolved.
+- No new schema migrations until the ledger drift has a reviewed safe path, except an explicitly authorized emergency change with its own risk review.
 
-1. Preserve the current remote ledger outputs and obtain complete schema dumps for both projects, including constraints, indexes, triggers, RLS expressions, function definitions, grants, extensions, and relevant configuration.
-2. Obtain the exact SQL content or immutable commit provenance for every historical remote migration version. Confirm each logical mapping against the applied SQL, not only the stored migration name.
-3. Select one canonical future migration version lineage. The active test-first workflow should be the source of truth for future migration files.
-4. Prepare a reviewed, per-project ledger transition plan. It must explain which already-applied versions will be marked as superseded/reverted and which canonical versions will be recorded as applied, without rerunning their schema changes. Use the official Supabase CLI migration repair operation from a controlled environment, never ad hoc SQL edits.
-5. Before executing any ledger repair, take and verify recoverable backups and run a dry-run/rehearsal against a disposable local database or an available non-production clone. Do not create a paid Supabase branch for this task.
-6. Reconcile the test project's ledger first, verify no schema change occurred, and run migration status plus schema/RLS checks.
-7. Reconcile the principal ledger only after test verification, using the exact same canonical mapping. This is a metadata-only ledger operation and must not be confused with applying application schema changes.
-8. Apply missing schema changes in the approved sequence: test first, verify, then principal using the exact same migration SQL/version. In particular, principal's missing Dashboard RPC must be addressed before declaring the databases schema-equivalent; Reports remains unapplied until its test-first validation.
-9. After each stage, compare ledger versions and relevant schema fingerprints on both projects. Stop immediately on any discrepancy.
+## Safe operating sequence after blockers are cleared
 
-## Current authorization boundary
+1. Capture fresh remote ledgers and schema fingerprints.
+2. Complete SQL provenance and approve the exact mapping for the test project.
+3. Verify backups and rehearse the exact command sequence.
+4. Repair test ledger only; verify no schema change and run migration status plus RLS/schema checks.
+5. Only after test passes, repair principal using its separately reviewed mapping.
+6. Re-fetch both ledgers and compare ordered canonical versions and schema fingerprints.
+7. Stop immediately on any unexpected version, schema, or policy difference.
 
-The user authorized corrections on GitHub branch `test/vercel-multitenant` and established the policy that database changes must be applied to test first and then almost simultaneously to principal after test validation. GitHub `main` must remain untouched.
+Database schema changes continue to follow test-first: apply the exact same migration SQL/version to test, validate, then apply to principal. Ledger repair is a separate metadata operation and must not be confused with applying schema changes.
 
-This investigation did not modify either database. The Supabase toolset available in this session exposes migration listing, SQL execution, and migration application, but no supported `migration repair` operation or caller-specified migration version. Its migration-application action generated distinct version IDs across the two projects even though the same SQL was used. Do not substitute direct edits to Supabase's internal migration ledger. A controlled CLI workflow must be prepared and reviewed before any ledger mutation.
+## Authorization and boundaries
 
-## Evidence from validation runs
+This task permits corrections on GitHub `test/vercel-multitenant` and read-only database inspection. It does not authorize ledger mutation. Obtain explicit approval of the final per-project repair map and execution plan before running any repair.
 
-At commit `bc933f24e0ce54efddb24bb26049594ff4b14f1a`:
-- GitHub CI run `43350848972`: success, including lint, all typechecks, server API tests, Vercel API tests, password policy/recovery tests, Supabase RLS integration tests, and build.
-- Preview tenant-isolation run `43350849047`: success, including authenticated multi-tenant Preview HTTP tests.
-- These runs validate the code/Preview checks at that commit. They do not validate Reports RPC against either live database because that migration has not been applied.
+GitHub `main`, production deployment, resets, destructive operations, and direct internal-ledger edits remain out of scope.
 
-Links:
-- CI: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43350848972
-- Preview: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43350849047
+## Latest verified code reference
+
 - Branch: https://github.com/clarithmia-Saa/ClarithmIA-/tree/test/vercel-multitenant
+- Last branch HEAD observed before this documentation correction: `f3b44fa375a67a25518e4b3e87f2dd653d8d1a2c`
