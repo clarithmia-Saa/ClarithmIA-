@@ -54,14 +54,20 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${SUPABASE_ACCESS_TOKEN}"
-          test -f supabase/config.toml
           supabase --version
+          supabase init --help
           supabase migration list --help
 
       - name: List local and selected remote migration history
         shell: bash
         run: |
           set -euo pipefail
+          echo "The repository has migration SQL files but no committed supabase/config.toml."
+          WORKDIR="$RUNNER_TEMP/supabase-preflight"
+          mkdir -p "$WORKDIR/supabase/migrations"
+          cp -a supabase/migrations/. "$WORKDIR/supabase/migrations/"
+          cd "$WORKDIR"
+          supabase init
           echo "Inspecting explicitly selected project ref: ${PROJECT_REF}"
           supabase migration list --remote="${PROJECT_REF}"
 
