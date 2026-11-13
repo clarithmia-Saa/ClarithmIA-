@@ -8,17 +8,14 @@ on:
       - .github/workflows/actions-runner-diagnostic.yml
   workflow_dispatch:
 
-permissions: {}
-
-concurrency:
-  group: actions-runner-diagnostic
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
   runner-smoke-test:
-    name: Minimal GitHub-hosted runner smoke test
+    name: Runner and Supabase CLI setup diagnostic
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10
     steps:
       - name: Confirm runner startup
         shell: bash
@@ -28,3 +25,16 @@ jobs:
           echo "OS: $(uname -s)"
           echo "Architecture: $(uname -m)"
           echo "UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Set up supported Supabase CLI v3
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.x
+
+      - name: Verify Supabase CLI commands (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration list --help
+          supabase db dump --help
