@@ -110,6 +110,7 @@ describe('Reports analytics API', () => {
     const calls = mockSupabase([{ organization_id: ORG_A, role: 'admin' }]);
     for (const query of [
       'from=invalid&to=2026-11-12T00%3A00%3A00Z',
+      'from=2026-02-31T00%3A00%3A00Z&to=2026-03-12T00%3A00%3A00Z',
       'from=2026-11-12T00%3A00%3A00Z&to=2026-11-01T00%3A00%3A00Z',
       'from=2025-01-01T00%3A00%3A00Z&to=2026-11-12T00%3A00%3A00Z',
     ]) {
