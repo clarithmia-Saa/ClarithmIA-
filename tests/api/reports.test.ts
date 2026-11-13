@@ -53,8 +53,8 @@ function mockSupabase(memberships: Array<{ organization_id: string; role: string
     calls.push({ url: url.href, headers: Object.fromEntries(new Headers(init.headers).entries()), ...(typeof init.body === 'string' ? { body: init.body } : {}) });
     if (url.pathname === '/auth/v1/user') return jsonResponse({ id: USER_ID });
     if (url.pathname === '/rest/v1/organization_members') {
-      const requestedOrg = url.searchParams.get('organization_id')?.replace(/^eq\\./, '');
-      const requestedUser = url.searchParams.get('user_id')?.replace(/^eq\\./, '');
+      const requestedOrg = url.searchParams.get('organization_id')?.replace(/^eq\./, '');
+      const requestedUser = url.searchParams.get('user_id')?.replace(/^eq\./, '');
       return jsonResponse(requestedUser === USER_ID && requestedOrg ? memberships.filter((item) => item.organization_id === requestedOrg) : []);
     }
     if (url.pathname === '/rest/v1/rpc/reports_analytics') return jsonResponse(result);
