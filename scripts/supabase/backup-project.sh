@@ -28,11 +28,11 @@ echo "Connection string is intentionally not printed."
 
 # Each export is separate so roles, schema, data and migration history can be
 # inspected and restored independently. No database mutation is performed.
-supabase db dump --db-url "$DB_URL" -f "$OUTPUT_DIR/roles.sql" --role-only
-supabase db dump --db-url "$DB_URL" -f "$OUTPUT_DIR/schema.sql"
-supabase db dump --db-url "$DB_URL" -f "$OUTPUT_DIR/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
-supabase db dump --db-url "$DB_URL" -f "$OUTPUT_DIR/migration-history-schema.sql" --schema supabase_migrations
-supabase db dump --db-url "$DB_URL" -f "$OUTPUT_DIR/migration-history-data.sql" --use-copy --data-only --schema supabase_migrations
+supabase db dump --remote="$DB_URL" -f "$OUTPUT_DIR/roles.sql" --role-only
+supabase db dump --remote="$DB_URL" -f "$OUTPUT_DIR/schema.sql"
+supabase db dump --remote="$DB_URL" -f "$OUTPUT_DIR/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+supabase db dump --remote="$DB_URL" -f "$OUTPUT_DIR/migration-history-schema.sql" --schema supabase_migrations
+supabase db dump --remote="$DB_URL" -f "$OUTPUT_DIR/migration-history-data.sql" --use-copy --data-only --schema supabase_migrations
 
 for file in roles.sql schema.sql data.sql migration-history-schema.sql migration-history-data.sql; do
   test -s "$OUTPUT_DIR/$file" || {
