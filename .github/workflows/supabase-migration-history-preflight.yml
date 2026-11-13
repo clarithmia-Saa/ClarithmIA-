@@ -32,7 +32,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: v3.stable
+          version: 3.x
 
       - name: Verify CLI and token availability
         shell: bash
