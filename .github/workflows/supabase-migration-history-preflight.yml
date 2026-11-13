@@ -1,0 +1,60 @@
+name: Supabase Migration History Preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Read-only migration history target"
+        required: true
+        type: choice
+        options:
+          - test
+          - principal
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migration-history-preflight-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Read-only migration history inspection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ inputs.target == 'test' && 'gzxvyfhaxeyurdkqdvwm' || 'tawvmtfqvcniaoqovpzq' }}
+    steps:
+      - name: Checkout correction branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/migration-history-reconciliation
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v3.stable
+
+      - name: Verify CLI and project configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_ACCESS_TOKEN}"
+          test -f supabase/config.toml
+          supabase --version
+          supabase migration list --help
+
+      - name: List local and selected remote migration history
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Inspecting explicitly selected project ref: ${PROJECT_REF}"
+          supabase migration list --remote="${PROJECT_REF}"
+
+      - name: Record safety boundary
+        if: always()
+        run: |
+          echo "This workflow is read-only."
+          echo "It must not be extended to run migration repair, db push, reset, or schema DDL without a separately reviewed and approved workflow.";
