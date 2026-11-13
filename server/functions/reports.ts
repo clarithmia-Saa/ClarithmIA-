@@ -4,7 +4,7 @@ import { optionalEnv } from '../server/lib/env.ts';
 import { createHandler } from '../server/lib/http.ts';
 import { fetchJson } from '../server/lib/http-client.ts';
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
 const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000;
 const FILTERS = ['source', 'channel', 'sentiment', 'category'] as const;
 type FilterName = typeof FILTERS[number];
