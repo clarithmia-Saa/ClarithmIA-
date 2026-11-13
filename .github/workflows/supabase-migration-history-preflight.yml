@@ -64,7 +64,7 @@ jobs:
           DB_URL: ${{ secrets.SUPABASE_DB_URL_TEST }}
         run: |
           set -euo pipefail
-          supabase migration list --db-url "$DB_URL"
+          supabase migration list --remote="$DB_URL"
 
       - name: Inspect principal project history (read-only)
         working-directory: ${{ runner.temp }}/supabase-preflight
@@ -73,7 +73,7 @@ jobs:
           DB_URL: ${{ secrets.SUPABASE_DB_URL_PRINCIPAL }}
         run: |
           set -euo pipefail
-          supabase migration list --db-url "$DB_URL"
+          supabase migration list --remote="$DB_URL"
 
       - name: Confirm no mutation commands are part of this workflow
         if: always()
