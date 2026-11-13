@@ -1,6 +1,13 @@
 name: Supabase Migration History Preflight
 
 on:
+  push:
+    branches:
+      - fix/migration-history-reconciliation
+    paths:
+      - .github/workflows/supabase-migration-history-preflight.yml
+      - supabase/migrations/**
+      - supabase/config.toml
   workflow_dispatch:
     inputs:
       target:
@@ -15,17 +22,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: supabase-migration-history-preflight-${{ inputs.target }}
+  group: supabase-migration-history-preflight-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   preflight:
-    name: Read-only migration history inspection
+    name: Read-only migration history inspection (${{ matrix.target }})
+    if: ${{ github.event_name == 'push' || inputs.target == matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [test, principal]
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ inputs.target == 'test' && 'gzxvyfhaxeyurdkqdvwm' || 'tawvmtfqvcniaoqovpzq' }}
+      PROJECT_REF: ${{ matrix.target == 'test' && 'gzxvyfhaxeyurdkqdvwm' || 'tawvmtfqvcniaoqovpzq' }}
     steps:
       - name: Checkout correction branch
         uses: actions/checkout@v4
@@ -57,4 +69,4 @@ jobs:
         if: always()
         run: |
           echo "This workflow is read-only."
-          echo "It must not be extended to run migration repair, db push, reset, or schema DDL without a separately reviewed and approved workflow.";
+          echo "It must not run migration repair, db push, reset, or schema DDL.";
