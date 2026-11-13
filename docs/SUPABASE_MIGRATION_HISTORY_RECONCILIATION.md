@@ -257,3 +257,63 @@ Important coverage boundary: Supabase CLI dumps exclude managed schemas such as 
 5. Only after both projects have independent verified recovery packages, return to final repair-map approval.
 
 No Supabase project, migration ledger, schema, or data was modified during this backup preparation. No backup was exported and no restore rehearsal was run.
+
+
+## CLI v3 targeting and runner diagnosis — 2026-11-13
+
+### Supabase CLI v3 syntax verified against current CLI source
+
+The current Supabase CLI v3 source and command documentation were inspected directly in `supabase/cli` (branch `develop`):
+- `supabase migration list --remote=<ref|branch|url>` is the v3 target syntax.
+- `supabase db dump --remote=<ref|branch|url>` is the v3 target syntax.
+- `--db-url`, `--project-ref`, and `--linked` are deprecated aliases in v3 and removed in v4.
+- The `setup-cli@v3` GitHub Action supports semver ranges; use `version: 3.x`. `v3.stable` is not the correct selector for the current major's normal release line.
+- The `db dump` implementation supports `--schema`; explicit schema selection overrides the default internal-schema exclusion list. The CLI excludes `supabase_migrations` by default, so the two explicit `--schema supabase_migrations` exports in the backup script are intentional to capture its schema and ledger rows separately.
+
+Sources:
+- [Supabase CLI v3 migration list command](https://github.com/supabase/cli/blob/develop/apps/cli/docs/supabase/migration/list.md)
+- [Supabase CLI v3 database dump command](https://github.com/supabase/cli/blob/develop/apps/cli/docs/supabase/db/dump.md)
+- [Supabase setup-cli v3 README](https://github.com/supabase/setup-cli)
+
+An earlier documentation search result still described the deprecated `--db-url` alias. The implementation now follows the current CLI v3 source, which is more specific and confirms the `--remote` target selector.
+
+The backup script and read-only preflight were corrected to use `--remote="$DB_URL"`. The preflight now requires two separately configured GitHub Actions secrets:
+- `SUPABASE_DB_URL_TEST`
+- `SUPABASE_DB_URL_PRINCIPAL`
+
+Connection strings must be RFC 3986 URL-escaped. Secrets were not read or changed, and their presence is unknown.
+
+### GitHub Actions runner diagnosis
+
+A minimal runner-only workflow completed successfully:
+- Run: [43457338917](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43457338917)
+- Job `Minimal GitHub-hosted runner smoke test` was created.
+- `Set up job`, `Confirm runner startup`, and `Complete job` all reported success.
+- The log confirms a GitHub-hosted Ubuntu 26.04 runner started and executed a shell command.
+
+Subsequent attempts, including a runner diagnostic on Ubuntu 24.04, ended in `startup_failure` with zero jobs:
+- [43457448110](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43457448110)
+- [43457538864](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43457538864)
+- [43457508851](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/43457508851)
+
+This narrows the problem: Actions can start a hosted runner at least once, but subsequent provisioning attempts failed before job creation. These failures do not prove a workflow YAML, Supabase authentication, CLI, or DB connection error. No CLI setup or database step was run in these startup-failure attempts. Do not infer the secrets are missing from a zero-job failure.
+
+### Current implementation status
+
+- Preflight uses `supabase/setup-cli@v3`, `version: 3.x`, and `supabase migration list --remote="$DB_URL"`.
+- It checks test and principal independently and remains read-only.
+- Backup script uses CLI v3 `--remote="$DB_URL"` for all five exports.
+- No export has been executed; no backup file or checksum package exists.
+- No restore rehearsal has been performed.
+- No Supabase database, migration ledger, schema, or data was modified.
+
+### Next safe execution path
+
+1. Configure the two database URL secrets in the repository's GitHub Actions secrets, or run the backup script from a trusted local environment with CLI v3 and Docker. Never paste connection strings into chat or commit them.
+2. Confirm GitHub Actions runner provisioning is stable by obtaining a successful run of the CLI diagnostic; the earlier successful smoke test did not install the CLI.
+3. Run read-only preflight for both database URLs.
+4. Run backup separately for test and principal into encrypted, empty output directories; verify all SQL files and SHA-256 sums.
+5. Restore each export into a disposable PostgreSQL 17-compatible environment and compare schema, data, roles, and migration history.
+6. Only then present the final per-project repair map for explicit approval.
+
+Do not run `migration repair`, `db push`, `reset`, or DDL until the backup and restore gates are complete.
