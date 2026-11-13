@@ -1,5 +1,7 @@
 name: Supabase Migration History Preflight
 
+# Authorized run after the two database URL secrets were configured.
+
 on:
   push:
     branches:
