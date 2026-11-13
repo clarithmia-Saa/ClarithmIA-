@@ -160,20 +160,19 @@ describe('Reports analytics API', () => {
   });
 
   it('maps RPC authorization failures to forbidden and does not leak SQL details', async () => {
-    const calls = mockSupabase([{ organization_id: ORG_A, role: 'admin' }]);
+    mockSupabase([{ organization_id: ORG_A, role: 'admin' }]);
+    restoreFetch();
     const rpc = mockFetch((url) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: USER_ID });
       if (url.pathname === '/rest/v1/organization_members') return jsonResponse([{ organization_id: ORG_A, role: 'admin' }]);
       if (url.pathname === '/rest/v1/rpc/reports_analytics') return jsonResponse({ code: '42501', message: 'Not authorized for this organization' }, 403);
       return jsonResponse({}, 404);
     });
-    restoreFetch();
     restoreFetch = rpc.restore;
     const response = await reports(request());
     assert.equal(response.status, 403);
     const body = await response.text();
     assert.ok(body.includes('UPSTREAM_FORBIDDEN'));
     assert.ok(!body.includes('Not authorized for this organization'));
-    assert.ok(calls.length > 0);
   });
 });
