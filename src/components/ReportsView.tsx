@@ -245,6 +245,63 @@ function ReportsView({ t }: { t: Translation }) {
         </>
       )}
 
+      <div className="reports-charts reports-distribution-grid">
+        <section className="panel reports-channel-panel" aria-labelledby="reports-sentiment-title">
+          <div className="panel-header">
+            <div>
+              <span className="panel-kicker"><MessageSquare size={13} /> {pt ? 'DISTRIBUIÇÃO' : 'DISTRIBUTION'}</span>
+              <h2 id="reports-sentiment-title">{pt ? 'Distribuição de sentimento' : 'Sentiment distribution'}</h2>
+            </div>
+          </div>
+          {reports && Object.values(reports.sentiment_distribution).some((item) => item.count > 0) ? (
+            <div className="channel-bars">
+              {(['positive', 'neutral', 'negative'] as const).map((key, index) => {
+                const item = reports.sentiment_distribution[key] ?? { count: 0, percent: null };
+                const color = ['#8de7d2', '#91a4b2', '#e58b8b'][index];
+                return (
+                  <div className="channel-bar-row" key={key}>
+                    <span className="channel-bar-label">{key === 'positive' ? t.dashboard.positive : key === 'neutral' ? (pt ? 'Neutro' : 'Neutral') : t.dashboard.negative}</span>
+                    <div className="channel-bar-track" role="progressbar" aria-label={key} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.percent ?? 0}>
+                      <div className="channel-bar-fill" style={{ width: `${Math.max(0, Math.min(100, item.percent ?? 0))}%`, background: color }} />
+                    </div>
+                    <strong>{formatNumber(item.count)} <small>{item.percent === null ? '—' : `${item.percent.toFixed(1)}%`}</small></strong>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="reports-chart-empty">{pt ? 'A distribuição de sentimento aparecerá quando houver feedback classificado.' : 'Sentiment distribution will appear when classified feedback is available.'}</div>
+          )}
+        </section>
+
+        <section className="panel reports-channel-panel" aria-labelledby="reports-urgency-title">
+          <div className="panel-header">
+            <div>
+              <span className="panel-kicker"><AlertCircle size={13} /> {pt ? 'PRIORIDADE' : 'PRIORITY'}</span>
+              <h2 id="reports-urgency-title">{pt ? 'Distribuição de urgência' : 'Urgency distribution'}</h2>
+            </div>
+          </div>
+          {reports && reports.urgency_distribution.some((item) => item.count > 0) ? (
+            <div className="channel-bars">
+              {reports.urgency_distribution.map((item, index) => {
+                const color = ['#8de7d2', '#d4a84a', '#e58b8b'][index % 3];
+                return (
+                  <div className="channel-bar-row" key={item.level}>
+                    <span className="channel-bar-label">{item.level}</span>
+                    <div className="channel-bar-track" role="progressbar" aria-label={item.level} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.percent ?? 0}>
+                      <div className="channel-bar-fill" style={{ width: `${Math.max(0, Math.min(100, item.percent ?? 0))}%`, background: color }} />
+                    </div>
+                    <strong>{formatNumber(item.count)} <small>{item.percent === null ? '—' : `${item.percent.toFixed(1)}%`}</small></strong>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="reports-chart-empty">{pt ? 'A distribuição de urgência aparecerá quando houver feedback com prioridade registrada.' : 'Urgency distribution will appear when feedback with recorded priority is available.'}</div>
+          )}
+        </section>
+      </div>
+
       <section className="panel reports-export-panel">
         <div className="reports-export-info">
           <span className="panel-kicker"><Download size={13} /> {t.reports.exportKicker}</span>

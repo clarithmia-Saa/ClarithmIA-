@@ -113,3 +113,36 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
     assert.equal(cross.status, 403, 'Cross-tenant integration access must be denied');
   });
 }
+
+
+const reportsQuery = '?from=2026-01-01T00%3A00%3A00.000Z&to=2026-01-02T00%3A00%3A00.000Z';
+
+test('Reports endpoint rejects missing and invalid Supabase sessions', { skip: !required && skipReason }, async () => {
+  const missing = await request('/api/reports' + reportsQuery);
+  assert.equal(missing.status, 401);
+  const invalid = await request('/api/reports' + reportsQuery, 'invalid.test.token', config.organizationA);
+  assert.equal(invalid.status, 401);
+});
+
+for (const [label, ownToken, ownOrg, otherOrg] of [
+  ['A', () => tokenA, config.organizationA, config.organizationB],
+  ['B', () => tokenB, config.organizationB, config.organizationA],
+] as const) {
+  test(`user ${label} can query Reports for its own tenant`, { skip: !required && skipReason }, async () => {
+    const response = await request('/api/reports' + reportsQuery, ownToken(), ownOrg);
+    assert.equal(response.status, 200, `Own tenant Reports request failed: ${await responseDiagnostic(response)}`);
+    const body = await expectJson(response);
+    assert.ok(body.reports && typeof body.reports === 'object' && !Array.isArray(body.reports));
+    const reports = body.reports as Record<string, unknown>;
+    assert.ok(reports.kpis && typeof reports.kpis === 'object');
+    assert.ok(Array.isArray(reports.trend));
+    assert.ok(Array.isArray(reports.channel_distribution));
+    assert.ok(Array.isArray(reports.urgency_distribution));
+    assert.ok(reports.sentiment_distribution && typeof reports.sentiment_distribution === 'object');
+  });
+
+  test(`user ${label} cannot query Reports for the other tenant`, { skip: !required && skipReason }, async () => {
+    const response = await request('/api/reports' + reportsQuery, ownToken(), otherOrg);
+    assert.equal(response.status, 403, `Cross-tenant Reports access must be denied: ${await responseDiagnostic(response)}`);
+  });
+}
