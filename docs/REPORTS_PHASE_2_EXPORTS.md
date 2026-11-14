@@ -1,36 +1,29 @@
 # Reports — Etapa 2: Exportações CSV e PDF
 
-Status: correção de usabilidade/compatibilidade implementada na branch de teste; CI e Preview pendentes.
+Status: ajuste adicional de compatibilidade CSV implementado na branch de teste; CI e Preview pendentes.
 Branch autorizada: `test/vercel-multitenant`
 Branch `main`: fora do escopo.
 
 ## Feedback de uso real
 
-- Os dois botões acionam corretamente seus fluxos.
-- A janela do PDF abre, mas o documento fica grande demais para leitura em celular.
-- O CSV baixa, porém a estrutura e alguns valores não ficam claros em leitores e aplicativos de planilha, incluindo Excel.
+- Os botões de exportação funcionam.
+- PDF foi confirmado pelo usuário como perfeito; não alterar o PDF nesta correção.
+- CSV baixava, mas no Excel móvel aparecia concentrado em uma única coluna.
 
-## Correções aplicadas
+## Correção CSV
 
-### CSV
+- Adicionada a diretiva `sep=;` para PT-BR e `sep=,` para EN-US, antes do cabeçalho, para orientar o Excel sobre o delimitador.
+- BOM UTF-8 e CRLF são emitidos como caracteres reais (construídos por códigos de caractere, evitando escapes literais).
+- Mantida tabela retangular com cinco colunas estáveis: seção, indicador, quantidade, percentual e detalhes.
+- Aspas internas duplicadas e campos encapsulados; vírgulas e ponto e vírgula dentro de valores não deslocam colunas.
+- Valores nulos de percentual permanecem vazios; zero continua sendo zero real.
+- Quando o período não tem feedback, o CSV informa isso explicitamente e não apresenta distribuições artificiais.
+- Proteção contra injeção de fórmulas em planilhas mantida.
 
-- Corrigidos BOM UTF-8 e finais de linha CRLF: os escapes agora são caracteres reais, não texto literal.
-- Corrigida a expressão de proteção contra injeção de fórmulas em planilhas.
-- Substituído o formato de blocos com cabeçalhos repetidos e linhas vazias por uma tabela retangular única, com cinco colunas estáveis: seção, indicador, quantidade, percentual e valor.
-- Removida a duplicação de data na tendência.
-- Percentuais agora incluem o símbolo `%`; valores nulos continuam vazios, sem virar zero.
-- PT-BR usa ponto e vírgula como delimitador, adequado à configuração regional comum do Excel no Brasil; EN-US mantém vírgula.
-- Mantidos BOM UTF-8, aspas escapadas e neutralização de entradas interpretáveis como fórmulas.
+## Escopo e segurança
 
-### PDF / impressão
-
-- Documento passa a ter largura fluida e margens menores em telas pequenas, cartões adaptáveis e tabelas com rolagem horizontal quando necessário.
-- A folha A4 e o layout de impressão continuam definidos separadamente em `@media print` e `@page`.
-
-## Segurança e escopo
-
-As duas exportações continuam usando somente o snapshot Reports já carregado e autorizado pela sessão/tenant. Nenhuma consulta adicional, service_role, migration ou alteração de banco foi introduzida. NPS e resolução permanecem indisponíveis.
+A exportação usa somente o snapshot Reports já carregado e autorizado pela sessão/tenant. Nenhuma consulta adicional, service_role, migration ou alteração de banco foi introduzida. NPS e resolução continuam indisponíveis. PDF não foi modificado nesta correção.
 
 ## Validação
 
-Testes adicionados para BOM/CRLF reais, tabela CSV com número uniforme de colunas, delimitadores PT-BR/EN-US, percentuais, valores nulos, formula injection e responsividade mobile/A4. A validação CI/Preview deve ser executada para o novo SHA antes de encerrar a etapa.
+Testes cobrem BOM/CRLF reais, diretiva de delimitador, parsing com aspas, linhas retangulares, delimitadores dentro de campos, valores nulos, ausência de dados e formula injection. CI e Preview devem passar no SHA da correção antes da validação final no Excel móvel.

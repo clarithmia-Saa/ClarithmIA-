@@ -2,13 +2,13 @@ import type { ReportsData } from '@/lib/reports';
 
 type Locale = 'pt-BR' | 'en-US';
 const copy = {
-  'pt-BR': { title:'Relatório ClarithmIA', period:'Período', timezone:'Fuso horário', filters:'Filtros', source:'Origem', channel:'Canal', sentiment:'Sentimento', category:'Categoria', metrics:'Indicadores', total:'Total de feedbacks', high:'Alta urgência', critical:'Críticos', nps:'NPS / satisfação', resolution:'Taxa de resolução', unavailable:'Indisponível', sentimentDist:'Distribuição de sentimento', channelDist:'Distribuição por canal', urgencyDist:'Distribuição de urgência', trend:'Tendência diária', positive:'Positivo', neutral:'Neutro', negative:'Negativo', count:'Quantidade', percent:'Percentual', date:'Data', none:'Nenhum', noData:'Sem dados para o período', generated:'Gerado em', section:'Seção', indicator:'Indicador', value:'Valor' },
-  'en-US': { title:'ClarithmIA Report', period:'Period', timezone:'Time zone', filters:'Filters', source:'Source', channel:'Channel', sentiment:'Sentiment', category:'Category', metrics:'Metrics', total:'Total feedback', high:'High urgency', critical:'Critical', nps:'NPS / satisfaction', resolution:'Resolution rate', unavailable:'Unavailable', sentimentDist:'Sentiment distribution', channelDist:'Channel distribution', urgencyDist:'Urgency distribution', trend:'Daily trend', positive:'Positive', neutral:'Neutral', negative:'Negative', count:'Count', percent:'Percentage', date:'Date', none:'None', noData:'No data for this period', generated:'Generated at', section:'Section', indicator:'Indicator', value:'Value' },
+  'pt-BR': { title:'Relatório ClarithmIA', period:'Período', timezone:'Fuso horário', filters:'Filtros', source:'Origem', channel:'Canal', sentiment:'Sentimento', category:'Categoria', metrics:'Indicadores', total:'Total de feedbacks', high:'Alta urgência', critical:'Críticos', nps:'NPS / satisfação', resolution:'Taxa de resolução', unavailable:'Indisponível', sentimentDist:'Distribuição de sentimento', channelDist:'Distribuição por canal', urgencyDist:'Distribuição de urgência', trend:'Tendência diária', positive:'Positivo', neutral:'Neutro', negative:'Negativo', count:'Quantidade', percent:'Percentual', date:'Data', none:'Nenhum', noData:'Nenhum feedback encontrado no período', generated:'Gerado em', section:'Seção', indicator:'Indicador', value:'Detalhes', status:'Status dos dados' },
+  'en-US': { title:'ClarithmIA Report', period:'Period', timezone:'Time zone', filters:'Filters', source:'Source', channel:'Channel', sentiment:'Sentiment', category:'Category', metrics:'Metrics', total:'Total feedback', high:'High urgency', critical:'Critical', nps:'NPS / satisfaction', resolution:'Resolution rate', unavailable:'Unavailable', sentimentDist:'Sentiment distribution', channelDist:'Channel distribution', urgencyDist:'Urgency distribution', trend:'Daily trend', positive:'Positive', neutral:'Neutral', negative:'Negative', count:'Count', percent:'Percentage', date:'Date', none:'None', noData:'No feedback found for this period', generated:'Generated at', section:'Section', indicator:'Indicator', value:'Details', status:'Data status' },
 } satisfies Record<Locale, Record<string,string>>;
 
 function cell(value: unknown): string {
   let valueText = value == null ? '' : String(value);
-  if (/^[\s]*[=+@\-]/.test(valueText)) valueText = "'" + valueText;
+  if (/^[\s]*[=+@\-\t\r]/.test(valueText)) valueText = "'" + valueText;
   return '"' + valueText.replace(/"/g, '""') + '"';
 }
 const row = (values: unknown[], delimiter: string) => values.map(cell).join(delimiter);
@@ -17,9 +17,9 @@ const pct = (value: number | null, locale: Locale) => value === null ? '' : new 
 export function buildReportsCsv(data: ReportsData, locale: Locale = 'pt-BR'): string {
   const l = copy[locale];
   const delimiter = locale === 'pt-BR' ? ';' : ',';
-  const lines: string[] = [row([l.section,l.indicator,l.count,l.percent,l.value],delimiter)];
-  const add = (section: string, indicator: string, count: unknown = '', percent: unknown = '', value: unknown = '') => {
-    lines.push(row([section,indicator,count,percent,value],delimiter));
+  const lines: string[] = [`sep=${delimiter}`, row([l.section,l.indicator,l.count,l.percent,l.value],delimiter)];
+  const add = (section: string, indicator: string, count: unknown = '', percent: unknown = '', details: unknown = '') => {
+    lines.push(row([section,indicator,count,percent,details],delimiter));
   };
 
   add(l.period,l.period,'','',`${data.period.from} — ${data.period.to}`);
@@ -28,22 +28,25 @@ export function buildReportsCsv(data: ReportsData, locale: Locale = 'pt-BR'): st
   add(l.filters,l.channel,'','',data.filters.channel ?? l.none);
   add(l.filters,l.sentiment,'','',data.filters.sentiment ?? l.none);
   add(l.filters,l.category,'','',data.filters.category ?? l.none);
-
   add(l.metrics,l.total,data.kpis.total_feedback);
   add(l.metrics,l.high,data.kpis.high_urgency_count);
   add(l.metrics,l.critical,data.kpis.critical_count);
   add(l.metrics,l.nps,'','',l.unavailable);
   add(l.metrics,l.resolution,'','',l.unavailable);
 
-  for (const [key,label] of [['positive',l.positive],['neutral',l.neutral],['negative',l.negative]] as const) {
-    const item=data.sentiment_distribution[key];
-    add(l.sentimentDist,label,item?.count ?? 0,pct(item?.percent ?? null,locale));
+  if (data.kpis.total_feedback <= 0) {
+    add(l.status,l.status,'','','' + l.noData);
+  } else {
+    for (const [key,label] of [['positive',l.positive],['neutral',l.neutral],['negative',l.negative]] as const) {
+      const item=data.sentiment_distribution[key];
+      add(l.sentimentDist,label,item?.count ?? 0,pct(item?.percent ?? null,locale));
+    }
+    for (const item of data.channel_distribution) add(l.channelDist,item.channel,item.count,pct(item.percent,locale));
+    for (const item of data.urgency_distribution) add(l.urgencyDist,item.level,item.count,pct(item.percent,locale));
+    for (const item of data.trend) add(l.trend,item.date,item.total,'',`${l.positive}: ${item.positive}; ${l.neutral}: ${item.neutral}; ${l.negative}: ${item.negative}`);
   }
-  for (const item of data.channel_distribution) add(l.channelDist,item.channel,item.count,pct(item.percent,locale));
-  for (const item of data.urgency_distribution) add(l.urgencyDist,item.level,item.count,pct(item.percent,locale));
-  for (const item of data.trend) add(l.trend,item.date,item.total,'',`${l.positive}: ${item.positive} | ${l.neutral}: ${item.neutral} | ${l.negative}: ${item.negative}`);
 
-  return '\uFEFF' + lines.join('\r\n');
+  return String.fromCharCode(0xfeff) + lines.join(String.fromCharCode(13,10));
 }
 
 function html(value: unknown): string {
