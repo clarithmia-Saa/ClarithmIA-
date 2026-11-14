@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FileText,
   MessageSquare,
@@ -7,55 +7,89 @@ import {
   BarChart3,
   Download,
   TrendingUp,
-  TrendingDown,
   Cloud,
-  Star as StarIcon,
   Tag,
-  Check,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import type { Translation } from '@/i18n';
+import { fetchReports, type ReportsData } from '@/lib/reports';
 
 type RangeId = '7d' | '30d' | 'quarter';
 
-function XIcon({ size = 15 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3l-7.1 8.1L21.7 21h-6l-4.7-6.1L5.6 21H2.5l7.6-8.7L2.3 3h6.1l4.3 5.6L17.5 3zm-1 16h1.7L7.5 4.7H5.7L16.5 19z" /></svg>;
+function getPeriod(range: RangeId): { from: Date; to: Date } {
+  const to = new Date();
+  const from = new Date(to);
+  if (range === '7d') from.setDate(from.getDate() - 6);
+  else if (range === '30d') from.setDate(from.getDate() - 29);
+  else {
+    from.setMonth(Math.floor(from.getMonth() / 3) * 3, 1);
+    from.setHours(0, 0, 0, 0);
+  }
+  return { from, to };
+}
+
+function errorMessage(error: unknown, pt: boolean): string {
+  const code = error instanceof Error ? error.message : '';
+  const messages: Record<string, [string, string]> = {
+    AUTH_REQUIRED: ['Sua sessão expirou. Entre novamente para consultar os relatórios.', 'Your session expired. Sign in again to view reports.'],
+    ORGANIZATION_REQUIRED: ['Nenhuma organização foi encontrada para esta conta.', 'No organization was found for this account.'],
+    MULTIPLE_ORGANIZATIONS: ['Esta conta possui mais de uma organização. Selecione uma organização antes de consultar os relatórios.', 'This account belongs to multiple organizations. Select an organization before viewing reports.'],
+    ORGANIZATION_LOOKUP_FAILED: ['Não foi possível verificar a organização desta conta.', 'Unable to verify this account’s organization.'],
+    INVALID_RESPONSE: ['O servidor retornou uma resposta inválida.', 'The server returned an invalid response.'],
+  };
+  return messages[code]?.[pt ? 0 : 1] ?? (pt
+    ? 'Não foi possível carregar os relatórios. Verifique sua conexão e tente novamente.'
+    : 'Unable to load reports. Check your connection and try again.');
 }
 
 function ReportsView({ t }: { t: Translation }) {
+  const pt = t.language === 'PT';
   const [range, setRange] = useState<RangeId>('30d');
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
-  const [exportDone, setExportDone] = useState(false);
+  const [reports, setReports] = useState<ReportsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  function handleExport(format: 'csv' | 'pdf') {
-    setExporting(format);
-    setExportDone(false);
-    setTimeout(() => {
-      setExporting(null);
-      setExportDone(true);
-      setTimeout(() => setExportDone(false), 2400);
-    }, 1300);
-  }
+  const loadReports = useCallback(async (signal: AbortSignal) => {
+    setLoading(true);
+    setLoadError(null);
+    const period = getPeriod(range);
+    try {
+      const result = await fetchReports(period.from, period.to, signal);
+      if (!signal.aborted) setReports(result);
+    } catch (error) {
+      if (!signal.aborted) setLoadError(errorMessage(error, pt));
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }, [range, pt]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadReports(controller.signal);
+    return () => controller.abort();
+  }, [loadReports]);
 
   const rangeOptions = [
-    { id: '7d' as RangeId, label: t.reports.period7d },
-    { id: '30d' as RangeId, label: t.reports.period30d },
-    { id: 'quarter' as RangeId, label: t.reports.periodQuarter },
+    { id: '7d' as RangeId, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
+    { id: '30d' as RangeId, label: pt ? 'Últimos 30 dias' : 'Last 30 days' },
+    { id: 'quarter' as RangeId, label: pt ? 'Este trimestre' : 'This quarter' },
   ];
 
-  const channelNames = t.reports.channelNames as readonly string[];
-  const channelValues = t.reports.channelValues as readonly number[];
+  const trend = useMemo(() => {
+    const rows = reports?.trend.filter((item) => item.total > 0) ?? [];
+    if (rows.length <= 12) return rows;
+    return Array.from({ length: 12 }, (_, index) => rows[Math.round(index * (rows.length - 1) / 11)]);
+  }, [reports]);
+
+  const positive = trend.map((item) => item.total ? Math.round(item.positive / item.total * 1000) / 10 : 0);
+  const negative = trend.map((item) => item.total ? Math.round(item.negative / item.total * 1000) / 10 : 0);
+  const channelRows = reports?.channel_distribution ?? [];
+  const maxChannel = Math.max(1, ...channelRows.map((item) => item.count));
+  const locale = pt ? 'pt-BR' : 'en-US';
+  const formatNumber = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const channelIcons = [Cloud, Tag, BarChart3, MessageSquare];
   const channelColors = ['#8de7d2', '#7ba8e8', '#7cc8db', '#d4a84a'];
-  const channelIcons = [Cloud, XIcon, StarIcon, Tag];
-  const channelMax = Math.max(...channelValues);
-
-  const trendDays = t.reports.trendDays as readonly string[];
-  const trendData = [
-    { positive: [62, 65, 68, 64, 70, 74, 78], negative: [22, 20, 18, 24, 16, 14, 12] },
-    { positive: [55, 58, 61, 59, 63, 66, 69, 67, 71, 74, 72, 76], negative: [28, 26, 24, 27, 22, 20, 19, 21, 17, 15, 18, 14] },
-    { positive: [48, 52, 55, 58, 56, 60, 63, 61, 65, 68, 66, 70], negative: [32, 30, 28, 26, 29, 25, 23, 24, 21, 19, 22, 18] },
-  ];
-  const trendIndex = range === '7d' ? 0 : range === '30d' ? 1 : 2;
-  const currentTrend = trendData[trendIndex];
 
   return (
     <div className="reports-view">
@@ -66,7 +100,7 @@ function ReportsView({ t }: { t: Translation }) {
           <p className="reports-subtitle">{t.reports.subtitle}</p>
         </div>
         <div className="reports-actions">
-          <div className="reports-range" role="tablist">
+          <div className="reports-range" role="tablist" aria-label={pt ? 'Período do relatório' : 'Report period'}>
             {rangeOptions.map((opt) => (
               <button
                 key={opt.id}
@@ -74,6 +108,7 @@ function ReportsView({ t }: { t: Translation }) {
                 onClick={() => setRange(opt.id)}
                 role="tab"
                 aria-selected={range === opt.id}
+                disabled={loading}
               >
                 {opt.label}
               </button>
@@ -82,121 +117,146 @@ function ReportsView({ t }: { t: Translation }) {
         </div>
       </div>
 
-      <div className="reports-metrics">
-        <div className="report-metric-card">
-          <div className="metric-icon cyan"><MessageSquare size={19} /></div>
-          <div className="metric-content">
-            <span>{t.reports.totalVolume}</span>
-            <div><strong>{t.reports.totalVolumeValue}</strong><i><TrendingUp size={10} /> +18.4%</i></div>
-            <small className="metric-note">{t.reports.totalVolumeNote}</small>
-          </div>
+      {loadError && (
+        <div className="reports-state reports-error" role="alert">
+          <AlertCircle size={17} />
+          <span>{loadError}</span>
+          <button type="button" onClick={() => {
+            const controller = new AbortController();
+            void loadReports(controller.signal);
+          }}>
+            <RefreshCw size={14} /> {pt ? 'Tentar novamente' : 'Try again'}
+          </button>
         </div>
-        <div className="report-metric-card">
-          <div className="metric-icon gold"><Star size={19} /></div>
-          <div className="metric-content">
-            <span>{t.reports.npsScore}</span>
-            <div><strong>{t.reports.npsValue}</strong><small>/100</small><i><TrendingUp size={10} /> +6.2</i></div>
-            <small className="metric-note">{t.reports.npsNote}</small>
-          </div>
-        </div>
-        <div className="report-metric-card">
-          <div className="metric-icon cyan"><ShieldCheck size={19} /></div>
-          <div className="metric-content">
-            <span>{t.reports.bugResolution}</span>
-            <div><strong>{t.reports.bugResolutionValue}</strong><i className="down"><TrendingDown size={10} /> -12.5%</i></div>
-            <small className="metric-note">{t.reports.bugResolutionNote}</small>
-          </div>
-        </div>
-        <div className="report-metric-card">
-          <div className="metric-icon gold"><BarChart3 size={19} /></div>
-          <div className="metric-content">
-            <span>{t.reports.channelDist}</span>
-            <div><strong>{t.reports.channelDistValue}</strong><i><TrendingUp size={10} /> +2</i></div>
-            <small className="metric-note">{t.reports.channelDistNote}</small>
-          </div>
-        </div>
-      </div>
+      )}
 
-      <div className="reports-charts">
-        <section className="panel reports-chart-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-kicker"><TrendingUp size={13} /> {t.reports.trendKicker}</span>
-              <h2>{t.reports.trendTitle}</h2>
+      {loading && !reports ? (
+        <div className="reports-loading" aria-busy="true" aria-label={pt ? 'Carregando relatórios' : 'Loading reports'}>
+          <div className="reports-loading-card" />
+          <div className="reports-loading-card" />
+          <div className="reports-loading-card" />
+          <div className="reports-loading-card" />
+        </div>
+      ) : (
+        <>
+          <div className="reports-metrics">
+            <div className="report-metric-card">
+              <div className="metric-icon cyan"><MessageSquare size={19} /></div>
+              <div className="metric-content">
+                <span>{pt ? 'Volume de feedbacks' : 'Total feedback volume'}</span>
+                <div><strong>{reports ? formatNumber(reports.kpis.total_feedback) : '—'}</strong></div>
+                <small className="metric-note">{pt ? 'Registros no período selecionado' : 'Records in the selected period'}</small>
+              </div>
             </div>
-            <div className="legend">
-              <span><i className="legend-dot positive" /> {t.dashboard.positive}</span>
-              <span><i className="legend-dot negative" /> {t.dashboard.negative}</span>
+            <div className="report-metric-card">
+              <div className="metric-icon gold"><Star size={19} /></div>
+              <div className="metric-content">
+                <span>{pt ? 'NPS / Satisfação' : 'NPS / Satisfaction'}</span>
+                <div><strong>—</strong></div>
+                <small className="metric-note">{pt ? 'Indisponível: escala de avaliação não verificada' : 'Unavailable: rating scale not verified'}</small>
+              </div>
+            </div>
+            <div className="report-metric-card">
+              <div className="metric-icon cyan"><ShieldCheck size={19} /></div>
+              <div className="metric-content">
+                <span>{pt ? 'Taxa de resolução' : 'Resolution rate'}</span>
+                <div><strong>—</strong></div>
+                <small className="metric-note">{pt ? 'Indisponível: ciclo de resolução não registrado' : 'Unavailable: resolution lifecycle not recorded'}</small>
+              </div>
+            </div>
+            <div className="report-metric-card">
+              <div className="metric-icon gold"><BarChart3 size={19} /></div>
+              <div className="metric-content">
+                <span>{pt ? 'Canais com feedback' : 'Channels with feedback'}</span>
+                <div><strong>{reports ? formatNumber(channelRows.length) : '—'}</strong></div>
+                <small className="metric-note">{pt ? 'Canais presentes nos dados do período' : 'Channels represented in this period'}</small>
+              </div>
             </div>
           </div>
-          <div className="chart-summary">
-            <div>
-              <strong>{t.reports.trendSummary}</strong>
-              <span><TrendingUp size={14} /> {t.reports.trendChange}</span>
-            </div>
-            <div className="summary-caption">{t.reports.trendCaption}</div>
-          </div>
-          <TrendChart days={trendDays} positive={currentTrend.positive} negative={currentTrend.negative} />
-        </section>
 
-        <section className="panel reports-channel-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-kicker"><BarChart3 size={13} /> {t.reports.channelKicker}</span>
-              <h2>{t.reports.channelTitle}</h2>
+          {reports && reports.kpis.total_feedback === 0 && (
+            <div className="reports-state reports-empty" role="status">
+              <MessageSquare size={18} />
+              <span>{pt ? 'Nenhum feedback encontrado neste período. Os indicadores serão preenchidos quando houver dados.' : 'No feedback was found for this period. Metrics will populate when data is available.'}</span>
             </div>
-          </div>
-          <div className="channel-bars">
-            {channelNames.map((name, index) => {
-              const Icon = channelIcons[index];
-              const pct = (channelValues[index] / channelMax) * 100;
-              return (
-                <div className="channel-bar-row" key={name}>
-                  <span className={`source-icon ${['green', 'blue', 'sky', 'gold'][index]}`}><Icon size={15} /></span>
-                  <span className="channel-bar-label">{name}</span>
-                  <div className="channel-bar-track">
-                    <div className="channel-bar-fill" style={{ width: `${pct}%`, background: channelColors[index] }} />
-                  </div>
-                  <strong>{channelValues[index]}%</strong>
+          )}
+
+          <div className="reports-charts">
+            <section className="panel reports-chart-panel">
+              <div className="panel-header">
+                <div>
+                  <span className="panel-kicker"><TrendingUp size={13} /> {t.reports.trendKicker}</span>
+                  <h2>{t.reports.trendTitle}</h2>
                 </div>
-              );
-            })}
+                <div className="legend">
+                  <span><i className="legend-dot positive" /> {t.dashboard.positive}</span>
+                  <span><i className="legend-dot negative" /> {t.dashboard.negative}</span>
+                </div>
+              </div>
+              {trend.length ? (
+                <>
+                  <div className="chart-summary">
+                    <div>
+                      <strong>{positive[positive.length - 1].toFixed(1)}%</strong>
+                      <span>{pt ? 'Positivos no último dia com dados' : 'Positive on the latest day with data'}</span>
+                    </div>
+                    <div className="summary-caption">{pt ? 'Percentual diário calculado a partir dos feedbacks reais' : 'Daily percentage calculated from actual feedback records'}</div>
+                  </div>
+                  <TrendChart
+                    days={trend.map((item) => new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(item.date + 'T00:00:00Z')))}
+                    positive={positive}
+                    negative={negative}
+                  />
+                </>
+              ) : (
+                <div className="reports-chart-empty">{pt ? 'Sem dados de tendência para este período.' : 'No trend data for this period.'}</div>
+              )}
+            </section>
+
+            <section className="panel reports-channel-panel">
+              <div className="panel-header">
+                <div>
+                  <span className="panel-kicker"><BarChart3 size={13} /> {t.reports.channelKicker}</span>
+                  <h2>{t.reports.channelTitle}</h2>
+                </div>
+              </div>
+              {channelRows.length ? (
+                <div className="channel-bars">
+                  {channelRows.map((item, index) => {
+                    const Icon = channelIcons[index % channelIcons.length];
+                    const pct = item.percent;
+                    return (
+                      <div className="channel-bar-row" key={item.channel}>
+                        <span className={`source-icon ${['green', 'blue', 'sky', 'gold'][index % 4]}`}><Icon size={15} /></span>
+                        <span className="channel-bar-label">{item.channel}</span>
+                        <div className="channel-bar-track">
+                          <div className="channel-bar-fill" style={{ width: `${Math.max(0, Math.min(100, item.count / maxChannel * 100))}%`, background: channelColors[index % channelColors.length] }} />
+                        </div>
+                        <strong>{pct === null ? '—' : `${pct.toFixed(1)}%`}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="reports-chart-empty">{pt ? 'A distribuição por canal aparecerá quando houver feedbacks.' : 'Channel distribution will appear when feedback is available.'}</div>
+              )}
+            </section>
           </div>
-        </section>
-      </div>
+        </>
+      )}
 
       <section className="panel reports-export-panel">
         <div className="reports-export-info">
           <span className="panel-kicker"><Download size={13} /> {t.reports.exportKicker}</span>
           <h2>{t.reports.exportTitle}</h2>
-          <p>{t.reports.exportDesc}</p>
+          <p>{pt ? 'A exportação será habilitada na próxima etapa, usando exatamente os dados e filtros deste relatório.' : 'Export will be enabled in the next phase, using the exact data and filters from this report.'}</p>
         </div>
         <div className="reports-export-actions">
-          <button
-            className={`reports-export-btn ${exporting === 'csv' ? 'loading' : ''}`}
-            onClick={() => handleExport('csv')}
-            disabled={exporting !== null}
-          >
-            {exporting === 'csv' ? (
-              <><span className="export-spinner" /> {t.reports.exporting}</>
-            ) : exportDone ? (
-              <><Check size={16} /> {t.reports.exportDone}</>
-            ) : (
-              <><Download size={16} /> {t.reports.exportCsv}</>
-            )}
+          <button className="reports-export-btn" disabled title={pt ? 'Disponível na próxima etapa' : 'Available in the next phase'}>
+            <Download size={16} /> {t.reports.exportCsv}
           </button>
-          <button
-            className={`reports-export-btn pdf ${exporting === 'pdf' ? 'loading' : ''}`}
-            onClick={() => handleExport('pdf')}
-            disabled={exporting !== null}
-          >
-            {exporting === 'pdf' ? (
-              <><span className="export-spinner" /> {t.reports.exporting}</>
-            ) : exportDone ? (
-              <><Check size={16} /> {t.reports.exportDone}</>
-            ) : (
-              <><Download size={16} /> {t.reports.exportPdf}</>
-            )}
+          <button className="reports-export-btn pdf" disabled title={pt ? 'Disponível na próxima etapa' : 'Available in the next phase'}>
+            <Download size={16} /> {t.reports.exportPdf}
           </button>
         </div>
       </section>
@@ -208,45 +268,46 @@ function TrendChart({ days, positive, negative }: { days: readonly string[]; pos
   const w = 700;
   const h = 200;
   const pad = 10;
-  const stepX = (w - pad * 2) / (days.length - 1);
-  const toY = (val: number) => h - pad - (val / 100) * (h - pad * 2);
-
-  const positivePoints = positive.map((v, i) => [pad + i * stepX, toY(v)] as const);
-  const negativePoints = negative.map((v, i) => [pad + i * stepX, toY(v)] as const);
-
+  const stepX = days.length > 1 ? (w - pad * 2) / (days.length - 1) : 0;
+  const toY = (value: number) => h - pad - (value / 100) * (h - pad * 2);
+  const points = (values: number[]) => values.map((value, index) => [pad + index * stepX, toY(value)] as const);
   const smoothPath = (pts: readonly (readonly [number, number])[]) => {
-    if (pts.length < 2) return '';
-    let d = `M ${pts[0][0]},${pts[0][1]}`;
-    for (let i = 1; i < pts.length; i++) {
-      const [px, py] = pts[i - 1];
-      const [cx, cy] = pts[i];
-      const mx = (px + cx) / 2;
-      d += ` C ${mx},${py} ${mx},${cy} ${cx},${cy}`;
+    if (!pts.length) return '';
+    if (pts.length === 1) return `M ${pts[0][0]},${pts[0][1]}`;
+    let path = `M ${pts[0][0]},${pts[0][1]}`;
+    for (let index = 1; index < pts.length; index++) {
+      const [px, py] = pts[index - 1];
+      const [cx, cy] = pts[index];
+      const midpoint = (px + cx) / 2;
+      path += ` C ${midpoint},${py} ${midpoint},${cy} ${cx},${cy}`;
     }
-    return d;
+    return path;
   };
-
-  const posPath = smoothPath(positivePoints);
-  const negPath = smoothPath(negativePoints);
-  const posFill = `${posPath} L ${positivePoints[positivePoints.length - 1][0]},${h} L ${positivePoints[0][0]},${h} Z`;
+  const positivePoints = points(positive);
+  const negativePoints = points(negative);
+  const positivePath = smoothPath(positivePoints);
+  const negativePath = smoothPath(negativePoints);
+  const positiveFill = positivePoints.length > 1
+    ? `${positivePath} L ${positivePoints[positivePoints.length - 1][0]},${h} L ${positivePoints[0][0]},${h} Z`
+    : '';
 
   return (
     <div className="chart-wrap">
       <div className="chart-y"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
-      <svg className="chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+      <svg className="chart" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label="Positive and negative feedback trend">
         <defs>
           <linearGradient id="trendPosFill" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#8de7d2" stopOpacity=".22" />
             <stop offset="1" stopColor="#8de7d2" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={posFill} fill="url(#trendPosFill)" />
-        <path className="line-negative" d={negPath} />
-        <path className="line-positive" d={posPath} />
-        <circle cx={positivePoints[positivePoints.length - 1][0]} cy={positivePoints[positivePoints.length - 1][1]} r="4" className="point-positive" />
-        <circle cx={negativePoints[negativePoints.length - 1][0]} cy={negativePoints[negativePoints.length - 1][1]} r="4" className="point-negative" />
+        {positiveFill && <path d={positiveFill} fill="url(#trendPosFill)" />}
+        <path className="line-negative" d={negativePath} />
+        <path className="line-positive" d={positivePath} />
+        {positivePoints.length > 0 && <circle cx={positivePoints[positivePoints.length - 1][0]} cy={positivePoints[positivePoints.length - 1][1]} r="4" className="point-positive" />}
+        {negativePoints.length > 0 && <circle cx={negativePoints[negativePoints.length - 1][0]} cy={negativePoints[negativePoints.length - 1][1]} r="4" className="point-negative" />}
       </svg>
-      <div className="chart-x">{days.map((day) => <span key={day}>{day}</span>)}</div>
+      <div className="chart-x">{days.map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}</div>
     </div>
   );
 }
