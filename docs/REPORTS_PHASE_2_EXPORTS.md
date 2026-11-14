@@ -1,6 +1,6 @@
 # Reports — Etapa 2: Exportações CSV e PDF
 
-Status: iniciada — auditoria e definição de escopo  
+Status: implementação concluída na branch de teste; validação CI/Preview pendente  
 Branch autorizada: `test/vercel-multitenant`  
 Branch `main`: fora do escopo
 
@@ -81,3 +81,15 @@ O `package.json` atual não declara biblioteca dedicada de PDF. CSV pode ser ger
 - Habilitar NPS ou taxa de resolução sem dados e regras verificadas.
 - Exportar dados brutos de feedback que não fazem parte do contrato atual da API.
 - Alterar a branch `main`.
+
+
+## Implementação — 14/11/2026
+
+- CSV implementado sem dependência externa, com BOM UTF-8, escaping RFC-style de aspas/separadores e neutralização de células iniciadas por caracteres de fórmula.
+- PDF implementado como documento HTML A4 com folha de impressão do navegador; o usuário escolhe “Salvar como PDF” no diálogo de impressão. Não foi adicionada dependência pesada ao bundle.
+- Os dois formatos usam o snapshot `ReportsData` já carregado, sem nova chamada de API.
+- Incluídos filtros, período, timezone, KPIs, sentimento, canais, urgência e tendência. NPS/resolução são rotulados como indisponíveis.
+- Botões ficam desabilitados enquanto dados não estão carregados ou durante exportação; o fluxo informa sucesso, bloqueio de pop-up ou erro.
+- Testes adicionados para escaping, fórmula maliciosa, percentuais nulos, dados vazios/idioma e escaping HTML do PDF.
+
+Validação automatizada pendente após publicação deste commit. A geração PDF depende do diálogo de impressão do navegador e foi escolhida deliberadamente para evitar dependência externa e crescimento do bundle.

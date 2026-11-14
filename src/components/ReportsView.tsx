@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Translation } from '@/i18n';
 import { fetchReports, type ReportsData } from '@/lib/reports';
+import { downloadReportsCsv, openReportsPdf } from '@/lib/reports-export';
 
 type RangeId = '7d' | '30d' | 'quarter';
 
@@ -49,6 +50,8 @@ function ReportsView({ t }: { t: Translation }) {
   const [reports, setReports] = useState<ReportsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -69,6 +72,34 @@ function ReportsView({ t }: { t: Translation }) {
     void loadReports(controller.signal);
     return () => controller.abort();
   }, [loadReports]);
+
+  const exportFilename = useMemo(() => {
+    if (!reports) return 'clarithmia-reports';
+    return `clarithmia-reports-${new Date(reports.period.to).toISOString().slice(0, 10)}`;
+  }, [reports]);
+
+  const handleExportCsv = () => {
+    if (!reports || loading || exporting) return;
+    setExporting('csv');
+    setExportStatus(null);
+    try {
+      downloadReportsCsv(reports, exportFilename, pt ? 'pt-BR' : 'en-US');
+      setExportStatus(pt ? 'CSV exportado com sucesso.' : 'CSV exported successfully.');
+    } catch {
+      setExportStatus(pt ? 'Não foi possível gerar o CSV. Tente novamente.' : 'Could not generate the CSV. Please try again.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportPdf = () => {
+    if (!reports || loading || exporting) return;
+    setExportStatus(null);
+    const opened = openReportsPdf(reports, exportFilename, pt ? 'pt-BR' : 'en-US');
+    setExportStatus(opened
+      ? (pt ? 'Documento preparado. Use “Salvar como PDF” na janela de impressão.' : 'Document prepared. Choose “Save as PDF” in the print dialog.')
+      : (pt ? 'A janela de impressão foi bloqueada. Permita pop-ups e tente novamente.' : 'The print window was blocked. Allow pop-ups and try again.'));
+  };
 
   const rangeOptions = [
     { id: '7d' as RangeId, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
@@ -306,16 +337,17 @@ function ReportsView({ t }: { t: Translation }) {
         <div className="reports-export-info">
           <span className="panel-kicker"><Download size={13} /> {t.reports.exportKicker}</span>
           <h2>{t.reports.exportTitle}</h2>
-          <p>{pt ? 'A exportação será habilitada na próxima etapa, usando exatamente os dados e filtros deste relatório.' : 'Export will be enabled in the next phase, using the exact data and filters from this report.'}</p>
+          <p>{pt ? 'Exporte o snapshot carregado, mantendo o período e os dados exibidos neste relatório.' : 'Export the loaded snapshot, preserving the period and data shown in this report.'}</p>
         </div>
         <div className="reports-export-actions">
-          <button className="reports-export-btn" disabled title={pt ? 'Disponível na próxima etapa' : 'Available in the next phase'}>
-            <Download size={16} /> {t.reports.exportCsv}
+          <button className="reports-export-btn" type="button" onClick={handleExportCsv} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'csv'}>
+            <Download size={16} /> {exporting === 'csv' ? (pt ? 'Preparando…' : 'Preparing…') : t.reports.exportCsv}
           </button>
-          <button className="reports-export-btn pdf" disabled title={pt ? 'Disponível na próxima etapa' : 'Available in the next phase'}>
+          <button className="reports-export-btn pdf" type="button" onClick={handleExportPdf} disabled={!reports || loading || exporting !== null}>
             <Download size={16} /> {t.reports.exportPdf}
           </button>
         </div>
+        {exportStatus && <p className="reports-export-status" role="status">{exportStatus}</p>}
       </section>
     </div>
   );

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildReportsCsv, buildReportsPrintHtml } from '../../src/lib/reports-export.ts';
+import type { ReportsData } from '../../src/lib/reports.ts';
+
+const fixture: ReportsData = {
+  period: { from: '2026-11-01T00:00:00.000Z', to: '2026-11-14T23:59:59.000Z', timezone: 'UTC' },
+  filters: { source: null, channel: 'support, email', sentiment: null, category: 'Billing' },
+  kpis: { total_feedback: 2, high_urgency_count: 1, critical_count: 0 },
+  sentiment_distribution: {
+    positive: { count: 1, percent: 50 }, neutral: { count: 1, percent: 50 }, negative: { count: 0, percent: null },
+  },
+  channel_distribution: [{ channel: 'Support "VIP", email', count: 2, percent: 100 }],
+  urgency_distribution: [{ level: 'high', count: 1, percent: 50 }, { level: 'low', count: 1, percent: 50 }],
+  trend: [{ date: '2026-11-14', total: 2, positive: 1, neutral: 1, negative: 0 }],
+  availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'blocked_missing_resolution_lifecycle' },
+};
+
+test('CSV includes UTF-8 BOM, period, filters and real aggregates', () => {
+  const csv = buildReportsCsv(fixture);
+  assert.ok(csv.startsWith('\\uFEFF'));
+  assert.match(csv, /2026-11-01/);
+  assert.match(csv, /support, email/);
+  assert.match(csv, /"Support ""VIP"", email"/);
+  assert.match(csv, /"2"/);
+  assert.match(csv, /"Unavailable"/);
+});
+
+test('CSV neutralizes spreadsheet formula injection', () => {
+  const malicious = { ...fixture, filters: { ...fixture.filters, category: '=HYPERLINK("https://bad.example")' } };
+  const csv = buildReportsCsv(malicious);
+  assert.match(csv, /"'=HYPERLINK/);
+});
+
+test('CSV preserves null percentages as blank, not zero', () => {
+  const csv = buildReportsCsv(fixture);
+  assert.match(csv, /"Negative","0",""/);
+  assert.doesNotMatch(csv, /"Negative","0","0"/);
+});
+
+test('PDF print document escapes untrusted values and includes report sections', () => {
+  const html = buildReportsPrintHtml(fixture, 'clarithmia-reports-2026-11-14');
+  assert.match(html, /Sentiment distribution/);
+  assert.match(html, /Channel distribution/);
+  assert.match(html, /Urgency distribution/);
+  assert.match(html, /Save|print|window\.print/);
+  assert.match(html, /Support &quot;VIP&quot;, email/);
+  assert.doesNotMatch(html, /<script>alert/);
+});
+
+test('PDF document supports Portuguese labels', () => {
+  const html = buildReportsPrintHtml(fixture, 'relatorio', 'pt-BR');
+  assert.match(html, /Relatório ClarithmIA/);
+  assert.match(html, /Distribuição de sentimento/);
+});
