@@ -8,7 +8,7 @@ const copy = {
 
 function cell(value: unknown): string {
   let valueText = value == null ? '' : String(value);
-  if (/^[\\s]*[=+@\\-]/.test(valueText)) valueText = "'" + valueText;
+  if (/^[\s]*[=+@\-]/.test(valueText)) valueText = "'" + valueText;
   return '"' + valueText.replace(/"/g, '""') + '"';
 }
 const row = (values: unknown[], delimiter: string) => values.map(cell).join(delimiter);
@@ -43,7 +43,7 @@ export function buildReportsCsv(data: ReportsData, locale: Locale = 'pt-BR'): st
   for (const item of data.urgency_distribution) add(l.urgencyDist,item.level,item.count,pct(item.percent,locale));
   for (const item of data.trend) add(l.trend,item.date,item.total,'',`${l.positive}: ${item.positive} | ${l.neutral}: ${item.neutral} | ${l.negative}: ${item.negative}`);
 
-  return '\\uFEFF' + lines.join('\\r\\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
 
 function html(value: unknown): string {
