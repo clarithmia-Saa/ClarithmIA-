@@ -26,10 +26,18 @@ jobs:
         with:
           ref: fix/migration-history-reconciliation
 
-      - name: Set up Supabase CLI v3
-        uses: supabase/setup-cli@v3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          version: 3.x
+          node-version: 22
+
+      - name: Install Supabase CLI v3 from the official npm package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/supabase-cli"
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" supabase@latest
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" --version
 
       - name: Validate required Actions secrets without exposing values
         shell: bash
@@ -83,8 +91,7 @@ jobs:
               print(f"{label.capitalize()} database URI format: valid (credentials hidden).")
           PY
 
-          supabase --version
-          supabase migration list --help
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" migration list --help
 
       - name: Prepare isolated CLI workspace
         shell: bash
@@ -93,7 +100,7 @@ jobs:
           WORKDIR="$RUNNER_TEMP/supabase-preflight"
           mkdir -p "$WORKDIR"
           cd "$WORKDIR"
-          supabase init
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" init
           mkdir -p supabase/migrations
           cp -a "$GITHUB_WORKSPACE/supabase/migrations/." supabase/migrations/
 
@@ -106,7 +113,7 @@ jobs:
           set -euo pipefail
           set +x
           printf '::add-mask::%s\n' "$DB_URL"
-          supabase migration list --remote="$DB_URL"
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" migration list --remote="$DB_URL"
 
       - name: Inspect principal project history (read-only)
         working-directory: ${{ runner.temp }}/supabase-preflight
@@ -117,7 +124,7 @@ jobs:
           set -euo pipefail
           set +x
           printf '::add-mask::%s\n' "$DB_URL"
-          supabase migration list --remote="$DB_URL"
+          "$RUNNER_TEMP/supabase-cli/node_modules/.bin/supabase" migration list --remote="$DB_URL"
 
       - name: Confirm this workflow performed read-only inspection
         if: always()
