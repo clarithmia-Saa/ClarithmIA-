@@ -130,7 +130,7 @@ function ReportsView({ t }: { t: Translation }) {
         </div>
       )}
 
-      {loading && !reports ? (
+      {loading ? (
         <div className="reports-loading" aria-busy="true" aria-label={pt ? 'Carregando relatórios' : 'Loading reports'}>
           <div className="reports-loading-card" />
           <div className="reports-loading-card" />
