@@ -1,6 +1,7 @@
 name: Supabase Migration History Preflight
 
-# Authorized run after the two database URL secrets were configured.
+# Read-only connectivity and migration-history check for the reconciliation branch.
+# This workflow never repairs migration history or applies schema/data changes.
 
 on:
   push:
@@ -20,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout correction branch
+      - name: Checkout reconciliation branch
         uses: actions/checkout@v4
         with:
           ref: fix/migration-history-reconciliation
@@ -30,15 +31,15 @@ jobs:
         with:
           version: 3.x
 
-      - name: Verify CLI and database URL secrets
+      - name: Validate required Actions secrets without exposing values
         shell: bash
         env:
           TEST_DB_URL: ${{ secrets.SUPABASE_DB_URL_TEST }}
           PRINCIPAL_DB_URL: ${{ secrets.SUPABASE_DB_URL_PRINCIPAL }}
         run: |
           set -euo pipefail
-          supabase --version
-          supabase migration list --help
+          set +x
+
           if [ -z "${TEST_DB_URL:-}" ]; then
             echo "::error::Missing GitHub Actions secret SUPABASE_DB_URL_TEST."
             exit 1
@@ -47,6 +48,43 @@ jobs:
             echo "::error::Missing GitHub Actions secret SUPABASE_DB_URL_PRINCIPAL."
             exit 1
           fi
+
+          # Mask values before any command that could emit diagnostics.
+          printf '::add-mask::%s\n' "$TEST_DB_URL"
+          printf '::add-mask::%s\n' "$PRINCIPAL_DB_URL"
+
+          python3 - <<'PY'
+          import os
+          import sys
+          from urllib.parse import urlsplit
+
+          for label, key in (
+              ("test", "TEST_DB_URL"),
+              ("principal", "PRINCIPAL_DB_URL"),
+          ):
+              value = os.environ[key]
+              try:
+                  parsed = urlsplit(value)
+                  valid = (
+                      parsed.scheme in ("postgres", "postgresql")
+                      and bool(parsed.hostname)
+                      and bool(parsed.username)
+                      and bool(parsed.password)
+                      and bool(parsed.path and parsed.path != "/")
+                      and not any(ch.isspace() for ch in value)
+                  )
+                  # Accessing .port also validates malformed port syntax.
+                  _ = parsed.port
+              except ValueError:
+                  valid = False
+              if not valid:
+                  print(f"::error::The {label} database secret is not a valid PostgreSQL connection URI (value hidden).")
+                  sys.exit(1)
+              print(f"{label.capitalize()} database URI format: valid (credentials hidden).")
+          PY
+
+          supabase --version
+          supabase migration list --help
 
       - name: Prepare isolated CLI workspace
         shell: bash
@@ -66,6 +104,8 @@ jobs:
           DB_URL: ${{ secrets.SUPABASE_DB_URL_TEST }}
         run: |
           set -euo pipefail
+          set +x
+          printf '::add-mask::%s\n' "$DB_URL"
           supabase migration list --remote="$DB_URL"
 
       - name: Inspect principal project history (read-only)
@@ -75,9 +115,12 @@ jobs:
           DB_URL: ${{ secrets.SUPABASE_DB_URL_PRINCIPAL }}
         run: |
           set -euo pipefail
+          set +x
+          printf '::add-mask::%s\n' "$DB_URL"
           supabase migration list --remote="$DB_URL"
 
-      - name: Confirm no mutation commands are part of this workflow
+      - name: Confirm this workflow performed read-only inspection
         if: always()
+        shell: bash
         run: |
-          echo "Read-only only: no migration repair, db push, reset, or schema DDL.";
+          echo "Read-only only: no migration repair, migration up, db push, db reset, DDL, or DML."
