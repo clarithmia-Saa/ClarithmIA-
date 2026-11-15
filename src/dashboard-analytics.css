@@ -398,3 +398,40 @@
 @media(prefers-reduced-motion:reduce) {
   .dash-analytics .dash-kpi-card { transition:none; }
 }
+
+
+/* Contemporary KPI icon badges — refined linework, luminous glass and circular geometry */
+.dash-analytics .dash-kpi-icon {
+  background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.018)),radial-gradient(circle at 28% 18%,rgba(255,255,255,.12),transparent 68%);
+  border:1px solid color-mix(in srgb,var(--kpi-accent) 38%,rgba(190,205,214,.2));
+  border-radius:50%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 16px rgba(0,0,0,.2),0 0 18px color-mix(in srgb,var(--kpi-accent) 12%,transparent);
+  flex:0 0 42px;
+  height:42px;
+  width:42px;
+}
+.dash-analytics .dash-kpi-icon::after {
+  border:1px solid color-mix(in srgb,var(--kpi-accent) 22%,transparent);
+  border-radius:50%;
+  content:"";
+  inset:4px;
+  pointer-events:none;
+  position:absolute;
+}
+.dash-analytics .dash-kpi-icon svg {
+  filter:drop-shadow(0 0 5px color-mix(in srgb,var(--kpi-accent) 30%,transparent));
+  height:19px;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:1.75;
+  width:19px;
+}
+.dash-analytics .dash-kpi-icon.cyan { color:#a6f1e4; }
+.dash-analytics .dash-kpi-icon.green { color:#b0e8ba; }
+.dash-analytics .dash-kpi-icon.gold { color:#f0d38b; }
+.dash-analytics .dash-kpi-icon.red { color:#f3aaa6; }
+.dash-analytics .dash-integration-status svg { stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8; }
+@media(max-width:650px) {
+  .dash-analytics .dash-kpi-icon { flex-basis:39px; height:39px; width:39px; }
+  .dash-analytics .dash-kpi-icon svg { height:18px; width:18px; }
+}

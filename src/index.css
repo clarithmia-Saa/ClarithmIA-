@@ -1060,3 +1060,40 @@ em { color: #7fede0; font-style: normal; }
   .reports-view .reports-channel-panel,.reports-view .reports-export-panel,.reports-view .panel { border-radius:20px; }
   .reports-view .report-metric-card { min-height:126px; padding:20px; }
 }
+
+
+/* Reports metric icon badges — match the contemporary circular Dashboard treatment */
+.reports-view .metric-icon {
+  background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.018)),radial-gradient(circle at 28% 18%,rgba(255,255,255,.12),transparent 68%);
+  border:1px solid rgba(177,195,204,.28);
+  border-radius:50%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 16px rgba(0,0,0,.2),0 0 18px rgba(126,229,211,.07);
+  flex:0 0 46px;
+  height:46px;
+  position:relative;
+  width:46px;
+}
+.reports-view .metric-icon::after {
+  border:1px solid currentColor;
+  border-radius:50%;
+  content:"";
+  inset:4px;
+  opacity:.22;
+  pointer-events:none;
+  position:absolute;
+}
+.reports-view .metric-icon svg {
+  filter:drop-shadow(0 0 5px currentColor);
+  height:20px;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  stroke-width:1.75;
+  width:20px;
+}
+.reports-view .metric-icon.cyan { color:#a6f1e4; background-color:rgba(126,229,211,.08); }
+.reports-view .metric-icon.gold { color:#f0d38b; background-color:rgba(197,157,60,.08); }
+.reports-view .metric-icon.red { color:#f3aaa6; background-color:rgba(220,119,116,.08); }
+@media(max-width:760px) {
+  .reports-view .metric-icon { flex-basis:42px; height:42px; width:42px; }
+  .reports-view .metric-icon svg { height:18px; width:18px; }
+}
