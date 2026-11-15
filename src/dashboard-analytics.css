@@ -435,3 +435,14 @@
   .dash-analytics .dash-kpi-icon { flex-basis:39px; height:39px; width:39px; }
   .dash-analytics .dash-kpi-icon svg { height:18px; width:18px; }
 }
+
+
+/* Icon cleanup: keep the glyph clean, with no circular badge, ring or glow */
+.dash-analytics .dash-kpi-icon {
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.dash-analytics .dash-kpi-icon::after { display:none; }
+.dash-analytics .dash-kpi-icon svg { filter:none; }

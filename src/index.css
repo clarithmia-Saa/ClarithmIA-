@@ -1097,3 +1097,14 @@ em { color: #7fede0; font-style: normal; }
   .reports-view .metric-icon { flex-basis:42px; height:42px; width:42px; }
   .reports-view .metric-icon svg { height:18px; width:18px; }
 }
+
+
+/* Icon cleanup: pure metric glyphs, without badge, double ring or glow */
+.reports-view .metric-icon {
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.reports-view .metric-icon::after { display:none; }
+.reports-view .metric-icon svg { filter:none; }
