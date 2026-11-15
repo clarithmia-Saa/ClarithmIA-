@@ -1108,3 +1108,58 @@ em { color: #7fede0; font-style: normal; }
 }
 .reports-view .metric-icon::after { display:none; }
 .reports-view .metric-icon svg { filter:none; }
+
+
+/* Reports — flat near-black card interiors, clean metric glyphs and soft pill exports */
+.reports-view .report-metric-card,
+.reports-view .reports-chart-panel,
+.reports-view .reports-channel-panel,
+.reports-view .reports-export-panel,
+.reports-view .panel {
+  background:linear-gradient(#050607,#050607) padding-box,
+    linear-gradient(135deg,#aeb8bd 0%,#727d84 20%,#3a4349 48%,#77828a 76%,#414a50 100%) border-box;
+  border:1px solid transparent;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.reports-view .metric-icon,
+.reports-view .metric-icon.cyan,
+.reports-view .metric-icon.gold,
+.reports-view .metric-icon.red {
+  align-items:center;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:0;
+}
+.reports-view .metric-icon::before,
+.reports-view .metric-icon::after { content:none; display:none; }
+.reports-view .metric-icon svg { filter:none; }
+.reports-view .reports-export-btn {
+  align-items:center;
+  background:rgba(126,229,211,.075);
+  border:1px solid rgba(141,231,210,.28);
+  border-radius:999px;
+  box-shadow:none;
+  color:#c8eee5;
+  min-height:42px;
+  padding:10px 19px;
+}
+.reports-view .reports-export-btn:hover:not(:disabled) {
+  background:rgba(126,229,211,.13);
+  border-color:rgba(141,231,210,.42);
+}
+.reports-view .reports-export-btn.pdf {
+  background:rgba(166,184,195,.07);
+  border-color:rgba(166,184,195,.27);
+  color:#d1dbe0;
+}
+.reports-view .reports-export-btn.pdf:hover:not(:disabled) {
+  background:rgba(166,184,195,.13);
+  border-color:rgba(166,184,195,.42);
+}
+@media(max-width:760px) {
+  .reports-view .reports-export-actions { gap:9px; flex-wrap:wrap; }
+  .reports-view .reports-export-btn { min-height:40px; padding:9px 16px; }
+}

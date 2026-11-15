@@ -446,3 +446,22 @@
 }
 .dash-analytics .dash-kpi-icon::after { display:none; }
 .dash-analytics .dash-kpi-icon svg { filter:none; }
+
+
+/* Flat near-black card surfaces — preserve the graphite/silver metallic outline */
+.dash-analytics .dash-kpi-card,
+.dash-analytics .panel,
+.dash-analytics .dash-state,
+.dash-analytics .dash-empty {
+  background:linear-gradient(#050607,#050607) padding-box,
+    linear-gradient(135deg,#aeb8bd 0%,#727d84 20%,#3a4349 48%,#77828a 76%,#414a50 100%) border-box;
+  border:1px solid transparent;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.dash-analytics .dash-kpi-card::before,
+.dash-analytics .dash-kpi-card::after { display:none; }
+.dash-analytics .dash-kpi-card:hover {
+  background:linear-gradient(#080a0c,#080a0c) padding-box,
+    linear-gradient(135deg,#c2cbd0 0%,#89949b 22%,#424c53 48%,#a0abb2 76%,#59636a 100%) border-box;
+}
