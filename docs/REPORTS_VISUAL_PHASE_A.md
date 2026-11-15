@@ -1,26 +1,29 @@
-# Reports — Etapa visual A: gradiente escurecido e embaçado
+# Reports visual refinement — top/bottom blue haze and graphite cards
 
-Status: implementação visual publicada na branch de teste; validação CI/Preview pendente.
 Branch: `test/vercel-multitenant`
-Base: `77d71d1939aed54f7f657f416549b994dc67126f`
+Base: `2b44902b41bb9ed5b0e3454312d54bbf518ccbe1`
 
-## Direção aprovada para esta comparação
+## Requested visual direction
 
-A referência enviada mostra um gradiente azul-petróleo/azul profundo no topo, desfocado, escurecido progressivamente até quase preto na base. A intenção não é trocar o produto para um dark mode brilhante, nem introduzir um fundo azul saturado. O efeito deve ser atmosférico, discreto e de baixo contraste.
+- Keep a subtle, blurred deep-blue atmosphere at the beginning/top of the Reports page.
+- Let the middle fall into near-black, without a flat, visually heavy dark-mode slab.
+- Add a matching subtle blue haze at the end/bottom of the page.
+- Give cards the more circular radius language used by Dashboard.
+- Use a predominantly metallic-gray border with a graphite gradient.
+- Improve metric information hierarchy: label, value, note, icon container, spacing and numeric alignment.
 
-## Implementação
+## Implementation details
 
-- Fundo com gradientes radiais azul profundo e azul-petróleo, blur e escurecimento progressivo.
-- Efeito aplicado exclusivamente ao contêiner `.reports-view`, sem alterar o fundo global do Dashboard nem outras telas.
-- Cards e painéis de Reports passam a usar superfícies translúcidas escuras, blur sutil, bordas metálicas discretas e cantos mais suaves.
-- Filtros de período recebem o mesmo tratamento de superfície.
-- Ajustes específicos para telas pequenas.
-- PDF, CSV, consultas, componentes de dados e lógica de exportação não foram alterados.
+- All background effects remain scoped to `.reports-view`; no global theme or Dashboard CSS is changed.
+- Cards/panels use a layered graphite surface and metallic gradient border, rounded 20–23px.
+- Metric typography and icon containers have more deliberate hierarchy and spacing.
+- Mobile receives a slightly tighter radius and adjusted padding.
+- No data fetching, chart logic, CSV/PDF export, API or database code is changed.
 
-## Critério de comparação
+## Validation checklist
 
-A versão Preview do Reports deve ser avaliada isoladamente primeiro. Depois, comparar com o Dashboard para decidir se o mesmo tratamento atmosférico deve ser aplicado a ele. Não propagar esta mudança globalmente antes dessa comparação.
-
-## Integridade
-
-Nenhuma migration ou alteração Supabase. Nenhuma mudança na branch `main`.
+- Check top, middle and bottom of a long Reports page on mobile and desktop.
+- Ensure the lower blue haze is visible after scrolling to the end.
+- Confirm card border is metallic graphite rather than bright silver.
+- Check text contrast, especially small explanatory notes.
+- Run CI and multitenant Preview for the exact resulting SHA.
