@@ -21,6 +21,22 @@ function providerConfigs(): Record<string, ProviderConfig> {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false });
   return parsed as Record<string, ProviderConfig>;
 }
+function oauthResultRedirect(callbackUri: string, provider: string, status: 'success' | 'error'): Response {
+  const destination = new URL(callbackUri);
+  destination.pathname = '/';
+  destination.search = '';
+  destination.hash = '';
+  destination.searchParams.set('connect_oauth', status);
+  destination.searchParams.set('provider', provider);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: destination.toString(),
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+    },
+  });
+}
 function safeProvider(value: string): string {
   if (!/^(x|zendesk|instagram|facebook|tiktok|youtube|linkedin|appstore|playstore)$/.test(value)) {
     throw badRequest('OAUTH_PROVIDER_INVALID', 'OAuth provider is not supported.');
@@ -42,7 +58,7 @@ export default createHandler({
     const transaction = await consumeOAuthState(state, provider);
     if (providerError || !code) {
       if (transaction.integrationId) await setIntegrationStatus(transaction.organizationId, transaction.integrationId, 'error');
-      return json({ ok: false, error: { code: 'OAUTH_PROVIDER_DENIED', message: 'The provider did not authorize this connection.' } }, 400);
+      return oauthResultRedirect(transaction.redirectUri, provider, 'error');
     }
     const config = providerConfigs()[provider];
     if (!config || typeof config.tokenUrl !== 'string' || typeof config.clientId !== 'string' ||
@@ -87,16 +103,10 @@ export default createHandler({
         throw new AppError(502, 'OAUTH_TOKEN_STORAGE_FAILED', 'OAuth credentials could not be stored.', { retryable: true });
       }
       await setIntegrationStatus(transaction.organizationId, integration.id, 'connected');
-      return json({
-        ok: true,
-        integrationId: integration.id,
-        provider,
-        status: 'connected',
-        message: 'Provider connected successfully.',
-      });
+      return oauthResultRedirect(transaction.redirectUri, provider, 'success');
     } catch (error) {
       await setIntegrationStatus(transaction.organizationId, integration.id, 'error').catch(() => undefined);
-      throw error;
+      return oauthResultRedirect(transaction.redirectUri, provider, 'error');
     }
   },
 });
