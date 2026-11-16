@@ -4,6 +4,7 @@ import { AppError, badRequest, toAppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { isPersistenceConfigured } from '../lib/sink.ts';
+import { listIntegrations } from '../lib/integrations.ts';
 
 
 export const VALID_PLATFORMS = [
@@ -53,6 +54,8 @@ export interface SourceRowDto {
   lastSyncAt: string | null;
   configMetadata: Record<string, unknown>;
   organizationId: string;
+  integrationId?: string;
+  integrationCount?: number;
 }
 
 const DEFAULT_CATALOG: readonly Omit<SourceRowDto, 'id' | 'organizationId'>[] = [
@@ -131,6 +134,28 @@ export default createHandler({
         });
       }
 
+      // Resolve integration IDs from the tenant-scoped integration registry.
+      // A platform card can safely target a single integration only; multiple
+      // accounts must be selected explicitly by the future account manager.
+      let integrations: Awaited<ReturnType<typeof listIntegrations>>;
+      try {
+        integrations = await listIntegrations(orgId, log);
+      } catch (err) {
+        const appError = toAppError(err);
+        log.error('sources.integration_links.fetch_failed', { code: appError.code });
+        throw new AppError(502, 'INTEGRATION_LINK_READ_FAILED', 'Integration links could not be resolved safely.', {
+          retryable: true,
+          details: { cause: appError.code },
+        });
+      }
+      const integrationsByPlatform = new Map<ValidPlatform, typeof integrations>();
+      for (const integration of integrations) {
+        const platform: ValidPlatform = integration.provider === 'zendesk' ? 'support' : integration.provider;
+        const matches = integrationsByPlatform.get(platform) ?? [];
+        matches.push(integration);
+        integrationsByPlatform.set(platform, matches);
+      }
+
       // Map DB rows to SourceRowDto
       const dbMap = new Map<ValidPlatform, SourceRowDto>();
       for (const row of dbRows) {
@@ -145,6 +170,11 @@ export default createHandler({
             lastSyncAt: row.last_sync_at ? String(row.last_sync_at) : null,
             configMetadata: sanitizeConfigMetadata(row.config_metadata),
             organizationId: String(row.organization_id ?? orgId),
+            ...(integrationsByPlatform.get(row.platform)?.length === 1
+              ? { integrationId: integrationsByPlatform.get(row.platform)![0].id, integrationCount: 1 }
+              : integrationsByPlatform.has(row.platform)
+                ? { integrationCount: integrationsByPlatform.get(row.platform)!.length }
+                : { integrationCount: 0 }),
           });
         }
       }
