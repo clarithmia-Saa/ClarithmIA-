@@ -118,6 +118,21 @@ function SourcesView({ t }: { t: Translation }) {
       if (abortRef.current) abortRef.current.abort();
     };
   }, [fetchSources]);
+  useEffect(() => {
+    const resultUrl = new URL(window.location.href);
+    const oauthStatus = resultUrl.searchParams.get('connect_oauth');
+    const provider = resultUrl.searchParams.get('provider');
+    if ((oauthStatus !== 'success' && oauthStatus !== 'error') || !provider) return;
+    const knownProvider = ['youtube', 'instagram', 'facebook', 'tiktok', 'linkedin', 'x', 'zendesk', 'appstore', 'playstore'].includes(provider);
+    if (!knownProvider) return;
+    setFeedbackNotice(oauthStatus === 'success'
+      ? (t.language === 'PT' ? 'Conta conectada com sucesso. As fontes foram atualizadas.' : 'Account connected successfully. Sources have been refreshed.')
+      : (t.language === 'PT' ? 'A autorização não foi concluída. Verifique as permissões e tente novamente.' : 'Authorization was not completed. Check permissions and try again.'));
+    resultUrl.searchParams.delete('connect_oauth');
+    resultUrl.searchParams.delete('provider');
+    window.history.replaceState({}, '', resultUrl.pathname + resultUrl.search + resultUrl.hash);
+    if (oauthStatus === 'success') void fetchSources();
+  }, [fetchSources, t.language]);
 
   const connectedCount = useMemo(() => sources.filter((s) => s.connected).length, [sources]);
 
