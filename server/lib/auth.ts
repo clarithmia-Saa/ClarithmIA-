@@ -80,6 +80,7 @@ export interface SourcesAuthIdentity {
   orgId: string;
   role: 'admin' | 'editor' | 'viewer';
   source: 'internal_key' | 'supabase_token';
+  userId?: string;
 }
 
 function supabaseConfiguration() {
@@ -205,6 +206,7 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
     orgId: membership.organization_id as string,
     role: membership.role as SourcesAuthIdentity['role'],
     source: 'supabase_token',
+    userId: user.id,
   };
 }
 
