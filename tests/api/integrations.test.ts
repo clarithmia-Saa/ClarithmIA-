@@ -116,12 +116,16 @@ describe('Integrations API', () => {
     let rpcPayload: any;
     route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
       rpcPayload = JSON.parse(String(init.body));
-      return jsonResponse({ deleted: true });
+      return jsonResponse({ ...ROW, status: 'disconnected' });
     });
     const response = await integrations(new Request('https://app.test/api/integrations?id=' + ROW.id, { method: 'DELETE', headers: authHeaders() }));
     assert.equal(response.status, 200);
+    const result = await body(response);
+    assert.deepEqual(result, { disconnected: true, credentialsRevoked: true, historyPreserved: true });
     assert.equal(rpcPayload.p_operation, 'disconnect');
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
+    assert.equal(rpcPayload.p_integration_id, ROW.id);
+    assert.deepEqual(rpcPayload.p_secrets, []);
   });
   it('lists paginated sync history scoped to the authenticated organization and integration', async () => {
     const historyQueries: URL[] = [];
