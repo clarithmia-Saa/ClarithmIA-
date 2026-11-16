@@ -121,7 +121,7 @@ describe('Integrations API', () => {
     const response = await integrations(new Request('https://app.test/api/integrations?id=' + ROW.id, { method: 'DELETE', headers: authHeaders() }));
     assert.equal(response.status, 200);
     const result = await body(response);
-    assert.deepEqual(result, { disconnected: true, credentialsRevoked: true, historyPreserved: true });
+    assert.deepEqual(result, { disconnected: true, credentialsCleared: true, historyPreserved: true });
     assert.equal(rpcPayload.p_operation, 'disconnect');
     assert.equal(rpcPayload.p_organization_id, ORG_ID);
     assert.equal(rpcPayload.p_integration_id, ROW.id);
