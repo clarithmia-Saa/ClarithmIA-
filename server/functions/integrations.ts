@@ -3,7 +3,7 @@ import { encryptIntegrationSecret, type IntegrationSecretContext } from '../lib/
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { intParam } from '../lib/params.ts';
 import { createHandler } from '../lib/http.ts';
-import { createIntegration, deleteIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrationSyncRuns, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
+import { createIntegration, disconnectIntegration, getIntegration, isIntegrationId, isIntegrationProvider, listIntegrationSyncRuns, listIntegrations, sanitizeIntegrationConfig, updateIntegration } from '../lib/integrations.ts';
 
 const SECRET_FIELDS = new Set(['bearer_token','access_token','api_token','client_secret','refresh_token','webhook_secret','webhook_signing_secret']);
 type EncryptedSecret = { type: string; ciphertext: string; keyVersion: number };
@@ -80,8 +80,9 @@ export default createHandler({
     }
     if (!id || !isIntegrationId(id)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integration id is required.');
     if (req.method === 'DELETE') {
-      const removed = await deleteIntegration(auth.orgId, id);
-      return { body: { disconnected: removed } };
+      const removed = await disconnectIntegration(auth.orgId, id);
+      if (!removed) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
+      return { body: { disconnected: true, credentialsRevoked: true, historyPreserved: true } };
     }
     const body = await readBody(req);
     const patch: { displayName?: string; config?: Record<string, unknown>; secrets?: EncryptedSecret[] } = {};
