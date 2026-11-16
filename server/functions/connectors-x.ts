@@ -49,6 +49,7 @@ export default createHandler({
   cors: true,
   async handle({ req, url, log, deadlineAt }) {
     const identity = await requireSourcesAuth(req);
+    if (identity.role !== 'admin' && identity.role !== 'editor') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can run connector synchronization.', { retryable: false });
     const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
     if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
     const integration = await getIntegration(identity.orgId, integrationId);
