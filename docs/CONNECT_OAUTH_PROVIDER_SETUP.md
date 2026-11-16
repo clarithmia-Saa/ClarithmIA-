@@ -16,8 +16,16 @@ For a stable shared Preview URL, use the Preview alias assigned to the branch. T
 must match exactly in Google Cloud Console and the JSON below. Do not use a deployment-specific
 URL that changes on every build.
 
-Set `OAUTH_PROVIDER_CONFIG` to a JSON object in Vercel. Replace placeholders in the Vercel
-dashboard; do not commit real credentials:
+The backend accepts either (a) the Google-downloaded OAuth Client JSON for a **Web application**
+(the object with a top-level `web` key), or (b) the ClarithmIA canonical provider map below.
+For the native Google file, paste its complete JSON contents into the Vercel variable; the
+server extracts `client_id`, `client_secret`, `auth_uri`, `token_uri`, and the first
+`redirect_uris` entry, then applies the YouTube read-only scope and offline-consent parameters.
+The redirect URI in the downloaded file must be the exact Preview callback registered in Google
+Cloud Console. Desktop/Installed and Service Account JSON files are not accepted for this flow.
+
+Alternatively, set `OAUTH_PROVIDER_CONFIG` to the canonical JSON object below. Replace
+placeholders in the Vercel dashboard; do not commit real credentials:
 
 ```json
 {
@@ -62,3 +70,14 @@ are optional and should only be set when the provider documents support for them
    access/refresh token persistence, tenant-scoped status, and reconnect after token expiry.
 5. Do not copy Preview credentials into Production until the Preview flow is verified and
    Production redirect URI / consent-screen settings have been approved.
+
+
+## Provider onboarding standard
+
+Every new OAuth provider must ship a server-side configuration adapter that accepts the
+provider's documented native credential export (when one exists) and normalizes it into the
+ClarithmIA canonical contract. Keep provider-specific parsing out of frontend code and endpoint
+handlers. Validate required endpoints, client credentials, callback URI, scopes and auth method;
+never log or echo secrets. Add fixtures based on sanitized native provider examples and tests for
+both native and canonical formats, malformed files, missing redirect URIs, and unsupported
+credential types before enabling the provider in Connect.
