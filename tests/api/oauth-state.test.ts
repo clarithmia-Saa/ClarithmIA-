@@ -38,6 +38,16 @@ describe('OAuth state manager', () => {
     assert.equal(inserted?.codeVerifier, VERIFIER);
     assert.equal(Date.parse(result.expiresAt), 1_800_000_600_000);
   });
+  it('persists the exact state supplied by the authorization builder', async () => {
+    const store = memoryStore();
+    const supplied = 'Q'.repeat(43);
+    const created = await createOAuthState({
+      organizationId: ORG, userId: USER, provider: 'youtube',
+      redirectUri: 'https://app.example.test/callback', codeVerifier: VERIFIER, state: supplied,
+    }, store);
+    assert.equal(created.state, supplied);
+    assert.equal((await consumeOAuthState(supplied, 'youtube', store)).provider, 'youtube');
+  });
   it('consumes a valid state once and rejects replay', async () => {
     const store = memoryStore();
     const created = await createOAuthState({ organizationId: ORG, userId: USER, provider: 'x', redirectUri: 'https://app.example.test/callback', codeVerifier: VERIFIER }, store, 1_800_000_000_000);
