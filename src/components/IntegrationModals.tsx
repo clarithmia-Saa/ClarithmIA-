@@ -210,7 +210,7 @@ export function IntegrationAccountsModal({
     } finally {
       setLoading(false);
     }
-  }
+  }, [provider]);
 
   useEffect(() => {
     void loadAccounts();
