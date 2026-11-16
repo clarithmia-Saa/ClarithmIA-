@@ -163,3 +163,29 @@ Não foi possível executar os scripts de teste/CI nesta auditoria somente via l
 7. Produzir contrato final de dados/API e matriz de capacidades OAuth por provedor.
 
 **Resultado da Fase 1 até aqui:** diagnóstico inicial consistente e riscos concretos identificados; auditoria ampliada de consumidores, ambientes e execução CI/Preview ainda pendente. Nenhuma alteração funcional ou de banco foi aplicada.
+
+
+## 10. Complemento: identidade dos ambientes e limitações da verificação operacional
+
+A consulta de projetos Supabase retornou:
+
+- Projeto com nome `ClarithmIA-SaaS`, ref `gzxvyfhaxeyurdkqdvwm`.
+- Projeto com nome `clarithmia@gmail.com's Project`, ref `tawvmtfqvcniaoqovpzq`.
+
+O teste `tests/security/http-multitenant.integration.test.ts` valida explicitamente o ref `gzxvyfhaxeyurdkqdvwm` como Supabase secundário dedicado para testes HTTP. Portanto, há uma divergência entre o nome amigável do projeto e o papel indicado pelo teste. **Não assumir que o projeto chamado ClarithmIA-SaaS é produção/principal.** O vínculo efetivo Preview/Production deve ser confirmado comparando os nomes das variáveis e os IDs de projeto nos ambientes Vercel, sem revelar valores secretos.
+
+A branch foi encontrada no GitHub, mas não foi possível obter nesta rodada o SHA atual da referência via endpoint de branch. Consequentemente, não foi feita associação confiável de CI/Preview ao HEAD. Os workflows, status e jobs associados ao HEAD atual permanecem pendentes de verificação; nenhum resultado de teste foi presumido.
+
+## 11. Complemento: decisões de modelagem e riscos operacionais
+
+- `organization_integrations` tem chave única composta com `external_account_id` por organização e provedor, permitindo modelar múltiplas contas do mesmo provedor se cada conta tiver identificador externo distinto.
+- A UI de Sources, contudo, usa `Set<PlatformId>` e ações de desconexão por plataforma; ela não consegue representar nem gerenciar corretamente várias contas do mesmo provedor.
+- O estado atual de `organization_integrations.status` e `sources.status` não é idêntico. O novo contrato precisa definir um lifecycle canônico e uma projeção de compatibilidade, em vez de sincronizar dois status divergentes informalmente.
+- A API de Sources mantém uma resposta de catálogo local quando o armazenamento persistente não está configurado; quando o Supabase está configurado, a listagem persistente é autoritativa e não deve fabricar conexões. A nova tela Discover deverá vir de catálogo de capacidades, não de linhas falsas na tabela de conexões.
+- A desconexão deve ser por `integrationId`, nunca apenas por `provider`, para não remover acidentalmente outras contas da mesma plataforma.
+
+## 12. Status final desta rodada
+
+**Auditoria parcial concluída; Fase 1 ainda aberta.** Foram examinados frontend principal, formulários, endpoints principais, camada de segredos, migrations da fundação de integrações, tabelas, políticas RLS, advisors e arquivos de teste. Permanecem pendentes: inventário completo de consumidores de Sources, mapeamento Vercel Preview/Production para cada Supabase, HEAD/CI/Preview atuais, workflows/jobs, verificação de execução local/CI, auditoria de todos os caminhos de exclusão e sincronização, e revisão de todos os provedores.
+
+Nenhuma alteração funcional, de infraestrutura ou de banco foi aplicada nesta fase.
