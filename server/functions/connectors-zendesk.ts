@@ -1,7 +1,7 @@
 import { intEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
-import { AppError, badRequest, unauthorized, toAppError, upstreamBadResponse } from '../lib/errors.ts';
+import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson, type UpstreamResult } from '../lib/http-client.ts';
 import { analyzeBatch } from '../lib/ai.ts';
@@ -45,7 +45,7 @@ export default createHandler({
   cors: true,
   async handle({ req, url, log, deadlineAt }) {
     const identity = await requireSourcesAuth(req);
-    if (identity.source !== 'internal_key') throw unauthorized('An internal service credential is required for connector execution.');
+    if (identity.role !== 'admin' && identity.role !== 'editor') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can run connector synchronization.', { retryable: false });
     const params = await readParams(req, url);
     const cursor = strParam(params, 'cursor', CURSOR, 500);
     const limit = intParam(params, 'limit', 100, 1, 200);
