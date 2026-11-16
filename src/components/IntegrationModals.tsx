@@ -496,73 +496,83 @@ export function ConnectSourceModal({
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
         const sessionToken = await getAuthToken();
-        let integrationId: string | undefined;
-        if (platform === 'x') {
-          const createResponse = await fetch('/api/integrations', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
-            body: JSON.stringify({
-              provider: 'x',
-              displayName: platformLabel(t, 'x'),
-              externalAccountId: (values.accountId ?? '').trim(),
-              secrets: { bearer_token: (values.bearerToken ?? '').trim() },
-            }),
-            signal: ac.signal,
-          });
-          const created = await createResponse.json().catch(() => null);
-          if (!createResponse.ok || !created?.integration?.id) {
-            setPhase('form');
-            setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create X integration'));
-            return;
-          }
-          integrationId = String(created.integration.id);
-          pendingXIntegrationId = integrationId;
-          pendingXSessionToken = sessionToken;
+        const isX = platform === 'x';
+        const provider = isX ? 'x' : 'zendesk';
+        const integrationPayload = isX ? {
+          provider,
+          displayName: platformLabel(t, 'x'),
+          externalAccountId: (values.accountId ?? '').trim(),
+          secrets: { bearer_token: (values.bearerToken ?? '').trim() },
+        } : {
+          provider: 'zendesk',
+          displayName: platformLabel(t, 'support'),
+          externalAccountId: `${(values.subdomain ?? '').trim()}:${(values.email ?? '').trim().toLowerCase()}`,
+          config: {
+            subdomain: (values.subdomain ?? '').trim().toLowerCase(),
+            email: (values.email ?? '').trim().toLowerCase(),
+          },
+          secrets: { api_token: (values.apiToken ?? '').trim() },
+        };
+        const createResponse = await fetch('/api/integrations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify(integrationPayload),
+          signal: ac.signal,
+        });
+        const created = await createResponse.json().catch(() => null);
+        if (!createResponse.ok || !created?.integration?.id) {
+          setPhase('form');
+          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', `Unable to create ${provider} integration`));
+          return;
         }
-        const endpoint = platform === 'x'
-          ? `/api/connectors/x?dryRun=true&integrationId=${encodeURIComponent(integrationId!)}`
-          : '/api/connectors/zendesk?dryRun=true';
+        const integrationId = String(created.integration.id);
+        pendingXIntegrationId = integrationId;
+        pendingXSessionToken = sessionToken;
+        const endpoint = isX
+          ? `/api/connectors/x?dryRun=true&integrationId=${encodeURIComponent(integrationId)}`
+          : `/api/connectors/zendesk?dryRun=true&integrationId=${encodeURIComponent(integrationId)}`;
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             authorization: `Bearer ${sessionToken}`,
-            ...(integrationId ? { 'x-integration-id': integrationId } : {}),
+            'x-integration-id': integrationId,
           },
           signal: ac.signal,
         });
-        if (response.status === 200) {
+        if (response.ok) {
           const data = await response.json();
-          if (integrationId) {
-            const sourceResponse = await fetch('/api/sources', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
-              body: JSON.stringify({
-                platform: 'x', status: 'operational', connected: true,
-                displayName: platformLabel(t, 'x'),
-                configMetadata: { integrationId, verifiedAt: new Date().toISOString() },
-              }),
-              signal: ac.signal,
-            });
-            if (!sourceResponse.ok) {
-              await rollbackPendingXIntegration();
-              setPhase('form');
-              setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'X source could not be registered'));
-              return;
-            }
-            pendingXIntegrationId = undefined;
+          const sourceResponse = await fetch('/api/sources', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+            body: JSON.stringify({
+              platform: isX ? 'x' : 'support',
+              status: 'operational',
+              connected: true,
+              displayName: platformLabel(t, isX ? 'x' : 'support'),
+              configMetadata: { integrationId, verifiedAt: new Date().toISOString() },
+            }),
+            signal: ac.signal,
+          });
+          if (!sourceResponse.ok) {
+            await rollbackPendingXIntegration();
+            setPhase('form');
+            setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', `${provider} source could not be registered`));
+            return;
           }
+          pendingXIntegrationId = undefined;
+          const accepted = data.sync?.counts?.fetched ?? data.items?.length ?? 0;
           setSuccessDetails({
-            accepted: data.synced ?? 0,
+            accepted,
             persistedTo: data.persistedTo ?? 'none',
             requestId: data.requestId,
-            connector: platform,
+            connector: provider,
           });
           setPhase('success');
-          onConnected(platform, {
-            count: String(data.synced ?? 0),
+          onConnected(isX ? 'x' : 'support', {
+            count: String(accepted),
             lastSync: t.language === 'PT' ? 'agora' : 'just now',
-            ...(integrationId ? { integrationId } : {}),
+            integrationId,
           });
         } else {
           await rollbackPendingXIntegration();
