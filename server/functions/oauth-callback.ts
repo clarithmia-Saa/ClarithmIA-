@@ -5,21 +5,12 @@ import { createHandler, json } from '../lib/http.ts';
 import { getIntegration, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
 import { exchangeOAuthAuthorizationCode } from '../lib/oauth-exchange.ts';
 import { consumeOAuthState } from '../lib/oauth-state.ts';
+import { parseOAuthProviderConfigs } from '../lib/oauth-provider-config.ts';
 
-interface ProviderConfig {
-  tokenUrl: string;
-  clientId: string;
-  clientSecret: string;
-  redirectUri: string;
-  tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic';
-}
-function providerConfigs(): Record<string, ProviderConfig> {
+function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
   if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false }); }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false });
-  return parsed as Record<string, ProviderConfig>;
+  return parseOAuthProviderConfigs(raw);
 }
 function oauthResultRedirect(callbackUri: string, provider: string, status: 'success' | 'error'): Response {
   const destination = new URL(callbackUri);
@@ -61,8 +52,7 @@ export default createHandler({
       return oauthResultRedirect(transaction.redirectUri, provider, 'error');
     }
     const config = providerConfigs()[provider];
-    if (!config || typeof config.tokenUrl !== 'string' || typeof config.clientId !== 'string' ||
-        typeof config.clientSecret !== 'string' || typeof config.redirectUri !== 'string') {
+    if (!config) {
       throw new AppError(503, 'OAUTH_PROVIDER_NOT_CONFIGURED', 'OAuth token exchange is not configured for this provider.', { retryable: false });
     }
     if (config.redirectUri !== transaction.redirectUri) {
