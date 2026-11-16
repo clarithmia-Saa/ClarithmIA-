@@ -28,19 +28,18 @@ async function body(response: Response) { return await response.json() as any; }
 
 describe('Integration status contract', () => {
   it('updates status only for the requested tenant-owned integration', async () => {
-    let requestUrl: URL | null = null;
-    let requestBody: Record<string, unknown> | null = null;
+    const captured: { url?: URL; body?: Record<string, unknown> } = {};
     const mock = mockFetch((url, init) => {
-      requestUrl = url;
-      requestBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+      captured.url = url;
+      captured.body = JSON.parse(String(init.body)) as Record<string, unknown>;
       return jsonResponse([{ id: ROW.id }]);
     });
     restoreFetch = mock.restore;
     await setIntegrationStatus(ORG_ID, ROW.id, 'connected');
-    assert.equal(requestUrl?.pathname, '/rest/v1/organization_integrations');
-    assert.equal(requestUrl?.searchParams.get('id'), 'eq.' + ROW.id);
-    assert.equal(requestUrl?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
-    assert.equal(requestBody?.status, 'connected');
+    assert.equal(captured.url?.pathname, '/rest/v1/organization_integrations');
+    assert.equal(captured.url?.searchParams.get('id'), 'eq.' + ROW.id);
+    assert.equal(captured.url?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+    assert.equal(captured.body?.status, 'connected');
   });
 });
 
