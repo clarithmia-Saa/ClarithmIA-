@@ -42,6 +42,28 @@ describe('Integrations API', () => {
     assert.equal(result.integrations[0].organization_id, undefined);
     assert.ok(mock.calls.some(call => call.url.includes('/auth/v1/user')));
   });
+  it('lists multiple accounts for the same provider independently', async () => {
+    const second = {
+      ...ROW,
+      id: '123e4567-e89b-42d3-a456-426614174002',
+      display_name: 'X Brand Account',
+      external_account_id: 'x-account-2',
+    };
+    route([{ organization_id: ORG_ID, role: 'admin' }], (url) => {
+      assert.equal(url.pathname, '/rest/v1/organization_integrations');
+      assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+      return jsonResponse([
+        { ...ROW, external_account_id: 'x-account-1' },
+        second,
+      ]);
+    });
+    const response = await integrations(new Request('https://app.test/api/integrations', { headers: authHeaders() }));
+    assert.equal(response.status, 200);
+    const result = await body(response);
+    assert.equal(result.integrations.length, 2);
+    assert.deepEqual(result.integrations.map((item: any) => item.external_account_id), ['x-account-1', 'x-account-2']);
+    assert.equal(result.integrations.every((item: any) => item.organization_id === undefined), true);
+  });
   it('rejects viewers and unknown roles from managing integrations', async () => {
     for (const role of ['viewer', 'member', 'owner']) {
       route([{ organization_id: ORG_ID, role }]);
