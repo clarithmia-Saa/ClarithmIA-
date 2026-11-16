@@ -116,7 +116,7 @@ describe('Integrations API', () => {
     let rpcPayload: any;
     route([{ organization_id: ORG_ID, role: 'admin' }], (url, init) => {
       rpcPayload = JSON.parse(String(init.body));
-      return jsonResponse({ ...ROW, status: 'disconnected' });
+      return jsonResponse({ ...ROW, status: 'disconnected', source_disconnected: true });
     });
     const response = await integrations(new Request('https://app.test/api/integrations?id=' + ROW.id, { method: 'DELETE', headers: authHeaders() }));
     assert.equal(response.status, 200);
@@ -124,6 +124,7 @@ describe('Integrations API', () => {
     assert.equal(result.ok, true);
     assert.equal(typeof result.requestId, 'string');
     assert.equal(result.disconnected, true);
+    assert.equal(result.sourceDisconnected, true);
     assert.equal(result.credentialsCleared, true);
     assert.equal(result.historyPreserved, true);
     assert.equal(rpcPayload.p_operation, 'disconnect');
