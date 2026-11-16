@@ -19,6 +19,7 @@ type SourceRow = {
   lastSync: string;
   connected: boolean;
   integrationId?: string;
+  integrationCount?: number;
 };
 
 type ConnectTarget = { platform: PlatformId; mode: 'connect' | 'configure'; index: number | null };
@@ -46,6 +47,8 @@ interface RawSourceItem {
   lastSyncAt?: string | null;
   connected?: boolean;
   configMetadata?: Record<string, unknown>;
+  integrationId?: string;
+  integrationCount?: number;
 }
 
 function SourcesView({ t }: { t: Translation }) {
@@ -91,7 +94,8 @@ function SourcesView({ t }: { t: Translation }) {
           count: item.feedbacksCount ? Number(item.feedbacksCount).toLocaleString(t.language === 'PT' ? 'pt-BR' : 'en-US') : '0',
           lastSync: formatLastSync(item.lastSyncAt ?? null, t),
           connected: Boolean(item.connected),
-          ...(typeof item.configMetadata?.integrationId === 'string' ? { integrationId: item.configMetadata.integrationId } : {}),
+          ...(typeof item.integrationId === 'string' ? { integrationId: item.integrationId } : {}),
+          ...(typeof item.integrationCount === 'number' ? { integrationCount: item.integrationCount } : {}),
         }));
         setSources(rows);
         setPersistedTarget(data.persistedTo ?? 'none');
@@ -132,6 +136,9 @@ function SourcesView({ t }: { t: Translation }) {
     try {
       const token = await getAuthToken();
       const source = sources.find((item) => item.platform === platform);
+      if ((source?.integrationCount ?? 0) > 1) {
+        throw new Error('Multiple accounts are connected for this provider; disconnect must target an individual account.');
+      }
       if (source?.integrationId) {
         const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(source.integrationId)}`, {
           method: 'DELETE',
