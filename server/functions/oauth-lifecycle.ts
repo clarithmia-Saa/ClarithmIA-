@@ -1,0 +1,116 @@
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
+import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
+import { optionalEnv } from '../lib/env.ts';
+import { createHandler, json } from '../lib/http.ts';
+import { disconnectIntegration, getIntegration, getIntegrationSecret, isIntegrationId, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
+import { refreshOAuthAccessToken, revokeOAuthToken } from '../lib/oauth-lifecycle.ts';
+
+interface LifecycleProviderConfig {
+  refreshUrl?: string;
+  revokeUrl?: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic';
+}
+function providerConfigs(): Record<string, LifecycleProviderConfig> {
+  const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
+  if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false }); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false });
+  return parsed as Record<string, LifecycleProviderConfig>;
+}
+async function identity(req: Request) {
+  const auth = await requireSourcesAuth(req);
+  if (auth.source !== 'supabase_token' || !auth.userId) throw unauthorized('A Supabase user session is required for OAuth management.');
+  if (auth.role !== 'admin' && auth.role !== 'editor') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can manage OAuth connections.', { retryable: false });
+  return auth;
+}
+function integrationId(url: URL): string {
+  const value = url.searchParams.get('integrationId');
+  if (!isIntegrationId(value)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
+  return value;
+}
+function providerConfig(provider: string): LifecycleProviderConfig {
+  const config = providerConfigs()[provider];
+  if (!config || typeof config.clientId !== 'string' || typeof config.clientSecret !== 'string' || typeof config.redirectUri !== 'string') {
+    throw new AppError(503, 'OAUTH_PROVIDER_NOT_CONFIGURED', 'OAuth provider credentials are not configured.', { retryable: false });
+  }
+  return config;
+}
+export const refreshOAuthHandler = createHandler({
+  name: 'integrations.oauth.refresh', methods: ['POST'], auth: 'none',
+  async handle({ req, url }) {
+    const auth = await identity(req);
+    const id = integrationId(url);
+    const integration = await getIntegration(auth.orgId, id);
+    if (!integration) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
+    const config = providerConfig(integration.provider);
+    if (!config.refreshUrl) throw new AppError(409, 'OAUTH_REFRESH_UNSUPPORTED', 'This provider does not have a configured refresh endpoint.', { retryable: false });
+    const refreshToken = await getIntegrationSecret(auth.orgId, id, 'refresh_token');
+    if (!refreshToken) {
+      await setIntegrationStatus(auth.orgId, id, 'error');
+      throw new AppError(409, 'OAUTH_REAUTH_REQUIRED', 'No refresh token is available. Reconnect this account.', { retryable: false });
+    }
+    try {
+      const tokens = await refreshOAuthAccessToken({
+        tokenUrl: config.refreshUrl, refreshUrl: config.refreshUrl, clientId: config.clientId,
+        clientSecret: config.clientSecret, redirectUri: config.redirectUri,
+        tokenAuthMethod: config.tokenAuthMethod,
+      }, refreshToken);
+      const context = { organizationId: auth.orgId, integrationId: id };
+      const secrets = [{ type: 'access_token', ...await encryptIntegrationSecret(tokens.accessToken, { ...context, secretType: 'access_token' }) }];
+      if (tokens.refreshToken) {
+        secrets.push({ type: 'refresh_token', ...await encryptIntegrationSecret(tokens.refreshToken, { ...context, secretType: 'refresh_token' }) });
+      }
+      const safeConfig = sanitizeIntegrationConfig(integration.config);
+      const previousOAuth = safeConfig.oauth && typeof safeConfig.oauth === 'object' && !Array.isArray(safeConfig.oauth)
+        ? safeConfig.oauth as Record<string, unknown> : {};
+      const updated = await updateIntegration(auth.orgId, id, {
+        config: { ...safeConfig, oauth: {
+          ...previousOAuth, token_type: tokens.tokenType,
+          expires_at: tokens.expiresAt ?? previousOAuth.expires_at ?? null,
+          scope: tokens.scope ?? previousOAuth.scope ?? null,
+          refreshed_at: new Date().toISOString(),
+        } },
+        secrets,
+      });
+      if (!updated || updated.id !== id) throw new AppError(502, 'OAUTH_TOKEN_STORAGE_FAILED', 'Refreshed credentials could not be stored.', { retryable: true });
+      await setIntegrationStatus(auth.orgId, id, 'connected');
+      return { body: { integrationId: id, status: 'connected', expiresAt: tokens.expiresAt } };
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'OAUTH_REAUTH_REQUIRED') {
+        await setIntegrationStatus(auth.orgId, id, 'error').catch(() => undefined);
+      }
+      throw error;
+    }
+  },
+});
+export const revokeOAuthHandler = createHandler({
+  name: 'integrations.oauth.revoke', methods: ['POST'], auth: 'none',
+  async handle({ req, url }) {
+    const auth = await identity(req);
+    const id = integrationId(url);
+    const integration = await getIntegration(auth.orgId, id);
+    if (!integration) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
+    const config = providerConfig(integration.provider);
+    let remoteRevoked = false;
+    if (config.revokeUrl) {
+      const token = await getIntegrationSecret(auth.orgId, id, 'refresh_token')
+        ?? await getIntegrationSecret(auth.orgId, id, 'access_token');
+      if (token) {
+        await revokeOAuthToken({
+          revokeUrl: config.revokeUrl, clientId: config.clientId,
+          clientSecret: config.clientSecret, tokenAuthMethod: config.tokenAuthMethod,
+        }, token, 'refresh_token');
+        remoteRevoked = true;
+      }
+    }
+    const result = await disconnectIntegration(auth.orgId, id);
+    if (!result.disconnected) throw new AppError(502, 'INTEGRATION_DISCONNECT_FAILED', 'Local integration credentials could not be removed.', { retryable: true });
+    return json({ ok: true, integrationId: id, status: 'disconnected', remoteRevoked,
+      message: remoteRevoked ? 'Provider token revoked and local credentials removed.' : 'Local credentials removed. Provider does not expose a configured revocation endpoint.' });
+  },
+});
