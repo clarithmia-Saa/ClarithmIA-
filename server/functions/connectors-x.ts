@@ -171,7 +171,7 @@ export default createHandler({
         });
       }
 
-      await setIntegrationStatus(identity.orgId, integrationId, 'connected');
+      if (!dryRun) await setIntegrationStatus(identity.orgId, integrationId, 'connected');
       return {
         body: {
           connector: 'x',
