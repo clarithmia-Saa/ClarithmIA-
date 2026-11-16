@@ -150,6 +150,7 @@ export default createHandler({
       }
       const integrationsByPlatform = new Map<ValidPlatform, typeof integrations>();
       for (const integration of integrations) {
+        if (integration.status === 'disconnected') continue;
         const platform: ValidPlatform = integration.provider === 'zendesk' ? 'support' : integration.provider;
         const matches = integrationsByPlatform.get(platform) ?? [];
         matches.push(integration);
