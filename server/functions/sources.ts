@@ -161,6 +161,7 @@ export default createHandler({
       const dbMap = new Map<ValidPlatform, SourceRowDto>();
       for (const row of dbRows) {
         if (isAllowedPlatform(row.platform)) {
+          const platformIntegrations = integrationsByPlatform.get(row.platform) ?? [];
           dbMap.set(row.platform, {
             id: String(row.id),
             platform: row.platform,
@@ -171,11 +172,9 @@ export default createHandler({
             lastSyncAt: row.last_sync_at ? String(row.last_sync_at) : null,
             configMetadata: sanitizeConfigMetadata(row.config_metadata),
             organizationId: String(row.organization_id ?? orgId),
-            ...(integrationsByPlatform.get(row.platform)?.length === 1
-              ? { integrationId: integrationsByPlatform.get(row.platform)![0].id, integrationCount: 1 }
-              : integrationsByPlatform.has(row.platform)
-                ? { integrationCount: integrationsByPlatform.get(row.platform)!.length }
-                : { integrationCount: 0 }),
+            ...(platformIntegrations.length === 1
+              ? { integrationId: platformIntegrations[0]!.id, integrationCount: 1 }
+              : { integrationCount: platformIntegrations.length }),
           });
         }
       }
