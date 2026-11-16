@@ -1,6 +1,6 @@
 import { optionalEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, type IntegrationSyncRunInput } from '../lib/integrations.ts';
+import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, type IntegrationSyncRunInput, setIntegrationStatus } from '../lib/integrations.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
@@ -171,6 +171,7 @@ export default createHandler({
         });
       }
 
+      await setIntegrationStatus(identity.orgId, integrationId, 'connected');
       return {
         body: {
           connector: 'x',
