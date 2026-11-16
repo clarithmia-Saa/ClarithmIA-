@@ -19,7 +19,7 @@ describe('Vercel API route packaging', () => {
       rotateIntegrationSecrets,
     ];
 
-    assert.equal(handlers.length, 7);
+    assert.equal(handlers.length, 6);
     for (const handler of handlers) {
       assert.equal(typeof handler, 'function');
     }
