@@ -40,7 +40,7 @@ export default createHandler({
       throw new AppError(503, 'OAUTH_PROVIDER_NOT_CONFIGURED', 'This provider is not configured for OAuth.', { retryable: false });
     }
     const request = await createOAuthAuthorizationRequest(config);
-    await createOAuthState({
+    const stateRecord = await createOAuthState({
       organizationId: identity.orgId,
       userId: identity.userId,
       provider: integration.provider,
@@ -50,7 +50,7 @@ export default createHandler({
       state: request.state,
     });
     if (url.searchParams.get('response') === 'json') {
-      return { body: { authorizationUrl: request.authorizationUrl, expiresAt: request.expiresAt }, headers: { 'cache-control': 'no-store' } };
+      return { body: { authorizationUrl: request.authorizationUrl, expiresAt: stateRecord.expiresAt }, headers: { 'cache-control': 'no-store' } };
     }
     return new Response(null, { status: 302, headers: { location: request.authorizationUrl, 'cache-control': 'no-store' } });
   },
