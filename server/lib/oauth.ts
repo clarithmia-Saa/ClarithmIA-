@@ -17,6 +17,15 @@ function cfg(p:Provider){
 }
 function store(){const url=optionalEnv('SUPABASE_URL')?.replace(/\/+$/,'');const key=optionalEnv('SUPABASE_SERVICE_ROLE_KEY');if(!url)throw configError('SUPABASE_URL');if(!key)throw configError('SUPABASE_SERVICE_ROLE_KEY');return {url,key}}
 async function status(org:string,id:string,value:'connected'|'error'){const s=store();const r=await fetch(s.url+'/rest/v1/organization_integrations?id=eq.'+id+'&organization_id=eq.'+encodeURIComponent(org),{method:'PATCH',headers:{apikey:s.key,authorization:'Bearer '+s.key,'content-type':'application/json',prefer:'return=minimal'},body:JSON.stringify({status:value,updated_at:new Date().toISOString()})});if(!r.ok)throw new AppError(503,'INTEGRATION_STATUS_UPDATE_FAILED','Integration status could not be saved.',{retryable:true})}
+async function upsertSource(org:string,provider:Provider,displayName:string,integrationId:string) {
+ const s=store(), platform=provider;
+ const response=await fetch(s.url+'/rest/v1/sources?on_conflict=platform,organization_id',{
+  method:'POST',
+  headers:{apikey:s.key,authorization:'Bearer '+s.key,'content-type':'application/json',prefer:'resolution=merge-duplicates,return=minimal'},
+  body:JSON.stringify([{id:org+'-'+platform,platform,organization_id:org,status:'operational',connected:true,display_name:displayName,config_metadata:{integrationId,authMethod:'oauth2',connectedAt:new Date().toISOString()},updated_at:new Date().toISOString()}])
+ });
+ if(!response.ok)throw new AppError(503,'OAUTH_SOURCE_UPSERT_FAILED','Connected provider source could not be registered.',{retryable:true});
+}
 async function consume(state:string,p:Provider){
  const s=store(),r=await fetch(s.url+'/rest/v1/rpc/consume_integration_oauth_state',{method:'POST',headers:{apikey:s.key,authorization:'Bearer '+s.key,'content-type':'application/json'},body:JSON.stringify({p_state_hash:await hash(state),p_provider:p})});
  if(!r.ok)throw new AppError(503,'OAUTH_STATE_LOOKUP_FAILED','OAuth state could not be verified.',{retryable:true});
@@ -54,5 +63,5 @@ export async function completeOAuth(url:URL){
  const current=await getIntegration(saved.organization_id,saved.integration_id);if(!current)throw new AppError(404,'INTEGRATION_NOT_FOUND','Integration no longer exists.',{retryable:false});
  const exp=typeof tokens.expires_in==='number'&&Number.isFinite(tokens.expires_in)&&tokens.expires_in>0?Math.min(tokens.expires_in,31536000):null;
  await updateIntegration(saved.organization_id,saved.integration_id,{config:{...current.config,auth_method:'oauth2',token_type:typeof tokens.token_type==='string'?tokens.token_type.slice(0,40):'Bearer',token_expires_at:exp?new Date(Date.now()+exp*1000).toISOString():null,scopes_granted:typeof tokens.scope==='string'?tokens.scope.split(/[ ,]+/).filter(Boolean).slice(0,100):[]},secrets});
- await status(saved.organization_id,saved.integration_id,'connected');return {connected:true,integrationId:saved.integration_id,provider:p};
+ await status(saved.organization_id,saved.integration_id,'connected');await upsertSource(saved.organization_id,p,p.toUpperCase(),saved.integration_id);return {connected:true,integrationId:saved.integration_id,provider:p};
 }
