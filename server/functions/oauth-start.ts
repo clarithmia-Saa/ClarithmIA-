@@ -49,6 +49,9 @@ export default createHandler({
       codeVerifier: request.codeVerifier,
       state: request.state,
     });
+    if (url.searchParams.get('response') === 'json') {
+      return { body: { authorizationUrl: request.authorizationUrl, expiresAt: request.expiresAt }, headers: { 'cache-control': 'no-store' } };
+    }
     return new Response(null, { status: 302, headers: { location: request.authorizationUrl, 'cache-control': 'no-store' } });
   },
 });
