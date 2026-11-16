@@ -189,3 +189,22 @@ A branch foi encontrada no GitHub, mas não foi possível obter nesta rodada o S
 **Auditoria parcial concluída; Fase 1 ainda aberta.** Foram examinados frontend principal, formulários, endpoints principais, camada de segredos, migrations da fundação de integrações, tabelas, políticas RLS, advisors e arquivos de teste. Permanecem pendentes: inventário completo de consumidores de Sources, mapeamento Vercel Preview/Production para cada Supabase, HEAD/CI/Preview atuais, workflows/jobs, verificação de execução local/CI, auditoria de todos os caminhos de exclusão e sincronização, e revisão de todos os provedores.
 
 Nenhuma alteração funcional, de infraestrutura ou de banco foi aplicada nesta fase.
+
+
+## 13. CI/Preview associado ao HEAD da auditoria
+
+O HEAD atual da branch após registrar esta auditoria é:
+
+- SHA: `5df6e07a3329cb1c1d2d78297e5761bc8f219c79`
+- Mensagem: `docs: expand ClarithmIA Connect phase 1 audit findings`
+
+Foram localizadas duas execuções disparadas por push e associadas exatamente a esse SHA:
+
+- **ClarithmIA CI validation**, run `43854126831`, execução #435: estado observado `pending`; a consulta de jobs retornou lista vazia nessa observação. Resultado final ainda não disponível.
+- **ClarithmIA Preview multi-tenant HTTP tests**, run `43854126837`, execução #178: estado observado `in_progress`. O job `Verify deployed Preview tenant isolation` estava em andamento na etapa **Resolve and verify the exact READY Vercel deployment**. Checkout do SHA exato concluído com sucesso; etapas de credenciais, instalação e testes HTTP ainda pendentes.
+
+O workflow Preview tem controles relevantes: procura deployment Vercel READY para o SHA exato, valida que o commit pertence à branch de teste, exige Vercel Preview e verifica credenciais de duas organizações/usuários no Supabase secundário. Ainda não há resultado de teste HTTP nesta observação.
+
+Workflow CI define lint, typecheck frontend/Vercel/API/testes, testes API, Vercel API, password/recovery, integração RLS e build; depende de oito secrets de teste e valida que o Supabase é o secundário dedicado `gzxvyfhaxeyurdkqdvwm`.
+
+**Não declarar CI ou Preview aprovados até que as duas execuções terminem e seus jobs/steps finais sejam inspecionados.**
