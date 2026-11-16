@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import integrations from '../../server/functions/integrations.ts';
 import { decryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
+import { setIntegrationStatus } from '../../server/lib/integrations.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
@@ -24,6 +25,24 @@ function route(membership: Array<Record<string,unknown>>, handler: (url: URL, in
   return mock;
 }
 async function body(response: Response) { return await response.json() as any; }
+
+describe('Integration status contract', () => {
+  it('updates status only for the requested tenant-owned integration', async () => {
+    let requestUrl: URL | null = null;
+    let requestBody: Record<string, unknown> | null = null;
+    const mock = mockFetch((url, init) => {
+      requestUrl = url;
+      requestBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+      return jsonResponse([{ id: ROW.id }]);
+    });
+    restoreFetch = mock.restore;
+    await setIntegrationStatus(ORG_ID, ROW.id, 'connected');
+    assert.equal(requestUrl?.pathname, '/rest/v1/organization_integrations');
+    assert.equal(requestUrl?.searchParams.get('id'), 'eq.' + ROW.id);
+    assert.equal(requestUrl?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+    assert.equal(requestBody?.status, 'connected');
+  });
+});
 
 describe('Integrations API', () => {
   it('rejects unauthenticated requests', async () => {
