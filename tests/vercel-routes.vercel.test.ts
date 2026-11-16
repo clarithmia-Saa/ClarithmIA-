@@ -5,8 +5,7 @@ import integrations from '../api/integrations.ts';
 import sources from '../api/sources.ts';
 import incomingWebhook from '../api/webhooks/incoming.ts';
 import verifyWebhook from '../api/webhooks/verify.ts';
-import xConnector from '../api/connectors/x.ts';
-import zendeskConnector from '../api/connectors/zendesk.ts';
+import connector from '../api/connectors/[provider].ts';
 import rotateIntegrationSecrets from '../api/integrations/rotate-secrets.ts';
 
 describe('Vercel API route packaging', () => {
@@ -16,8 +15,7 @@ describe('Vercel API route packaging', () => {
       sources,
       incomingWebhook,
       verifyWebhook,
-      xConnector,
-      zendeskConnector,
+      connector,
       rotateIntegrationSecrets,
     ];
 
