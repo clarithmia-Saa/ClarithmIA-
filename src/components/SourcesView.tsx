@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
-import { ConnectSourceModal, SourcePickerModal } from '@/components/IntegrationModals';
+import { ConnectSourceModal, IntegrationAccountsModal, SourcePickerModal } from '@/components/IntegrationModals';
 import {
   PLATFORM_ICONS,
   platformDesc,
@@ -61,6 +61,7 @@ function SourcesView({ t }: { t: Translation }) {
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [target, setTarget] = useState<ConnectTarget | null>(null);
+  const [accountsPlatform, setAccountsPlatform] = useState<PlatformId | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -183,17 +184,24 @@ function SourcesView({ t }: { t: Translation }) {
 
   function markConnected(platform: PlatformId, index: number | null, meta?: { count?: string; lastSync?: string; integrationId?: string }) {
     setSources((prev) => {
-      const existing = index !== null ? index : prev.findIndex((s) => s.platform === platform && !s.connected);
+      const existing = index !== null ? index : prev.findIndex((s) => s.platform === platform);
       const nextSync = meta?.lastSync ?? (t.language === 'PT' ? 'agora' : 'just now');
       const nextCount = meta?.count ?? '1';
       if (existing >= 0 && prev[existing]) {
         return prev.map((s, i) =>
           i === existing
-            ? { ...s, connected: true, status: 'operational', lastSync: nextSync, count: s.count === '0' ? nextCount : s.count, ...(meta?.integrationId ? { integrationId: meta.integrationId } : {}) }
+            ? {
+                ...s,
+                connected: true,
+                status: 'operational',
+                lastSync: nextSync,
+                count: s.count === '0' ? nextCount : s.count,
+                ...(meta?.integrationId ? { integrationId: meta.integrationId, integrationCount: (s.integrationCount ?? 0) + 1 } : {}),
+              }
             : s,
         );
       }
-      return [...prev, { platform, status: 'operational', count: nextCount, lastSync: nextSync, connected: true, ...(meta?.integrationId ? { integrationId: meta.integrationId } : {}) }];
+      return [...prev, { platform, status: 'operational', count: nextCount, lastSync: nextSync, connected: true, ...(meta?.integrationId ? { integrationId: meta.integrationId, integrationCount: 1 } : {}) }];
     });
   }
 
@@ -345,27 +353,34 @@ function SourcesView({ t }: { t: Translation }) {
                   </div>
                 </div>
                 <div className="source-card-actions">
-                  {source.connected ? (
+                  {(source.integrationCount ?? 0) > 0 ? (
+                    <button className="source-action configure" onClick={() => setAccountsPlatform(source.platform)}>
+                      <Icon name="users" size={13} /> {t.language === 'PT' ? 'Gerenciar contas' : 'Manage accounts'} ({source.integrationCount})
+                    </button>
+                  ) : (
                     <>
                       <button className="source-action configure" onClick={() => setTarget({ platform: source.platform, mode: 'configure', index })}>
                         <Icon name="settings" size={13} /> {t.sources.configure}
                       </button>
-                      <button
-                        className="source-action disconnect"
-                        disabled={isDisconnectingThis}
-                        onClick={() => disconnect(source.platform)}
-                      >
-                        {isDisconnectingThis ? (
-                          <><Icon name="refresh" size={12} className="spin" /> {t.sources.disconnecting}</>
-                        ) : (
-                          t.sources.disconnect
-                        )}
-                      </button>
+                      {source.connected && (
+                        <button
+                          className="source-action disconnect"
+                          disabled={isDisconnectingThis}
+                          onClick={() => disconnect(source.platform)}
+                        >
+                          {isDisconnectingThis ? (
+                            <><Icon name="refresh" size={12} className="spin" /> {t.sources.disconnecting}</>
+                          ) : (
+                            t.sources.disconnect
+                          )}
+                        </button>
+                      )}
+                      {!source.connected && (
+                        <button className="source-action connect" onClick={() => setTarget({ platform: source.platform, mode: 'connect', index })}>
+                          <Icon name="plugZap" size={13} /> {t.sources.connect}
+                        </button>
+                      )}
                     </>
-                  ) : (
-                    <button className="source-action connect" onClick={() => setTarget({ platform: source.platform, mode: 'connect', index })}>
-                      <Icon name="plugZap" size={13} /> {t.sources.connect}
-                    </button>
                   )}
                 </div>
               </article>
@@ -383,6 +398,15 @@ function SourcesView({ t }: { t: Translation }) {
             setPickerOpen(false);
             setTarget({ platform, mode: 'connect', index: null });
           }}
+        />
+      )}
+
+      {accountsPlatform && (
+        <IntegrationAccountsModal
+          t={t}
+          platform={accountsPlatform}
+          onClose={() => setAccountsPlatform(null)}
+          onChanged={fetchSources}
         />
       )}
 
