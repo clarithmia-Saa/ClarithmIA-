@@ -45,10 +45,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'clientKey', kind: 'text' },
     { id: 'clientSecret', kind: 'secret' },
   ],
-  youtube: [
-    { id: 'channelId', kind: 'text' },
-    { id: 'apiKey', kind: 'secret' },
-  ],
+  youtube: [],
   facebook: [
     { id: 'pageId', kind: 'text' },
     { id: 'accessToken', kind: 'secret' },
@@ -340,6 +337,7 @@ export function ConnectSourceModal({
 }) {
   const im = t.integrations;
   const fields = IM_SCHEMAS[platform];
+  const isYoutubeOAuth = platform === 'youtube';
   const name = platformLabel(t, platform);
   const PlatformIcon = PLATFORM_ICONS[platform];
 
@@ -402,9 +400,11 @@ export function ConnectSourceModal({
 
     // Validate field formats
     const nextErrors: Record<string, string> = {};
-    fields.forEach((f) => {
-      nextErrors[f.id] = imValidate(t, f.id, values[f.id] ?? '');
-    });
+    if (!isYoutubeOAuth) {
+      fields.forEach((f) => {
+        nextErrors[f.id] = imValidate(t, f.id, values[f.id] ?? '');
+      });
+    }
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
@@ -432,7 +432,46 @@ export function ConnectSourceModal({
     };
 
     try {
-      if (platform === 'webhook') {
+      if (isYoutubeOAuth) {
+        const sessionToken = await getAuthToken();
+        const createResponse = await fetch('/api/integrations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({
+            provider: 'youtube',
+            displayName: platformLabel(t, 'youtube'),
+            config: { auth_method: 'oauth' },
+          }),
+          signal: ac.signal,
+        });
+        const created = await createResponse.json().catch(() => null);
+        if (!createResponse.ok || !created?.integration?.id) {
+          setPhase('form');
+          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create YouTube integration'));
+          return;
+        }
+        const integrationId = String(created.integration.id);
+        pendingXIntegrationId = integrationId;
+        pendingXSessionToken = sessionToken;
+        const startResponse = await fetch(`/api/integrations/oauth/start?integrationId=${encodeURIComponent(integrationId)}`, {
+          method: 'GET',
+          headers: { authorization: `Bearer ${sessionToken}` },
+          redirect: 'manual',
+          signal: ac.signal,
+        });
+        const authorizationUrl = startResponse.headers.get('location');
+        if (startResponse.status !== 302 || !authorizationUrl) {
+          await rollbackPendingXIntegration();
+          const startError = await startResponse.json().catch(() => null);
+          setPhase('form');
+          setServerError(startError?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', 'YouTube OAuth could not be started'));
+          return;
+        }
+        pendingXIntegrationId = undefined;
+        pendingXSessionToken = undefined;
+        window.location.assign(authorizationUrl);
+        return;
+      } else if (platform === 'webhook') {
         const webhookToken = (values.secretKey ?? '').trim();
         const sessionToken = await getAuthToken();
         const createResponse = await fetch('/api/integrations', {
@@ -653,8 +692,18 @@ export function ConnectSourceModal({
               </div>
             )}
 
+            {isYoutubeOAuth && (
+              <div className="im-alert-notice" style={{ marginBottom: 16 }}>
+                <Icon name="lock" size={16} />
+                <div>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? 'Conexão segura com Google' : 'Secure Google connection'}</strong>
+                  <span>{t.language === 'PT' ? 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.' : 'You will be redirected to Google to authorize channel access. No API key is required.'}</span>
+                </div>
+              </div>
+            )}
+
             {/* External Platform Prerequisite Notice */}
-            {isExternalPending && (
+            {isExternalPending && !isYoutubeOAuth && (
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="alert" size={16} />
                 <div>
@@ -744,7 +793,9 @@ export function ConnectSourceModal({
                 </button>
                 <button type="submit" className="im-btn primary" disabled={submitting}>
                   <Icon name="plugZap" size={16} />
-                  {platform === 'webhook'
+                  {isYoutubeOAuth
+                    ? (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google')
+                    : platform === 'webhook'
                     ? im.testEventText
                     : mode === 'configure'
                     ? im.save
