@@ -1,8 +1,34 @@
-# Supabase migration history reconciliation
+# Supabase database operating policy and historical migration note
 
-Status: historical mapping identified; ledger repair blocked pending SQL provenance and recoverable-backup rehearsal.
-Last verified: 2026-11-13.
-Scope: GitHub branch `test/vercel-multitenant`; test project `gzxvyfhaxeyurdkqdvwm`; principal project `tawvmtfqvcniaoqovpzq`.
+Status: migration-ledger repair intentionally deprioritized; product evolution continues.
+Policy updated: 2026-11-16.
+Scope: test project `gzxvyfhaxeyurdkqdqvm`; principal project `tawvmtfqvcniaoqovpzq`.
+
+## Current operating decision — authoritative
+
+The project owner has explicitly decided that historical migration-version/ledger divergence is **not an active project blocker**. Do not initiate Migration Repair, repeatedly audit version identifiers, or hold product development waiting for ledger reconciliation. The test database is expected to be discarded in the future, so investing substantial time in making its historical migration ledger match the principal database is not a priority.
+
+The engineering priority is the **actual schema, security, data model, and functional behavior** required by ClarithmIA:
+
+1. Compare the substantive database contents and behavior in test and principal when relevant to a feature: tables/columns, constraints, indexes, functions/RPCs, triggers, RLS policies, grants and required storage/database objects.
+2. Prioritize functional equivalence for the features being developed. Do not treat different migration version strings, timestamps, counts, or filenames as defects by themselves.
+3. For each database change, apply and validate on test first, then update principal immediately afterward with the same intended change, as close together as practical. Avoid accumulating a long-lived schema gap between the two.
+4. Validate the affected feature and relevant tenant isolation/RLS behavior after both updates. If test succeeds but principal fails, stop further schema work and resolve that concrete content/functional mismatch before proceeding.
+5. Keep changes focused on the current product milestone. Do not perform broad repetitive audits or low-priority cleanup without a concrete functional, security, reliability, or delivery reason.
+6. The test database is temporary and may be retired later. Preserve the principal database as the durable environment; do not spend time normalizing the test ledger solely for historical neatness.
+7. Continue project evolution on the active test workstream. Do not make GitHub `main` synchronization or merging a prerequisite for ordinary development; do not modify `main` without explicit authorization.
+
+### Migration Repair decision
+
+Migration Repair is **deferred indefinitely unless a concrete operational need emerges** (for example, a real deployment/migration failure that cannot be solved safely through forward changes). Its historical risk and investigation cost are not justified merely to align version records in a temporary test database.
+
+Do not run `supabase migration repair`, directly edit internal migration metadata, reset either database, or perform ledger manipulation as routine maintenance. This is a decision to leave the historical ledger divergence alone, not a requirement to keep investigating it.
+
+New forward schema changes remain allowed and should follow the test-first, principal-immediately-after sequence above. Judge them by actual SQL/content and feature behavior, not by old ledger version alignment. Never use empty marker migrations or unsafe shortcuts to cosmetically align history.
+
+## Historical findings (reference only; not active blockers)
+
+The sections below preserve evidence from the earlier investigation. Their repair-blocked recommendations are superseded by the current operating decision above. Historical migration-version mappings are informational only and must not trigger recurring audits or repair work.
 
 ## Executive finding
 
@@ -46,45 +72,28 @@ The latest targeted metadata inspection compared tables/RLS flags, functions, po
 
 This is not a complete schema/data/configuration equivalence proof. It does not verify every trigger, extension, storage object, grant, secret, row, auth setting, or every historical executed SQL statement. Do not describe the two projects as fully identical based on this targeted check.
 
-## Repair blockers
+## Historical repair investigation — deferred, not a current blocker
 
-Do not execute `supabase migration repair` yet. The following evidence is still required:
+The earlier investigation identified missing historical SQL provenance and backup/restore rehearsal evidence. Those gaps explain why repair was considered risky; they are not tasks to pursue under the current project priorities. No repair is planned unless a concrete operational failure makes it necessary.
 
-1. Reconstruct immutable provenance for every historical remote version: commit history, exact SQL content that was executed, and any migration renames/replays.
-2. Verify every proposed logical mapping against the actual executed SQL, not merely remote migration names or current schema effects.
-3. Obtain and verify recoverable backups for both projects, and document restoration steps.
-4. Rehearse the exact per-project ledger transition against a disposable local database or other approved non-production clone.
-5. Prepare a per-project transition table showing each version to mark reverted/applied and the reason. Do not assume that the same transition applies to both ledgers.
-6. Confirm the repair operation changes only migration metadata and does not execute schema SQL; then re-read the ledger and compare schema fingerprints.
+## Safety boundaries retained
 
-The migration repair command must be run through a controlled Supabase CLI environment. The currently connected Supabase tools expose migration listing, SQL execution and migration application, but do not expose a supported migration-repair action or caller-selected version argument. Do not emulate CLI repair with SQL.
+- Do not reset a database or directly edit `supabase_migrations.schema_migrations` to align historical records.
+- Do not use empty marker migrations or rewrite already-applied historical migration files.
+- These restrictions do **not** prohibit legitimate forward schema changes. New feature migrations may proceed using the current test-first, principal-immediately-after operating policy.
 
-## Prohibited shortcuts
+## Current safe sequence for forward development
 
-- No project reset.
-- No direct edits to `supabase_migrations.schema_migrations`.
-- No empty marker migrations.
-- No renaming, deleting, or rewriting migrations already applied to a shared environment.
-- No `db push` while the version mismatch is unresolved.
-- No new schema migrations until the ledger drift has a reviewed safe path, except an explicitly authorized emergency change with its own risk review.
-
-## Safe operating sequence after blockers are cleared
-
-1. Capture fresh remote ledgers and schema fingerprints.
-2. Complete SQL provenance and approve the exact mapping for the test project.
-3. Verify backups and rehearse the exact command sequence.
-4. Repair test ledger only; verify no schema change and run migration status plus RLS/schema checks.
-5. Only after test passes, repair principal using its separately reviewed mapping.
-6. Re-fetch both ledgers and compare ordered canonical versions and schema fingerprints.
-7. Stop immediately on any unexpected version, schema, or policy difference.
-
-Database schema changes continue to follow test-first: apply the exact same migration SQL/version to test, validate, then apply to principal. Ledger repair is a separate metadata operation and must not be confused with applying schema changes.
+1. Identify the concrete feature/schema change required.
+2. Inspect only the relevant existing objects and behavior in test and principal; compare substantive content, not ledger labels.
+3. Apply the change to test and validate its SQL, RLS/tenant isolation and feature behavior.
+4. Apply the corresponding change to principal immediately afterward.
+5. Validate principal and confirm both environments support the feature before moving to the next schema change.
+6. If principal fails, pause subsequent schema work and resolve that specific mismatch. Do not divert into historical ledger repair unless it is proven to cause the failure.
 
 ## Authorization and boundaries
 
-This task permits corrections on GitHub `test/vercel-multitenant` and read-only database inspection. It does not authorize ledger mutation. Obtain explicit approval of the final per-project repair map and execution plan before running any repair.
-
-GitHub `main`, production deployment, resets, destructive operations, and direct internal-ledger edits remain out of scope.
+The owner has explicitly directed that historical Migration Repair be deprioritized and that development return to product evolution. Continue work on the active test workstream with near-simultaneous test/principal database updates. No `main` synchronization is required for this workflow; do not modify `main` without separate explicit authorization. Destructive database operations and internal migration-ledger edits remain out of scope.
 
 ## Latest verified code reference
 
