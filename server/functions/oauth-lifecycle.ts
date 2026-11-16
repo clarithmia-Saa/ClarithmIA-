@@ -98,13 +98,14 @@ export const revokeOAuthHandler = createHandler({
     const config = providerConfig(integration.provider);
     let remoteRevoked = false;
     if (config.revokeUrl) {
-      const token = await getIntegrationSecret(auth.orgId, id, 'refresh_token')
-        ?? await getIntegrationSecret(auth.orgId, id, 'access_token');
+      const refreshToken = await getIntegrationSecret(auth.orgId, id, 'refresh_token');
+      const accessToken = refreshToken ? null : await getIntegrationSecret(auth.orgId, id, 'access_token');
+      const token = refreshToken ?? accessToken;
       if (token) {
         await revokeOAuthToken({
           revokeUrl: config.revokeUrl, clientId: config.clientId,
           clientSecret: config.clientSecret, tokenAuthMethod: config.tokenAuthMethod,
-        }, token, 'refresh_token');
+        }, token, refreshToken ? 'refresh_token' : 'access_token');
         remoteRevoked = true;
       }
     }
