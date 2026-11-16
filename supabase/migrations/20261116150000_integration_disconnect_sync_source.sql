@@ -19,6 +19,7 @@ declare
   v_row public.organization_integrations%rowtype;
   v_secret jsonb;
   v_source_platform text;
+  v_source_disconnected boolean := false;
 begin
   if p_organization_id is null or p_organization_id = '' then
     raise exception using errcode = '22023', message = 'organization_id is required';
@@ -29,6 +30,7 @@ begin
        or p_display_name is null or char_length(btrim(p_display_name)) not between 1 and 100 then
       raise exception using errcode = '22023', message = 'invalid integration input';
     end if;
+    perform pg_advisory_xact_lock(hashtextextended(p_organization_id || ':' || p_provider, 0));
     v_id := coalesce(p_integration_id, gen_random_uuid());
     insert into public.organization_integrations
       (id, organization_id, provider, display_name, external_account_id, config, status)
@@ -54,9 +56,6 @@ begin
       where id = v_id and organization_id = p_organization_id;
       return jsonb_build_object('deleted', true);
     elsif p_operation = 'disconnect' then
-      -- Serialize disconnects for accounts belonging to the same tenant/provider.
-      -- This prevents two simultaneous account disconnects from leaving a stale
-      -- connected source when both transactions otherwise see the other's row.
       perform pg_advisory_xact_lock(hashtextextended(p_organization_id || ':' || v_row.provider, 0));
 
       delete from public.integration_secrets
@@ -66,9 +65,6 @@ begin
       set status = 'disconnected', updated_at = now()
       where id = v_id and organization_id = p_organization_id;
 
-      -- Sources is a provider-level summary. Keep it connected while another
-      -- account for the same provider remains active; disconnect it only after
-      -- the last account has been disconnected. Zendesk is presented as support.
       v_source_platform := case when v_row.provider = 'zendesk' then 'support' else v_row.provider end;
 
       if not exists (
@@ -85,6 +81,7 @@ begin
             updated_at = now()
         where s.organization_id = p_organization_id
           and s.platform = v_source_platform;
+        v_source_disconnected := found;
       end if;
     elsif p_operation = 'update' then
       update public.organization_integrations
@@ -134,7 +131,8 @@ begin
     'config', v_row.config,
     'last_sync_at', v_row.last_sync_at,
     'created_at', v_row.created_at,
-    'updated_at', v_row.updated_at
+    'updated_at', v_row.updated_at,
+    'source_disconnected', v_source_disconnected
   );
 end;
 $$;
