@@ -390,7 +390,7 @@ const en = {
       x: 'Create a project in the X Developer Portal and copy the keys and the bearer token.',
       instagram: 'Generate a long-lived access token for your Instagram Business account in Meta for Developers.',
       tiktok: 'Create an app in TikTok for Developers and copy the client key and secret.',
-      youtube: 'Create an API key in Google Cloud Console and copy your channel ID from YouTube Studio.',
+      youtube: 'Connect securely with your Google account. No API key or channel ID is required.',
       facebook: 'Create a Meta for Developers app, configure Page Public Content Access or Webhooks, and generate a Page Access Token.',
       linkedin: 'Create an app in the LinkedIn Developer Portal, request Community Management API access, and obtain an organization access token.',
       webhook: 'Send JSON payloads directly to /api/webhooks/incoming with an authorization token or HMAC-SHA256 signature.',
