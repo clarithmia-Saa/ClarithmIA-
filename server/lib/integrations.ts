@@ -154,6 +154,25 @@ export async function updateIntegration(organizationId: string, id: string, patc
     p_secrets: rpcSecrets(patch.secrets ?? []),
   });
 }
+export async function setIntegrationStatus(
+  organizationId: string,
+  id: string,
+  status: IntegrationRecord['status'],
+): Promise<void> {
+  const query = new URLSearchParams({
+    id: 'eq.' + id,
+    organization_id: 'eq.' + organizationId,
+  });
+  const rows = await request<Array<{ id: string }>>('organization_integrations?' + query, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== id) {
+    throw new AppError(502, 'INTEGRATION_STATUS_UPDATE_FAILED', 'Integration status could not be updated.', { retryable: true });
+  }
+}
+
 export async function disconnectIntegration(organizationId: string, id: string): Promise<{ disconnected: boolean; sourceDisconnected: boolean }> {
   const result = await manageIntegration<{ id?: string; organization_id?: string; source_disconnected?: boolean }>({
     p_operation: 'disconnect', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
