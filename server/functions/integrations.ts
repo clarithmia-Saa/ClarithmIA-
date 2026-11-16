@@ -82,7 +82,7 @@ export default createHandler({
     if (req.method === 'DELETE') {
       const removed = await disconnectIntegration(auth.orgId, id);
       if (!removed) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
-      return { body: { disconnected: true, credentialsRevoked: true, historyPreserved: true } };
+      return { body: { disconnected: true, credentialsCleared: true, historyPreserved: true } };
     }
     const body = await readBody(req);
     const patch: { displayName?: string; config?: Record<string, unknown>; secrets?: EncryptedSecret[] } = {};
