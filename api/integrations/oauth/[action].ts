@@ -1,10 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { refreshOAuthHandler, refreshDueOAuthHandler, revokeOAuthHandler } from '../../../server/functions/oauth-lifecycle.ts';
+import oauthStartHandler from '../../../server/functions/oauth-start.ts';
 import { runWebHandler } from '../../../server/lib/vercel-adapter.ts';
 
 export default function api(req: IncomingMessage & { body?: unknown }, res: ServerResponse): Promise<void> {
   const action = new URL(req.url ?? '/', 'https://internal.invalid').pathname.split('/').filter(Boolean).at(-1);
-  const handler = action === 'refresh' ? refreshOAuthHandler
+  const handler = action === 'start' ? oauthStartHandler
+    : action === 'refresh' ? refreshOAuthHandler
     : action === 'revoke' ? revokeOAuthHandler
     : action === 'refresh-due' ? refreshDueOAuthHandler
     : null;
