@@ -131,13 +131,13 @@ function SourcesView({ t }: { t: Translation }) {
 
     try {
       const token = await getAuthToken();
-      const webhookSource = sources.find((source) => source.platform === platform);
-      if (platform === 'webhook' && webhookSource?.integrationId) {
-        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(webhookSource.integrationId)}`, {
+      const source = sources.find((item) => item.platform === platform);
+      if (source?.integrationId) {
+        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(source.integrationId)}`, {
           method: 'DELETE',
           headers: { authorization: `Bearer ${token}` },
         });
-        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: webhook revocation failed`);
+        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: integration credential cleanup failed`);
       }
       const response = await fetch('/api/sources', {
         method: 'PATCH',
