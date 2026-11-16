@@ -81,8 +81,8 @@ export default createHandler({
     if (!id || !isIntegrationId(id)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integration id is required.');
     if (req.method === 'DELETE') {
       const removed = await disconnectIntegration(auth.orgId, id);
-      if (!removed) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
-      return { body: { disconnected: true, credentialsCleared: true, historyPreserved: true } };
+      if (!removed.disconnected) throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'Integration was not found.', { retryable: false });
+      return { body: { disconnected: true, sourceDisconnected: removed.sourceDisconnected, credentialsCleared: true, historyPreserved: true } };
     }
     const body = await readBody(req);
     const patch: { displayName?: string; config?: Record<string, unknown>; secrets?: EncryptedSecret[] } = {};
