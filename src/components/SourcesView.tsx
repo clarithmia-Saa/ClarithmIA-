@@ -408,6 +408,7 @@ function SourcesView({ t }: { t: Translation }) {
           onClose={() => setAccountsPlatform(null)}
           onChanged={fetchSources}
           onAdd={() => {
+            if (!accountsPlatform) return;
             setTarget({ platform: accountsPlatform, mode: 'connect', index: null });
             setAccountsPlatform(null);
           }}
