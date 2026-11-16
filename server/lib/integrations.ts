@@ -154,9 +154,9 @@ export async function updateIntegration(organizationId: string, id: string, patc
     p_secrets: rpcSecrets(patch.secrets ?? []),
   });
 }
-export async function deleteIntegration(organizationId: string, id: string): Promise<boolean> {
+export async function disconnectIntegration(organizationId: string, id: string): Promise<boolean> {
   const result = await manageIntegration<{ deleted?: boolean }>({
-    p_operation: 'delete', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
+    p_operation: 'disconnect', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
   });
   return result?.deleted === true;
 }
