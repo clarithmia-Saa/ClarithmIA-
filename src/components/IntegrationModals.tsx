@@ -453,18 +453,17 @@ export function ConnectSourceModal({
         const integrationId = String(created.integration.id);
         pendingXIntegrationId = integrationId;
         pendingXSessionToken = sessionToken;
-        const startResponse = await fetch(`/api/integrations/oauth/start?integrationId=${encodeURIComponent(integrationId)}`, {
+        const startResponse = await fetch(`/api/integrations/oauth/start?integrationId=${encodeURIComponent(integrationId)}&response=json`, {
           method: 'GET',
           headers: { authorization: `Bearer ${sessionToken}` },
-          redirect: 'manual',
           signal: ac.signal,
         });
-        const authorizationUrl = startResponse.headers.get('location');
-        if (startResponse.status !== 302 || !authorizationUrl) {
+        const startData = await startResponse.json().catch(() => null);
+        const authorizationUrl = typeof startData?.authorizationUrl === 'string' ? startData.authorizationUrl : null;
+        if (!startResponse.ok || !authorizationUrl) {
           await rollbackPendingXIntegration();
-          const startError = await startResponse.json().catch(() => null);
           setPhase('form');
-          setServerError(startError?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', 'YouTube OAuth could not be started'));
+          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', 'YouTube OAuth could not be started'));
           return;
         }
         pendingXIntegrationId = undefined;
