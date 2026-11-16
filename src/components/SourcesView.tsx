@@ -139,28 +139,33 @@ function SourcesView({ t }: { t: Translation }) {
       if ((source?.integrationCount ?? 0) > 1) {
         throw new Error('Multiple accounts are connected for this provider; disconnect must target an individual account.');
       }
+
       if (source?.integrationId) {
-        const revoke = await fetch(`/api/integrations?id=${encodeURIComponent(source.integrationId)}`, {
+        const response = await fetch(`/api/integrations?id=${encodeURIComponent(source.integrationId)}`, {
           method: 'DELETE',
           headers: { authorization: `Bearer ${token}` },
         });
-        if (!revoke.ok) throw new Error(`HTTP ${revoke.status}: integration credential cleanup failed`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}: integration disconnect failed`);
+
+        // The backend transaction also updates the provider-level source row
+        // when this was the last active account. Re-read authoritative state
+        // rather than issuing a second, non-atomic PATCH request.
+        await fetchSources();
+        setFeedbackNotice(t.sources.disconnectSuccess);
+        window.setTimeout(() => setFeedbackNotice(null), 5000);
+        return;
       }
+
+      // Legacy source-only connections have no integration registry entry.
       const response = await fetch('/api/sources', {
         method: 'PATCH',
         headers: {
           'content-type': 'application/json',
           authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          platform,
-          action: 'disconnect',
-        }),
+        body: JSON.stringify({ platform, action: 'disconnect' }),
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       // Update local state: feedback is preserved in the database
       setSources((prev) =>
