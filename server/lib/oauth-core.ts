@@ -13,6 +13,8 @@ export interface OAuthProviderAuthorizationConfig {
   scopes: string[];
   /** Provider-specific non-security parameters, e.g. access_type=offline. */
   extraParams?: Record<string, string>;
+  /** Caller-provided state that must be persisted before redirect. */
+  state?: string;
 }
 
 export interface OAuthAuthorizationRequest {
@@ -89,7 +91,10 @@ export async function createOAuthAuthorizationRequest(
     }
   }
 
-  const state = randomBase64Url(32);
+  const state = config.state ?? randomBase64Url(32);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(state)) {
+    throw badRequest('OAUTH_CONFIG_INVALID', 'OAuth state must be a 256-bit base64url value.');
+  }
   const pkce = await createPkcePair();
   authorizationUrl.searchParams.set('client_id', config.clientId);
   authorizationUrl.searchParams.set('redirect_uri', redirectUri.toString());
