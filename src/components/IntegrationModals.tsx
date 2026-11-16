@@ -385,6 +385,30 @@ export function ConnectSourceModal({
     if (serverError) setServerError(null);
   }
 
+  async function startOAuthConnection() {
+    if (submitting || !['x', 'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin'].includes(platform)) return;
+    setSubmitting(true);
+    setServerError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch('/api/integrations/oauth', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ provider: platform, displayName: name }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.authorizationUrl !== 'string') {
+        throw new Error(data?.error?.message || `OAuth setup failed (HTTP ${response.status})`);
+      }
+      const destination = new URL(data.authorizationUrl);
+      if (destination.protocol !== 'https:') throw new Error('OAuth provider returned an insecure authorization URL.');
+      window.location.assign(destination.toString());
+    } catch (error) {
+      setServerError(error instanceof Error ? error.message : String(error));
+      setSubmitting(false);
+    }
+  }
+
   async function handleCopyWebhookUrl() {
     try {
       await navigator.clipboard.writeText(webhookEndpoint ?? webhookEndpointUrl);
@@ -650,6 +674,25 @@ export function ConnectSourceModal({
                 <small style={{ color: '#94a3b8', fontSize: '11.5px', lineHeight: 1.45 }}>
                   {im.webhookNotice}
                 </small>
+              </div>
+            )}
+
+            {['x', 'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin'].includes(platform) && (
+              <div className="im-alert-notice" style={{ marginBottom: 16 }}>
+                <div>
+                  <strong style={{ display: 'block', marginBottom: 6 }}>
+                    {t.language === 'PT' ? 'Conexão segura com OAuth' : 'Secure OAuth connection'}
+                  </strong>
+                  <span>
+                    {t.language === 'PT'
+                      ? 'Conecte sua conta diretamente pelo provedor. O ClarithmIA não solicita sua senha.'
+                      : 'Connect directly through the provider. ClarithmIA never asks for your password.'}
+                  </span>
+                  <button type="button" className="im-btn primary" style={{ marginTop: 12 }} disabled={submitting} onClick={() => void startOAuthConnection()}>
+                    <Icon name="shield-check" size={15} />
+                    {t.language === 'PT' ? 'Conectar com OAuth' : 'Connect with OAuth'}
+                  </button>
+                </div>
               </div>
             )}
 
