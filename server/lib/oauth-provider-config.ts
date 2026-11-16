@@ -1,0 +1,159 @@
+import { AppError } from './errors.ts';
+
+export interface NormalizedOAuthProviderConfig {
+  authorizationUrl: string;
+  tokenUrl: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  scopes: string[];
+  extraParams?: Record<string, string>;
+  tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic';
+  refreshUrl?: string;
+  revokeUrl?: string;
+}
+
+type JsonObject = Record<string, unknown>;
+
+const YOUTUBE_READ_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+function isObject(value: unknown): value is JsonObject {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function requiredString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 4096) {
+    throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_INVALID', `OAuth configuration field "${field}" is missing or invalid.`, { retryable: false });
+  }
+  return value.trim();
+}
+
+function validateRedirect(value: unknown): string {
+  const redirectUri = requiredString(value, 'redirectUri');
+  let url: URL;
+  try { url = new URL(redirectUri); } catch {
+    throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth redirect URI must be a valid URL.', { retryable: false });
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash) {
+    throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth redirect URI must use HTTPS and contain no credentials or fragment.', { retryable: false });
+  }
+  return url.toString();
+}
+
+function parseScopes(value: unknown, fallback?: string[]): string[] {
+  if (value === undefined && fallback) return fallback;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100 ||
+      value.some((scope) => typeof scope !== 'string' || !scope.trim() || scope.length > 200)) {
+    throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth scopes are missing or invalid.', { retryable: false });
+  }
+  return value as string[];
+}
+
+function normalizeCanonical(value: unknown, provider: string): NormalizedOAuthProviderConfig | null {
+  if (!isObject(value)) return null;
+  const authorizationUrl = value.authorizationUrl;
+  const tokenUrl = value.tokenUrl;
+  const clientId = value.clientId;
+  const clientSecret = value.clientSecret;
+  const redirectUri = value.redirectUri;
+  if ([authorizationUrl, tokenUrl, clientId, clientSecret, redirectUri].some((field) => typeof field !== 'string')) return null;
+
+  return {
+    authorizationUrl: requiredString(authorizationUrl, 'authorizationUrl'),
+    tokenUrl: requiredString(tokenUrl, 'tokenUrl'),
+    clientId: requiredString(clientId, 'clientId'),
+    clientSecret: requiredString(clientSecret, 'clientSecret'),
+    redirectUri: validateRedirect(redirectUri),
+    scopes: parseScopes(value.scopes),
+    ...(isObject(value.extraParams) ? { extraParams: Object.fromEntries(
+      Object.entries(value.extraParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+    ) } : {}),
+    tokenAuthMethod: value.tokenAuthMethod === 'client_secret_basic' ? 'client_secret_basic' : 'client_secret_post',
+    ...(typeof value.refreshUrl === 'string' ? { refreshUrl: value.refreshUrl } : {}),
+    ...(typeof value.revokeUrl === 'string' ? { revokeUrl: value.revokeUrl } : {}),
+  };
+}
+
+function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig | null {
+  if (!isObject(value)) return null;
+  const clientId = value.client_id;
+  const clientSecret = value.client_secret;
+  const authorizationUrl = value.auth_uri;
+  const tokenUrl = value.token_uri;
+  const redirectUris = value.redirect_uris;
+  if (typeof clientId !== 'string' || typeof clientSecret !== 'string' ||
+      typeof authorizationUrl !== 'string' || typeof tokenUrl !== 'string') return null;
+
+  // Only interpret Google's native downloaded Web client format as YouTube OAuth.
+  let authHost = '';
+  let tokenHost = '';
+  try {
+    authHost = new URL(authorizationUrl).hostname;
+    tokenHost = new URL(tokenUrl).hostname;
+  } catch { return null; }
+  if (authHost !== 'accounts.google.com' || tokenHost !== 'oauth2.googleapis.com') return null;
+
+  const redirectUri = Array.isArray(redirectUris)
+    ? redirectUris.find((entry) => typeof entry === 'string' && entry.trim())
+    : undefined;
+  if (typeof redirectUri !== 'string') {
+    throw new AppError(503, 'OAUTH_GOOGLE_REDIRECT_URI_MISSING', 'The downloaded Google Web OAuth JSON has no redirect_uris entry. Add the ClarithmIA callback URI in Google Cloud Console and download the client JSON again.', { retryable: false });
+  }
+
+  return {
+    authorizationUrl,
+    tokenUrl,
+    clientId,
+    clientSecret,
+    redirectUri: validateRedirect(redirectUri),
+    scopes: [YOUTUBE_READ_SCOPE],
+    extraParams: {
+      access_type: 'offline',
+      prompt: 'consent',
+      include_granted_scopes: 'true',
+    },
+    tokenAuthMethod: 'client_secret_post',
+    refreshUrl: tokenUrl,
+    revokeUrl: 'https://oauth2.googleapis.com/revoke',
+  };
+}
+
+/**
+ * Accepts ClarithmIA's canonical provider map and Google's downloaded OAuth
+ * Web-client JSON. Native provider formats are normalized here, never in UI
+ * code or individual endpoint handlers.
+ */
+export function parseOAuthProviderConfigs(raw: string): Record<string, NormalizedOAuthProviderConfig> {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch {
+    throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is not valid JSON.', { retryable: false });
+  }
+  if (!isObject(parsed)) {
+    throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration must be a JSON object.', { retryable: false });
+  }
+
+  const result: Record<string, NormalizedOAuthProviderConfig> = {};
+  const providerMap = isObject(parsed.providers) ? parsed.providers : parsed;
+  for (const [provider, value] of Object.entries(providerMap)) {
+    if (provider === 'web' || provider === 'installed' || provider === 'providers') continue;
+    const canonical = normalizeCanonical(value, provider);
+    if (canonical) result[provider] = canonical;
+  }
+
+  const googleWeb = isObject(parsed.web)
+    ? parsed.web
+    : isObject(parsed.youtube) && isObject(parsed.youtube.web)
+      ? parsed.youtube.web
+      : null;
+  if (googleWeb && !result.youtube) {
+    const normalized = normalizeGoogleWebClient(googleWeb);
+    if (normalized) result.youtube = normalized;
+  }
+
+  if (!Object.keys(result).length) {
+    throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_UNRECOCOGNIZED', 'No supported OAuth provider configuration was found. Use a Google OAuth Web client JSON or the ClarithmIA provider format.', { retryable: false });
+  }
+  return result;
+}
