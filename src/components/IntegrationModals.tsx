@@ -434,25 +434,70 @@ export function ConnectSourceModal({
     try {
       if (isYoutubeOAuth) {
         const sessionToken = await getAuthToken();
-        const createResponse = await fetch('/api/integrations', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
-          body: JSON.stringify({
-            provider: 'youtube',
-            displayName: platformLabel(t, 'youtube'),
-            config: { auth_method: 'oauth' },
-          }),
+        // Reuse the tenant's existing YouTube integration: the database intentionally
+        // permits one account without an external account ID per provider/tenant.
+        const listResponse = await fetch('/api/integrations', {
+          method: 'GET',
+          headers: { authorization: `Bearer ${sessionToken}` },
           signal: ac.signal,
         });
-        const created = await createResponse.json().catch(() => null);
-        if (!createResponse.ok || !created?.integration?.id) {
+        const listData = await listResponse.json().catch(() => null);
+        if (!listResponse.ok || !Array.isArray(listData?.integrations)) {
           setPhase('form');
-          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create YouTube integration'));
+          setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', 'Unable to check existing YouTube integration'));
           return;
         }
-        const integrationId = String(created.integration.id);
-        pendingXIntegrationId = integrationId;
-        pendingXSessionToken = sessionToken;
+        let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === 'youtube' && typeof item.id === 'string');
+        let integrationId: string;
+        if (existing) {
+          integrationId = String(existing.id);
+          // Clear any legacy API-key credentials before switching this record to OAuth.
+          const disconnectResponse = await fetch(`/api/integrations?id=${encodeURIComponent(integrationId)}`, {
+            method: 'DELETE',
+            headers: { authorization: `Bearer ${sessionToken}` },
+            signal: ac.signal,
+          });
+          const disconnected = await disconnectResponse.json().catch(() => null);
+          if (!disconnectResponse.ok || disconnected?.disconnected !== true) {
+            setPhase('form');
+            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', 'Unable to prepare existing YouTube integration'));
+            return;
+          }
+        } else {
+          const createResponse = await fetch('/api/integrations', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+            body: JSON.stringify({
+              provider: 'youtube',
+              displayName: platformLabel(t, 'youtube'),
+              config: { auth_method: 'oauth' },
+            }),
+            signal: ac.signal,
+          });
+          const created = await createResponse.json().catch(() => null);
+          if (!createResponse.ok || !created?.integration?.id) {
+            // Recover a concurrent first-time create instead of surfacing a duplicate-key error.
+            const retryList = await fetch('/api/integrations', {
+              method: 'GET',
+              headers: { authorization: `Bearer ${sessionToken}` },
+              signal: ac.signal,
+            });
+            const retryData = await retryList.json().catch(() => null);
+            existing = Array.isArray(retryData?.integrations)
+              ? retryData.integrations.find((item: { provider?: string; id?: string }) => item.provider === 'youtube' && typeof item.id === 'string')
+              : undefined;
+            if (!existing) {
+              setPhase('form');
+              setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create YouTube integration'));
+              return;
+            }
+            integrationId = String(existing.id);
+          } else {
+            integrationId = String(created.integration.id);
+            pendingXIntegrationId = integrationId;
+            pendingXSessionToken = sessionToken;
+          }
+        }
         const startResponse = await fetch(`/api/integrations/oauth/start?integrationId=${encodeURIComponent(integrationId)}&response=json`, {
           method: 'GET',
           headers: { authorization: `Bearer ${sessionToken}` },
