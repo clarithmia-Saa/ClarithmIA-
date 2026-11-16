@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
 import { PLATFORM_ICONS, platformDesc, platformLabel, type PlatformId } from '@/components/platforms';
@@ -191,7 +191,7 @@ export function IntegrationAccountsModal({
   const pt = t.language === 'PT';
   const provider = platform === 'support' ? 'zendesk' : platform;
 
-  async function loadAccounts() {
+  const loadAccounts = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -214,7 +214,7 @@ export function IntegrationAccountsModal({
 
   useEffect(() => {
     void loadAccounts();
-  }, [provider]);
+  }, [loadAccounts]);
 
   async function renameAccount(account: IntegrationAccount) {
     const displayName = (names[account.id] ?? '').trim();
