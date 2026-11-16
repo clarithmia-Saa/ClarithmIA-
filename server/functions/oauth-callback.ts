@@ -52,6 +52,10 @@ export default createHandler({
     if (config.redirectUri !== transaction.redirectUri) {
       throw new AppError(400, 'OAUTH_REDIRECT_MISMATCH', 'OAuth callback does not match the authorization request.');
     }
+    const configuredCallback = new URL(transaction.redirectUri);
+    if (configuredCallback.origin !== url.origin || configuredCallback.pathname !== url.pathname) {
+      throw new AppError(400, 'OAUTH_CALLBACK_MISMATCH', 'OAuth response arrived at an unexpected callback URL.');
+    }
     if (!transaction.integrationId) throw new AppError(400, 'OAUTH_INTEGRATION_MISSING', 'OAuth transaction has no integration target.');
     const integration = await getIntegration(transaction.organizationId, transaction.integrationId);
     if (!integration || integration.provider !== provider) {
