@@ -291,6 +291,8 @@ export function ConnectSourceModal({
         }
 
         const integrationId = String(created.integration.id);
+        pendingXIntegrationId = integrationId;
+        pendingXSessionToken = sessionToken;
         const endpointUrl = `${window.location.origin}/api/webhooks/incoming?integration_id=${encodeURIComponent(integrationId)}`;
         setWebhookEndpoint(endpointUrl);
         const sourceResponse = await fetch('/api/sources', {
@@ -309,12 +311,15 @@ export function ConnectSourceModal({
           signal: ac.signal,
         });
         if (!sourceResponse.ok) {
-          // Do not silently report success if source registration failed.
+          // Roll back the newly created integration and its secret atomically.
+          await rollbackPendingXIntegration();
           setPhase('form');
           setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'Webhook source could not be registered'));
           return;
         }
 
+        pendingXIntegrationId = undefined;
+        pendingXSessionToken = undefined;
         setSuccessDetails({
           accepted: 0,
           persistedTo: 'none',
