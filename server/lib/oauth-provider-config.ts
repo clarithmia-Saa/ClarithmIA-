@@ -51,7 +51,7 @@ function parseScopes(value: unknown, fallback?: string[]): string[] {
   return value as string[];
 }
 
-function normalizeCanonical(value: unknown, provider: string): NormalizedOAuthProviderConfig | null {
+function normalizeCanonical(value: unknown): NormalizedOAuthProviderConfig | null {
   if (!isObject(value)) return null;
   const authorizationUrl = value.authorizationUrl;
   const tokenUrl = value.tokenUrl;
@@ -95,11 +95,16 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
   } catch { return null; }
   if (authHost !== 'accounts.google.com' || tokenHost !== 'oauth2.googleapis.com') return null;
 
-  const redirectUri = Array.isArray(redirectUris)
-    ? redirectUris.find((entry) => typeof entry === 'string' && entry.trim())
-    : undefined;
+  const validRedirects = Array.isArray(redirectUris)
+    ? redirectUris.filter((entry): entry is string => typeof entry === 'string' && Boolean(entry.trim()))
+    : [];
+  const matchingCallback = validRedirects.find((entry) => {
+    try { return new URL(entry).pathname === '/api/integrations/oauth/callback/youtube'; }
+    catch { return false; }
+  });
+  const redirectUri = matchingCallback ?? (validRedirects.length === 1 ? validRedirects[0] : undefined);
   if (typeof redirectUri !== 'string') {
-    throw new AppError(503, 'OAUTH_GOOGLE_REDIRECT_URI_MISSING', 'The downloaded Google Web OAuth JSON has no redirect_uris entry. Add the ClarithmIA callback URI in Google Cloud Console and download the client JSON again.', { retryable: false });
+    throw new AppError(503, 'OAUTH_GOOGLE_REDIRECT_URI_MISSING', 'The downloaded Google Web OAuth JSON must contain exactly one ClarithmIA YouTube callback URI, or a matching callback among multiple redirect_uris. Add https://<preview-host>/api/integrations/oauth/callback/youtube in Google Cloud Console and download the client JSON again.', { retryable: false });
   }
 
   return {
@@ -138,7 +143,7 @@ export function parseOAuthProviderConfigs(raw: string): Record<string, Normalize
   const providerMap = isObject(parsed.providers) ? parsed.providers : parsed;
   for (const [provider, value] of Object.entries(providerMap)) {
     if (provider === 'web' || provider === 'installed' || provider === 'providers') continue;
-    const canonical = normalizeCanonical(value, provider);
+    const canonical = normalizeCanonical(value);
     if (canonical) result[provider] = canonical;
   }
 
