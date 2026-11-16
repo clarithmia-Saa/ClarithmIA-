@@ -159,6 +159,172 @@ export function SourcePickerModal({
   );
 }
 
+
+type IntegrationAccount = {
+  id: string;
+  provider: string;
+  display_name: string;
+  status: 'connected' | 'disconnected' | 'error' | 'pending';
+  external_account_id: string | null;
+  created_at?: string;
+};
+
+export function IntegrationAccountsModal({
+  t,
+  platform,
+  onClose,
+  onChanged,
+  onAdd,
+}: {
+  t: Translation;
+  platform: PlatformId;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  onAdd: () => void;
+}) {
+  useModalBehavior(onClose, true);
+  const [accounts, setAccounts] = useState<IntegrationAccount[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const pt = t.language === 'PT';
+  const provider = platform === 'support' ? 'zendesk' : platform;
+
+  async function loadAccounts() {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch('/api/integrations', {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      const rows = (Array.isArray(data?.integrations) ? data.integrations : [])
+        .filter((row: IntegrationAccount) => row.provider === provider) as IntegrationAccount[];
+      setAccounts(rows);
+      setNames(Object.fromEntries(rows.map((row) => [row.id, row.display_name])));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadAccounts();
+  }, [provider]);
+
+  async function renameAccount(account: IntegrationAccount) {
+    const displayName = (names[account.id] ?? '').trim();
+    if (!displayName || displayName.length > 100 || displayName === account.display_name) return;
+    setBusyId(account.id);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/integrations?id=${encodeURIComponent(account.id)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ displayName }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      await loadAccounts();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function disconnectAccount(account: IntegrationAccount) {
+    const confirmed = window.confirm(pt
+      ? `Desconectar a conta "${account.display_name}"? As credenciais locais serão apagadas e o histórico será preservado.`
+      : `Disconnect "${account.display_name}"? Local credentials will be cleared and history preserved.`);
+    if (!confirmed) return;
+    setBusyId(account.id);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/integrations?id=${encodeURIComponent(account.id)}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      await loadAccounts();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const statusText = (status: IntegrationAccount['status']) => ({
+    connected: pt ? 'Conectada' : 'Connected',
+    disconnected: pt ? 'Desconectada' : 'Disconnected',
+    error: pt ? 'Com erro' : 'Error',
+    pending: pt ? 'Pendente' : 'Pending',
+  })[status];
+
+  return (
+    <div className="im-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="im-dialog" role="dialog" aria-modal="true" aria-labelledby="im-accounts-title">
+        <div className="im-head">
+          <div>
+            <h2 id="im-accounts-title">{pt ? 'Contas conectadas' : 'Connected accounts'}</h2>
+            <p>{pt ? 'Gerencie cada conta individualmente neste provedor.' : 'Manage each account connected to this provider.'}</p>
+          </div>
+          <button type="button" className="im-icon-btn" aria-label={t.integrations.cancel} onClick={onClose}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+        <div className="im-options" aria-live="polite">
+          {loading ? (
+            <p>{pt ? 'Carregando contas...' : 'Loading accounts...'}</p>
+          ) : accounts.length === 0 ? (
+            <p>{pt ? 'Nenhuma conta encontrada.' : 'No accounts found.'}</p>
+          ) : accounts.map((account) => (
+            <div key={account.id} className="im-option" style={{ alignItems: 'stretch', cursor: 'default' }}>
+              <div className="im-option-text" style={{ flex: 1, minWidth: 0 }}>
+                <strong>{account.display_name}</strong>
+                <small>{account.external_account_id || account.id} · {statusText(account.status)}</small>
+                <input
+                  aria-label={pt ? 'Nome da conta' : 'Account name'}
+                  value={names[account.id] ?? account.display_name}
+                  maxLength={100}
+                  onChange={(e) => setNames((prev) => ({ ...prev, [account.id]: e.target.value }))}
+                  style={{ width: '100%', marginTop: 8 }}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <button type="button" className="im-btn ghost" disabled={busyId === account.id || (names[account.id] ?? account.display_name).trim() === account.display_name} onClick={() => void renameAccount(account)}>
+                  {pt ? 'Salvar nome' : 'Save name'}
+                </button>
+                {account.status !== 'disconnected' && (
+                  <button type="button" className="im-btn ghost" disabled={busyId === account.id} onClick={() => void disconnectAccount(account)}>
+                    {pt ? 'Desconectar' : 'Disconnect'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        {error && <p className="im-error" role="alert">{error}</p>}
+        <div className="im-actions">
+          <button type="button" className="im-btn ghost" onClick={onClose}>{t.integrations.cancel}</button>
+          <button type="button" className="im-btn primary" onClick={onAdd}>
+            <Icon name="plus" size={15} /> {pt ? 'Adicionar outra conta' : 'Add another account'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ConnectSourceModal({
   t,
   platform,
