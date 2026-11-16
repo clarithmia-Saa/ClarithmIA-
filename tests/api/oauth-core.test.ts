@@ -13,7 +13,7 @@ describe('OAuth protocol foundation', () => {
     assert.notEqual(first.challenge, second.challenge);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(first.verifier));
     const expected = btoa(String.fromCharCode(...new Uint8Array(digest)))
-      .replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+      .replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
     assert.equal(first.challenge, expected);
   });
 
