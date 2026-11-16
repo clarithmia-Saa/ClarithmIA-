@@ -80,4 +80,26 @@ describe('OAuth protocol foundation', () => {
       scopes: [],
     }), /scopes/);
   });
+  it('uses a caller-supplied state so the exact value can be persisted before redirect', async () => {
+    const state = 'S'.repeat(43);
+    const request = await createOAuthAuthorizationRequest({
+      authorizationUrl: 'https://provider.example.test/oauth',
+      clientId: 'client',
+      redirectUri: 'https://app.example.test/callback',
+      scopes: ['profile.read'],
+      state,
+    });
+    assert.equal(request.state, state);
+    assert.equal(new URL(request.authorizationUrl).searchParams.get('state'), state);
+  });
+
+  it('rejects a malformed caller-supplied state', async () => {
+    await assert.rejects(() => createOAuthAuthorizationRequest({
+      authorizationUrl: 'https://provider.example.test/oauth',
+      clientId: 'client',
+      redirectUri: 'https://app.example.test/callback',
+      scopes: ['profile.read'],
+      state: 'not-random-enough',
+    }), /256-bit/);
+  });
 });
