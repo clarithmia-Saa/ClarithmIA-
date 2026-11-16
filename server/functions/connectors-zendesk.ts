@@ -1,6 +1,6 @@
 import { intEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { getIntegration, getIntegrationSecret, isIntegrationId } from '../lib/integrations.ts';
+import { getIntegration, getIntegrationSecret, isIntegrationId, setIntegrationStatus } from '../lib/integrations.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson, type UpstreamResult } from '../lib/http-client.ts';
@@ -161,6 +161,7 @@ export default createHandler({
         ...(rateLimit ? { rateLimit } : {}),
       });
 
+      await setIntegrationStatus(identity.orgId, integrationId, 'connected');
       return {
         body: {
           connector: 'zendesk',
