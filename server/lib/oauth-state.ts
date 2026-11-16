@@ -13,6 +13,8 @@ export interface OAuthStateCreateInput {
   redirectUri: string;
   codeVerifier: string;
   integrationId?: string | null;
+  /** Pre-generated 256-bit state from the authorization request. */
+  state?: string;
   ttlSeconds?: number;
 }
 export interface OAuthStateRecord {
@@ -45,7 +47,10 @@ function validateInput(input: OAuthStateCreateInput): number {
     throw badRequest('OAUTH_IDENTITY_INVALID', 'A valid organization and authenticated user are required.');
   }
   if (!PROVIDERS.has(input.provider)) throw badRequest('OAUTH_PROVIDER_INVALID', 'Unsupported OAuth provider.');
-  if (!input.redirectUri.startsWith('https://')) throw badRequest('OAUTH_REDIRECT_INVALID', 'OAuth redirect URI must use HTTPS.');
+  let redirect: URL;
+  try { redirect = new URL(input.redirectUri); } catch { throw badRequest('OAUTH_REDIRECT_INVALID', 'OAuth redirect URI must be a valid HTTPS URL.'); }
+  if (redirect.protocol !== 'https:' || redirect.username || redirect.password || redirect.hash) throw badRequest('OAUTH_REDIRECT_INVALID', 'OAuth redirect URI must be a valid HTTPS URL without credentials or fragments.');
+  if (input.state !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(input.state)) throw badRequest('OAUTH_STATE_INVALID', 'OAuth state must be a 256-bit base64url value.');
   if (input.integrationId && !/^[0-9a-f-]{36}$/i.test(input.integrationId)) {
     throw badRequest('OAUTH_INTEGRATION_INVALID', 'Integration ID is invalid.');
   }
@@ -66,7 +71,7 @@ export async function createOAuthState(
   now = Date.now(),
 ): Promise<{ state: string; expiresAt: string }> {
   const ttl = validateInput(input);
-  const state = randomState();
+  const state = input.state ?? randomState();
   const expiresAt = new Date(now + ttl * 1000).toISOString();
   await store.insert({
     stateHash: await hashOAuthState(state),
