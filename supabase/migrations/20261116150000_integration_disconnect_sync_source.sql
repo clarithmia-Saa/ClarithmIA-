@@ -42,6 +42,20 @@ begin
       raise exception using errcode = 'P0002', message = 'integration not found';
     end if;
 
+    if p_operation = 'disconnect' then
+      -- Acquire the tenant/provider lock before the row lock. Creation uses
+      -- the same order, preventing deadlocks with the provider's unique index.
+      select i.provider into v_source_platform
+      from public.organization_integrations i
+      where i.id = v_id and i.organization_id = p_organization_id;
+
+      if not found then
+        raise exception using errcode = 'P0002', message = 'integration not found';
+      end if;
+
+      perform pg_advisory_xact_lock(hashtextextended(p_organization_id || ':' || v_source_platform, 0));
+    end if;
+
     select * into v_row
     from public.organization_integrations i
     where i.id = v_id and i.organization_id = p_organization_id
@@ -56,8 +70,6 @@ begin
       where id = v_id and organization_id = p_organization_id;
       return jsonb_build_object('deleted', true);
     elsif p_operation = 'disconnect' then
-      perform pg_advisory_xact_lock(hashtextextended(p_organization_id || ':' || v_row.provider, 0));
-
       delete from public.integration_secrets
       where integration_id = v_id and organization_id = p_organization_id;
 
