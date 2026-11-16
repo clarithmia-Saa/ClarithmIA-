@@ -208,3 +208,67 @@ O workflow Preview tem controles relevantes: procura deployment Vercel READY par
 Workflow CI define lint, typecheck frontend/Vercel/API/testes, testes API, Vercel API, password/recovery, integração RLS e build; depende de oito secrets de teste e valida que o Supabase é o secundário dedicado `gzxvyfhaxeyurdkqdvwm`.
 
 **Não declarar CI ou Preview aprovados até que as duas execuções terminem e seus jobs/steps finais sejam inspecionados.**
+
+## 14. Complemento final: inventário de consumidores e fluxos de desconexão
+
+### Consumidores de Sources confirmados no código
+
+- src/App.tsx importa e renderiza SourcesView; usa o destino interno sources e o rótulo dataSources.
+- src/components/AppNav.tsx registra sources como destino e usa ícone database.
+- src/components/SourcesView.tsx consome GET/PATCH /api/sources, modal de conexão, status, métricas e último sync.
+- src/components/IntegrationModals.tsx cria/atualiza fontes com POST /api/sources e usa /api/integrations em fluxos específicos.
+- src/components/platforms.tsx mantém catálogo e rótulos.
+- src/i18n/en.ts e src/i18n/pt.ts mantêm dataSources e o objeto sources.
+- server/functions/sources.ts implementa GET/POST/PATCH de public.sources.
+- Testes relevantes: tests/api/sources.test.ts, tests/security/http-multitenant.integration.test.ts, tests/vercel-routes.vercel.test.ts e testes de auth.
+
+A busca literal por /rest/v1/sources, SourcesView, dataSources e sources.sources não retornou referências diretas adicionais de runtime em Reports, Inbox ou AIChat. Isso não prova ausência de dependência indireta por feedback, views, RPCs ou consultas agregadas. A aposentadoria do schema sources exige revisão SQL/joins desses domínios. A troca visual do nome pode ocorrer independentemente.
+
+### Auditoria do disconnect
+
+Fluxo confirmado em SourcesView.tsx:
+1. O botão chama disconnect(platform), não recebe integrationId.
+2. Só para webhook, chama DELETE /api/integrations?id=....
+3. Para todas as plataformas, chama PATCH /api/sources com { platform, action: 'disconnect' }.
+4. O backend PATCH filtra public.sources por platform + organization_id e atualiza status/connected.
+5. Não há revogação OAuth nem limpeza genérica de integration_secrets no fluxo.
+
+A rota DELETE /api/integrations?id=... existe e remove uma integração pelo par organization_id + id via deleteIntegration, mas a UI só a utiliza para webhook. O achado P0 para X está confirmado e é mais amplo: provedores que guardam tokens em organization_integrations não têm limpeza genérica no disconnect.
+
+O teste tests/api/sources.test.ts valida que o PATCH atualiza Sources e não toca feedback, mas não verifica remoção/invalidação da integração e dos segredos. Preservar feedback é correto, porém insuficiente para validar desconexão segura.
+
+### Modelo atual limita múltiplas contas
+
+A UI usa Set<PlatformId>, localiza entradas por plataforma e usa platform/index como chave. O endpoint Sources faz upsert único em platform,organization_id. Isso impede representar várias contas/canais do mesmo provider, embora organization_integrations tenha índice único por organização/provedor/conta externa. A tela nova deve usar id estável e external account id de /api/integrations; sources fica como compatibilidade até migrar consumidores.
+
+## 15. Mapeamento Vercel ↔ Supabase confirmado por configuração
+
+Foi consultado o projeto Vercel clarithm-ia, conectado ao repositório clarithmia-Saa/ClarithmIA-. A listagem de variáveis foi feita sem descriptografar valores; nenhum segredo foi solicitado ou reproduzido.
+
+- Production: comentários de VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY identificam o Supabase principal. O par genérico de backend SUPABASE_URL / SUPABASE_ANON_KEY está configurado para Production/Preview/Development; a associação por host não foi exposta nesta consulta.
+- Preview da branch test/vercel-multitenant: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_URL e SUPABASE_ANON_KEY estão vinculados ao Supabase secundário. A variável service role para esta branch também tem escopo Preview.
+- Preview da branch fix/security-multitenancy: comentários identificam o Supabase secundário.
+- Preview da branch migration/remove-netlify-to-vercel: comentários identificam o Supabase principal.
+
+Fica confirmado que o Preview da branch em foco foi configurado para usar o banco secundário. Os comentários identificam Production com Supabase principal. Não foram lidos valores secretos nem modificadas variáveis. A configuração genérica de backend Production deve ser revalidada por checagem operacional segura do host, sem imprimir chaves.
+
+## 16. Recomendação para o primeiro passo de implementação
+
+**Primeiro passo recomendado: corrigir o ciclo de desconexão por conexão (integrationId) antes de iniciar OAuth ou redesenhar Sources.**
+
+Escopo:
+1. Alterar o contrato de desconexão para receber integrationId, não apenas platform.
+2. Validar que a integração pertence à organização autenticada.
+3. Quando aplicável, chamar revogação no provedor; sem endpoint de revogação, invalidar localmente com política documentada.
+4. Remover/invalidar access e refresh tokens de integration_secrets e marcar a integração desconectada ou removê-la conforme política de retenção.
+5. Atualizar sources sem tocar em feedback.
+6. Atualizar UI para desconectar a conta exata, sem afetar outras contas do mesmo provedor.
+7. Testar: dono pode desconectar; outro tenant recebe 404/403 sem side effects; tokens deixam de ser utilizáveis; feedback permanece intacto.
+
+**Motivo:** é uma falha concreta no ciclo de vida das credenciais, reduz risco de segurança, prepara múltiplas contas e estabelece o contrato que OAuth usará depois. É menor e mais verificável do que começar pelo OAuth completo.
+
+## 17. Encerramento da Fase 1 — resultado
+
+A auditoria de código, modelo de dados, RLS/advisors, consumidores diretos, desconexão e configuração de ambientes está concluída em nível de leitura estática/configuração. O mapeamento confirmado é: Preview test/vercel-multitenant → Supabase secundário; Production é descrito na configuração Vercel como Supabase principal. Revisão de dependências SQL indiretas e validação final de execução CI/Preview permanecem gates operacionais antes de rollout.
+
+**Fase 1: auditoria concluída, com ressalvas operacionais listadas.** Nenhuma correção funcional, migration, variável Vercel ou dado Supabase foi alterado. Próxima etapa: primeira correção do ciclo de desconexão descrita na seção 16.
