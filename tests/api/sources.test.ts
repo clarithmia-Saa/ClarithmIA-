@@ -66,6 +66,20 @@ describe('Sources API (/api/sources)', () => {
             },
           ]);
         }
+        if (url.pathname.includes('/rest/v1/organization_integrations')) {
+          return jsonResponse([{
+            id: '123e4567-e89b-42d3-a456-426614174001',
+            organization_id: 'org_test_default',
+            provider: 'webhook',
+            display_name: 'Webhook principal',
+            status: 'connected',
+            external_account_id: null,
+            config: {},
+            last_sync_at: null,
+            created_at: '',
+            updated_at: '',
+          }]);
+        }
         return jsonResponse({}, 404);
       });
       restoreFetch = m.restore;
@@ -79,6 +93,8 @@ describe('Sources API (/api/sources)', () => {
       assert.ok(webhookSource);
       assert.equal(webhookSource.connected, true);
       assert.equal(webhookSource.feedbacksCount, 42);
+      assert.equal(webhookSource.integrationId, '123e4567-e89b-42d3-a456-426614174001');
+      assert.equal(webhookSource.integrationCount, 1);
 
       // Verify that call used service role key securely server-side
       assert.equal(m.calls[0]?.headers['apikey'], 'mock-service-key-xyz');
