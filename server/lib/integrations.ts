@@ -155,10 +155,10 @@ export async function updateIntegration(organizationId: string, id: string, patc
   });
 }
 export async function disconnectIntegration(organizationId: string, id: string): Promise<boolean> {
-  const result = await manageIntegration<{ deleted?: boolean }>({
+  const result = await manageIntegration<{ id?: string; organization_id?: string }>({
     p_operation: 'disconnect', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
   });
-  return result?.deleted === true;
+  return result?.id === id && result?.organization_id === organizationId;
 }
 
 export interface IntegrationSyncRunRecord {
