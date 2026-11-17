@@ -217,13 +217,13 @@ export function IntegrationAccountsModal({
   }, [loadAccounts]);
 
   async function syncAccount(account: IntegrationAccount) {
-    if (provider !== 'youtube' || syncingId) return;
+    if ((provider !== 'youtube' && provider !== 'instagram') || syncingId) return;
     setSyncingId(account.id);
     setSyncMessage(null);
     setError(null);
     try {
       const token = await getAuthToken();
-      const response = await fetch(`/api/connectors/youtube?integrationId=${encodeURIComponent(account.id)}`, {
+      const response = await fetch(`/api/connectors/${provider}?integrationId=${encodeURIComponent(account.id)}`, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}` },
       });
@@ -345,7 +345,7 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {provider === 'youtube' && account.status === 'connected' && (
+                {(provider === 'youtube' || provider === 'instagram') && account.status === 'connected' && (
                   <button type="button" className="im-btn ghost" disabled={syncingId !== null} onClick={() => void syncAccount(account)}>
                     {syncingId === account.id ? (pt ? 'Sincronizando...' : 'Syncing...') : (pt ? 'Sincronizar agora' : 'Sync now')}
                   </button>
@@ -630,6 +630,59 @@ export function ConnectSourceModal({
         });
         setPhase('success');
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
+      } else if (platform === 'instagram') {
+        const sessionToken = await getAuthToken();
+        const integrationPayload = {
+          provider: 'instagram',
+          displayName: platformLabel(t, 'instagram'),
+          externalAccountId: (values.accountId ?? '').trim(),
+          secrets: { access_token: (values.accessToken ?? '').trim() },
+        };
+        const createResponse = await fetch('/api/integrations', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify(integrationPayload),
+          signal: ac.signal,
+        });
+        const created = await createResponse.json().catch(() => null);
+        if (!createResponse.ok || !created?.integration?.id) {
+          setPhase('form');
+          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create Instagram integration'));
+          return;
+        }
+        const integrationId = String(created.integration.id);
+        pendingXIntegrationId = integrationId;
+        pendingXSessionToken = sessionToken;
+        const response = await fetch(`/api/connectors/instagram?dryRun=true&integrationId=${encodeURIComponent(integrationId)}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${sessionToken}`, 'x-integration-id': integrationId },
+          signal: ac.signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          await rollbackPendingXIntegration();
+          setPhase('form');
+          setServerError(data?.error?.message || data?.error?.code || im.errServerGeneric.replace('{status}', String(response.status)).replace('{message}', 'Instagram connection could not be verified'));
+          return;
+        }
+        const sourceResponse = await fetch('/api/sources', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ platform: 'instagram', status: 'operational', connected: true, displayName: platformLabel(t, 'instagram'), configMetadata: { integrationId, verifiedAt: new Date().toISOString() } }),
+          signal: ac.signal,
+        });
+        if (!sourceResponse.ok) {
+          await rollbackPendingXIntegration();
+          setPhase('form');
+          setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'Instagram source could not be registered'));
+          return;
+        }
+        pendingXIntegrationId = undefined;
+        pendingXSessionToken = undefined;
+        const accepted = data.sync?.counts?.fetched ?? data.items?.length ?? 0;
+        setSuccessDetails({ accepted, persistedTo: 'none', connector: 'instagram' });
+        setPhase('success');
+        onConnected('instagram', { count: String(accepted), lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
         const sessionToken = await getAuthToken();
         const isX = platform === 'x';
