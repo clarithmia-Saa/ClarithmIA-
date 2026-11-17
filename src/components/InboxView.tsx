@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
+import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
@@ -23,6 +24,12 @@ const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   neutral: 'minus',
   critical: 'zap',
 };
+
+function IntegrationMark({ provider, size = 14 }: { provider: string; size?: number }) {
+  const normalized = (provider === 'zendesk' ? 'support' : provider) as PlatformId;
+  const BrandIcon = PLATFORM_ICONS[normalized];
+  return BrandIcon ? <BrandIcon size={size} /> : <Icon name="plug" size={size} />;
+}
 
 function initials(name: string): string {
   return name.split(' ').slice(0, 2).map((part) => part[0]).join('');
@@ -87,7 +94,7 @@ function InboxView({
         .filter(
           ({ fb }) =>
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.channel === channelFilter) &&
+            (channelFilter === 'all' || fb.source === channelFilter) &&
             (!searchQuery.trim() || [fb.author, fb.handle, fb.text, fb.category, fb.source, fb.channel, fb.analysis?.summary, ...(fb.analysis?.topics ?? [])]
               .some((value) => String(value ?? '').toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
         ),
@@ -105,9 +112,12 @@ function InboxView({
     appstore: t.inbox.channelAppStore,
     x: t.inbox.channelX,
     support: t.inbox.channelSupport,
+    zendesk: t.inbox.channelSupport,
     youtube: 'YouTube',
+    instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn',
+    playstore: 'Google Play', webhook: 'Webhook',
   };
-  const discoveredChannels = Array.from(new Set(feedbacks.map((fb) => String(fb.channel || fb.source || 'support'))));
+  const discoveredChannels = Array.from(new Set(feedbacks.map((fb) => String(fb.source || fb.channel || 'support'))));
   const channelOptions: { id: string; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
     ...discoveredChannels.map((id) => ({
@@ -163,7 +173,7 @@ function InboxView({
                 className={`filter-pill ${channelFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
                 onClick={() => setChannelFilter(opt.id)}
               >
-                {opt.id !== 'all' && <Icon name={CHANNEL_ICONS[opt.id as FeedbackChannel] ?? 'plug'} size={11} />}
+                {opt.id !== 'all' && <IntegrationMark provider={opt.id} size={12} />}
                 {opt.label}
               </button>
             ))}
@@ -209,7 +219,7 @@ function InboxView({
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel] ?? 'plug'} size={11} /> {channelLabels[fb.channel] ?? fb.channel}</span>
+                      <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {channelLabels[fb.source] ?? channelLabels[fb.channel] ?? fb.source}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
