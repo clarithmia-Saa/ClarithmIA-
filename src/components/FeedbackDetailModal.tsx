@@ -15,6 +15,9 @@ export type FeedbackItem = {
   urgency: string;
   time: string;
   text: string;
+  source?: string;
+  url?: string;
+  id?: string;
 };
 
 export type FeedbackActionState = {
@@ -104,7 +107,8 @@ function FeedbackDetailModal({
   onNext: (() => void) | null;
 }) {
   const d = t.feedbackDetail;
-  const analysis = d.analyses[index];
+  // Real provider feedback must never inherit demo analysis by array position.
+  const analysis = undefined;
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState(analysis ? analysis.reply : '');
