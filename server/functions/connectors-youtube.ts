@@ -58,9 +58,8 @@ export default createHandler({
         durableRunCreated = true;
       }
       const query = new URLSearchParams({
-        part: 'snippet',
-        channelId,
-        allThreadsRelatedToChannel: 'true',
+        part: 'snippet,replies',
+        allThreadsRelatedToChannelId: channelId,
         order: 'time',
         maxResults: String(limit),
         textFormat: 'plainText',
@@ -83,9 +82,17 @@ export default createHandler({
       const receivedAt = new Date().toISOString();
       const normalized: NormalizedFeedback[] = [];
       for (const thread of response.data.items) {
-        const result = await normalizeYouTubeComment(thread, { channelId, receivedAt });
-        if ('skip' in result) tracker.skip(result.skip);
-        else normalized.push(result);
+        const topLevel = await normalizeYouTubeComment(thread, { channelId, receivedAt });
+        if ('skip' in topLevel) tracker.skip(topLevel.skip);
+        else normalized.push(topLevel);
+
+        // The replies collection can be truncated by YouTube. Preserve every
+        // reply included in this page and identify its parent thread.
+        for (const reply of thread.replies?.comments ?? []) {
+          const normalizedReply = await normalizeYouTubeComment(thread, { channelId, receivedAt }, reply, 'reply');
+          if ('skip' in normalizedReply) tracker.skip(normalizedReply.skip);
+          else normalized.push(normalizedReply);
+        }
       }
       tracker.counts.normalized = normalized.length;
       const processed = await analyzeBatch(normalized);
