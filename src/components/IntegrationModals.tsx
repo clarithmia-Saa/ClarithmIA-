@@ -186,6 +186,8 @@ export function IntegrationAccountsModal({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const pt = t.language === 'PT';
   const provider = platform === 'support' ? 'zendesk' : platform;
 
@@ -213,6 +215,32 @@ export function IntegrationAccountsModal({
   useEffect(() => {
     void loadAccounts();
   }, [loadAccounts]);
+
+  async function syncAccount(account: IntegrationAccount) {
+    if (provider !== 'youtube' || syncingId) return;
+    setSyncingId(account.id);
+    setSyncMessage(null);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/connectors/youtube?integrationId=${encodeURIComponent(account.id)}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || data?.error?.code || `HTTP ${response.status}`);
+      const counts = data?.sync?.counts;
+      setSyncMessage(pt
+        ? `Sincronização concluída: ${counts?.persisted ?? 0} comentários salvos de ${counts?.fetched ?? 0} recebidos.`
+        : `Sync completed: ${counts?.persisted ?? 0} comments saved from ${counts?.fetched ?? 0} fetched.`);
+      await loadAccounts();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSyncingId(null);
+    }
+  }
 
   async function renameAccount(account: IntegrationAccount) {
     const displayName = (names[account.id] ?? '').trim();
@@ -317,6 +345,11 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {provider === 'youtube' && account.status === 'connected' && (
+                  <button type="button" className="im-btn ghost" disabled={syncingId !== null} onClick={() => void syncAccount(account)}>
+                    {syncingId === account.id ? (pt ? 'Sincronizando...' : 'Syncing...') : (pt ? 'Sincronizar agora' : 'Sync now')}
+                  </button>
+                )}
                 <button type="button" className="im-btn ghost" disabled={busyId === account.id || (names[account.id] ?? account.display_name).trim() === account.display_name} onClick={() => void renameAccount(account)}>
                   {pt ? 'Salvar nome' : 'Save name'}
                 </button>
@@ -329,6 +362,7 @@ export function IntegrationAccountsModal({
             </div>
           ))}
         </div>
+        {syncMessage && <p className="im-success" role="status">{syncMessage}</p>}
         {error && <p className="im-error" role="alert">{error}</p>}
         <div className="im-actions">
           <button type="button" className="im-btn ghost" onClick={onClose}>{t.integrations.cancel}</button>
