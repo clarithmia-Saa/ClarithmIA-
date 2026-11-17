@@ -145,9 +145,9 @@ function FeedbackDetailModal({
       item.source === 'x' ? 'Publicação' :
       ['appstore', 'playstore'].includes(item.source ?? '') ? 'Avaliação do aplicativo' : undefined);
   const rawThumbnail = originValue('thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail');
-  const originThumbnail = rawThumbnail && /^https?:\\/\\//i.test(rawThumbnail) ? rawThumbnail : undefined;
+  const originThumbnail = rawThumbnail && (rawThumbnail.startsWith('https://') || rawThumbnail.startsWith('http://')) ? rawThumbnail : undefined;
   const rawOriginUrl = item.url || originValue('contentUrl', 'permalink', 'sourceUrl', 'url', 'link', 'storeUrl');
-  const originUrl = rawOriginUrl && /^https?:\\/\\//i.test(rawOriginUrl) ? rawOriginUrl : undefined;
+  const originUrl = rawOriginUrl && (rawOriginUrl.startsWith('https://') || rawOriginUrl.startsWith('http://')) ? rawOriginUrl : undefined;
 
   useEffect(() => {
     const previous = document.body.style.overflow;
