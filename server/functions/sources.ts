@@ -179,8 +179,36 @@ export default createHandler({
         }
       }
 
-      // Persistent mode is authoritative: never fabricate connected sources or metrics
-      // when the organization has no rows. Demo catalog is restricted to local mode above.
+      // OAuth integrations are persisted independently from provider-level source rows.
+      // Surface real integration records even when the tenant has not created a
+      // corresponding sources row yet; never invent feedback metrics.
+      for (const [platform, platformIntegrations] of integrationsByPlatform) {
+        if (dbMap.has(platform) || platformIntegrations.length === 0) continue;
+        const active = platformIntegrations.filter((item) => item.status !== 'disconnected');
+        if (active.length === 0) continue;
+        const primary = active[0]!;
+        const status: ValidStatus = active.some((item) => item.status === 'error')
+          ? 'error'
+          : active.some((item) => item.status === 'connected')
+            ? 'operational'
+            : 'disconnected';
+        dbMap.set(platform, {
+          id: `integration-${primary.id}`,
+          platform,
+          status,
+          connected: active.some((item) => item.status === 'connected'),
+          displayName: primary.display_name || platform,
+          feedbacksCount: 0,
+          lastSyncAt: primary.last_sync_at,
+          configMetadata: {},
+          organizationId: orgId,
+          ...(active.length === 1
+            ? { integrationId: primary.id, integrationCount: 1 }
+            : { integrationCount: active.length }),
+        });
+      }
+
+      // Persistent mode is authoritative: never fabricate connected sources or metrics.
       const persistedSources = [...dbMap.values()];
 
       log.info('sources.list.success', { orgId, count: persistedSources.length, fromDb: dbMap.size });
