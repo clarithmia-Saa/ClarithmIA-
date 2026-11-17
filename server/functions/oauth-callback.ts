@@ -6,6 +6,7 @@ import { getIntegration, sanitizeIntegrationConfig, setIntegrationStatus, update
 import { exchangeOAuthAuthorizationCode } from '../lib/oauth-exchange.ts';
 import { consumeOAuthState } from '../lib/oauth-state.ts';
 import { parseOAuthProviderConfigs } from '../lib/oauth-provider-config.ts';
+import { toAppError } from '../lib/errors.ts';
 
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
@@ -38,7 +39,7 @@ export default createHandler({
   name: 'integrations.oauth.callback',
   methods: ['GET'],
   auth: 'none',
-  async handle({ url }) {
+  async handle({ url, log }) {
     const provider = safeProvider(decodeURIComponent(url.pathname.split('/').filter(Boolean).at(-1) ?? ''));
     const state = url.searchParams.get('state') ?? '';
     const code = url.searchParams.get('code');
@@ -95,6 +96,13 @@ export default createHandler({
       await setIntegrationStatus(transaction.organizationId, integration.id, 'connected');
       return oauthResultRedirect(transaction.redirectUri, provider, 'success');
     } catch (error) {
+      const appError = toAppError(error);
+      log.error('integrations.oauth.callback.failed', {
+        provider,
+        integrationId: integration.id,
+        code: appError.code,
+        status: appError.status,
+      });
       await setIntegrationStatus(transaction.organizationId, integration.id, 'error').catch(() => undefined);
       return oauthResultRedirect(transaction.redirectUri, provider, 'error');
     }
