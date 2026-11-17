@@ -327,31 +327,34 @@ export async function normalizeWebhookItem(
 
 /* ------------------------------ YouTube --------------------------------- */
 
+export interface YouTubeComment {
+  id?: string;
+  snippet?: {
+    authorDisplayName?: string;
+    authorChannelId?: { value?: string };
+    textDisplay?: string;
+    textOriginal?: string;
+    publishedAt?: string;
+    updatedAt?: string;
+  };
+}
 export interface YouTubeCommentThread {
   id?: string;
   snippet?: {
     channelId?: string;
     videoId?: string;
-    topLevelComment?: {
-      id?: string;
-      snippet?: {
-        authorDisplayName?: string;
-        authorChannelId?: { value?: string };
-        textDisplay?: string;
-        textOriginal?: string;
-        publishedAt?: string;
-        updatedAt?: string;
-      };
-    };
+    topLevelComment?: YouTubeComment;
   };
+  replies?: { comments?: YouTubeComment[] };
 }
 
 export async function normalizeYouTubeComment(
   thread: YouTubeCommentThread,
   ctx: { channelId: string; receivedAt: string },
+  comment: YouTubeComment = thread.snippet?.topLevelComment ?? {},
+  commentLevel: 'top_level' | 'reply' = 'top_level',
 ): Promise<NormalizedFeedback | { skip: string }> {
-  const comment = thread.snippet?.topLevelComment;
-  const snippet = comment?.snippet;
+  const snippet = comment.snippet;
   const id = comment?.id ?? thread.id;
   if (!id) return { skip: 'missing_id' };
   const text = cleanText(snippet?.textOriginal ?? snippet?.textDisplay);
@@ -374,8 +377,9 @@ export async function normalizeYouTubeComment(
     metadata: {
       channelId: ctx.channelId,
       videoId: videoId ?? null,
+      parentCommentId: commentLevel === 'reply' ? (thread.snippet?.topLevelComment?.id ?? null) : null,
       updatedAt: toIso(snippet?.updatedAt) ?? null,
-      commentLevel: 'top_level',
+      commentLevel,
     },
   });
 }
