@@ -64,7 +64,7 @@ export default createHandler({
       const normalized: NormalizedFeedback[] = [];
       for (const media of mediaResponse.data.data) {
         if (!media.id) { tracker.skip('media_missing_id'); continue; }
-        const commentsQuery = new URLSearchParams({ fields: 'id,text,timestamp,username,from', limit: '50' });
+        const commentsQuery = new URLSearchParams({ fields: 'id,text,timestamp,username', limit: '50' });
         const commentsResponse = await fetchJson<InstagramCommentsResponse>({
           upstream: 'Instagram Graph API',
           url: `${GRAPH_BASE}/${encodeURIComponent(media.id)}/comments?${commentsQuery.toString()}`,
