@@ -233,6 +233,94 @@ export async function normalizeXPost(
   });
 }
 
+
+/* ------------------------------ Instagram ------------------------------ */
+
+export interface InstagramComment {
+  id?: string;
+  text?: string;
+  timestamp?: string;
+  username?: string;
+  from?: { id?: string; username?: string };
+}
+
+export interface InstagramMedia {
+  id?: string;
+  caption?: string;
+  media_type?: string;
+  media_product_type?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  timestamp?: string;
+  comments?: { data?: InstagramComment[] };
+}
+
+function safeInstagramUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function instagramContentType(media: InstagramMedia): string {
+  const product = (media.media_product_type ?? '').toUpperCase();
+  const type = (media.media_type ?? '').toUpperCase();
+  if (product === 'REELS') return 'Reel';
+  if (product === 'STORY') return 'Story';
+  if (type === 'CAROUSEL_ALBUM') return 'Carrossel';
+  if (type === 'VIDEO') return 'Vídeo';
+  if (type === 'IMAGE') return 'Publicação';
+  return 'Conteúdo do Instagram';
+}
+
+export async function normalizeInstagramComment(
+  comment: InstagramComment,
+  media: InstagramMedia,
+  ctx: { accountId: string; receivedAt: string },
+): Promise<NormalizedFeedback | { skip: string }> {
+  if (!comment.id) return { skip: 'missing_id' };
+  const text = cleanText(comment.text);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(comment.timestamp);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const username = cleanText(comment.username ?? comment.from?.username, 80);
+  const permalink = safeInstagramUrl(media.permalink);
+  const thumbnailUrl = safeInstagramUrl(media.thumbnail_url) ?? safeInstagramUrl(media.media_url);
+  const caption = cleanText(media.caption, MAX_SUBJECT);
+  const contentType = instagramContentType(media);
+  return build({
+    source: 'instagram',
+    channel: 'instagram',
+    externalId: comment.id,
+    author: {
+      name: username ? `@${username}` : 'Instagram user',
+      ...(comment.from?.id ? { id: cleanText(comment.from.id, 100) } : {}),
+      ...(username ? { handle: `@${username}` } : {}),
+    },
+    text,
+    ...(permalink ? { url: permalink } : {}),
+    createdAt,
+    receivedAt: ctx.receivedAt,
+    metadata: {
+      accountId: ctx.accountId,
+      mediaId: media.id ?? null,
+      contentId: media.id ?? null,
+      ...(caption ? { contentTitle: caption } : {}),
+      contentType,
+      ...(permalink ? { contentUrl: permalink } : {}),
+      ...(thumbnailUrl ? { thumbnailUrl } : {}),
+      ...(toIso(media.timestamp) ? { contentPublishedAt: toIso(media.timestamp) } : {}),
+      mediaType: media.media_type ?? null,
+      mediaProductType: media.media_product_type ?? null,
+      commentId: comment.id,
+    },
+  });
+}
+
 /* ------------------------------- Webhook -------------------------------- */
 
 const TEXT_KEYS = ['text', 'message', 'body', 'content', 'comment', 'review', 'feedback', 'description'] as const;
