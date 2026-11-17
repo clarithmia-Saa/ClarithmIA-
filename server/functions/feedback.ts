@@ -29,7 +29,7 @@ export default createHandler({
   cors: true,
   async handle({ req, url, log, deadlineAt }) {
     const identity = await requireSourcesAuth(req);
-    const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+    const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
     const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
     if (!isPersistenceConfigured() || !supabaseUrl || !serviceKey) {
       throw new AppError(503, 'FEEDBACK_STORAGE_UNAVAILABLE', 'Feedback storage is not configured for this environment.', { retryable: true });
