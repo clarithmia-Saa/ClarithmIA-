@@ -49,7 +49,6 @@ export default createHandler({
       const mediaQuery = new URLSearchParams({
         fields: 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp',
         limit: String(mediaLimit),
-        access_token: accessToken,
       });
       if (after) mediaQuery.set('after', after);
       const mediaResponse = await fetchJson<InstagramMediaResponse>({
@@ -68,6 +67,7 @@ export default createHandler({
         const commentsResponse = await fetchJson<InstagramCommentsResponse>({
           upstream: 'Instagram Graph API',
           url: `${GRAPH_BASE}/${encodeURIComponent(media.id)}/comments?${commentsQuery.toString()}`,
+          headers: { authorization: `Bearer ${accessToken}` },
           deadlineAt, log,
           hints: { unauthorized: 'Reconnect the Instagram account; its access token may have expired.', forbidden: 'The app may be missing instagram_business_manage_comments permission or access to this media.' },
         });
