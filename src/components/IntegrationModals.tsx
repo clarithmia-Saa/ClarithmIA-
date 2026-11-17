@@ -288,13 +288,19 @@ export function IntegrationAccountsModal({
             <div key={account.id} className="im-option" style={{ alignItems: 'stretch', cursor: 'default' }}>
               <div className="im-option-text" style={{ flex: 1, minWidth: 0 }}>
                 <strong>{account.display_name}</strong>
-                <small>{account.external_account_id || account.id} · {statusText(account.status)}</small>
+                <small>
+                  {account.external_account_id
+                    ? `${account.external_account_id} · ${statusText(account.status)}`
+                    : statusText(account.status)}
+                </small>
                 <input
+                  className="im-input"
                   aria-label={pt ? 'Nome da conta' : 'Account name'}
+                  placeholder={pt ? 'Nome para identificar esta conta' : 'Name this account'}
                   value={names[account.id] ?? account.display_name}
                   maxLength={100}
                   onChange={(e) => setNames((prev) => ({ ...prev, [account.id]: e.target.value }))}
-                  style={{ width: '100%', marginTop: 8 }}
+                  style={{ marginTop: 8 }}
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
