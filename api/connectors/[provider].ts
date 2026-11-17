@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import xConnector from '../../server/functions/connectors-x.ts';
 import zendeskConnector from '../../server/functions/connectors-zendesk.ts';
+import youtubeConnector from '../../server/functions/connectors-youtube.ts';
 import { runWebHandler } from '../../server/lib/vercel-adapter.ts';
 
 type ConnectorRequest = IncomingMessage & { body?: unknown };
@@ -11,6 +12,7 @@ export default function api(req: ConnectorRequest, res: ServerResponse): Promise
 
   if (provider === 'x') return runWebHandler(req, res, xConnector);
   if (provider === 'zendesk') return runWebHandler(req, res, zendeskConnector);
+  if (provider === 'youtube') return runWebHandler(req, res, youtubeConnector);
 
   res.statusCode = 404;
   res.setHeader('content-type', 'application/json; charset=utf-8');
