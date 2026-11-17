@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
+import { getAuthToken } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
   type FeedbackChannel,
@@ -14,6 +15,7 @@ const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
   appstore: 'appWindow',
   x: 'x',
   support: 'lifeBuoy',
+  youtube: 'youtube',
 };
 
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
@@ -38,8 +40,44 @@ function InboxView({
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [channelFilter, setChannelFilter] = useState<FeedbackChannel | 'all'>('all');
   const [selected, setSelected] = useState<number | null>(null);
+  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const feedbacks = t.inbox.feedbacks as readonly FeedbackItem[];
+  const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
+    if (offset === 0) setLoading(true); else setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
+      const response = await fetch('/api/feedback?limit=50&offset=' + offset, {
+        headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
+      });
+      const payload = await response.json() as {
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; text: string; url?: string; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[] }>;
+        pagination?: { nextOffset: number | null }; error?: { message?: string };
+      };
+      if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
+      const rows = (payload.feedbacks ?? []).map((item) => ({
+        author: item.author.name || 'Unknown', handle: item.author.handle || '',
+        channel: (item.channel || item.source || 'support') as FeedbackChannel,
+        sentiment: item.sentiment, category: item.category,
+        urgency: item.urgency === 'critical' ? 'high' : item.urgency,
+        time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
+        text: item.text, source: item.source, url: item.url, id: item.id,
+        analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons },
+      } as FeedbackItem));
+      setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
+      setNextOffset(payload.pagination?.nextOffset ?? null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Falha ao carregar feedbacks.');
+      if (!append) setFeedbacks([]);
+    } finally { setLoading(false); setLoadingMore(false); }
+  }, [t.language]);
+
+  useEffect(() => { void loadFeedbacks(); }, [loadFeedbacks]);
 
   const filtered = useMemo(
     () =>
@@ -65,6 +103,7 @@ function InboxView({
     { id: 'appstore', label: t.inbox.channelAppStore },
     { id: 'x', label: t.inbox.channelX },
     { id: 'support', label: t.inbox.channelSupport },
+    { id: 'youtube', label: 'YouTube' },
   ];
 
   const closeDetail = useCallback(() => setSelected(null), []);
@@ -122,7 +161,8 @@ function InboxView({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks()}>Tentar novamente</button></div>}
+      {loading ? <div className="inbox-empty" role="status"><p>Carregando feedbacks reais…</p></div> : filtered.length === 0 && !loadError ? (
         <div className="inbox-empty"><Icon name="inbox" size={32} /><p>{t.inbox.noResults}</p></div>
       ) : (
         <div className="feedback-list">
@@ -171,6 +211,7 @@ function InboxView({
         </div>
       )}
 
+      {nextOffset !== null && !loading && <div className="inbox-load-more"><button className="button button-secondary" disabled={loadingMore} onClick={() => void loadFeedbacks(nextOffset, true)}>{loadingMore ? 'Carregando…' : 'Carregar mais'}</button></div>}
       {selectedItem && selected !== null && selectedPos >= 0 && (
         <FeedbackDetailModal
           key={selected}
