@@ -1,0 +1,105 @@
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { optionalEnv } from '../lib/env.ts';
+import { AppError, badRequest } from '../lib/errors.ts';
+import { createHandler } from '../lib/http.ts';
+import { fetchJson } from '../lib/http-client.ts';
+import { isPersistenceConfigured } from '../lib/sink.ts';
+
+type FeedbackRow = {
+  id: number; source: string; channel: string; external_id: string;
+  author_name: string; author_handle: string | null; text: string;
+  url: string | null; created_at: string; received_at: string;
+  sentiment_label: 'positive' | 'neutral' | 'negative'; sentiment_score: number;
+  category: string; topics: string[]; urgency_score: number;
+  urgency_level: 'low' | 'medium' | 'high' | 'critical';
+  urgency_reasons: string[]; confidence: number; summary: string;
+};
+
+const PAGE_SIZE = 50;
+const SELECT = [
+  'id','source','channel','external_id','author_name','author_handle','text','url',
+  'created_at','received_at','sentiment_label','sentiment_score','category','topics',
+  'urgency_score','urgency_level','urgency_reasons','confidence','summary',
+].join(',');
+
+export default createHandler({
+  name: 'feedback.list',
+  methods: ['GET'],
+  auth: 'none',
+  cors: true,
+  async handle({ req, url, log, deadlineAt }) {
+    const identity = await requireSourcesAuth(req);
+    const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+    const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
+    if (!isPersistenceConfigured() || !supabaseUrl || !serviceKey) {
+      throw new AppError(503, 'FEEDBACK_STORAGE_UNAVAILABLE', 'Feedback storage is not configured for this environment.', { retryable: true });
+    }
+
+    const rawLimit = Number(url.searchParams.get('limit') ?? PAGE_SIZE);
+    const rawOffset = Number(url.searchParams.get('offset') ?? 0);
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > PAGE_SIZE ||
+        !Number.isInteger(rawOffset) || rawOffset < 0 || rawOffset > 100000) {
+      throw badRequest('INVALID_PAGINATION', 'Limit must be 1–50 and offset must be a non-negative integer.');
+    }
+
+    const query = new URLSearchParams({
+      organization_id: 'eq.' + identity.orgId,
+      select: SELECT,
+      order: 'created_at.desc,id.desc',
+      limit: String(rawLimit + 1),
+      offset: String(rawOffset),
+    });
+    const source = url.searchParams.get('source')?.trim();
+    if (source && /^[a-z0-9_-]{1,40}$/i.test(source)) query.set('source', 'eq.' + source);
+    const sentiment = url.searchParams.get('sentiment');
+    if (sentiment && ['positive','neutral','negative'].includes(sentiment)) query.set('sentiment_label', 'eq.' + sentiment);
+    const since = url.searchParams.get('since');
+    if (since) {
+      const timestamp = Date.parse(since);
+      if (!Number.isFinite(timestamp)) throw badRequest('INVALID_DATE', 'The since parameter must be a valid ISO date.');
+      query.set('created_at', 'gte.' + new Date(timestamp).toISOString());
+    }
+
+    const endpoint = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + query.toString();
+    const result = await fetchJson<FeedbackRow[]>({
+      upstream: 'Supabase',
+      url: endpoint,
+      method: 'GET',
+      headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey },
+      deadlineAt,
+      log,
+    });
+    if (!Array.isArray(result.data)) {
+      throw new AppError(502, 'FEEDBACK_STORAGE_INVALID_RESPONSE', 'Feedback storage returned an invalid response.', { retryable: true });
+    }
+    const hasMore = result.data.length > rawLimit;
+    const rows = result.data.slice(0, rawLimit);
+    log.info('feedback.list.success', { organizationId: identity.orgId, count: rows.length, offset: rawOffset, hasMore });
+    return {
+      body: {
+        feedbacks: rows.map((row) => ({
+          id: String(row.id),
+          source: row.source,
+          channel: row.channel,
+          externalId: row.external_id,
+          author: { name: row.author_name, handle: row.author_handle ?? undefined },
+          text: row.text,
+          url: row.url ?? undefined,
+          createdAt: row.created_at,
+          receivedAt: row.received_at,
+          sentiment: row.sentiment_label === 'negative' ? 'critical' : row.sentiment_label,
+          sentimentScore: Number(row.sentiment_score),
+          category: row.category,
+          topics: Array.isArray(row.topics) ? row.topics : [],
+          urgency: row.urgency_level === 'critical' ? 'high' : row.urgency_level,
+          urgencyScore: Number(row.urgency_score),
+          urgencyReasons: Array.isArray(row.urgency_reasons) ? row.urgency_reasons : [],
+          confidence: Number(row.confidence),
+          summary: row.summary,
+        })),
+        pagination: { limit: rawLimit, offset: rawOffset, nextOffset: hasMore ? rawOffset + rows.length : null, hasMore },
+        persistedTo: 'supabase',
+      },
+    };
+  },
+});
