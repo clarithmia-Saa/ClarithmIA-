@@ -38,7 +38,8 @@ function InboxView({
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
-  const [channelFilter, setChannelFilter] = useState<FeedbackChannel | 'all'>('all');
+  const [channelFilter, setChannelFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,9 +87,11 @@ function InboxView({
         .filter(
           ({ fb }) =>
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.channel === channelFilter),
+            (channelFilter === 'all' || fb.channel === channelFilter) &&
+            (!searchQuery.trim() || [fb.author, fb.handle, fb.text, fb.category, fb.source, fb.channel, fb.analysis?.summary, ...(fb.analysis?.topics ?? [])]
+              .some((value) => String(value ?? '').toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
         ),
-    [feedbacks, sentimentFilter, channelFilter],
+    [feedbacks, sentimentFilter, channelFilter, searchQuery],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
@@ -98,12 +101,19 @@ function InboxView({
     { id: 'critical', label: t.inbox.sentimentCritical },
   ];
 
-  const channelOptions: { id: FeedbackChannel | 'all'; label: string }[] = [
+  const channelLabels: Record<string, string> = {
+    appstore: t.inbox.channelAppStore,
+    x: t.inbox.channelX,
+    support: t.inbox.channelSupport,
+    youtube: 'YouTube',
+  };
+  const discoveredChannels = Array.from(new Set(feedbacks.map((fb) => String(fb.channel || fb.source || 'support'))));
+  const channelOptions: { id: string; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
-    { id: 'appstore', label: t.inbox.channelAppStore },
-    { id: 'x', label: t.inbox.channelX },
-    { id: 'support', label: t.inbox.channelSupport },
-    { id: 'youtube', label: 'YouTube' },
+    ...discoveredChannels.map((id) => ({
+      id,
+      label: channelLabels[id.toLowerCase()] ?? id.replace(/[-_]/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    })),
   ];
 
   const closeDetail = useCallback(() => setSelected(null), []);
@@ -153,12 +163,23 @@ function InboxView({
                 className={`filter-pill ${channelFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
                 onClick={() => setChannelFilter(opt.id)}
               >
-                {opt.id !== 'all' && <Icon name={CHANNEL_ICONS[opt.id]} size={11} />}
+                {opt.id !== 'all' && <Icon name={CHANNEL_ICONS[opt.id as FeedbackChannel] ?? 'plug'} size={11} />}
                 {opt.label}
               </button>
             ))}
           </div>
         </div>
+        <label className="inbox-search">
+          <Icon name="sliders" size={15} />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t.language === 'PT' ? 'Pesquisar feedback, autor ou integração…' : 'Search feedback, author or integration…'}
+            aria-label={t.language === 'PT' ? 'Pesquisar feedbacks' : 'Search feedback'}
+          />
+          {searchQuery && <button type="button" onClick={() => setSearchQuery('')} aria-label={t.language === 'PT' ? 'Limpar pesquisa' : 'Clear search'}><Icon name="x" size={13} /></button>}
+        </label>
       </div>
 
       {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks()}>Tentar novamente</button></div>}
@@ -188,7 +209,7 @@ function InboxView({
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'youtube' ? 'YouTube' : fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
+                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel] ?? 'plug'} size={11} /> {channelLabels[fb.channel] ?? fb.channel}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
