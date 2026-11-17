@@ -73,7 +73,7 @@ export default createHandler({
         log,
         hints: {
           unauthorized: 'Reconnect the YouTube account; its access token may have expired.',
-          forbidden: 'Confirm YouTube Data API v3 is enabled and the account granted youtube.readonly access. The channel may also have comments disabled.',
+          forbidden: 'Reconnect the YouTube account and grant the requested YouTube comment-access permission (youtube.force-ssl). The channel may also have comments disabled.',
         },
       });
       if (!response.data || !Array.isArray(response.data.items)) throw upstreamBadResponse('YouTube Data API');
