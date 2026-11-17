@@ -163,6 +163,7 @@ type IntegrationAccount = {
   display_name: string;
   status: 'connected' | 'disconnected' | 'error' | 'pending';
   external_account_id: string | null;
+  config?: Record<string, unknown>;
   created_at?: string;
 };
 
@@ -286,8 +287,20 @@ export function IntegrationAccountsModal({
             <p>{pt ? 'Nenhuma conta encontrada.' : 'No accounts found.'}</p>
           ) : accounts.map((account) => (
             <div key={account.id} className="im-option" style={{ alignItems: 'stretch', cursor: 'default' }}>
+              {provider === 'youtube' && (() => {
+                const rawAvatar = typeof account.config?.youtube_channel_avatar_url === 'string' ? account.config.youtube_channel_avatar_url : '';
+                let avatar = '';
+                try {
+                  const parsed = new URL(rawAvatar);
+                  if (parsed.protocol === 'https:' && (parsed.hostname.endsWith('.googleusercontent.com') || parsed.hostname.endsWith('.ggpht.com'))) avatar = rawAvatar;
+                } catch { /* Ignore invalid provider image URLs. */ }
+                return <div style={{ width: 52, height: 52, flex: '0 0 52px', borderRadius: '50%', overflow: 'hidden', background: '#20272b', display: 'grid', placeItems: 'center' }}>
+                  {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="youtube" size={22} />}
+                </div>;
+              })()}
               <div className="im-option-text" style={{ flex: 1, minWidth: 0 }}>
-                <strong>{account.display_name}</strong>
+                <strong>{provider === 'youtube' && typeof account.config?.youtube_channel_title === 'string' ? account.config.youtube_channel_title : account.display_name}</strong>
+                {provider === 'youtube' && typeof account.config?.youtube_channel_custom_url === 'string' && <small>{account.config.youtube_channel_custom_url}</small>}
                 <small>
                   {account.external_account_id
                     ? `${account.external_account_id} · ${statusText(account.status)}`
@@ -296,7 +309,7 @@ export function IntegrationAccountsModal({
                 <input
                   className="im-input"
                   aria-label={pt ? 'Nome da conta' : 'Account name'}
-                  placeholder={pt ? 'Nome para identificar esta conta' : 'Name this account'}
+                  placeholder={pt ? 'Nome para identificar esta conta' : 'Nome personalizado'}
                   value={names[account.id] ?? account.display_name}
                   maxLength={100}
                   onChange={(e) => setNames((prev) => ({ ...prev, [account.id]: e.target.value }))}
