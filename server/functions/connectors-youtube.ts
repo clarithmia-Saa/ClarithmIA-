@@ -1,0 +1,157 @@
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
+import { createHandler } from '../lib/http.ts';
+import { fetchJson } from '../lib/http-client.ts';
+import { analyzeBatch } from '../lib/ai.ts';
+import { normalizeYouTubeComment, type YouTubeCommentThread } from '../lib/normalize.ts';
+import { boolParam, intParam, readParams, strParam } from '../lib/params.ts';
+import { persistFeedback } from '../lib/sink.ts';
+import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, setIntegrationStatus, type IntegrationSyncRunInput } from '../lib/integrations.ts';
+import { startSync } from '../lib/sync.ts';
+import type { NormalizedFeedback } from '../lib/types.ts';
+
+interface YouTubeThreadsResponse {
+  items?: YouTubeCommentThread[];
+  nextPageToken?: string;
+  pageInfo?: { totalResults?: number; resultsPerPage?: number };
+  error?: { message?: string; errors?: Array<{ reason?: string }> };
+}
+const PAGE_TOKEN = /^[A-Za-z0-9_-]{1,500}$/;
+
+export default createHandler({
+  name: 'connector.youtube',
+  methods: ['GET', 'POST'],
+  auth: 'none',
+  cors: true,
+  async handle({ req, url, log, deadlineAt }) {
+    const identity = await requireSourcesAuth(req);
+    if (identity.role !== 'admin' && identity.role !== 'editor') {
+      throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can run connector synchronization.', { retryable: false });
+    }
+    const integrationId = url.searchParams.get('integrationId') ?? req.headers.get('x-integration-id');
+    if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
+    const integration = await getIntegration(identity.orgId, integrationId);
+    if (!integration || integration.provider !== 'youtube') throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'YouTube integration was not found.', { retryable: false });
+
+    const accessToken = await getIntegrationSecret(identity.orgId, integrationId, 'access_token');
+    if (!accessToken) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'Reconnect this YouTube account to authorize comment access.', { retryable: false });
+    const config = integration.config ?? {};
+    const channelId = typeof config.youtube_channel_id === 'string' ? config.youtube_channel_id : integration.external_account_id;
+    if (!channelId) throw new AppError(409, 'YOUTUBE_CHANNEL_ID_MISSING', 'The authorized YouTube channel identity is missing. Reconnect the account.', { retryable: false });
+
+    const params = await readParams(req, url);
+    const limit = intParam(params, 'limit', 100, 1, 100);
+    const pageToken = strParam(params, 'pageToken', PAGE_TOKEN, 500);
+    const dryRun = boolParam(params, 'dryRun');
+    const tracker = startSync('youtube', log, { channelId, limit, dryRun, mode: pageToken ? 'page' : 'latest' });
+    const syncRun: IntegrationSyncRunInput = {
+      organizationId: identity.orgId,
+      integrationId,
+      runId: tracker.runId,
+      startedAt: new Date().toISOString(),
+    };
+    let durableRunCreated = false;
+
+    try {
+      if (!dryRun) {
+        await createIntegrationSyncRun(syncRun);
+        durableRunCreated = true;
+      }
+      const query = new URLSearchParams({
+        part: 'snippet',
+        channelId,
+        allThreadsRelatedToChannel: 'true',
+        order: 'time',
+        maxResults: String(limit),
+        textFormat: 'plainText',
+      });
+      if (pageToken) query.set('pageToken', pageToken);
+      const response = await fetchJson<YouTubeThreadsResponse>({
+        upstream: 'YouTube Data API',
+        url: `https://www.googleapis.com/youtube/v3/commentThreads?${query.toString()}`,
+        headers: { authorization: `Bearer ${accessToken}` },
+        deadlineAt,
+        log,
+        hints: {
+          unauthorized: 'Reconnect the YouTube account; its access token may have expired.',
+          forbidden: 'Confirm YouTube Data API v3 is enabled and the account granted youtube.readonly access. The channel may also have comments disabled.',
+        },
+      });
+      if (!response.data || !Array.isArray(response.data.items)) throw upstreamBadResponse('YouTube Data API');
+
+      tracker.counts.fetched = response.data.items.length;
+      const receivedAt = new Date().toISOString();
+      const normalized: NormalizedFeedback[] = [];
+      for (const thread of response.data.items) {
+        const result = await normalizeYouTubeComment(thread, { channelId, receivedAt });
+        if ('skip' in result) tracker.skip(result.skip);
+        else normalized.push(result);
+      }
+      tracker.counts.normalized = normalized.length;
+      const processed = await analyzeBatch(normalized);
+      tracker.counts.analyzed = processed.length;
+
+      let persistTarget: 'supabase' | 'none' = 'none';
+      if (!dryRun) {
+        try {
+          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: identity.orgId });
+          tracker.counts.persisted = persisted.persisted;
+          persistTarget = persisted.target;
+        } catch (error) {
+          const appError = toAppError(error);
+          throw new AppError(502, 'PERSISTENCE_FAILED', 'YouTube comments were fetched but could not be stored. Retry the same page.', {
+            retryable: true,
+            details: { cause: appError.code },
+          });
+        }
+      }
+
+      const nextPageToken = response.data.nextPageToken ?? null;
+      const report = tracker.finish({
+        hasMore: Boolean(nextPageToken),
+        cursor: { pageToken: nextPageToken },
+      });
+      if (!dryRun && durableRunCreated) {
+        await finishIntegrationSyncRun(syncRun, {
+          status: report.status,
+          finishedAt: report.finishedAt,
+          recordsFetched: tracker.counts.fetched,
+          recordsPersisted: tracker.counts.persisted,
+          metadata: {
+            normalized: tracker.counts.normalized,
+            analyzed: tracker.counts.analyzed,
+            skipped: tracker.counts.skipped,
+            hasMore: Boolean(nextPageToken),
+          },
+        });
+      }
+      if (!dryRun) await setIntegrationStatus(identity.orgId, integrationId, 'connected');
+      return {
+        body: {
+          connector: 'youtube',
+          sync: report,
+          nextPageToken,
+          hasMore: Boolean(nextPageToken),
+          persistedTo: persistTarget,
+          items: processed,
+        },
+      };
+    } catch (error) {
+      const appError = toAppError(error);
+      tracker.error(appError.code, appError.expose ? appError.message : 'internal error');
+      if (!dryRun && durableRunCreated) {
+        await finishIntegrationSyncRun(syncRun, {
+          status: 'failed',
+          finishedAt: new Date().toISOString(),
+          recordsFetched: tracker.counts.fetched,
+          recordsPersisted: tracker.counts.persisted,
+          errorCode: appError.code,
+          errorMessage: appError.expose ? appError.message : 'YouTube synchronization failed.',
+          metadata: { normalized: tracker.counts.normalized, analyzed: tracker.counts.analyzed, skipped: tracker.counts.skipped },
+        }).catch(() => log.error('sync.run_finalization_failed', { runId: tracker.runId, integrationId }));
+      }
+      tracker.finish();
+      throw error;
+    }
+  },
+});
