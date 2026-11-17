@@ -38,7 +38,7 @@ placeholders in the Vercel dashboard; do not commit real credentials:
     "clientSecret": "<GOOGLE_OAUTH_CLIENT_SECRET>",
     "redirectUri": "https://<preview-host>/api/integrations/oauth/callback/youtube",
     "scopes": [
-      "https://www.googleapis.com/auth/youtube.readonly"
+      "https://www.googleapis.com/auth/youtube.force-ssl"
     ],
     "extraParams": {
       "access_type": "offline",
@@ -50,7 +50,7 @@ placeholders in the Vercel dashboard; do not commit real credentials:
 }
 ```
 
-The YouTube scope above is read-only. Request additional scopes only when a shipped feature
+The YouTube comment-reading scope above also permits editing and deleting comments/captions under Google's scope model. ClarithmIA uses it only for reading comments. Request additional scopes only when a shipped feature
 requires them and after reviewing Google's verification and restricted/sensitive-scope rules.
 
 ## Other providers
