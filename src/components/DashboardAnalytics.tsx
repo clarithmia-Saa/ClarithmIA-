@@ -77,7 +77,27 @@ export default function DashboardAnalytics({ language, onNavigate }: Props) {
 
   const total = data?.kpis.total_feedback ?? 0;
   const sentimentTotal = data ? data.sentiment.positive + data.sentiment.neutral + data.sentiment.negative : 0;
-  const maxDaily = useMemo(() => Math.max(1, ...(data?.series.map((item) => item.total) ?? [1])), [data]);
+  const chartSeries = useMemo(() => {
+    const daily = data?.series ?? [];
+    if (range !== '90d') return daily;
+
+    // Keep the 90-day history readable by aggregating complete UTC weeks.
+    const weeks = new Map<string, { date: string; total: number; positive: number; neutral: number; negative: number }>();
+    for (const item of daily) {
+      const day = new Date(item.date + 'T00:00:00Z');
+      const weekday = (day.getUTCDay() + 6) % 7;
+      day.setUTCDate(day.getUTCDate() - weekday);
+      const key = day.toISOString().slice(0, 10);
+      const bucket = weeks.get(key) ?? { date: key, total: 0, positive: 0, neutral: 0, negative: 0 };
+      bucket.total += item.total;
+      bucket.positive += item.positive;
+      bucket.neutral += item.neutral;
+      bucket.negative += item.negative;
+      weeks.set(key, bucket);
+    }
+    return Array.from(weeks.values());
+  }, [data, range]);
+  const maxDaily = useMemo(() => Math.max(1, ...chartSeries.map((item) => item.total)), [chartSeries]);
   const locale = pt ? 'pt-BR' : 'en-US';
 
   const labels = pt
@@ -152,11 +172,14 @@ export default function DashboardAnalytics({ language, onNavigate }: Props) {
 
         <section className="panel dash-trend-panel">
           <div className="panel-header"><div><span className="panel-kicker">{pt ? 'TENDÊNCIA' : 'TREND'}</span><h2>{labels.trend}</h2></div><span className="dash-panel-meta">{labels.timezone}</span></div>
-          {data?.series.length ? <div className="dash-bars" role="img" aria-label={labels.trend}>
-            {data.series.map((item) => <div className="dash-bar-column" key={item.date} title={dateLabel(item.date, locale) + ': ' + number(item.total)}>
-              <div className="dash-bar-track"><span style={{ height: Math.max(item.total ? 3 : 0, item.total / maxDaily * 100) + '%' }} /></div>
-              <small>{dateLabel(item.date, locale)}</small>
-            </div>)}
+          {chartSeries.length ? <div className="dash-bars" role="img" aria-label={labels.trend}>
+            {chartSeries.map((item, index) => {
+              const showDate = range === '90d' || range === '7d' || index % 5 === 0 || index === chartSeries.length - 1;
+              return <div className="dash-bar-column" key={item.date} title={dateLabel(item.date, locale) + ': ' + number(item.total)}>
+                <div className="dash-bar-track"><span style={{ height: Math.max(item.total ? 3 : 0, item.total / maxDaily * 100) + '%' }} /></div>
+                <small>{showDate ? dateLabel(item.date, locale) : ''}</small>
+              </div>;
+            })}
           </div> : <div className="dash-chart-empty">{loading ? ' ' : labels.empty}</div>}
         </section>
       </div>
