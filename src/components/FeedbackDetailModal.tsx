@@ -15,6 +15,8 @@ export type FeedbackItem = {
   urgency: string;
   time: string;
   text: string;
+  subject?: string;
+  metadata?: Record<string, unknown>;
   source?: string;
   url?: string;
   id?: string;
@@ -128,6 +130,19 @@ function FeedbackDetailModal({
   const channelLabel = item.channel === 'youtube' ? 'YouTube' : item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
   const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical;
   const ticketId = fdTicketId(index);
+  const originMeta = item.metadata ?? {};
+  const originValue = (...keys: string[]) => {
+    for (const key of keys) {
+      const value = originMeta[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return undefined;
+  };
+  const originTitle = originValue('contentTitle', 'videoTitle', 'postTitle', 'title', 'name') || item.subject;
+  const originType = originValue('contentType', 'postType', 'mediaType') || (item.channel === 'youtube' ? 'Vídeo' : undefined);
+  const rawThumbnail = originValue('thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail');
+  const originThumbnail = rawThumbnail && /^https?:\\/\\//i.test(rawThumbnail) ? rawThumbnail : undefined;
+  const originUrl = item.url && /^https?:\\/\\//i.test(item.url) ? item.url : undefined;
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -249,6 +264,28 @@ function FeedbackDetailModal({
               ))}
             </div>
           )}
+
+          <section className="fd-section fd-origin-section">
+            <h3>Origem do feedback</h3>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
+              {originThumbnail && originUrl && (
+                <a href={originUrl} target="_blank" rel="noopener noreferrer" aria-label="Abrir conteúdo original" style={{ display: 'block', flex: '0 0 112px' }}>
+                  <img src={originThumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ display: 'block', width: 112, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                </a>
+              )}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                {originTitle && <strong style={{ display: 'block', marginBottom: 4 }}>{originTitle}</strong>}
+                {originType && <span style={{ display: 'block', opacity: .72, fontSize: 12, marginBottom: 6 }}>{originType}</span>}
+                {originUrl ? (
+                  <a href={originUrl} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>
+                    Abrir conteúdo original ↗
+                  </a>
+                ) : (
+                  <span style={{ display: 'block', fontSize: 13, opacity: .65 }}>Link da origem indisponível nesta integração</span>
+                )}
+              </div>
+            </div>
+          </section>
 
           <section className="fd-section">
             <h3>{d.original}</h3>
