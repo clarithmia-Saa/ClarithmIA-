@@ -78,9 +78,47 @@ export default createHandler({
         secrets.push({ type: 'refresh_token', ...refresh });
       }
       const safeConfig = sanitizeIntegrationConfig(integration.config);
+      let providerIdentity: Record<string, unknown> = {};
+      let resolvedDisplayName = integration.display_name;
+      if (provider === 'youtube') {
+        // Resolve the authorized channel immediately so the account manager can
+        // display the real channel identity instead of the generic "YouTube" label.
+        try {
+          const channelResponse = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet%2Cid&mine=true', {
+            headers: { authorization: `Bearer ${tokens.accessToken}`, accept: 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (channelResponse.ok) {
+            const payload = await channelResponse.json() as {
+              items?: Array<{ id?: string; snippet?: { title?: string; customUrl?: string; thumbnails?: Record<string, { url?: string }> } }>;
+            };
+            const channel = payload.items?.[0];
+            if (channel?.id) {
+              const thumbnails = channel.snippet?.thumbnails ?? {};
+              const avatar = thumbnails.high?.url ?? thumbnails.medium?.url ?? thumbnails.default?.url;
+              const title = typeof channel.snippet?.title === 'string' ? channel.snippet.title.trim().slice(0, 100) : '';
+              if (title) resolvedDisplayName = title;
+              providerIdentity = {
+                youtube_channel_id: channel.id,
+                youtube_channel_title: title || null,
+                youtube_channel_custom_url: channel.snippet?.customUrl ?? null,
+                youtube_channel_avatar_url: avatar ?? null,
+              };
+            } else {
+              log.warn('integrations.youtube.identity_unavailable', { integrationId: integration.id, reason: 'channel_not_returned' });
+            }
+          } else {
+            log.warn('integrations.youtube.identity_unavailable', { integrationId: integration.id, upstreamStatus: channelResponse.status });
+          }
+        } catch {
+          log.warn('integrations.youtube.identity_unavailable', { integrationId: integration.id, reason: 'lookup_failed' });
+        }
+      }
       const updated = await updateIntegration(transaction.organizationId, integration.id, {
+        displayName: resolvedDisplayName,
         config: {
           ...safeConfig,
+          ...providerIdentity,
           oauth: {
             token_type: tokens.tokenType,
             expires_at: tokens.expiresAt,
