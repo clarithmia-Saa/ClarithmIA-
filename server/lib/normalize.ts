@@ -324,3 +324,58 @@ export async function normalizeWebhookItem(
     }),
   };
 }
+
+/* ------------------------------ YouTube --------------------------------- */
+
+export interface YouTubeCommentThread {
+  id?: string;
+  snippet?: {
+    channelId?: string;
+    videoId?: string;
+    topLevelComment?: {
+      id?: string;
+      snippet?: {
+        authorDisplayName?: string;
+        authorChannelId?: { value?: string };
+        textDisplay?: string;
+        textOriginal?: string;
+        publishedAt?: string;
+        updatedAt?: string;
+      };
+    };
+  };
+}
+
+export async function normalizeYouTubeComment(
+  thread: YouTubeCommentThread,
+  ctx: { channelId: string; receivedAt: string },
+): Promise<NormalizedFeedback | { skip: string }> {
+  const comment = thread.snippet?.topLevelComment;
+  const snippet = comment?.snippet;
+  const id = comment?.id ?? thread.id;
+  if (!id) return { skip: 'missing_id' };
+  const text = cleanText(snippet?.textOriginal ?? snippet?.textDisplay);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(snippet?.publishedAt);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const videoId = thread.snippet?.videoId;
+  return build({
+    source: 'youtube',
+    channel: 'youtube',
+    externalId: id,
+    author: {
+      name: cleanText(snippet?.authorDisplayName, 120) || 'YouTube user',
+      ...(snippet?.authorChannelId?.value ? { id: snippet.authorChannelId.value } : {}),
+    },
+    text,
+    ...(videoId ? { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&lc=${encodeURIComponent(id)}` } : {}),
+    createdAt,
+    receivedAt: ctx.receivedAt,
+    metadata: {
+      channelId: ctx.channelId,
+      videoId: videoId ?? null,
+      updatedAt: toIso(snippet?.updatedAt) ?? null,
+      commentLevel: 'top_level',
+    },
+  });
+}
