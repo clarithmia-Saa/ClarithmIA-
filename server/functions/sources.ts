@@ -165,8 +165,12 @@ export default createHandler({
           dbMap.set(row.platform, {
             id: String(row.id),
             platform: row.platform,
-            status: isAllowedStatus(row.status) ? row.status : 'disconnected',
-            connected: Boolean(row.connected),
+            status: platformIntegrations.some((item) => item.status === 'connected')
+              ? 'operational'
+              : platformIntegrations.some((item) => item.status === 'error')
+                ? 'error'
+                : isAllowedStatus(row.status) ? row.status : 'disconnected',
+            connected: platformIntegrations.some((item) => item.status === 'connected') || Boolean(row.connected),
             displayName: String(row.display_name ?? row.platform),
             feedbacksCount: Number(row.feedbacks_count ?? 0),
             lastSyncAt: row.last_sync_at ? String(row.last_sync_at) : null,
