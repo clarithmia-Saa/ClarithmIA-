@@ -94,6 +94,49 @@ export default createHandler({
           else normalized.push(normalizedReply);
         }
       }
+      // Enrich YouTube feedback with the originating video's title and thumbnail.
+      // This is best-effort: comments remain usable and retain their direct URL if
+      // video metadata is unavailable or the API request fails.
+      const videoIds = [...new Set(normalized
+        .map((item) => typeof item.metadata.videoId === 'string' ? item.metadata.videoId : '')
+        .filter(Boolean))];
+      if (videoIds.length > 0) {
+        try {
+          const videoDetails = await fetchJson<{
+            items?: Array<{ id: string; snippet?: {
+              title?: string;
+              publishedAt?: string;
+              thumbnails?: Record<string, { url?: string }>;
+            } }>;
+          }>({
+            upstream: 'YouTube Data API',
+            url: `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`,
+            headers: { authorization: `Bearer ${accessToken}` },
+            deadlineAt,
+            log,
+          });
+          const byId = new Map((videoDetails.data.items ?? []).map((video) => [video.id, video.snippet]));
+          for (const item of normalized) {
+            const videoId = typeof item.metadata.videoId === 'string' ? item.metadata.videoId : '';
+            const snippet = videoId ? byId.get(videoId) : undefined;
+            if (!snippet) continue;
+            const thumbnails = snippet.thumbnails ?? {};
+            const thumbnailUrl = thumbnails.maxres?.url ?? thumbnails.standard?.url ?? thumbnails.high?.url ?? thumbnails.medium?.url ?? thumbnails.default?.url;
+            item.metadata = {
+              ...item.metadata,
+              ...(snippet.title ? { contentTitle: snippet.title } : {}),
+              contentType: 'Vídeo',
+              ...(snippet.publishedAt ? { contentPublishedAt: snippet.publishedAt } : {}),
+              ...(thumbnailUrl ? { thumbnailUrl } : {}),
+            };
+          }
+        } catch (error) {
+          log.warn('youtube.video_metadata_unavailable', {
+            videoCount: videoIds.length,
+            reason: error instanceof Error ? error.message : 'unknown',
+          });
+        }
+      }
       tracker.counts.normalized = normalized.length;
       const processed = await analyzeBatch(normalized);
       tracker.counts.analyzed = processed.length;
