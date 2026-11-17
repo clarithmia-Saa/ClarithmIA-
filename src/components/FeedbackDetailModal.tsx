@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 
-export type FeedbackChannel = 'appstore' | 'x' | 'support';
+export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
 export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
@@ -117,7 +117,7 @@ function FeedbackDetailModal({
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const channelLabel = item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
+  const channelLabel = item.channel === 'youtube' ? 'YouTube' : item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
   const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical;
   const ticketId = fdTicketId(index);
   const nf = new Intl.NumberFormat(t.billing.locale);
