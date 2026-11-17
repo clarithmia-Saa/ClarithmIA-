@@ -119,7 +119,7 @@ function FeedbackDetailModal({
   const analysis = item.analysis;
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
-  const [replyText, setReplyText] = useState(analysis ? analysis.reply : '');
+  const [replyText, setReplyText] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
