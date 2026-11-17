@@ -108,7 +108,7 @@ function FeedbackDetailModal({
 }) {
   const d = t.feedbackDetail;
   // Real provider feedback must never inherit demo analysis by array position.
-  const analysis = undefined;
+  const analysis: (typeof d.analyses)[number] | undefined = undefined;
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState(analysis ? analysis.reply : '');
