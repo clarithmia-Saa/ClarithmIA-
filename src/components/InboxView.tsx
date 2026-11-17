@@ -124,7 +124,7 @@ function InboxView({
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
       const payload = await response.json() as {
-        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; text: string; url?: string; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[] }>;
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[] }>;
         pagination?: { nextOffset: number | null }; error?: { message?: string };
       };
       if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
@@ -134,7 +134,7 @@ function InboxView({
         sentiment: item.sentiment, category: item.category,
         urgency: item.urgency === 'critical' ? 'high' : item.urgency,
         time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
-        text: item.text, source: item.source, url: item.url, id: item.id,
+        text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
         analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons },
       } as FeedbackItem));
       setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
