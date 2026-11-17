@@ -7,8 +7,8 @@ import { isPersistenceConfigured } from '../lib/sink.ts';
 
 type FeedbackRow = {
   id: number; source: string; channel: string; external_id: string;
-  author_name: string; author_handle: string | null; text: string;
-  url: string | null; created_at: string; received_at: string;
+  author_name: string; author_handle: string | null; subject: string | null; text: string;
+  url: string | null; metadata: Record<string, unknown> | null; created_at: string; received_at: string;
   sentiment_label: 'positive' | 'neutral' | 'negative'; sentiment_score: number;
   category: string; topics: string[]; urgency_score: number;
   urgency_level: 'low' | 'medium' | 'high' | 'critical';
@@ -17,7 +17,7 @@ type FeedbackRow = {
 
 const PAGE_SIZE = 50;
 const SELECT = [
-  'id','source','channel','external_id','author_name','author_handle','text','url',
+  'id','source','channel','external_id','author_name','author_handle','subject','text','url','metadata',
   'created_at','received_at','sentiment_label','sentiment_score','category','topics',
   'urgency_score','urgency_level','urgency_reasons','confidence','summary',
 ].join(',');
@@ -84,7 +84,9 @@ export default createHandler({
           externalId: row.external_id,
           author: { name: row.author_name, handle: row.author_handle ?? undefined },
           text: row.text,
+          subject: row.subject ?? undefined,
           url: row.url ?? undefined,
+          metadata: row.metadata && typeof row.metadata === 'object' ? row.metadata : {},
           createdAt: row.created_at,
           receivedAt: row.received_at,
           sentiment: row.sentiment_label === 'negative' ? 'critical' : row.sentiment_label,
