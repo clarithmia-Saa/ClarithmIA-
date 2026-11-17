@@ -23,7 +23,7 @@ describe('OAuth provider configuration normalization', () => {
     assert.equal(config.authorizationUrl, googleWebClient.web.auth_uri);
     assert.equal(config.tokenUrl, googleWebClient.web.token_uri);
     assert.equal(config.redirectUri, googleWebClient.web.redirect_uris[0]);
-    assert.deepEqual(config.scopes, ['https://www.googleapis.com/auth/youtube.readonly']);
+    assert.deepEqual(config.scopes, ['https://www.googleapis.com/auth/youtube.force-ssl']);
     assert.equal(config.extraParams?.access_type, 'offline');
     assert.equal(config.extraParams?.prompt, 'consent');
     assert.equal(config.tokenAuthMethod, 'client_secret_post');
@@ -37,11 +37,13 @@ describe('OAuth provider configuration normalization', () => {
         clientId: 'client-id',
         clientSecret: 'client-secret',
         redirectUri: 'https://preview.example.com/api/integrations/oauth/callback/youtube',
-        scopes: ['https://www.googleapis.com/auth/youtube.readonly'],
+        scopes: ['https://www.googleapis.com/auth/youtube.force-ssl'],
         extraParams: { access_type: 'offline' },
       },
     };
-    assert.equal(parseOAuthProviderConfigs(JSON.stringify(canonical)).youtube.clientId, 'client-id');
+    const normalized = parseOAuthProviderConfigs(JSON.stringify(canonical)).youtube;
+    assert.equal(normalized.clientId, 'client-id');
+    assert.deepEqual(normalized.scopes, ['https://www.googleapis.com/auth/youtube.force-ssl']);
   });
 
   it('rejects Google JSON without a registered redirect URI with an actionable error', () => {
