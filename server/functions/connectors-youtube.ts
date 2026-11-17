@@ -102,20 +102,26 @@ export default createHandler({
         .filter(Boolean))];
       if (videoIds.length > 0) {
         try {
-          const videoDetails = await fetchJson<{
-            items?: Array<{ id: string; snippet?: {
-              title?: string;
-              publishedAt?: string;
-              thumbnails?: Record<string, { url?: string }>;
-            } }>;
-          }>({
-            upstream: 'YouTube Data API',
-            url: `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`,
-            headers: { authorization: `Bearer ${accessToken}` },
-            deadlineAt,
-            log,
-          });
-          const byId = new Map((videoDetails.data.items ?? []).map((video) => [video.id, video.snippet]));
+          const byId = new Map<string, { title?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string }> }>();
+          for (let offset = 0; offset < videoIds.length; offset += 50) {
+            const batch = videoIds.slice(offset, offset + 50);
+            const videoDetails = await fetchJson<{
+              items?: Array<{ id: string; snippet?: {
+                title?: string;
+                publishedAt?: string;
+                thumbnails?: Record<string, { url?: string }>;
+              } }>;
+            }>({
+              upstream: 'YouTube Data API',
+              url: `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${batch.map(encodeURIComponent).join(',')}`,
+              headers: { authorization: `Bearer ${accessToken}` },
+              deadlineAt,
+              log,
+            });
+            for (const video of videoDetails.data.items ?? []) {
+              if (video.snippet) byId.set(video.id, video.snippet);
+            }
+          }
           for (const item of normalized) {
             const videoId = typeof item.metadata.videoId === 'string' ? item.metadata.videoId : '';
             const snippet = videoId ? byId.get(videoId) : undefined;
