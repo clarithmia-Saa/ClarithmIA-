@@ -15,7 +15,7 @@ const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
   appstore: 'appWindow',
   x: 'x',
   support: 'lifeBuoy',
-  youtube: 'youtube',
+  youtube: 'messageSquare',
 };
 
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
