@@ -139,10 +139,15 @@ function FeedbackDetailModal({
     return undefined;
   };
   const originTitle = originValue('contentTitle', 'videoTitle', 'postTitle', 'title', 'name') || item.subject;
-  const originType = originValue('contentType', 'postType', 'mediaType') || (item.channel === 'youtube' ? 'Vídeo' : undefined);
+  const originType = originValue('contentType', 'postType', 'mediaType') ||
+    (item.source === 'youtube' ? 'Vídeo' :
+      item.source === 'zendesk' ? 'Ticket de suporte' :
+      item.source === 'x' ? 'Publicação' :
+      ['appstore', 'playstore'].includes(item.source ?? '') ? 'Avaliação do aplicativo' : undefined);
   const rawThumbnail = originValue('thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail');
   const originThumbnail = rawThumbnail && /^https?:\\/\\//i.test(rawThumbnail) ? rawThumbnail : undefined;
-  const originUrl = item.url && /^https?:\\/\\//i.test(item.url) ? item.url : undefined;
+  const rawOriginUrl = item.url || originValue('contentUrl', 'permalink', 'sourceUrl', 'url', 'link', 'storeUrl');
+  const originUrl = rawOriginUrl && /^https?:\\/\\//i.test(rawOriginUrl) ? rawOriginUrl : undefined;
 
   useEffect(() => {
     const previous = document.body.style.overflow;
