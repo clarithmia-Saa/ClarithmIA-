@@ -19,7 +19,7 @@ interface InstagramCommentsResponse {
   paging?: { next?: string };
 }
 const CURSOR = /^[A-Za-z0-9._-]{1,500}$/;
-const GRAPH_BASE = 'https://graph.facebook.com/v23.0';
+const GRAPH_BASE = 'https://graph.facebook.com/v27.0';
 
 export default createHandler({
   name: 'connector.instagram',
@@ -54,6 +54,7 @@ export default createHandler({
       const mediaResponse = await fetchJson<InstagramMediaResponse>({
         upstream: 'Instagram Graph API',
         url: `${GRAPH_BASE}/${encodeURIComponent(accountId)}/media?${mediaQuery.toString()}`,
+        headers: { authorization: `Bearer ${accessToken}` },
         deadlineAt, log,
         hints: { unauthorized: 'Reconnect the Instagram account; its access token may have expired.', forbidden: 'Check that the Instagram professional account and app have permission to read comments.' },
       });
