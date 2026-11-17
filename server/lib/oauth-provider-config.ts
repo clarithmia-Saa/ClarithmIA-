@@ -15,7 +15,7 @@ export interface NormalizedOAuthProviderConfig {
 
 type JsonObject = Record<string, unknown>;
 
-const YOUTUBE_READ_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+const YOUTUBE_COMMENT_SCOPE = 'https://www.googleapis.com/auth/youtube.force-ssl';
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
@@ -113,7 +113,7 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
     clientId,
     clientSecret,
     redirectUri: validateRedirect(redirectUri),
-    scopes: [YOUTUBE_READ_SCOPE],
+    scopes: [YOUTUBE_COMMENT_SCOPE],
     extraParams: {
       access_type: 'offline',
       prompt: 'consent',
@@ -144,7 +144,7 @@ export function parseOAuthProviderConfigs(raw: string): Record<string, Normalize
   for (const [provider, value] of Object.entries(providerMap)) {
     if (provider === 'web' || provider === 'installed' || provider === 'providers') continue;
     const canonical = normalizeCanonical(value);
-    if (canonical) result[provider] = canonical;
+    if (canonical) result[provider] = provider === 'youtube' ? { ...canonical, scopes: [YOUTUBE_COMMENT_SCOPE] } : canonical;
   }
 
   const googleWeb = isObject(parsed.web)
