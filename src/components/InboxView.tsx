@@ -26,9 +26,69 @@ const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
 };
 
 function IntegrationMark({ provider, size = 14 }: { provider: string; size?: number }) {
-  const normalized = (provider === 'zendesk' ? 'support' : provider) as PlatformId;
-  const BrandIcon = PLATFORM_ICONS[normalized];
-  return BrandIcon ? <BrandIcon size={size} /> : <Icon name="plug" size={size} />;
+  const normalized = provider.toLowerCase().replace(/[-_]/g, '');
+  const markProps = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true as const };
+  if (normalized === 'instagram') return (
+    <svg {...markProps} fill="none">
+      <defs><linearGradient id="inbox-instagram-brand" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop stopColor="#FFB13D"/><stop offset=".48" stopColor="#E1306C"/><stop offset="1" stopColor="#833AB4"/></linearGradient></defs>
+      <rect x="3" y="3" width="18" height="18" rx="5.5" stroke="url(#inbox-instagram-brand)" strokeWidth="2.4"/>
+      <circle cx="12" cy="12" r="4.1" stroke="#E1306C" strokeWidth="2.1"/>
+      <circle cx="17.6" cy="6.6" r="1.35" fill="#F77737"/>
+    </svg>
+  );
+  if (normalized === 'tiktok') return (
+    <svg {...markProps} fill="none">
+      <path d="M14.4 3.2v11.1a4.1 4.1 0 1 1-3.1-4" stroke="#25F4EE" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M17.2 5.4c.6 1.7 1.8 2.7 3.4 3" stroke="#FE2C55" strokeWidth="3.1" strokeLinecap="round"/>
+      <path d="M15.8 3.2v11.1a4.1 4.1 0 1 1-3.1-4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M18.6 5.4c.6 1.7 1.8 2.7 3.4 3" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  if (normalized === 'youtube') return (
+    <svg {...markProps}>
+      <rect x="2" y="5" width="20" height="14" rx="4.2" fill="#FF0033"/>
+      <path d="m10 8.5 6 3.5-6 3.5v-7Z" fill="#fff"/>
+    </svg>
+  );
+  if (normalized === 'x' || normalized === 'twitter') return (
+    <svg {...markProps} fill="currentColor" style={{ color: '#fff' }}>
+      <path d="M17.5 3h3l-7.1 8.1L21.7 21h-6l-4.7-6.1L5.6 21H2.5l7.6-8.7L2.3 3h6.1l4.3 5.6L17.5 3zm-1 16h1.7L7.5 4.7H5.7L16.5 19z"/>
+    </svg>
+  );
+  if (normalized === 'appstore') return (
+    <svg {...markProps}>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#0A84FF"/>
+      <path d="m8 17 5.9-10M5.8 13.2h12.4M10.1 17l5.9-10" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  if (normalized === 'playstore' || normalized === 'googleplay') return (
+    <svg {...markProps}>
+      <path d="M4 2.8c-.6.3-1 1-1 1.9v14.6c0 .9.4 1.6 1 1.9l9-9.2L4 2.8Z" fill="#34A853"/>
+      <path d="m4 2.8 11.8 6.9-2.8 2.3-9-9.2Z" fill="#4285F4"/>
+      <path d="m4 21.2 11.8-6.9-2.8-2.3-9 9.2Z" fill="#EA4335"/>
+      <path d="m13 12 2.8-2.3 4.1 2.4c.9.5.9 1.3 0 1.8l-4.1 2.4L13 12Z" fill="#FBBC04"/>
+    </svg>
+  );
+  if (normalized === 'facebook') return (
+    <svg {...markProps}>
+      <circle cx="12" cy="12" r="10" fill="#0866FF"/>
+      <path d="M13.5 21v-7.7h2.6l.4-3h-3V8.4c0-.9.3-1.5 1.5-1.5h1.6V4.2c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1Z" fill="#fff"/>
+    </svg>
+  );
+  if (normalized === 'linkedin') return (
+    <svg {...markProps}>
+      <rect x="2" y="2" width="20" height="20" rx="3" fill="#0A66C2"/>
+      <path d="M7.1 9.5v7.7M7.1 6.8v.1M11 17.2v-7.7m0 3.3c.5-2.6 5.9-3 5.9.6v3.8" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  const normalizedPlatform = (normalized === 'zendesk' ? 'support' : normalized) as PlatformId;
+  const BrandIcon = PLATFORM_ICONS[normalizedPlatform];
+  const brandColor: Record<string, string> = {
+    support: '#20A88A', zendesk: '#20A88A', webhook: '#AAB5BC',
+  };
+  return BrandIcon
+    ? <span style={{ color: brandColor[normalized] ?? '#AAB5BC', display: 'inline-flex' }}><BrandIcon size={size} /></span>
+    : <Icon name="plug" size={size} />;
 }
 
 function initials(name: string): string {
