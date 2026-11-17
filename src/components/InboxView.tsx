@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
-import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
@@ -16,7 +15,7 @@ const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
   appstore: 'appWindow',
   x: 'x',
   support: 'lifeBuoy',
-  youtube: 'appWindow',
+  youtube: 'messageSquare',
 };
 
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
@@ -39,6 +38,7 @@ function InboxView({
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
+  const [channelFilter, setChannelFilter] = useState<FeedbackChannel | 'all'>('all');
   const [selected, setSelected] = useState<number | null>(null);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,9 +85,10 @@ function InboxView({
         .map((fb, originalIndex) => ({ fb, originalIndex }))
         .filter(
           ({ fb }) =>
-            (sentimentFilter === 'all' || fb.sentiment === sentimentFilter),
+            (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
+            (channelFilter === 'all' || fb.channel === channelFilter),
         ),
-    [feedbacks, sentimentFilter],
+    [feedbacks, sentimentFilter, channelFilter],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
@@ -95,6 +96,14 @@ function InboxView({
     { id: 'positive', label: t.inbox.sentimentPositive },
     { id: 'neutral', label: t.inbox.sentimentNeutral },
     { id: 'critical', label: t.inbox.sentimentCritical },
+  ];
+
+  const channelOptions: { id: FeedbackChannel | 'all'; label: string }[] = [
+    { id: 'all', label: t.inbox.filterAll },
+    { id: 'appstore', label: t.inbox.channelAppStore },
+    { id: 'x', label: t.inbox.channelX },
+    { id: 'support', label: t.inbox.channelSupport },
+    { id: 'youtube', label: 'YouTube' },
   ];
 
   const closeDetail = useCallback(() => setSelected(null), []);
@@ -120,7 +129,36 @@ function InboxView({
       </div>
 
       <div className="inbox-filters">
-
+        <div className="filter-group">
+          <span className="filter-label"><Icon name="sliders" size={12} /> {t.inbox.filterSentiment}</span>
+          <div className="filter-pills">
+            {sentimentOptions.map((opt) => (
+              <button
+                key={opt.id}
+                className={`filter-pill ${sentimentFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
+                onClick={() => setSentimentFilter(opt.id)}
+              >
+                {opt.id !== 'all' && <Icon name={SENTIMENT_ICONS[opt.id]} size={11} />}
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="filter-group">
+          <span className="filter-label"><Icon name="sliders" size={12} /> {t.inbox.filterChannel}</span>
+          <div className="filter-pills">
+            {channelOptions.map((opt) => (
+              <button
+                key={opt.id}
+                className={`filter-pill ${channelFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
+                onClick={() => setChannelFilter(opt.id)}
+              >
+                {opt.id !== 'all' && <Icon name={CHANNEL_ICONS[opt.id]} size={11} />}
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks()}>Tentar novamente</button></div>}
@@ -145,18 +183,12 @@ function InboxView({
                 }}
               >
                 <div className="feedback-main">
-                  <div className="feedback-provider-mark" data-provider={fb.channel} aria-label={`Origem: ${fb.channel}`}>
-                    {(() => {
-                      const ProviderIcon = PLATFORM_ICONS[fb.channel as PlatformId];
-                      return ProviderIcon ? <ProviderIcon size={18} /> : <Icon name={CHANNEL_ICONS[fb.channel]} size={17} />;
-                    })()}
-                    <span>{fb.channel === 'youtube' ? 'YouTube' : fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
-                  </div>
                   <div className="feedback-avatar">{initials(fb.author)}</div>
                   <div className="feedback-body">
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
+                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
