@@ -144,10 +144,30 @@ function FeedbackDetailModal({
       item.source === 'zendesk' ? 'Ticket de suporte' :
       item.source === 'x' ? 'Publicação' :
       ['appstore', 'playstore'].includes(item.source ?? '') ? 'Avaliação do aplicativo' : undefined);
-  const rawThumbnail = originValue('thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail');
-  const originThumbnail = rawThumbnail && (rawThumbnail.startsWith('https://') || rawThumbnail.startsWith('http://')) ? rawThumbnail : undefined;
+  const isHttpUrl = (value: unknown): value is string =>
+    typeof value === 'string' && (value.startsWith('https://') || value.startsWith('http://'));
+  const imageKeys = new Set(['thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail', 'image', 'previewImage', 'preview_image', 'coverUrl', 'cover_url']);
+  const findImageUrl = (value: unknown, depth = 0): string | undefined => {
+    if (!value || typeof value !== 'object' || depth > 3) return undefined;
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      if (imageKeys.has(key) && isHttpUrl(nested)) return nested;
+      if (nested && typeof nested === 'object') {
+        const found = findImageUrl(nested, depth + 1);
+        if (found) return found;
+      }
+    }
+    return undefined;
+  };
+  const rawThumbnail = originValue('thumbnailUrl', 'thumbnail_url', 'imageUrl', 'image_url', 'thumbnail') || findImageUrl(originMeta);
+  const videoId = originValue('videoId', 'video_id');
+  // YouTube's public thumbnail endpoint is a reliable fallback when the API
+  // omits thumbnail metadata or the stored record predates enrichment.
+  const fallbackYouTubeThumbnail = item.source === 'youtube' && videoId
+    ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`
+    : undefined;
+  const originThumbnail = (isHttpUrl(rawThumbnail) ? rawThumbnail : undefined) || fallbackYouTubeThumbnail;
   const rawOriginUrl = item.url || originValue('contentUrl', 'permalink', 'sourceUrl', 'url', 'link', 'storeUrl');
-  const originUrl = rawOriginUrl && (rawOriginUrl.startsWith('https://') || rawOriginUrl.startsWith('http://')) ? rawOriginUrl : undefined;
+  const originUrl = isHttpUrl(rawOriginUrl) ? rawOriginUrl : undefined;
 
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -273,10 +293,14 @@ function FeedbackDetailModal({
           <section className="fd-section fd-origin-section">
             <h3>Origem do feedback</h3>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
-              {originThumbnail && originUrl && (
-                <a href={originUrl} target="_blank" rel="noopener noreferrer" aria-label="Abrir conteúdo original" style={{ display: 'block', flex: '0 0 112px' }}>
-                  <img src={originThumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ display: 'block', width: 112, height: 72, objectFit: 'cover', borderRadius: 8 }} />
-                </a>
+              {originThumbnail && (
+                originUrl ? (
+                  <a href={originUrl} target="_blank" rel="noopener noreferrer" aria-label="Abrir conteúdo original" style={{ display: 'block', flex: '0 0 112px' }}>
+                    <img src={originThumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} style={{ display: 'block', width: 112, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                  </a>
+                ) : (
+                  <img src={originThumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = 'none'; }} style={{ display: 'block', flex: '0 0 112px', width: 112, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                )
               )}
               <div style={{ minWidth: 0, flex: 1 }}>
                 {originTitle && <strong style={{ display: 'block', marginBottom: 4 }}>{originTitle}</strong>}
