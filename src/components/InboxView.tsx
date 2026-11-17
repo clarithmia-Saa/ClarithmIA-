@@ -188,7 +188,7 @@ function InboxView({
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
+                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'youtube' ? 'YouTube' : fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
