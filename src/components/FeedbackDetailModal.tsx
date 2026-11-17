@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 
-export type FeedbackChannel = 'appstore' | 'x' | 'support';
+export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
 export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
@@ -18,6 +18,14 @@ export type FeedbackItem = {
   source?: string;
   url?: string;
   id?: string;
+  analysis?: {
+    urgency: number;
+    sentiment: number;
+    confidence: number;
+    topics: string[];
+    summary: string;
+    reasons: string[];
+  };
 };
 
 export type FeedbackActionState = {
@@ -107,8 +115,8 @@ function FeedbackDetailModal({
   onNext: (() => void) | null;
 }) {
   const d = t.feedbackDetail;
-  // Real provider feedback must never inherit demo analysis by array position.
-  const analysis: (typeof d.analyses)[number] | undefined = undefined;
+  // Display only the analysis actually returned for this feedback; never substitute demo data.
+  const analysis = item.analysis;
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState(analysis ? analysis.reply : '');
@@ -117,7 +125,7 @@ function FeedbackDetailModal({
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const channelLabel = item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
+  const channelLabel = item.channel === 'youtube' ? 'YouTube' : item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
   const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical;
   const ticketId = fdTicketId(index);
   const nf = new Intl.NumberFormat(t.billing.locale);
@@ -258,17 +266,13 @@ function FeedbackDetailModal({
               {analysis && (
                 <div className="fd-meters">
                   <FdMeter label={d.metrics.sentiment} value={analysis.sentiment} valueLabel={`${analysis.sentiment}% · ${sentimentLabel}`} />
-                  <FdMeter label={d.metrics.impact} value={analysis.impact} />
                   <FdMeter label={d.metrics.confidence} value={analysis.confidence} />
                 </div>
               )}
             </div>
-            {analysis && (
-              <div className="fd-facts">
-                <span><Icon name="users" size={14} /> {d.usersAffected.replace('{count}', nf.format(analysis.users))}</span>
-                <span><Icon name="sparkles" size={14} /> {d.similar.replace('{count}', nf.format(analysis.similar))}</span>
-              </div>
-            )}
+            {analysis?.topics?.length ? (
+              <div className="fd-facts"><span><Icon name="sparkles" size={14} /> {analysis.topics.length} {d.topics.toLowerCase()}</span></div>
+            ) : null}
           </section>
 
           <section className="fd-section">
@@ -335,34 +339,32 @@ function FeedbackDetailModal({
             )}
           </section>
 
-          {analysis && (
+          {analysis && (analysis.summary || analysis.topics.length > 0 || analysis.reasons.length > 0) && (
             <section className="fd-section">
               <h3><Icon name="sparkles" size={14} /> {d.analysisTitle}</h3>
               <div className="fd-analysis">
-                <div>
-                  <h4>{d.summary}</h4>
-                  <p>{analysis.summary}</p>
-                </div>
-                <div>
-                  <h4>{d.rootCause}</h4>
-                  <p>{analysis.rootCause}</p>
-                </div>
-                <div>
-                  <h4>{d.topics}</h4>
-                  <div className="fd-chips">
-                    {analysis.topics.map((topic) => (
-                      <span className="fd-chip" key={topic}>{topic}</span>
-                    ))}
+                {analysis.summary && (
+                  <div>
+                    <h4>{d.summary}</h4>
+                    <p>{analysis.summary}</p>
                   </div>
-                </div>
-                <div>
-                  <h4>{d.recommendations}</h4>
-                  <ol className="fd-steps">
-                    {analysis.recommendations.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                </div>
+                )}
+                {analysis.reasons.length > 0 && (
+                  <div>
+                    <h4>{d.rootCause}</h4>
+                    <ul className="fd-steps">
+                      {analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {analysis.topics.length > 0 && (
+                  <div>
+                    <h4>{d.topics}</h4>
+                    <div className="fd-chips">
+                      {analysis.topics.map((topic) => <span className="fd-chip" key={topic}>{topic}</span>)}
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}
