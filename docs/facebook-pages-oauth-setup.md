@@ -14,8 +14,8 @@ This is not the Facebook Business Extension (FBE) / Business Login onboarding fl
 
 All values are backend-only Vercel environment variables:
 
-- `FACEBOOK_APP_ID`: Meta App ID for the app with Facebook Login configured.
-- `FACEBOOK_APP_SECRET`: App Secret for that same Meta app. Never expose it to the browser, logs, source control, or client-side environment variables.
+- `META_APP_ID`: App-level Meta App ID for the existing app already used by ClarithmIA's Instagram integration.
+- `META_APP_SECRET`: App Secret for that same Meta app. These are shared Meta-app credentials, not Instagram-specific login identifiers. Never expose the secret to the browser, logs, source control, or client-side environment variables.
 - `FACEBOOK_OAUTH_REDIRECT_URI`: exact absolute callback URL registered in Meta. Planned route: `https://<production-host>/api/auth/facebook/callback`.
 
 The callback route is a planned contract and is not implemented by this Stage 1 documentation/configuration change. Do not register it as production-ready until the backend route is deployed.
@@ -60,6 +60,6 @@ Do not request publishing, messaging, advertising, business management, or insig
 
 ## Stage 1 status and outstanding external inputs
 
-The repository now documents the server-side configuration contract and proposed callback path, assuming the existing Instagram Meta App is also configured for Facebook Login. This does **not** prove that the Meta app is configured, that App Review is approved, that Vercel variables are present, or that the callback endpoint exists.
+The repository now documents the server-side configuration contract and proposed callback path, assuming the existing Instagram Meta App is also configured for Facebook Login. Shared app credentials are named `META_APP_ID` and `META_APP_SECRET`; the Facebook redirect remains separate. This does **not** prove that the Meta app is configured, that App Review is approved, that Vercel variables are present, or that the callback endpoint exists.
 
 Before Stage 2 can be completed, confirm the actual Meta App ID and production ClarithmIA domain. Never send the App Secret in chat; add it directly to Vercel environment variables.
