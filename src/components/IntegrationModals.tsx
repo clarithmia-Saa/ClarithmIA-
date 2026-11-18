@@ -43,10 +43,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'clientSecret', kind: 'secret' },
   ],
   youtube: [],
-  facebook: [
-    { id: 'pageId', kind: 'text' },
-    { id: 'accessToken', kind: 'secret' },
-  ],
+  facebook: [],
   linkedin: [
     { id: 'organizationId', kind: 'text' },
     { id: 'accessToken', kind: 'secret' },
@@ -185,6 +182,9 @@ export function IntegrationAccountsModal({
   const [error, setError] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [pagePickerId, setPagePickerId] = useState<string | null>(null);
+  const [availablePages, setAvailablePages] = useState<Array<{ id: string; name: string; category?: string | null; connected?: boolean }>>([]);
+  const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const pt = t.language === 'PT';
   const provider = platform === 'support' ? 'zendesk' : platform;
 
@@ -214,7 +214,7 @@ export function IntegrationAccountsModal({
   }, [loadAccounts]);
 
   async function syncAccount(account: IntegrationAccount) {
-    if ((provider !== 'youtube' && provider !== 'instagram') || syncingId) return;
+    if ((provider !== 'youtube' && provider !== 'instagram' && provider !== 'facebook') || syncingId) return;
     setSyncingId(account.id);
     setSyncMessage(null);
     setError(null);
@@ -236,6 +236,49 @@ export function IntegrationAccountsModal({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSyncingId(null);
+    }
+  }
+
+  async function openFacebookPagePicker(account: IntegrationAccount) {
+    setPagePickerId(account.id);
+    setError(null);
+    setAvailablePages([]);
+    setSelectedPageIds([]);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/integrations/facebook/pages?integrationId=${encodeURIComponent(account.id)}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      const pages = Array.isArray(data?.pages) ? data.pages : [];
+      setAvailablePages(pages);
+      setSelectedPageIds(pages.filter((page: { connected?: boolean }) => page.connected).map((page: { id: string }) => page.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function saveFacebookPages() {
+    if (!pagePickerId || selectedPageIds.length === 0) return;
+    setBusyId(pagePickerId);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/integrations/facebook/pages?integrationId=${encodeURIComponent(pagePickerId)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ pageIds: selectedPageIds }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      setPagePickerId(null);
+      await loadAccounts();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -342,7 +385,7 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {(provider === 'youtube' || provider === 'instagram') && account.status === 'connected' && (
+                {(provider === 'youtube' || provider === 'instagram' || provider === 'facebook') && account.status === 'connected' && (
                   <button type="button" className="im-btn ghost" disabled={syncingId !== null} onClick={() => void syncAccount(account)}>
                     {syncingId === account.id ? (pt ? 'Sincronizando...' : 'Syncing...') : (pt ? 'Sincronizar agora' : 'Sync now')}
                   </button>
@@ -359,6 +402,22 @@ export function IntegrationAccountsModal({
             </div>
           ))}
         </div>
+        {pagePickerId && (
+          <div className="im-alert-notice" style={{ display: 'block', marginTop: 12 }}>
+            <strong>{pt ? 'Escolha as Páginas do Facebook' : 'Choose Facebook Pages'}</strong>
+            <p>{pt ? 'Selecione as Páginas que deseja conectar ao ClarithmIA.' : 'Select the Pages you want to connect to ClarithmIA.'}</p>
+            {availablePages.length === 0 ? <p>{pt ? 'Carregando Páginas ou nenhuma Página disponível.' : 'Loading Pages or no Pages available.'}</p> : availablePages.map((page) => (
+              <label key={page.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0' }}>
+                <input type="checkbox" checked={selectedPageIds.includes(page.id)} onChange={(event) => setSelectedPageIds((current) => event.target.checked ? [...current, page.id] : current.filter((id) => id !== page.id))} />
+                <span>{page.name}{page.category ? <small style={{ display: 'block' }}>{page.category}</small> : null}{page.connected ? <small style={{ display: 'block' }}>{pt ? 'Já conectada' : 'Already connected'}</small> : null}</span>
+              </label>
+            ))}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
+              <button type="button" className="im-btn ghost" onClick={() => setPagePickerId(null)}>{pt ? 'Cancelar' : 'Cancel'}</button>
+              <button type="button" className="im-btn primary" disabled={selectedPageIds.length === 0 || busyId !== null} onClick={() => void saveFacebookPages()}>{pt ? 'Conectar selecionadas' : 'Connect selected'}</button>
+            </div>
+          </div>
+        )}
         {syncMessage && <p className="im-success" role="status">{syncMessage}</p>}
         {error && <p className="im-error" role="alert">{error}</p>}
         <div className="im-actions">
@@ -389,8 +448,9 @@ export function ConnectSourceModal({
   const fields = IM_SCHEMAS[platform];
   const isYoutubeOAuth = platform === 'youtube';
   const isInstagramOAuth = platform === 'instagram';
-  const isProviderOAuth = isYoutubeOAuth || isInstagramOAuth;
-  const oauthProvider: 'youtube' | 'instagram' = isInstagramOAuth ? 'instagram' : 'youtube';
+  const isFacebookOAuth = platform === 'facebook';
+  const isProviderOAuth = isYoutubeOAuth || isInstagramOAuth || isFacebookOAuth;
+  const oauthProvider: 'youtube' | 'instagram' | 'facebook' = isInstagramOAuth ? 'instagram' : isFacebookOAuth ? 'facebook' : 'youtube';
   const name = platformLabel(t, platform);
   const PlatformIcon = PLATFORM_ICONS[platform];
 
@@ -784,8 +844,8 @@ export function ConnectSourceModal({
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="lock" size={16} />
                 <div>
-                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
-                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
+                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
                 </div>
               </div>
             )}
