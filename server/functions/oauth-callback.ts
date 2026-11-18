@@ -29,6 +29,61 @@ function oauthResultRedirect(callbackUri: string, provider: string, status: 'suc
     },
   });
 }
+
+async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProviderConfigs>[string], code: string) {
+  const endpoint = new URL(config.tokenUrl);
+  if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'graph.facebook.com' || !endpoint.pathname.endsWith('/oauth/access_token')) {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_TOKEN_ENDPOINT_INVALID', 'Meta token endpoint is invalid.', { retryable: false });
+  }
+  endpoint.searchParams.set('client_id', config.clientId);
+  endpoint.searchParams.set('client_secret', config.clientSecret);
+  endpoint.searchParams.set('redirect_uri', config.redirectUri);
+  endpoint.searchParams.set('code', code);
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { method: 'GET', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  } catch {
+    throw new AppError(503, 'OAUTH_TOKEN_EXCHANGE_UNAVAILABLE', 'Meta could not be reached to exchange the authorization code.', { retryable: true });
+  }
+  const raw = await response.text();
+  if (raw.length > 65536) throw new AppError(502, 'OAUTH_TOKEN_RESPONSE_INVALID', 'Meta returned an oversized token response.', { retryable: false });
+  let payload: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid');
+    payload = parsed as Record<string, unknown>;
+  } catch {
+    throw new AppError(502, 'OAUTH_TOKEN_RESPONSE_INVALID', 'Meta returned an invalid token response.', { retryable: true });
+  }
+  if (!response.ok || typeof payload.access_token !== 'string' || !payload.access_token || payload.access_token.length > 16384) {
+    throw new AppError(502, 'OAUTH_TOKEN_EXCHANGE_FAILED', 'Meta rejected the Instagram authorization code.', { retryable: false });
+  }
+  const expiresIn = typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in) && payload.expires_in > 0
+    ? Math.min(payload.expires_in, 31_536_000) : null;
+  return {
+    accessToken: payload.access_token,
+    refreshToken: null as string | null,
+    tokenType: typeof payload.token_type === 'string' ? payload.token_type.slice(0, 64) : 'Bearer',
+    expiresAt: expiresIn === null ? null : new Date(Date.now() + expiresIn * 1000).toISOString(),
+    scope: null as string | null,
+  };
+}
+
+async function resolveInstagramIdentity(accessToken: string) {
+  const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
+  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  const endpoint = new URL(`https://graph.facebook.com/${version}/me/accounts`);
+  endpoint.searchParams.set('fields', 'id,name,instagram_business_account{id,username}');
+  endpoint.searchParams.set('access_token', accessToken);
+  const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return null;
+  const payload = await response.json() as { data?: Array<{ instagram_business_account?: { id?: string; username?: string } }> };
+  const accounts = (payload.data ?? []).flatMap((page) => page.instagram_business_account?.id
+    ? [{ id: page.instagram_business_account.id, username: page.instagram_business_account.username ?? null }]
+    : []);
+  return accounts.length === 1 ? accounts[0] : null;
+}
+
 function safeProvider(value: string): string {
   if (!/^(x|zendesk|instagram|facebook|tiktok|youtube|linkedin|appstore|playstore)$/.test(value)) {
     throw badRequest('OAUTH_PROVIDER_INVALID', 'OAuth provider is not supported.');
@@ -69,7 +124,9 @@ export default createHandler({
       throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'The integration associated with this OAuth request no longer exists.');
     }
     try {
-      const tokens = await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
+      const tokens = provider === 'instagram'
+        ? await exchangeMetaLoginCode(config, code)
+        : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
       const context = { organizationId: transaction.organizationId, integrationId: integration.id };
       const secrets = [await encryptIntegrationSecret(tokens.accessToken, { ...context, secretType: 'access_token' })]
         .map(value => ({ type: 'access_token', ...value }));
@@ -80,6 +137,26 @@ export default createHandler({
       const safeConfig = sanitizeIntegrationConfig(integration.config);
       let providerIdentity: Record<string, unknown> = {};
       let resolvedDisplayName = integration.display_name;
+      let externalAccountId: string | undefined;
+      let integrationStatus: 'connected' | 'pending' = 'connected';
+      if (provider === 'instagram') {
+        try {
+          const account = await resolveInstagramIdentity(tokens.accessToken);
+          if (account) {
+            externalAccountId = account.id;
+            if (account.username) resolvedDisplayName = `@${account.username}`;
+            providerIdentity = { instagram_username: account.username };
+          } else {
+            integrationStatus = 'pending';
+            providerIdentity = { instagram_identity_pending: true };
+            log.warn('integrations.instagram.identity_pending', { integrationId: integration.id, reason: 'no_unique_linked_professional_account' });
+          }
+        } catch {
+          integrationStatus = 'pending';
+          providerIdentity = { instagram_identity_pending: true };
+          log.warn('integrations.instagram.identity_pending', { integrationId: integration.id, reason: 'identity_lookup_failed' });
+        }
+      }
       if (provider === 'youtube') {
         // Resolve the authorized channel immediately so the account manager can
         // display the real channel identity instead of the generic "YouTube" label.
@@ -116,6 +193,7 @@ export default createHandler({
       }
       const updated = await updateIntegration(transaction.organizationId, integration.id, {
         displayName: resolvedDisplayName,
+        ...(externalAccountId ? { externalAccountId } : {}),
         config: {
           ...safeConfig,
           ...providerIdentity,
@@ -131,7 +209,7 @@ export default createHandler({
       if (!updated || updated.id !== integration.id) {
         throw new AppError(502, 'OAUTH_TOKEN_STORAGE_FAILED', 'OAuth credentials could not be stored.', { retryable: true });
       }
-      await setIntegrationStatus(transaction.organizationId, integration.id, 'connected');
+      await setIntegrationStatus(transaction.organizationId, integration.id, integrationStatus);
       return oauthResultRedirect(transaction.redirectUri, provider, 'success');
     } catch (error) {
       const appError = toAppError(error);
