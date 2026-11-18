@@ -15,6 +15,7 @@ function providerConfigs() {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
+    configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
   });
   const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
@@ -154,6 +155,19 @@ async function resolveInstagramIdentity(accessToken: string) {
   return { id: String(id), username: payload.username ?? null };
 }
 
+async function resolveInstagramIdentityViaMeta(accessToken: string) {
+  const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
+  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  const endpoint = new URL(`https://graph.facebook.com/${version}/me/assigned_instagram_accounts`);
+  endpoint.searchParams.set('fields', 'id,username');
+  endpoint.searchParams.set('access_token', accessToken);
+  const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return null;
+  const payload = await response.json() as { data?: Array<{ id?: string | number; username?: string }> };
+  const account = payload.data?.find((item) => item.id !== undefined && item.id !== null);
+  return account ? { id: String(account.id), username: account.username ?? null } : null;
+}
+
 function safeProvider(value: string): string {
   if (!/^(x|zendesk|instagram|facebook|tiktok|youtube|linkedin|appstore|playstore)$/.test(value)) {
     throw badRequest('OAUTH_PROVIDER_INVALID', 'OAuth provider is not supported.');
@@ -194,16 +208,17 @@ export default createHandler({
       throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'The integration associated with this OAuth request no longer exists.');
     }
     try {
-      let tokens = provider === 'instagram'
+      const instagramUsesMetaUnifiedLogin = provider === 'instagram' && new URL(config.authorizationUrl).hostname === 'www.facebook.com';
+      let tokens = provider === 'instagram' && !instagramUsesMetaUnifiedLogin
         ? await (async () => {
             const shortLived = await exchangeInstagramLoginCode(config, code);
             const longLived = await exchangeInstagramLongLivedToken(shortLived.accessToken, config.clientSecret);
             return { accessToken: longLived.accessToken, refreshToken: null, tokenType: longLived.tokenType, expiresAt: longLived.expiresAt, scope: config.scopes.join(','), instagramUserId: shortLived.userId };
           })()
-        : provider === 'facebook'
+        : provider === 'facebook' || instagramUsesMetaUnifiedLogin
           ? await exchangeMetaLoginCode(config, code)
           : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
-      if (provider === 'facebook') {
+      if (provider === 'facebook' || instagramUsesMetaUnifiedLogin) {
         const longLived = await exchangeFacebookLongLivedToken(config, tokens.accessToken);
         tokens = { ...tokens, accessToken: longLived.accessToken, expiresAt: longLived.expiresAt };
       }
@@ -242,14 +257,16 @@ export default createHandler({
       }
       if (provider === 'instagram') {
         try {
-          const account = await resolveInstagramIdentity(tokens.accessToken);
+          const account = instagramUsesMetaUnifiedLogin
+            ? await resolveInstagramIdentityViaMeta(tokens.accessToken)
+            : await resolveInstagramIdentity(tokens.accessToken);
           if (account) {
             externalAccountId = account.id;
             if (account.username) resolvedDisplayName = `@${account.username}`;
-            providerIdentity = { instagram_username: account.username, instagram_login_type: 'instagram_login' };
+            providerIdentity = { instagram_username: account.username, instagram_login_type: instagramUsesMetaUnifiedLogin ? 'instagram_unified_login' : 'instagram_login' };
           } else {
             integrationStatus = 'pending';
-            providerIdentity = { instagram_identity_pending: true, instagram_login_type: 'instagram_login' };
+            providerIdentity = { instagram_identity_pending: true, instagram_login_type: instagramUsesMetaUnifiedLogin ? 'instagram_unified_login' : 'instagram_login' };
             log.warn('integrations.instagram.identity_pending', { integrationId: integration.id, reason: 'no_unique_linked_professional_account' });
           }
         } catch {
