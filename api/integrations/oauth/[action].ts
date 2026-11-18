@@ -6,7 +6,8 @@ import { runWebHandler } from '../../../server/lib/vercel-adapter.ts';
 
 export default function api(req: IncomingMessage & { body?: unknown }, res: ServerResponse): Promise<void> {
   const action = new URL(req.url ?? '/', 'https://internal.invalid').pathname.split('/').filter(Boolean).at(-1);
-  const handler = action === 'facebook-pages' ? facebookPagesHandler\n    : action === 'start' ? oauthStartHandler
+  const handler = action === 'facebook-pages' ? facebookPagesHandler
+    : action === 'start' ? oauthStartHandler
     : action === 'refresh' ? refreshOAuthHandler
     : action === 'revoke' ? revokeOAuthHandler
     : action === 'refresh-due' ? refreshDueOAuthHandler
