@@ -143,7 +143,7 @@ async function exchangeFacebookLongLivedToken(config: ReturnType<typeof parseOAu
 
 async function resolveInstagramIdentity(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
-  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
   const endpoint = new URL(`https://graph.instagram.com/${version}/me`);
   endpoint.searchParams.set('fields', 'user_id,username');
   endpoint.searchParams.set('access_token', accessToken);
