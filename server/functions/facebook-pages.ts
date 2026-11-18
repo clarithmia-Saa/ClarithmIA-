@@ -18,7 +18,7 @@ async function graphPages(token: string): Promise<MetaPage[]> {
   const pages: MetaPage[] = [];
   let next: string | null = url.toString();
   for (let page = 0; next && page < 5; page++) {
-    const response = await fetch(next, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const response = await fetch(next, { headers: { accept: 'application/json', authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
     const payload = await response.json().catch(() => null) as { data?: MetaPage[]; paging?: { next?: string }; error?: { message?: string } } | null;
     if (!response.ok || !Array.isArray(payload?.data)) throw new AppError(502, 'FACEBOOK_PAGES_LOOKUP_FAILED', 'Meta could not list the Pages available to this account. Check pages_show_list access and Page permissions.', { retryable: true });
     pages.push(...payload.data.filter((p) => /^\d{5,30}$/.test(p.id ?? '') && typeof p.access_token === 'string'));
