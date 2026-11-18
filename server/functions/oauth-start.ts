@@ -65,9 +65,15 @@ export default createHandler({
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
       if (integration.provider === 'instagram') {
-        endpoint.searchParams.set('scope', config.scopes.join(','));
-        if (config.configId) endpoint.searchParams.set('config_id', config.configId);
-        if (config.extraParams?.override_default_response_type) endpoint.searchParams.set('override_default_response_type', config.extraParams.override_default_response_type);
+        // Unified Login uses the saved Facebook Login for Business configuration
+        // as the source of truth for permissions. Sending an explicit scope list
+        // alongside config_id can invalidate the configured permission bundle.
+        if (config.configId) {
+          endpoint.searchParams.set('config_id', config.configId);
+          if (config.extraParams?.override_default_response_type) endpoint.searchParams.set('override_default_response_type', config.extraParams.override_default_response_type);
+        } else {
+          endpoint.searchParams.set('scope', config.scopes.join(','));
+        }
         if (endpoint.hostname === 'www.instagram.com') endpoint.searchParams.set('enable_fb_login', '0');
       }
       if (integration.provider === 'facebook') {
