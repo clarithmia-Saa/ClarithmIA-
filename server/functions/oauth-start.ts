@@ -65,7 +65,7 @@ export default createHandler({
       if (integration.provider === 'instagram' && config.configId) endpoint.searchParams.set('config_id', config.configId);
       endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
       if (integration.provider === 'facebook') endpoint.searchParams.set('scope', config.scopes.join(','));
-      endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
+      if (integration.provider === 'instagram') endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
       endpoint.searchParams.set('redirect_uri', config.redirectUri);
       endpoint.searchParams.set('response_type', 'code');
       endpoint.searchParams.set('state', state);
