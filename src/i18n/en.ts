@@ -391,7 +391,7 @@ const en = {
       instagram: 'Generate a long-lived access token for your Instagram Business account in Meta for Developers.',
       tiktok: 'Create an app in TikTok for Developers and copy the client key and secret.',
       youtube: 'Create an API key in Google Cloud Console and copy your channel ID from YouTube Studio.',
-      facebook: 'Create a Meta for Developers app, configure Page Public Content Access or Webhooks, and generate a Page Access Token.',
+      facebook: 'Authorize access to your Facebook Pages using your Meta account. ClarithmIA will retrieve the available Pages after authorization.',
       linkedin: 'Create an app in the LinkedIn Developer Portal, request Community Management API access, and obtain an organization access token.',
       webhook: 'Send JSON payloads directly to /api/webhooks/incoming with an authorization token or HMAC-SHA256 signature.',
     },
