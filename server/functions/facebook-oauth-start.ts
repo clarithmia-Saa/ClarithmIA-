@@ -1,5 +1,5 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { requireEnv } from '../lib/env.ts';
+import { optionalEnv, requireEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { createFacebookOAuthState } from '../lib/facebook-oauth.ts';
@@ -25,7 +25,7 @@ export default createHandler({
       throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can connect Facebook.', { retryable: false });
     }
 
-    const appId = requireEnv('META_APP_ID');
+    const appId = optionalEnv('META_APP_ID') ?? requireEnv('META_INSTAGRAM_APP_ID');
     const redirectUri = requireEnv('FACEBOOK_OAUTH_REDIRECT_URI');
     const appOrigin = trustedAppOrigin();
     const callback = new URL(redirectUri);
