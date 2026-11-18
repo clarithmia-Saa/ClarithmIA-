@@ -403,6 +403,7 @@ export function ConnectSourceModal({
   const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [webhookEndpoint, setWebhookEndpoint] = useState<string | null>(null);
+  const [oauthAuthorizationUrl, setOauthAuthorizationUrl] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const firstField = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -462,6 +463,13 @@ export function ConnectSourceModal({
     if (Object.values(nextErrors).some(Boolean)) return;
 
     setServerError(null);
+    setOauthAuthorizationUrl(null);
+    // Reserve a browsing context directly inside the trusted click event. This avoids
+    // popup blockers rejecting a window opened only after asynchronous API calls.
+    let oauthPopup: Window | null = null;
+    if (isProviderOAuth) {
+      try { oauthPopup = window.open('about:blank', '_blank'); } catch { oauthPopup = null; }
+    }
     setSubmitting(true);
     setPhase('testing');
 
@@ -564,9 +572,28 @@ export function ConnectSourceModal({
           setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
           return;
         }
+        let parsedAuthorizationUrl: URL;
+        try { parsedAuthorizationUrl = new URL(authorizationUrl); } catch { throw new Error('The OAuth provider returned an invalid authorization URL.'); }
+        const allowedOAuthHosts = oauthProvider === 'instagram'
+          ? new Set(['www.facebook.com', 'facebook.com'])
+          : new Set(['accounts.google.com']);
+        if (parsedAuthorizationUrl.protocol !== 'https:' || !allowedOAuthHosts.has(parsedAuthorizationUrl.hostname)) {
+          throw new Error('The OAuth provider returned an unexpected authorization destination.');
+        }
         pendingXIntegrationId = undefined;
         pendingXSessionToken = undefined;
-        window.location.assign(authorizationUrl);
+        if (oauthPopup && !oauthPopup.closed) {
+          oauthPopup.location.replace(parsedAuthorizationUrl.toString());
+          setSubmitting(false);
+          return;
+        }
+        // If the browser blocks popups (common with privacy shields/settings), show
+        // an explicit user-clickable link instead of leaving an endless loading state.
+        setOauthAuthorizationUrl(parsedAuthorizationUrl.toString());
+        setPhase('form');
+        setServerError(t.language === 'PT'
+          ? 'O navegador bloqueou a abertura automática. Toque em “Abrir autorização” para continuar.'
+          : 'Your browser blocked automatic navigation. Select “Open authorization” to continue.');
         return;
       } else if (platform === 'webhook') {
         const webhookToken = (values.secretKey ?? '').trim();
@@ -723,6 +750,7 @@ export function ConnectSourceModal({
         setServerError(im.externalProviderNoticeDesc);
       }
     } catch (err: unknown) {
+      if (oauthPopup && !oauthPopup.closed) { try { oauthPopup.close(); } catch { /* Ignore popup cleanup failures. */ } }
       await rollbackPendingXIntegration();
       if (ac.signal.aborted) {
         setPhase('form');
@@ -808,6 +836,18 @@ export function ConnectSourceModal({
                   <span>{im.externalProviderNoticeDesc}</span>
                 </div>
               </div>
+            )}
+
+            {oauthAuthorizationUrl && (
+              <a
+                className="im-btn primary full"
+                href={oauthAuthorizationUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', marginBottom: 16 }}
+              >
+                {t.language === 'PT' ? 'Abrir autorização' : 'Open authorization'}
+              </a>
             )}
 
             {/* Server Error Alert */}
