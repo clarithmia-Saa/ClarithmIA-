@@ -2,7 +2,7 @@ import { requireSourcesAuth } from '../lib/auth.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
-import { createIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations } from '../lib/integrations.ts';
+import { createIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations, updateIntegration } from '../lib/integrations.ts';
 
 type MetaPage = { id?: string; name?: string; access_token?: string; category?: string; tasks?: string[]; picture?: { data?: { url?: string } } };
 const VERSION = () => {
@@ -46,7 +46,7 @@ export default createHandler({
   name: 'integrations.facebook.pages',
   methods: ['GET','POST'],
   auth: 'none',
-  async handle({ req, url }) {
+  async handle({ req, url, log }) {
     const auth = await identity(req);
     const integrationId = url.searchParams.get('integrationId');
     if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid Meta authorization integrationId is required.');
@@ -56,7 +56,7 @@ export default createHandler({
     if (!userToken) throw new AppError(400, 'FACEBOOK_AUTH_TOKEN_MISSING', 'Reconnect the Meta account before selecting Pages.', { retryable: false });
     const pages = await graphPages(userToken);
     if (req.method === 'GET') {
-      const existing = await listIntegrations(auth.orgId, { info() {}, warn() {}, error() {}, debug() {} } as never);
+      const existing = await listIntegrations(auth.orgId, log);
       const connected = new Set(existing.filter((item) => item.provider === 'facebook' && item.id !== parent.id).map((item) => item.external_account_id));
       return { body: { pages: pages.map((page) => ({
         id: page.id, name: page.name ?? 'Facebook Page', category: page.category ?? null,
@@ -87,13 +87,17 @@ export default createHandler({
         auth_method: 'meta_oauth',
         parent_meta_integration_id: parent.id,
       };
-      const row = await createIntegration({
-        id, organizationId: auth.orgId, provider: 'facebook',
-        displayName: (page.name ?? 'Facebook Page').slice(0, 100),
-        externalAccountId: pageId,
-        config,
-        secrets: [{ type: 'access_token', ...encrypted }],
-      });
+      const row = existing
+        ? await updateIntegration(auth.orgId, id, {
+            displayName: (page.name ?? 'Facebook Page').slice(0, 100),
+            externalAccountId: pageId, config, secrets: [{ type: 'access_token', ...encrypted }],
+          })
+        : await createIntegration({
+            id, organizationId: auth.orgId, provider: 'facebook',
+            displayName: (page.name ?? 'Facebook Page').slice(0, 100),
+            externalAccountId: pageId, config, secrets: [{ type: 'access_token', ...encrypted }],
+          });
+      if (!row) throw new AppError(502, 'FACEBOOK_PAGE_SAVE_FAILED', 'A selected Facebook Page could not be saved.', { retryable: true });
       saved.push({ id: row.id, pageId, name: row.display_name });
     }
     return { body: { connected: saved } };
