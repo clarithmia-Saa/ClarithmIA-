@@ -45,7 +45,7 @@ function oauthResultRedirect(callbackUri: string, provider: string, status: 'suc
 async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProviderConfigs>[string], code: string) {
   const endpoint = new URL(config.tokenUrl);
   if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'graph.facebook.com' || !endpoint.pathname.endsWith('/oauth/access_token')) {
-    throw new AppError(503, 'OAUTH_INSTAGRAM_TOKEN_ENDPOINT_INVALID', 'Meta token endpoint is invalid.', { retryable: false });
+    throw new AppError(503, 'OAUTH_META_TOKEN_ENDPOINT_INVALID', 'Meta token endpoint is invalid.', { retryable: false });
   }
   endpoint.searchParams.set('client_id', config.clientId);
   endpoint.searchParams.set('client_secret', config.clientSecret);
@@ -68,7 +68,7 @@ async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProvide
     throw new AppError(502, 'OAUTH_TOKEN_RESPONSE_INVALID', 'Meta returned an invalid token response.', { retryable: true });
   }
   if (!response.ok || typeof payload.access_token !== 'string' || !payload.access_token || payload.access_token.length > 16384) {
-    throw new AppError(502, 'OAUTH_TOKEN_EXCHANGE_FAILED', 'Meta rejected the Instagram authorization code.', { retryable: false });
+    throw new AppError(502, 'OAUTH_TOKEN_EXCHANGE_FAILED', 'Meta rejected the authorization code.', { retryable: false });
   }
   const expiresIn = typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in) && payload.expires_in > 0
     ? Math.min(payload.expires_in, 31_536_000) : null;
