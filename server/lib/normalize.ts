@@ -321,6 +321,42 @@ export async function normalizeInstagramComment(
   });
 }
 
+/* -------------------------------- Facebook ----------------------------- */
+
+export interface FacebookComment {
+  id?: string;
+  message?: string;
+  created_time?: string;
+  from?: { id?: string; name?: string };
+  permalink_url?: string;
+}
+export interface FacebookPost {
+  id?: string;
+  message?: string;
+  created_time?: string;
+  permalink_url?: string;
+}
+export async function normalizeFacebookComment(
+  comment: FacebookComment,
+  post: FacebookPost,
+  ctx: { pageId: string; receivedAt: string },
+): Promise<NormalizedFeedback | { skip: string }> {
+  if (!comment.id) return { skip: 'missing_id' };
+  const text = cleanText(comment.message);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(comment.created_time);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const permalink = typeof comment.permalink_url === 'string' && /^https:\/\//.test(comment.permalink_url) ? comment.permalink_url : post.permalink_url;
+  const subject = cleanText(post.message, MAX_SUBJECT);
+  return build({
+    source: 'facebook', channel: 'facebook', externalId: comment.id,
+    author: { name: cleanText(comment.from?.name, 120) || 'Facebook user', ...(comment.from?.id ? { id: cleanText(comment.from.id, 100) } : {}) },
+    text, ...(subject ? { subject } : {}), ...(permalink ? { url: permalink } : {}),
+    createdAt, receivedAt: ctx.receivedAt,
+    metadata: { pageId: ctx.pageId, postId: post.id ?? null, commentId: comment.id, contentType: 'Facebook post' },
+  });
+}
+
 /* ------------------------------- Webhook -------------------------------- */
 
 const TEXT_KEYS = ['text', 'message', 'body', 'content', 'comment', 'review', 'feedback', 'description'] as const;
