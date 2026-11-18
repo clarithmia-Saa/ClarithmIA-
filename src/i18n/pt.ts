@@ -393,7 +393,7 @@ const pt: Translation = {
       instagram: 'Gere um token de acesso de longa duração da sua conta Instagram Business no Meta for Developers.',
       tiktok: 'Crie um app no TikTok for Developers e copie a client key e o secret.',
       youtube: 'Crie uma chave de API no Google Cloud Console e copie o ID do canal no YouTube Studio.',
-      facebook: 'Crie um app no Meta for Developers, configure as permissões da Página e gere um token de acesso de página (Page Access Token).',
+      facebook: 'Autorize o acesso às suas Páginas do Facebook usando sua conta Meta. O ClarithmIA buscará as Páginas disponíveis após a autorização.',
       linkedin: 'Crie um app no LinkedIn Developer Portal, solicite acesso à Community Management API e obtenha um token de acesso corporativo.',
       webhook: 'Envie payloads JSON diretamente para /api/webhooks/incoming com token de autorização ou assinatura HMAC-SHA256.',
     },
