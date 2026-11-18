@@ -26,8 +26,8 @@ function providerConfigs() {
     instagramAppSecret: optionalEnv('META_INSTAGRAM_LOGIN_APP_SECRET'),
   });
   const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
-    appId: optionalEnv('META_INSTAGRAM_APP_ID'),
-    appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
+    appId: optionalEnv('META_FACEBOOK_APP_ID'),
+    appSecret: optionalEnv('META_FACEBOOK_APP_SECRET'),
     redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
   });
   if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
