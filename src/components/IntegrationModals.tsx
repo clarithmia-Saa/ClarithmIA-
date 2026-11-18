@@ -438,6 +438,10 @@ export function ConnectSourceModal({
         setServerError(im.externalProviderNoticeDesc);
       }
     } catch (err: unknown) {
+      if (platform === 'facebook') {
+        facebookPopupRef.current?.close();
+        facebookPopupRef.current = null;
+      }
       if (ac.signal.aborted) {
         setPhase('form');
         setServerError(im.errNetworkOrAborted);
