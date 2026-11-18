@@ -4,7 +4,7 @@ This document records the configuration contract for the ClarithmIA Facebook Pag
 
 ## Selected authentication approach
 
-Use the standard **Facebook Login OAuth authorization-code flow** for the Facebook Pages integration. Do not reuse an Instagram Login App ID, Instagram Unified Login ID, Instagram redirect URI, or Instagram token.
+Use the existing **Meta App** that already hosts the ClarithmIA Instagram product, provided that Facebook Login is enabled/configured in that same app. Do not create a second Meta App by default. The App ID and App Secret can be shared at the Meta-app level, but the Facebook integration must use its own Facebook Login OAuth authorization-code flow, callback, scopes, Graph API operations, and token records. Do not reuse the Instagram Login flow, Instagram Unified Login identifier, Instagram redirect URI, or Instagram-issued token as if they were Facebook credentials.
 
 The app can be shared with other Meta products only if the corresponding product configuration and permissions are independently enabled. The Facebook connector must keep its own OAuth routes, scopes, token handling, and account metadata.
 
@@ -32,8 +32,8 @@ Do not request publishing, messaging, advertising, business management, or insig
 
 ## Meta for Developers configuration checklist
 
-1. Select the Meta app intended for ClarithmIA's Facebook integration. Confirm its **App ID** in App Settings > Basic; do not copy an Instagram Login identifier.
-2. Add/configure the **Facebook Login** product/use case for a web application.
+1. Open the **same Meta app** already used by ClarithmIA's Instagram integration. Confirm its **Meta App ID** in App Settings > Basic; this is the app-level ID, not an Instagram Login product identifier.
+2. In that same app, add/configure the **Facebook Login** product/use case for a web application if it is not already present.
 3. Enable the web OAuth flow and authorization-code response.
 4. Register the exact value of `FACEBOOK_OAUTH_REDIRECT_URI` in the app's valid OAuth redirect URI list.
 5. Set the app domains and website URL to the actual ClarithmIA production domain.
@@ -60,6 +60,6 @@ Do not request publishing, messaging, advertising, business management, or insig
 
 ## Stage 1 status and outstanding external inputs
 
-The repository now documents the server-side configuration contract and the proposed callback path. This does **not** prove that the Meta app is configured, that App Review is approved, that Vercel variables are present, or that the callback endpoint exists.
+The repository now documents the server-side configuration contract and proposed callback path, assuming the existing Instagram Meta App is also configured for Facebook Login. This does **not** prove that the Meta app is configured, that App Review is approved, that Vercel variables are present, or that the callback endpoint exists.
 
 Before Stage 2 can be completed, confirm the actual Meta App ID and production ClarithmIA domain. Never send the App Secret in chat; add it directly to Vercel environment variables.
