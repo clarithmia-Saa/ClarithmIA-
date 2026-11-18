@@ -1,6 +1,6 @@
 import { createHandler } from '../lib/http.ts';
 import { AppError } from '../lib/errors.ts';
-import { requireEnv } from '../lib/env.ts';
+import { optionalEnv, requireEnv } from '../lib/env.ts';
 import { completeFacebookOAuth, getFacebookOAuthOrigin } from '../lib/facebook-oauth.ts';
 
 function popupResponse(status: 'connected' | 'error', details: { pageCount?: number; code?: string } = {}, targetOrigin = ''): Response {
@@ -39,8 +39,8 @@ export default createHandler({
         state,
         code,
         providerError,
-        appId: requireEnv('META_APP_ID'),
-        appSecret: requireEnv('META_APP_SECRET'),
+        appId: optionalEnv('META_APP_ID') ?? requireEnv('META_INSTAGRAM_APP_ID'),
+        appSecret: optionalEnv('META_APP_SECRET') ?? requireEnv('META_INSTAGRAM_APP_SECRET'),
         redirectUri: requireEnv('FACEBOOK_OAUTH_REDIRECT_URI'),
       });
     } catch (error) {
