@@ -33,7 +33,8 @@ async function graphPages(token: string): Promise<MetaPage[]> {
 }
 async function identity(req: Request) {
   const auth = await requireSourcesAuth(req);
-  if (auth.source !== 'supabase_token' || (auth.role !== 'admin' && auth.role !== 'editor')) throw unauthorized('An organization editor session is required.');
+  if (auth.source !== 'supabase_token') throw unauthorized('A Supabase user session is required.');
+  if (auth.role !== 'admin' && auth.role !== 'editor') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can select Facebook Pages.', { retryable: false });
   return auth;
 }
 async function readBody(req: Request): Promise<Record<string, unknown>> {
