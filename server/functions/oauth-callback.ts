@@ -72,14 +72,16 @@ async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProvide
 async function resolveInstagramIdentity(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
   if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
-  const endpoint = new URL(`https://graph.facebook.com/${version}/me/accounts`);
-  endpoint.searchParams.set('fields', 'id,name,instagram_business_account{id,username}');
+  // Unified Login grants a System User token with Instagram assets assigned
+  // directly to that user; /me/accounts is the legacy Page-linked discovery path.
+  const endpoint = new URL(`https://graph.facebook.com/${version}/me/assigned_instagram_accounts`);
+  endpoint.searchParams.set('fields', 'id,username');
   endpoint.searchParams.set('access_token', accessToken);
   const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
-  const payload = await response.json() as { data?: Array<{ instagram_business_account?: { id?: string; username?: string } }> };
-  const accounts = (payload.data ?? []).flatMap((page) => page.instagram_business_account?.id
-    ? [{ id: page.instagram_business_account.id, username: page.instagram_business_account.username ?? null }]
+  const payload = await response.json() as { data?: Array<{ id?: string; username?: string }> };
+  const accounts = (payload.data ?? []).flatMap((account) => account.id
+    ? [{ id: account.id, username: account.username ?? null }]
     : []);
   return accounts.length === 1 ? accounts[0] : null;
 }
