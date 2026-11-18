@@ -234,6 +234,8 @@ export function ConnectSourceModal({
   }, [platform, onConnected, t.language, t.integrations.errNetworkOrAborted]);
 
   function handleCancel() {
+    facebookPopupRef.current?.close();
+    facebookPopupRef.current = null;
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
