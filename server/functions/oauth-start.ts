@@ -21,6 +21,7 @@ function providerConfigs() {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
+    configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
   });
   const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
@@ -52,17 +53,21 @@ export default createHandler({
     let codeVerifier: string;
     if (integration.provider === 'instagram' || integration.provider === 'facebook') {
       const endpoint = new URL(config.authorizationUrl);
-      const expectedHost = integration.provider === 'instagram' ? 'www.instagram.com' : 'www.facebook.com';
-      const expectedPath = integration.provider === 'instagram' ? '/oauth/authorize' : '/dialog/oauth';
-      if (endpoint.protocol !== 'https:' || endpoint.hostname !== expectedHost || (integration.provider === 'instagram' && endpoint.pathname !== expectedPath)) {
+      const validInstagramEndpoint = endpoint.hostname === 'www.instagram.com' && endpoint.pathname === '/oauth/authorize' || endpoint.hostname === 'www.facebook.com' && endpoint.pathname === '/dialog/oauth';
+      const validFacebookEndpoint = endpoint.hostname === 'www.facebook.com' && endpoint.pathname === '/dialog/oauth';
+      if (endpoint.protocol !== 'https:' || (integration.provider === 'instagram' ? !validInstagramEndpoint : !validFacebookEndpoint)) {
         throw new AppError(503, 'OAUTH_META_AUTHORIZATION_ENDPOINT_INVALID', 'Meta authorization endpoint is invalid for this provider.', { retryable: false });
       }
       state = randomBase64Url(32);
       // Meta provider OAuth uses state; persist an unused verifier because the shared state store requires one.
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
-      if (integration.provider === 'instagram') endpoint.searchParams.set('scope', config.scopes.join(','));
-      if (integration.provider === 'instagram') endpoint.searchParams.set('enable_fb_login', '0');
+      if (integration.provider === 'instagram') {
+        endpoint.searchParams.set('scope', config.scopes.join(','));
+        if (config.configId) endpoint.searchParams.set('config_id', config.configId);
+        if (config.extraParams?.override_default_response_type) endpoint.searchParams.set('override_default_response_type', config.extraParams.override_default_response_type);
+        if (endpoint.hostname === 'www.instagram.com') endpoint.searchParams.set('enable_fb_login', '0');
+      }
       if (integration.provider === 'facebook') {
         endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
         endpoint.searchParams.set('scope', config.scopes.join(','));
