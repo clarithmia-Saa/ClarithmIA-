@@ -11,7 +11,7 @@ export interface NormalizedOAuthProviderConfig {
   tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic';
   refreshUrl?: string;
   revokeUrl?: string;
-  /** Meta Login for Business configuration ID; permissions/assets are selected by this config. */
+  /** Legacy Facebook Login for Business config ID; unused by native Instagram Login. */
   configId?: string;
 }
 
@@ -129,27 +129,24 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
 }
 
 
-/** Adds the Meta Unified Login credentials without replacing existing provider config (notably Google). */
+/** Adds native Instagram Login credentials without replacing other provider config. */
 export function withMetaInstagramEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
   input: { appId?: string; appSecret?: string; configId?: string; redirectUri?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
-  if (!input.appId || !input.appSecret || !input.configId || !input.redirectUri) return configs;
+  if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
-  const authorizationUrl = 'https://www.facebook.com/dialog/oauth';
-  const tokenUrl = 'https://graph.facebook.com/v27.0/oauth/access_token';
-  if (input.appId.length > 512 || input.appSecret.length > 4096 || input.configId.length > 512) {
-    throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Meta Instagram OAuth credentials are invalid.', { retryable: false });
+  if (input.appId.length > 512 || input.appSecret.length > 4096) {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Instagram Login credentials are invalid.', { retryable: false });
   }
   configs.instagram = {
-    authorizationUrl,
-    tokenUrl,
+    authorizationUrl: 'https://www.instagram.com/oauth/authorize',
+    tokenUrl: 'https://api.instagram.com/oauth/access_token',
     clientId: requiredString(input.appId, 'META_INSTAGRAM_APP_ID'),
     clientSecret: requiredString(input.appSecret, 'META_INSTAGRAM_APP_SECRET'),
     redirectUri,
-    configId: requiredString(input.configId, 'META_INSTAGRAM_CONFIG_ID'),
-    scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
-    extraParams: { display: 'page', override_default_response_type: 'true', prompt: 'login' },
+    scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
+    extraParams: { response_type: 'code' },
   };
   return configs;
 }
@@ -195,8 +192,8 @@ export function parseOAuthProviderConfigs(raw: string): Record<string, Normalize
     if (provider === 'web' || provider === 'installed' || provider === 'providers') continue;
     const canonical = normalizeCanonical(value);
     if (canonical) {
-      if (provider === 'instagram' && (!canonical.configId || new URL(canonical.authorizationUrl).hostname !== 'www.facebook.com' || new URL(canonical.tokenUrl).hostname !== 'graph.facebook.com')) {
-        throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Instagram Login for Business requires configId, a facebook.com authorization URL, and a graph.facebook.com token URL.', { retryable: false });
+      if (provider === 'instagram' && (new URL(canonical.authorizationUrl).hostname !== 'www.instagram.com' || new URL(canonical.tokenUrl).hostname !== 'api.instagram.com' || new URL(canonical.authorizationUrl).pathname !== '/oauth/authorize' || new URL(canonical.tokenUrl).pathname !== '/oauth/access_token')) {
+        throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Instagram Login requires instagram.com/oauth/authorize and api.instagram.com/oauth/access_token.', { retryable: false });
       }
       result[provider] = provider === 'youtube' ? { ...canonical, scopes: [YOUTUBE_COMMENT_SCOPE] } : canonical;
     }
