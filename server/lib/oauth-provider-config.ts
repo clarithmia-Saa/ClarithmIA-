@@ -154,6 +154,27 @@ export function withMetaInstagramEnvironmentConfig(
   return configs;
 }
 
+/** Facebook Page OAuth uses the same Meta app credentials but a separate callback and Page permissions. */
+export function withMetaFacebookEnvironmentConfig(
+  configs: Record<string, NormalizedOAuthProviderConfig>,
+  input: { appId?: string; appSecret?: string; redirectUri?: string },
+): Record<string, NormalizedOAuthProviderConfig> {
+  if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
+  if (input.appId.length > 512 || input.appSecret.length > 4096) {
+    throw new AppError(503, 'OAUTH_FACEBOOK_CONFIG_INVALID', 'Meta Facebook OAuth credentials are invalid.', { retryable: false });
+  }
+  configs.facebook = {
+    authorizationUrl: 'https://www.facebook.com/dialog/oauth',
+    tokenUrl: 'https://graph.facebook.com/v27.0/oauth/access_token',
+    clientId: requiredString(input.appId, 'META_FACEBOOK_APP_ID'),
+    clientSecret: requiredString(input.appSecret, 'META_FACEBOOK_APP_SECRET'),
+    redirectUri: validateRedirect(input.redirectUri),
+    scopes: ['pages_show_list', 'pages_read_engagement', 'pages_read_user_content'],
+    extraParams: { display: 'page' },
+  };
+  return configs;
+}
+
 /**
  * Accepts ClarithmIA's canonical provider map and Google's downloaded OAuth
  * Web-client JSON. Native provider formats are normalized here, never in UI
