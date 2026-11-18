@@ -1,7 +1,7 @@
 import { createHandler } from '../lib/http.ts';
 import { AppError } from '../lib/errors.ts';
 import { requireEnv } from '../lib/env.ts';
-import { completeFacebookOAuth } from '../lib/facebook-oauth.ts';
+import { completeFacebookOAuth, getFacebookOAuthOrigin } from '../lib/facebook-oauth.ts';
 
 function popupResponse(status: 'connected' | 'error', details: { pageCount?: number; code?: string } = {}, targetOrigin = ''): Response {
   const safeOrigin = /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(targetOrigin) ? targetOrigin : '';
@@ -32,6 +32,7 @@ export default createHandler({
     const providerError = url.searchParams.get('error');
     if (!state || state.length > 256) return popupResponse('error', { code: 'INVALID_STATE' });
 
+    const appOrigin = await getFacebookOAuthOrigin(state).catch(() => null);
     let context;
     try {
       context = await completeFacebookOAuth({
@@ -45,7 +46,7 @@ export default createHandler({
     } catch (error) {
       const appError = error instanceof AppError ? error : null;
       log.warn('auth.facebook.callback_failed', { code: appError?.code ?? 'OAUTH_FAILED' });
-      return popupResponse('error', { code: appError?.code ?? 'OAUTH_FAILED' });
+      return popupResponse('error', { code: appError?.code ?? 'OAUTH_FAILED' }, appOrigin ?? '');
     }
 
     log.info('auth.facebook.connected', { organizationId: context.organizationId, integrationId: context.integrationId, pageCount: context.pageCount });
