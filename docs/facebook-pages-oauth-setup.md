@@ -16,9 +16,10 @@ All values are backend-only Vercel environment variables:
 
 - `META_APP_ID`: App-level Meta App ID for the existing app already used by ClarithmIA's Instagram integration.
 - `META_APP_SECRET`: App Secret for that same Meta app. These are shared Meta-app credentials, not Instagram-specific login identifiers. Never expose the secret to the browser, logs, source control, or client-side environment variables.
-- `FACEBOOK_OAUTH_REDIRECT_URI`: exact absolute callback URL registered in Meta. Planned route: `https://<production-host>/api/auth/facebook/callback`.
+- `PUBLIC_APP_URL`: canonical HTTPS origin of the ClarithmIA frontend, used as the exact `postMessage` target origin.
+- `FACEBOOK_OAUTH_REDIRECT_URI`: exact absolute callback URL registered in Meta: `https://<production-host>/api/auth/facebook/callback`.
 
-The callback route is a planned contract and is not implemented by this Stage 1 documentation/configuration change. Do not register it as production-ready until the backend route is deployed.
+The callback route is implemented on the feature branch but must be deployed before registering it for production use.
 
 ## Initial permissions to request
 
