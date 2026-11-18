@@ -1,12 +1,12 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { optionalEnv, requireEnv } from '../lib/env.ts';
+import { requireEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { createFacebookOAuthState } from '../lib/facebook-oauth.ts';
 
-function trustedAppOrigin(req: Request): string {
-  const configured = optionalEnv('PUBLIC_APP_URL');
-  const origin = configured ? new URL(configured).origin : new URL(req.url).origin;
+function trustedAppOrigin(): string {
+  const configured = requireEnv('PUBLIC_APP_URL');
+  const origin = new URL(configured).origin;
   const parsed = new URL(origin);
   if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
     throw configError('PUBLIC_APP_URL (must be HTTPS)');
@@ -27,7 +27,7 @@ export default createHandler({
 
     const appId = requireEnv('META_APP_ID');
     const redirectUri = requireEnv('FACEBOOK_OAUTH_REDIRECT_URI');
-    const appOrigin = trustedAppOrigin(req);
+    const appOrigin = trustedAppOrigin();
     const callback = new URL(redirectUri);
     if (callback.protocol !== 'https:' && callback.hostname !== 'localhost' && callback.hostname !== '127.0.0.1') {
       throw configError('FACEBOOK_OAUTH_REDIRECT_URI (must be HTTPS)');
