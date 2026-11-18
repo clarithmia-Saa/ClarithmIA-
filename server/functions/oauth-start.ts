@@ -16,13 +16,15 @@ function randomBase64Url(byteLength: number): string {
 
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
-  if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
-  return withMetaInstagramEnvironmentConfig(parseOAuthProviderConfigs(raw), {
+  const baseConfigs = raw ? parseOAuthProviderConfigs(raw) : {};
+  const configs = withMetaInstagramEnvironmentConfig(baseConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
   });
+  if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
+  return configs;
 }
 export default createHandler({
   name: 'integrations.oauth.start',
