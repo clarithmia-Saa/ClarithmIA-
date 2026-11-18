@@ -1,12 +1,13 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
+import { optionalEnv } from '../lib/env.ts';
 import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
 import { createIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations, updateIntegration } from '../lib/integrations.ts';
 
 type MetaPage = { id?: string; name?: string; access_token?: string; category?: string; tasks?: string[]; picture?: { data?: { url?: string } } };
 const VERSION = () => {
-  const version = (globalThis as typeof globalThis & { process?: { env?: Record<string,string|undefined> } }).process?.env?.META_GRAPH_API_VERSION ?? 'v27.0';
+  const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
   if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
   return version;
 };
@@ -71,7 +72,7 @@ export default createHandler({
     }
     const selected = [...new Set(body.pageIds as string[])];
     const available = new Map(pages.map((page) => [page.id!, page]));
-    const current = await listIntegrations(auth.orgId, { info() {}, warn() {}, error() {}, debug() {} } as never);
+    const current = await listIntegrations(auth.orgId, log);
     const byPage = new Map(current.filter((item) => item.provider === 'facebook' && item.id !== parent.id).map((item) => [item.external_account_id, item]));
     const saved = [];
     for (const pageId of selected) {
