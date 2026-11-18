@@ -78,7 +78,7 @@ async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProvide
 
 async function resolveInstagramIdentity(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
-  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
   // Unified Login grants a System User token with Instagram assets assigned
   // directly to that user; /me/accounts is the legacy Page-linked discovery path.
   const endpoint = new URL(`https://graph.facebook.com/${version}/me/assigned_instagram_accounts`);
