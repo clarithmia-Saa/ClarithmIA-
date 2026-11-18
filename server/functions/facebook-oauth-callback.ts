@@ -1,5 +1,5 @@
 import { createHandler } from '../lib/http.ts';
-import { AppError, configError } from '../lib/errors.ts';
+import { AppError } from '../lib/errors.ts';
 import { requireEnv } from '../lib/env.ts';
 import { completeFacebookOAuth } from '../lib/facebook-oauth.ts';
 
