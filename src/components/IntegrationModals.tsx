@@ -565,7 +565,7 @@ export function ConnectSourceModal({
           setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', `${oauthProvider} integration could not be checked`));
           return;
         }
-        let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string');
+        let existing = listData.integrations.find((item: { provider?: string; id?: string; external_account_id?: string | null; config?: Record<string, unknown> }) => item.provider === oauthProvider && typeof item.id === 'string' && (oauthProvider !== 'facebook' || !item.external_account_id || item.config?.facebook_page_selection_required === true));
         let integrationId: string;
         if (existing) {
           // Preserve the current connection until OAuth succeeds. The callback updates
@@ -592,7 +592,7 @@ export function ConnectSourceModal({
             });
             const retryData = await retryList.json().catch(() => null);
             existing = Array.isArray(retryData?.integrations)
-              ? retryData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string')
+              ? retryData.integrations.find((item: { provider?: string; id?: string; external_account_id?: string | null; config?: Record<string, unknown> }) => item.provider === oauthProvider && typeof item.id === 'string' && (oauthProvider !== 'facebook' || !item.external_account_id || item.config?.facebook_page_selection_required === true))
               : undefined;
             if (!existing) {
               setPhase('form');
