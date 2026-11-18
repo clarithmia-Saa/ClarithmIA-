@@ -69,6 +69,16 @@ export async function createFacebookOAuthState(input: {
   });
   return state;
 }
+export async function getFacebookOAuthOrigin(state: string): Promise<string | null> {
+  if (!state || state.length > 256) return null;
+  const rows = await dbRequest<Array<{ app_origin: string }>>('facebook_oauth_states?state_hash=eq.' + encodeURIComponent(await hash(state)) + '&select=app_origin&limit=1');
+  const origin = rows[0]?.app_origin;
+  if (!origin) return null;
+  try {
+    const parsed = new URL(origin);
+    return parsed.origin === origin && (parsed.protocol === 'https:' || parsed.hostname === 'localhost') ? origin : null;
+  } catch { return null; }
+}
 async function consumeState(state: string): Promise<OAuthState> {
   const now = new Date().toISOString();
   const rows = await dbRequest<OAuthState[]>('facebook_oauth_states?state_hash=eq.' + encodeURIComponent(await hash(state)) + '&consumed_at=is.null&expires_at=gt.' + encodeURIComponent(now) + '&select=state_hash,user_id,organization_id,app_origin,redirect_uri,expires_at', {
