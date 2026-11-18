@@ -135,10 +135,7 @@ export function withMetaInstagramEnvironmentConfig(
   input: { appId?: string; appSecret?: string; configId?: string; redirectUri?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   const supplied = [input.appId, input.appSecret, input.configId, input.redirectUri].filter(Boolean).length;
-  if (supplied === 0) return configs;
-  if (!input.appId || !input.appSecret || !input.configId || !input.redirectUri) {
-    throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INCOMPLETE', 'Set META_INSTAGRAM_APP_ID, META_INSTAGRAM_APP_SECRET, META_INSTAGRAM_CONFIG_ID, and META_INSTAGRAM_REDIRECT_URI in the server environment.', { retryable: false });
-  }
+  if (supplied === 0 || !input.appId || !input.appSecret || !input.configId || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
   const authorizationUrl = 'https://www.facebook.com/dialog/oauth';
   const tokenUrl = 'https://graph.facebook.com/v27.0/oauth/access_token';
