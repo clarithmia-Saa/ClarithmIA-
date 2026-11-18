@@ -63,6 +63,7 @@ export default createHandler({
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
       if (integration.provider === 'instagram') endpoint.searchParams.set('scope', config.scopes.join(','));
+      if (integration.provider === 'instagram') endpoint.searchParams.set('enable_fb_login', '0');
       if (integration.provider === 'facebook') {
         endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
         endpoint.searchParams.set('scope', config.scopes.join(','));
