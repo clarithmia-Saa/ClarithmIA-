@@ -42,7 +42,7 @@ export default createHandler({
       appOrigin,
       redirectUri,
     });
-    const authorize = new URL('https://www.facebook.com/v26.0/dialog/oauth');
+    const authorize = new URL('https://www.facebook.com/v27.0/dialog/oauth');
     authorize.searchParams.set('client_id', appId);
     authorize.searchParams.set('redirect_uri', redirectUri);
     authorize.searchParams.set('response_type', 'code');
