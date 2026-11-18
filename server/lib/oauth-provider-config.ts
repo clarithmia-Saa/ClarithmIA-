@@ -136,7 +136,7 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
 /** Adds native Instagram Login credentials without replacing other provider config. */
 export function withMetaInstagramEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
-  input: { appId?: string; appSecret?: string; configId?: string; redirectUri?: string },
+  input: { appId?: string; appSecret?: string; redirectUri?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
