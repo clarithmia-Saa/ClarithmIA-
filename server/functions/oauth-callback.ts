@@ -2,20 +2,25 @@ import { AppError, badRequest } from '../lib/errors.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
 import { createHandler, json } from '../lib/http.ts';
-import { getIntegration, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
+import { createIntegration, getIntegration, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
 import { exchangeOAuthAuthorizationCode } from '../lib/oauth-exchange.ts';
 import { consumeOAuthState } from '../lib/oauth-state.ts';
-import { parseOAuthProviderConfigs, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
+import { parseOAuthProviderConfigs, withMetaFacebookEnvironmentConfig, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 import { toAppError } from '../lib/errors.ts';
 
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
   const baseConfigs = raw ? parseOAuthProviderConfigs(raw) : {};
-  const configs = withMetaInstagramEnvironmentConfig(baseConfigs, {
+  const instagramConfigs = withMetaInstagramEnvironmentConfig(baseConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
+  });
+  const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
+    appId: optionalEnv('META_INSTAGRAM_APP_ID'),
+    appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
+    redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
   });
   if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
   return configs;
@@ -133,7 +138,7 @@ export default createHandler({
       throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'The integration associated with this OAuth request no longer exists.');
     }
     try {
-      const tokens = provider === 'instagram'
+      const tokens = provider === 'instagram' || provider === 'facebook'
         ? await exchangeMetaLoginCode(config, code)
         : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
       const context = { organizationId: transaction.organizationId, integrationId: integration.id };
@@ -148,6 +153,27 @@ export default createHandler({
       let resolvedDisplayName = integration.display_name;
       let externalAccountId: string | undefined;
       let integrationStatus: 'connected' | 'pending' = 'connected';
+      if (provider === 'facebook') {
+        // Store the authorizing Meta user token temporarily; Page tokens are
+        // fetched and stored separately only after an explicit Page selection.
+        try {
+          const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
+          if (!/^v\\d+\\.\\d+$/.test(version)) throw new Error('invalid version');
+          const endpoint = new URL(`https://graph.facebook.com/${version}/me`);
+          endpoint.searchParams.set('fields', 'id,name');
+          endpoint.searchParams.set('access_token', tokens.accessToken);
+          const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+          if (!response.ok) throw new Error('identity unavailable');
+          const identity = await response.json() as { id?: string; name?: string };
+          if (!identity.id || !/^\\d{5,30}$/.test(identity.id)) throw new Error('invalid identity');
+          externalAccountId = `meta-user:${identity.id}`;
+          resolvedDisplayName = identity.name ? `Meta: ${identity.name}` : 'Meta account — select Pages';
+          providerIdentity = { facebook_meta_user_id: identity.id, facebook_page_selection_required: true };
+          integrationStatus = 'pending';
+        } catch {
+          throw new AppError(502, 'FACEBOOK_IDENTITY_LOOKUP_FAILED', 'Meta authorization succeeded, but the Facebook account could not be identified.', { retryable: true });
+        }
+      }
       if (provider === 'instagram') {
         try {
           const account = await resolveInstagramIdentity(tokens.accessToken);
