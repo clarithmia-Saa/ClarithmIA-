@@ -30,7 +30,7 @@ export default createHandler({
     const state = url.searchParams.get('state') ?? '';
     const code = url.searchParams.get('code');
     const providerError = url.searchParams.get('error');
-    if (!state || state.length > 256) return popupResponse('error', { code: 'INVALID_STATE' });
+    if (!state || state.length > 256) return popupResponse('error', { code: 'INVALID_STATE' }, optionalEnv('PUBLIC_APP_URL') ?? '');
 
     const appOrigin = await getFacebookOAuthOrigin(state).catch(() => null);
     let context;
@@ -46,7 +46,7 @@ export default createHandler({
     } catch (error) {
       const appError = error instanceof AppError ? error : null;
       log.warn('auth.facebook.callback_failed', { code: appError?.code ?? 'OAUTH_FAILED' });
-      return popupResponse('error', { code: appError?.code ?? 'OAUTH_FAILED' }, appOrigin ?? '');
+      return popupResponse('error', { code: appError?.code ?? 'OAUTH_FAILED' }, appOrigin ?? optionalEnv('PUBLIC_APP_URL') ?? '');
     }
 
     log.info('auth.facebook.connected', { organizationId: context.organizationId, integrationId: context.integrationId, pageCount: context.pageCount });
