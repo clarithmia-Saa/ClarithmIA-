@@ -58,7 +58,7 @@ export default createHandler({
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
       endpoint.searchParams.set('config_id', config.configId);
-      endpoint.searchParams.set('display', config.extraParams?.display ?? 'popup');
+      endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
       endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
       endpoint.searchParams.set('redirect_uri', config.redirectUri);
       endpoint.searchParams.set('response_type', 'code');
