@@ -11,6 +11,8 @@ export interface NormalizedOAuthProviderConfig {
   tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic';
   refreshUrl?: string;
   revokeUrl?: string;
+  /** Meta Login for Business configuration ID; permissions/assets are selected by this config. */
+  configId?: string;
 }
 
 type JsonObject = Record<string, unknown>;
@@ -66,7 +68,8 @@ function normalizeCanonical(value: unknown): NormalizedOAuthProviderConfig | nul
     clientId: requiredString(clientId, 'clientId'),
     clientSecret: requiredString(clientSecret, 'clientSecret'),
     redirectUri: validateRedirect(redirectUri),
-    scopes: parseScopes(value.scopes),
+    scopes: parseScopes(value.scopes, typeof value.configId === 'string' ? ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'] : undefined),
+    ...(typeof value.configId === 'string' && value.configId.trim() ? { configId: requiredString(value.configId, 'configId') } : {}),
     ...(isObject(value.extraParams) ? { extraParams: Object.fromEntries(
       Object.entries(value.extraParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
     ) } : {}),
@@ -144,7 +147,12 @@ export function parseOAuthProviderConfigs(raw: string): Record<string, Normalize
   for (const [provider, value] of Object.entries(providerMap)) {
     if (provider === 'web' || provider === 'installed' || provider === 'providers') continue;
     const canonical = normalizeCanonical(value);
-    if (canonical) result[provider] = provider === 'youtube' ? { ...canonical, scopes: [YOUTUBE_COMMENT_SCOPE] } : canonical;
+    if (canonical) {
+      if (provider === 'instagram' && (!canonical.configId || new URL(canonical.authorizationUrl).hostname !== 'www.facebook.com' || new URL(canonical.tokenUrl).hostname !== 'graph.facebook.com')) {
+        throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Instagram Login for Business requires configId, a facebook.com authorization URL, and a graph.facebook.com token URL.', { retryable: false });
+      }
+      result[provider] = provider === 'youtube' ? { ...canonical, scopes: [YOUTUBE_COMMENT_SCOPE] } : canonical;
+    }
   }
 
   const googleWeb = isObject(parsed.web)
