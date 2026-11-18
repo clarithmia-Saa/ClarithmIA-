@@ -3,7 +3,7 @@ import { AppError, configError, upstreamBadResponse } from './errors.ts';
 import { encryptIntegrationSecret } from './integration-crypto.ts';
 import { createIntegration, updateIntegration, type IntegrationRecord } from './integrations.ts';
 
-const GRAPH_VERSION = 'v26.0';
+const GRAPH_VERSION = 'v27.0';
 const encoder = new TextEncoder();
 type OAuthState = {
   state_hash: string;
@@ -208,6 +208,13 @@ export async function completeFacebookOAuth(input: {
     });
   }
   if (!integration) throw new AppError(503, 'FACEBOOK_INTEGRATION_SAVE_FAILED', 'Facebook authorization could not be saved.', { retryable: true });
+  const { url: dbUrl, key: serviceKey } = databaseConfig();
+  const statusResponse = await fetch(`${dbUrl}/rest/v1/organization_integrations?id=eq.${encodeURIComponent(integrationId)}&organization_id=eq.${encodeURIComponent(context.organization_id)}`, {
+    method: 'PATCH', headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, 'content-type': 'application/json', prefer: 'return=minimal' },
+    body: JSON.stringify({ status: 'connected', updated_at: new Date().toISOString() }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!statusResponse.ok) throw new AppError(503, 'FACEBOOK_INTEGRATION_ACTIVATION_FAILED', 'Facebook credentials were saved but the connection could not be activated.', { retryable: true });
   await upsertSource({ organizationId: context.organization_id, pageCount: pages.length, integrationId });
   return { organizationId: context.organization_id, integrationId, pageCount: pages.length, appOrigin: context.app_origin };
 }
