@@ -53,7 +53,8 @@ Do not request publishing, messaging, advertising, business management, or insig
 
 ## Official Meta references
 
-- Facebook Login / Business Login concepts and redirect URI configuration: https://developers.facebook.com/docs/facebook-business-extension/fbe/get-started/business-login/
+- Facebook Login manual authorization flow: https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/
+- Facebook Login access tokens: https://developers.facebook.com/docs/facebook-login/guides/access-tokens/
 - Pages API reference and Page-owned content permission requirements: https://developers.facebook.com/docs/graph-api/reference/page/
 - User accounts edge (Page discovery): https://developers.facebook.com/docs/graph-api/reference/user/accounts/
 
