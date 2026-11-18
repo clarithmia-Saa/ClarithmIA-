@@ -4,7 +4,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { createHandler } from '../lib/http.ts';
 import { getIntegration, isIntegrationId, type IntegrationProvider } from '../lib/integrations.ts';
 import { createOAuthAuthorizationRequest } from '../lib/oauth-core.ts';
-import { parseOAuthProviderConfigs, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
+import { parseOAuthProviderConfigs, withMetaFacebookEnvironmentConfig, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 import { createOAuthState } from '../lib/oauth-state.ts';
 
 function randomBase64Url(byteLength: number): string {
@@ -17,11 +17,16 @@ function randomBase64Url(byteLength: number): string {
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
   const baseConfigs = raw ? parseOAuthProviderConfigs(raw) : {};
-  const configs = withMetaInstagramEnvironmentConfig(baseConfigs, {
+  const instagramConfigs = withMetaInstagramEnvironmentConfig(baseConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
+  });
+  const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
+    appId: optionalEnv('META_INSTAGRAM_APP_ID'),
+    appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
+    redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
   });
   if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
   return configs;
@@ -46,8 +51,8 @@ export default createHandler({
     let authorizationUrl: string;
     let state: string;
     let codeVerifier: string;
-    if (integration.provider === 'instagram') {
-      if (!config.configId) throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_MISSING', 'Meta Login for Business configId is not configured.', { retryable: false });
+    if (integration.provider === 'instagram' || integration.provider === 'facebook') {
+      if (integration.provider === 'instagram' && !config.configId) throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_MISSING', 'Meta Login for Business configId is not configured.', { retryable: false });
       const endpoint = new URL(config.authorizationUrl);
       if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'www.facebook.com') {
         throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Meta authorization endpoint is invalid.', { retryable: false });
@@ -57,13 +62,14 @@ export default createHandler({
       // The state table currently requires a verifier, so persist an unused random value.
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
-      endpoint.searchParams.set('config_id', config.configId);
+      if (integration.provider === 'instagram' && config.configId) endpoint.searchParams.set('config_id', config.configId);
       endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
+      if (integration.provider === 'facebook') endpoint.searchParams.set('scope', config.scopes.join(','));
       endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
       endpoint.searchParams.set('redirect_uri', config.redirectUri);
       endpoint.searchParams.set('response_type', 'code');
       endpoint.searchParams.set('state', state);
-      endpoint.searchParams.set('prompt', config.extraParams?.prompt ?? 'login');
+      if (integration.provider === 'instagram') endpoint.searchParams.set('prompt', config.extraParams?.prompt ?? 'login');
       authorizationUrl = endpoint.toString();
     } else {
       const request = await createOAuthAuthorizationRequest(config);
