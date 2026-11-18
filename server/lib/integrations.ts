@@ -145,12 +145,12 @@ export async function saveIntegrationSecrets(integrationId: string, organization
   });
 }
 export async function updateIntegration(organizationId: string, id: string, patch: {
-  displayName?: string; config?: Record<string, unknown>;
+  displayName?: string; externalAccountId?: string | null; config?: Record<string, unknown>;
   secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
 }): Promise<IntegrationRecord | null> {
   return manageIntegration<IntegrationRecord>({
     p_operation: 'update', p_organization_id: organizationId, p_integration_id: id,
-    p_display_name: patch.displayName ?? null, p_config: patch.config ?? null,
+    p_display_name: patch.displayName ?? null, p_external_account_id: patch.externalAccountId ?? null, p_config: patch.config ?? null,
     p_secrets: rpcSecrets(patch.secrets ?? []),
   });
 }
