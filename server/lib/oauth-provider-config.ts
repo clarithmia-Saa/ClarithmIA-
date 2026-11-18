@@ -149,7 +149,7 @@ export function withMetaInstagramEnvironmentConfig(
     redirectUri,
     configId: requiredString(input.configId, 'META_INSTAGRAM_CONFIG_ID'),
     scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
-    extraParams: { display: 'popup', override_default_response_type: 'true', prompt: 'login' },
+    extraParams: { display: 'page', override_default_response_type: 'true', prompt: 'login' },
   };
   return configs;
 }
