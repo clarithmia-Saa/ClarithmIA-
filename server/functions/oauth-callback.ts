@@ -81,6 +81,22 @@ async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProvide
   };
 }
 
+async function exchangeFacebookLongLivedToken(config: ReturnType<typeof parseOAuthProviderConfigs>[string], accessToken: string) {
+  const endpoint = new URL(config.tokenUrl);
+  endpoint.search = '';
+  endpoint.searchParams.set('grant_type', 'fb_exchange_token');
+  endpoint.searchParams.set('client_id', config.clientId);
+  endpoint.searchParams.set('client_secret', config.clientSecret);
+  endpoint.searchParams.set('fb_exchange_token', accessToken);
+  const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  const payload = await response.json().catch(() => null) as { access_token?: string; expires_in?: number } | null;
+  if (!response.ok || typeof payload?.access_token !== 'string' || !payload.access_token) {
+    throw new AppError(502, 'FACEBOOK_LONG_LIVED_TOKEN_FAILED', 'Meta could not issue a long-lived Facebook access token.', { retryable: true });
+  }
+  const expiresIn = typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in) && payload.expires_in > 0 ? Math.min(payload.expires_in, 31_536_000) : null;
+  return { accessToken: payload.access_token, expiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null };
+}
+
 async function resolveInstagramIdentity(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
   if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
@@ -138,9 +154,13 @@ export default createHandler({
       throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'The integration associated with this OAuth request no longer exists.');
     }
     try {
-      const tokens = provider === 'instagram' || provider === 'facebook'
+      let tokens = provider === 'instagram' || provider === 'facebook'
         ? await exchangeMetaLoginCode(config, code)
         : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
+      if (provider === 'facebook') {
+        const longLived = await exchangeFacebookLongLivedToken(config, tokens.accessToken);
+        tokens = { ...tokens, accessToken: longLived.accessToken, expiresAt: longLived.expiresAt };
+      }
       const context = { organizationId: transaction.organizationId, integrationId: integration.id };
       const secrets = [await encryptIntegrationSecret(tokens.accessToken, { ...context, secretType: 'access_token' })]
         .map(value => ({ type: 'access_token', ...value }));
