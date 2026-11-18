@@ -81,6 +81,50 @@ async function exchangeMetaLoginCode(config: ReturnType<typeof parseOAuthProvide
   };
 }
 
+async function exchangeInstagramLoginCode(config: ReturnType<typeof parseOAuthProviderConfigs>[string], code: string) {
+  const endpoint = new URL(config.tokenUrl);
+  if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'api.instagram.com' || endpoint.pathname !== '/oauth/access_token') {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_TOKEN_ENDPOINT_INVALID', 'Instagram token endpoint is invalid.', { retryable: false });
+  }
+  const body = new URLSearchParams({
+    client_id: config.clientId,
+    client_secret: config.clientSecret,
+    grant_type: 'authorization_code',
+    redirect_uri: config.redirectUri,
+    code,
+  });
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body, signal: AbortSignal.timeout(10000) });
+  } catch {
+    throw new AppError(503, 'OAUTH_TOKEN_EXCHANGE_UNAVAILABLE', 'Instagram could not be reached to exchange the authorization code.', { retryable: true });
+  }
+  const payload = await response.json().catch(() => null) as { access_token?: string; user_id?: number | string; token_type?: string } | null;
+  if (!response.ok || typeof payload?.access_token !== 'string' || !payload.access_token || payload.access_token.length > 16384) {
+    throw new AppError(502, 'OAUTH_TOKEN_EXCHANGE_FAILED', 'Instagram rejected the authorization code.', { retryable: false });
+  }
+  return { accessToken: payload.access_token, userId: payload.user_id == null ? null : String(payload.user_id), tokenType: typeof payload.token_type === 'string' ? payload.token_type.slice(0, 64) : 'Bearer' };
+}
+
+async function exchangeInstagramLongLivedToken(accessToken: string, clientSecret: string) {
+  const endpoint = new URL('https://graph.instagram.com/access_token');
+  endpoint.searchParams.set('grant_type', 'ig_exchange_token');
+  endpoint.searchParams.set('client_secret', clientSecret);
+  endpoint.searchParams.set('access_token', accessToken);
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+  } catch {
+    throw new AppError(503, 'OAUTH_TOKEN_EXCHANGE_UNAVAILABLE', 'Instagram could not issue a long-lived access token.', { retryable: true });
+  }
+  const payload = await response.json().catch(() => null) as { access_token?: string; token_type?: string; expires_in?: number } | null;
+  if (!response.ok || typeof payload?.access_token !== 'string' || !payload.access_token) {
+    throw new AppError(502, 'OAUTH_INSTAGRAM_LONG_LIVED_TOKEN_FAILED', 'Instagram could not issue a long-lived access token.', { retryable: true });
+  }
+  const expiresIn = typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in) && payload.expires_in > 0 ? Math.min(payload.expires_in, 31_536_000) : null;
+  return { accessToken: payload.access_token, expiresAt: expiresIn === null ? null : new Date(Date.now() + expiresIn * 1000).toISOString(), tokenType: typeof payload.token_type === 'string' ? payload.token_type.slice(0, 64) : 'Bearer' };
+}
+
 async function exchangeFacebookLongLivedToken(config: ReturnType<typeof parseOAuthProviderConfigs>[string], accessToken: string) {
   const endpoint = new URL(config.tokenUrl);
   endpoint.search = '';
@@ -99,19 +143,16 @@ async function exchangeFacebookLongLivedToken(config: ReturnType<typeof parseOAu
 
 async function resolveInstagramIdentity(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
-  if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
-  // Unified Login grants a System User token with Instagram assets assigned
-  // directly to that user; /me/accounts is the legacy Page-linked discovery path.
-  const endpoint = new URL(`https://graph.facebook.com/${version}/me/assigned_instagram_accounts`);
-  endpoint.searchParams.set('fields', 'id,username');
+  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  const endpoint = new URL(`https://graph.instagram.com/${version}/me`);
+  endpoint.searchParams.set('fields', 'user_id,username');
   endpoint.searchParams.set('access_token', accessToken);
   const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
-  const payload = await response.json() as { data?: Array<{ id?: string; username?: string }> };
-  const accounts = (payload.data ?? []).flatMap((account) => account.id
-    ? [{ id: account.id, username: account.username ?? null }]
-    : []);
-  return accounts.length === 1 ? accounts[0] : null;
+  const payload = await response.json() as { user_id?: string | number; id?: string | number; username?: string };
+  const id = payload.user_id ?? payload.id;
+  if (id === undefined || id === null || !String(id)) return null;
+  return { id: String(id), username: payload.username ?? null };
 }
 
 function safeProvider(value: string): string {
@@ -154,9 +195,15 @@ export default createHandler({
       throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'The integration associated with this OAuth request no longer exists.');
     }
     try {
-      let tokens = provider === 'instagram' || provider === 'facebook'
-        ? await exchangeMetaLoginCode(config, code)
-        : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
+      let tokens = provider === 'instagram'
+        ? await (async () => {
+            const shortLived = await exchangeInstagramLoginCode(config, code);
+            const longLived = await exchangeInstagramLongLivedToken(shortLived.accessToken, config.clientSecret);
+            return { accessToken: longLived.accessToken, refreshToken: null, tokenType: longLived.tokenType, expiresAt: longLived.expiresAt, scope: config.scopes.join(','), instagramUserId: shortLived.userId };
+          })()
+        : provider === 'facebook'
+          ? await exchangeMetaLoginCode(config, code)
+          : await exchangeOAuthAuthorizationCode(config, { code, codeVerifier: transaction.codeVerifier });
       if (provider === 'facebook') {
         const longLived = await exchangeFacebookLongLivedToken(config, tokens.accessToken);
         tokens = { ...tokens, accessToken: longLived.accessToken, expiresAt: longLived.expiresAt };
@@ -200,10 +247,10 @@ export default createHandler({
           if (account) {
             externalAccountId = account.id;
             if (account.username) resolvedDisplayName = `@${account.username}`;
-            providerIdentity = { instagram_username: account.username };
+            providerIdentity = { instagram_username: account.username, instagram_login_type: 'instagram_login' };
           } else {
             integrationStatus = 'pending';
-            providerIdentity = { instagram_identity_pending: true };
+            providerIdentity = { instagram_identity_pending: true, instagram_login_type: 'instagram_login' };
             log.warn('integrations.instagram.identity_pending', { integrationId: integration.id, reason: 'no_unique_linked_professional_account' });
           }
         } catch {
