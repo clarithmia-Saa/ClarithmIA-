@@ -37,10 +37,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'accountId', kind: 'text' },
     { id: 'bearerToken', kind: 'secret' },
   ],
-  instagram: [
-    { id: 'accountId', kind: 'text' },
-    { id: 'accessToken', kind: 'secret' },
-  ],
+  instagram: [],
   tiktok: [
     { id: 'clientKey', kind: 'text' },
     { id: 'clientSecret', kind: 'secret' },
@@ -391,6 +388,9 @@ export function ConnectSourceModal({
   const im = t.integrations;
   const fields = IM_SCHEMAS[platform];
   const isYoutubeOAuth = platform === 'youtube';
+  const isInstagramOAuth = platform === 'instagram';
+  const isProviderOAuth = isYoutubeOAuth || isInstagramOAuth;
+  const oauthProvider: 'youtube' | 'instagram' = isInstagramOAuth ? 'instagram' : 'youtube';
   const name = platformLabel(t, platform);
   const PlatformIcon = PLATFORM_ICONS[platform];
 
@@ -453,7 +453,7 @@ export function ConnectSourceModal({
 
     // Validate field formats
     const nextErrors: Record<string, string> = {};
-    if (!isYoutubeOAuth) {
+    if (!isProviderOAuth) {
       fields.forEach((f) => {
         nextErrors[f.id] = imValidate(t, f.id, values[f.id] ?? '');
       });
@@ -485,9 +485,9 @@ export function ConnectSourceModal({
     };
 
     try {
-      if (isYoutubeOAuth) {
+      if (isProviderOAuth) {
         const sessionToken = await getAuthToken();
-        // Reuse the tenant's existing YouTube integration: the database intentionally
+        // Reuse the tenant's existing ${oauthProvider} integration: the database intentionally
         // permits one account without an external account ID per provider/tenant.
         const listResponse = await fetch('/api/integrations', {
           method: 'GET',
@@ -497,10 +497,10 @@ export function ConnectSourceModal({
         const listData = await listResponse.json().catch(() => null);
         if (!listResponse.ok || !Array.isArray(listData?.integrations)) {
           setPhase('form');
-          setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', 'Unable to check existing YouTube integration'));
+          setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', 'Unable to check existing ${oauthProvider} integration'));
           return;
         }
-        let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === 'youtube' && typeof item.id === 'string');
+        let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string');
         let integrationId: string;
         if (existing) {
           integrationId = String(existing.id);
@@ -513,7 +513,7 @@ export function ConnectSourceModal({
           const disconnected = await disconnectResponse.json().catch(() => null);
           if (!disconnectResponse.ok || disconnected?.disconnected !== true) {
             setPhase('form');
-            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', 'Unable to prepare existing YouTube integration'));
+            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', 'Unable to prepare existing ${oauthProvider} integration'));
             return;
           }
         } else {
@@ -521,8 +521,8 @@ export function ConnectSourceModal({
             method: 'POST',
             headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
             body: JSON.stringify({
-              provider: 'youtube',
-              displayName: platformLabel(t, 'youtube'),
+              provider: oauthProvider,
+              displayName: platformLabel(t, oauthProvider),
               config: { auth_method: 'oauth' },
             }),
             signal: ac.signal,
@@ -537,11 +537,11 @@ export function ConnectSourceModal({
             });
             const retryData = await retryList.json().catch(() => null);
             existing = Array.isArray(retryData?.integrations)
-              ? retryData.integrations.find((item: { provider?: string; id?: string }) => item.provider === 'youtube' && typeof item.id === 'string')
+              ? retryData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string')
               : undefined;
             if (!existing) {
               setPhase('form');
-              setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create YouTube integration'));
+              setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create ${oauthProvider} integration'));
               return;
             }
             integrationId = String(existing.id);
@@ -561,7 +561,7 @@ export function ConnectSourceModal({
         if (!startResponse.ok || !authorizationUrl) {
           await rollbackPendingXIntegration();
           setPhase('form');
-          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', 'YouTube OAuth could not be started'));
+          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', '${oauthProvider} OAuth could not be started'));
           return;
         }
         pendingXIntegrationId = undefined;
@@ -630,59 +630,6 @@ export function ConnectSourceModal({
         });
         setPhase('success');
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
-      } else if (platform === 'instagram') {
-        const sessionToken = await getAuthToken();
-        const integrationPayload = {
-          provider: 'instagram',
-          displayName: platformLabel(t, 'instagram'),
-          externalAccountId: (values.accountId ?? '').trim(),
-          secrets: { access_token: (values.accessToken ?? '').trim() },
-        };
-        const createResponse = await fetch('/api/integrations', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
-          body: JSON.stringify(integrationPayload),
-          signal: ac.signal,
-        });
-        const created = await createResponse.json().catch(() => null);
-        if (!createResponse.ok || !created?.integration?.id) {
-          setPhase('form');
-          setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create Instagram integration'));
-          return;
-        }
-        const integrationId = String(created.integration.id);
-        pendingXIntegrationId = integrationId;
-        pendingXSessionToken = sessionToken;
-        const response = await fetch(`/api/connectors/instagram?dryRun=true&integrationId=${encodeURIComponent(integrationId)}`, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${sessionToken}`, 'x-integration-id': integrationId },
-          signal: ac.signal,
-        });
-        const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          await rollbackPendingXIntegration();
-          setPhase('form');
-          setServerError(data?.error?.message || data?.error?.code || im.errServerGeneric.replace('{status}', String(response.status)).replace('{message}', 'Instagram connection could not be verified'));
-          return;
-        }
-        const sourceResponse = await fetch('/api/sources', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${sessionToken}` },
-          body: JSON.stringify({ platform: 'instagram', status: 'operational', connected: true, displayName: platformLabel(t, 'instagram'), configMetadata: { integrationId, verifiedAt: new Date().toISOString() } }),
-          signal: ac.signal,
-        });
-        if (!sourceResponse.ok) {
-          await rollbackPendingXIntegration();
-          setPhase('form');
-          setServerError(im.errServerGeneric.replace('{status}', String(sourceResponse.status)).replace('{message}', 'Instagram source could not be registered'));
-          return;
-        }
-        pendingXIntegrationId = undefined;
-        pendingXSessionToken = undefined;
-        const accepted = data.sync?.counts?.fetched ?? data.items?.length ?? 0;
-        setSuccessDetails({ accepted, persistedTo: 'none', connector: 'instagram' });
-        setPhase('success');
-        onConnected('instagram', { count: String(accepted), lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
       } else if (platform === 'x' || platform === 'support') {
         const sessionToken = await getAuthToken();
         const isX = platform === 'x';
@@ -790,7 +737,7 @@ export function ConnectSourceModal({
     }
   }
 
-  const isExternalPending = platform !== 'webhook' && platform !== 'x' && platform !== 'support';
+  const isExternalPending = !isProviderOAuth && platform !== 'webhook' && platform !== 'x' && platform !== 'support';
 
   return (
     <div
@@ -842,18 +789,18 @@ export function ConnectSourceModal({
               </div>
             )}
 
-            {isYoutubeOAuth && (
+            {isProviderOAuth && (
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="lock" size={16} />
                 <div>
-                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? 'Conexão segura com Google' : 'Secure Google connection'}</strong>
-                  <span>{t.language === 'PT' ? 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.' : 'You will be redirected to Google to authorize channel access. No API key is required.'}</span>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
+                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
                 </div>
               </div>
             )}
 
             {/* External Platform Prerequisite Notice */}
-            {isExternalPending && !isYoutubeOAuth && (
+            {isExternalPending && (
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="alert" size={16} />
                 <div>
@@ -943,8 +890,8 @@ export function ConnectSourceModal({
                 </button>
                 <button type="submit" className="im-btn primary" disabled={submitting}>
                   <Icon name="plugZap" size={16} />
-                  {isYoutubeOAuth
-                    ? (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google')
+                  {isProviderOAuth
+                    ? (isInstagramOAuth ? (t.language === 'PT' ? 'Conectar com Instagram' : 'Connect with Instagram') : (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google'))
                     : platform === 'webhook'
                     ? im.testEventText
                     : mode === 'configure'
