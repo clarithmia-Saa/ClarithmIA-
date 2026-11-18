@@ -14,7 +14,6 @@ function providerConfigs() {
   const instagramConfigs = withMetaInstagramEnvironmentConfig(baseConfigs, {
     appId: optionalEnv('META_INSTAGRAM_APP_ID'),
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
-    configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
   });
   const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
