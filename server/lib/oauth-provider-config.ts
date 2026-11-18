@@ -136,22 +136,40 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
 /** Adds native Instagram Login credentials without replacing other provider config. */
 export function withMetaInstagramEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
-  input: { appId?: string; appSecret?: string; redirectUri?: string },
+  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
   if (input.appId.length > 512 || input.appSecret.length > 4096) {
     throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Instagram Login credentials are invalid.', { retryable: false });
   }
-  configs.instagram = {
-    authorizationUrl: 'https://www.instagram.com/oauth/authorize',
-    tokenUrl: 'https://api.instagram.com/oauth/access_token',
-    clientId: requiredString(input.appId, 'META_INSTAGRAM_APP_ID'),
-    clientSecret: requiredString(input.appSecret, 'META_INSTAGRAM_APP_SECRET'),
-    redirectUri,
-    scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
-    extraParams: { response_type: 'code' },
-  };
+  const clientId = requiredString(input.appId, 'META_INSTAGRAM_APP_ID');
+  const clientSecret = requiredString(input.appSecret, 'META_INSTAGRAM_APP_SECRET');
+  if (input.configId?.trim()) {
+    // This app is configured for Meta Login for Business / Instagram Unified Login.
+    // Do not send its Meta App ID to instagram.com/oauth/authorize: that endpoint
+    // requires the separate Instagram Login product credentials.
+    configs.instagram = {
+      authorizationUrl: 'https://www.facebook.com/dialog/oauth',
+      tokenUrl: 'https://graph.facebook.com/v27.0/oauth/access_token',
+      clientId,
+      clientSecret,
+      redirectUri,
+      scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
+      configId: requiredString(input.configId, 'META_INSTAGRAM_CONFIG_ID'),
+      extraParams: { override_default_response_type: 'true' },
+    };
+  } else {
+    configs.instagram = {
+      authorizationUrl: 'https://www.instagram.com/oauth/authorize',
+      tokenUrl: 'https://api.instagram.com/oauth/access_token',
+      clientId,
+      clientSecret,
+      redirectUri,
+      scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
+      extraParams: { response_type: 'code' },
+    };
+  }
   return configs;
 }
 
