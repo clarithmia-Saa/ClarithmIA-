@@ -157,7 +157,7 @@ async function resolveInstagramIdentity(accessToken: string) {
 
 async function resolveInstagramIdentityViaMeta(accessToken: string) {
   const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
-  if (!/^v\\d+\\.\\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
+  if (!/^v\d+\.\d+$/.test(version)) throw new AppError(503, 'META_GRAPH_VERSION_INVALID', 'Meta Graph API version is invalid.', { retryable: false });
   const endpoint = new URL(`https://graph.facebook.com/${version}/me/assigned_instagram_accounts`);
   endpoint.searchParams.set('fields', 'id,username');
   endpoint.searchParams.set('access_token', accessToken);
