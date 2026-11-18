@@ -52,24 +52,24 @@ export default createHandler({
     let state: string;
     let codeVerifier: string;
     if (integration.provider === 'instagram' || integration.provider === 'facebook') {
-      if (integration.provider === 'instagram' && !config.configId) throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_MISSING', 'Meta Login for Business configId is not configured.', { retryable: false });
       const endpoint = new URL(config.authorizationUrl);
-      if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'www.facebook.com') {
-        throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Meta authorization endpoint is invalid.', { retryable: false });
+      const expectedHost = integration.provider === 'instagram' ? 'www.instagram.com' : 'www.facebook.com';
+      const expectedPath = integration.provider === 'instagram' ? '/oauth/authorize' : '/dialog/oauth';
+      if (endpoint.protocol !== 'https:' || endpoint.hostname !== expectedHost || (integration.provider === 'instagram' && endpoint.pathname !== expectedPath)) {
+        throw new AppError(503, 'OAUTH_META_AUTHORIZATION_ENDPOINT_INVALID', 'Meta authorization endpoint is invalid for this provider.', { retryable: false });
       }
       state = randomBase64Url(32);
-      // Meta's Login for Business flow does not use the generic PKCE challenge.
-      // The state table currently requires a verifier, so persist an unused random value.
+      // Meta provider OAuth uses state; persist an unused verifier because the shared state store requires one.
       codeVerifier = randomBase64Url(32);
       endpoint.searchParams.set('client_id', config.clientId);
-      if (integration.provider === 'instagram' && config.configId) endpoint.searchParams.set('config_id', config.configId);
-      endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
-      if (integration.provider === 'facebook') endpoint.searchParams.set('scope', config.scopes.join(','));
-      if (integration.provider === 'instagram') endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
+      if (integration.provider === 'instagram') endpoint.searchParams.set('scope', config.scopes.join(','));
+      if (integration.provider === 'facebook') {
+        endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
+        endpoint.searchParams.set('scope', config.scopes.join(','));
+      }
       endpoint.searchParams.set('redirect_uri', config.redirectUri);
       endpoint.searchParams.set('response_type', 'code');
       endpoint.searchParams.set('state', state);
-      if (integration.provider === 'instagram') endpoint.searchParams.set('prompt', config.extraParams?.prompt ?? 'login');
       authorizationUrl = endpoint.toString();
     } else {
       const request = await createOAuthAuthorizationRequest(config);
