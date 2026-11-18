@@ -4,7 +4,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { createHandler } from '../lib/http.ts';
 import { getIntegration, isIntegrationId, type IntegrationProvider } from '../lib/integrations.ts';
 import { createOAuthAuthorizationRequest } from '../lib/oauth-core.ts';
-import { parseOAuthProviderConfigs } from '../lib/oauth-provider-config.ts';
+import { parseOAuthProviderConfigs, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 import { createOAuthState } from '../lib/oauth-state.ts';
 
 function randomBase64Url(byteLength: number): string {
@@ -17,7 +17,12 @@ function randomBase64Url(byteLength: number): string {
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
   if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
-  return parseOAuthProviderConfigs(raw);
+  return withMetaInstagramEnvironmentConfig(parseOAuthProviderConfigs(raw), {
+    appId: optionalEnv('META_INSTAGRAM_APP_ID'),
+    appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
+    configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
+    redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
+  });
 }
 export default createHandler({
   name: 'integrations.oauth.start',
