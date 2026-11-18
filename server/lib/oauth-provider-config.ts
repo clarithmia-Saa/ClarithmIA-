@@ -68,7 +68,11 @@ function normalizeCanonical(value: unknown): NormalizedOAuthProviderConfig | nul
     clientId: requiredString(clientId, 'clientId'),
     clientSecret: requiredString(clientSecret, 'clientSecret'),
     redirectUri: validateRedirect(redirectUri),
-    scopes: parseScopes(value.scopes, typeof value.configId === 'string' ? ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'] : undefined),
+    scopes: parseScopes(value.scopes, typeof value.configId === 'string'
+      ? ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages']
+      : new URL(requiredString(authorizationUrl, 'authorizationUrl')).hostname === 'www.instagram.com'
+        ? ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages']
+        : undefined),
     ...(typeof value.configId === 'string' && value.configId.trim() ? { configId: requiredString(value.configId, 'configId') } : {}),
     ...(isObject(value.extraParams) ? { extraParams: Object.fromEntries(
       Object.entries(value.extraParams).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
