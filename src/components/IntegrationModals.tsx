@@ -50,10 +50,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'channelId', kind: 'text' },
     { id: 'apiKey', kind: 'secret' },
   ],
-  facebook: [
-    { id: 'pageId', kind: 'text' },
-    { id: 'accessToken', kind: 'secret' },
-  ],
+  facebook: [],
   linkedin: [
     { id: 'organizationId', kind: 'text' },
     { id: 'accessToken', kind: 'secret' },
@@ -187,6 +184,7 @@ export function ConnectSourceModal({
   const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [webhookEndpoint, setWebhookEndpoint] = useState<string | null>(null);
+  const facebookPopupRef = useRef<Window | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const firstField = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -206,6 +204,34 @@ export function ConnectSourceModal({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (platform !== 'facebook') return;
+    const handleFacebookMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== facebookPopupRef.current) return;
+      if (!event.data || event.data.type !== 'clarithmia:facebook-oauth') return;
+      facebookPopupRef.current = null;
+      if (event.data.status === 'connected') {
+        const pageCount = Number.isInteger(event.data.pageCount) ? Math.max(0, event.data.pageCount) : 0;
+        setSuccessDetails({
+          accepted: pageCount,
+          persistedTo: 'supabase',
+          connector: 'facebook',
+          timestamp: new Date().toLocaleTimeString(t.language === 'PT' ? 'pt-BR' : 'en-US'),
+        });
+        setPhase('success');
+        onConnected('facebook', {
+          count: String(pageCount),
+          lastSync: t.language === 'PT' ? 'autorizado' : 'authorized',
+        });
+      } else {
+        setPhase('form');
+        setServerError(t.integrations.errNetworkOrAborted);
+      }
+    };
+    window.addEventListener('message', handleFacebookMessage);
+    return () => window.removeEventListener('message', handleFacebookMessage);
+  }, [platform, onConnected, t.language, t.integrations.errNetworkOrAborted]);
 
   function handleCancel() {
     if (abortControllerRef.current) {
@@ -251,7 +277,37 @@ export function ConnectSourceModal({
     abortControllerRef.current = ac;
 
     try {
-      if (platform === 'webhook') {
+      if (platform === 'facebook') {
+        const popup = window.open('about:blank', 'clarithmia-facebook-oauth', 'popup=yes,width=600,height=760');
+        if (!popup) {
+          setPhase('form');
+          setServerError(t.language === 'PT'
+            ? 'O navegador bloqueou a janela de autorização. Permita pop-ups para continuar.'
+            : 'The browser blocked the authorization window. Allow pop-ups to continue.');
+          return;
+        }
+        facebookPopupRef.current = popup;
+        const sessionToken = await getAuthToken();
+        if (!sessionToken) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+        const startResponse = await fetch('/api/auth/facebook/start', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${sessionToken}`, 'content-type': 'application/json' },
+          body: JSON.stringify({}),
+          signal: ac.signal,
+        });
+        const startData = await startResponse.json().catch(() => null);
+        const authorizationUrl = startData?.authorizationUrl;
+        if (!startResponse.ok || typeof authorizationUrl !== 'string') {
+          throw new Error(startData?.error?.message || (t.language === 'PT' ? 'Não foi possível iniciar a autorização do Facebook.' : 'Could not start Facebook authorization.'));
+        }
+        const parsedAuthorizationUrl = new URL(authorizationUrl);
+        if (parsedAuthorizationUrl.protocol !== 'https:' || !['facebook.com', 'www.facebook.com'].includes(parsedAuthorizationUrl.hostname)) {
+          throw new Error('The authorization endpoint returned an invalid URL.');
+        }
+        popup.location.href = authorizationUrl;
+        setSubmitting(false);
+        return;
+      } else if (platform === 'webhook') {
         const webhookToken = (values.secretKey ?? '').trim();
         const sessionToken = await getAuthToken();
         const createResponse = await fetch('/api/integrations', {
@@ -393,7 +449,7 @@ export function ConnectSourceModal({
     }
   }
 
-  const isExternalPending = platform !== 'webhook' && platform !== 'x' && platform !== 'support';
+  const isExternalPending = platform !== 'webhook' && platform !== 'x' && platform !== 'support' && platform !== 'facebook';
 
   return (
     <div
@@ -538,6 +594,8 @@ export function ConnectSourceModal({
                   <Icon name="plugZap" size={16} />
                   {platform === 'webhook'
                     ? im.testEventText
+                    : platform === 'facebook'
+                    ? (t.language === 'PT' ? 'Continuar com Facebook' : 'Continue with Facebook')
                     : mode === 'configure'
                     ? im.save
                     : im.connect}
