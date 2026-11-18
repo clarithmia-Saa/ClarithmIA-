@@ -246,7 +246,7 @@ export function IntegrationAccountsModal({
     setSelectedPageIds([]);
     try {
       const token = await getAuthToken();
-      const response = await fetch(`/api/integrations/facebook/pages?integrationId=${encodeURIComponent(account.id)}`, {
+      const response = await fetch(`/api/integrations/oauth/facebook-pages?integrationId=${encodeURIComponent(account.id)}`, {
         headers: { authorization: `Bearer ${token}` },
       });
       const data = await response.json().catch(() => null);
@@ -265,7 +265,7 @@ export function IntegrationAccountsModal({
     setError(null);
     try {
       const token = await getAuthToken();
-      const response = await fetch(`/api/integrations/facebook/pages?integrationId=${encodeURIComponent(pagePickerId)}`, {
+      const response = await fetch(`/api/integrations/oauth/facebook-pages?integrationId=${encodeURIComponent(pagePickerId)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
         body: JSON.stringify({ pageIds: selectedPageIds }),
