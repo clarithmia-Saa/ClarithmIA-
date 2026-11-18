@@ -385,6 +385,11 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {provider === 'facebook' && account.config?.facebook_page_selection_required === true && (
+                  <button type="button" className="im-btn ghost" disabled={busyId === account.id} onClick={() => void openFacebookPagePicker(account)}>
+                    {pt ? 'Selecionar Páginas' : 'Select Pages'}
+                  </button>
+                )}
                 {(provider === 'youtube' || provider === 'instagram' || provider === 'facebook') && account.status === 'connected' && (
                   <button type="button" className="im-btn ghost" disabled={syncingId !== null} onClick={() => void syncAccount(account)}>
                     {syncingId === account.id ? (pt ? 'Sincronizando...' : 'Syncing...') : (pt ? 'Sincronizar agora' : 'Sync now')}
@@ -844,7 +849,7 @@ export function ConnectSourceModal({
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="lock" size={16} />
                 <div>
-                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth || isFacebookOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
                   <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
                 </div>
               </div>
