@@ -202,6 +202,24 @@
 
 ---
 
+## 9. Instagram / Interações sociais
+
+### P1 — Responder comentários e feedbacks pelo ClarithmIA (escopo aprovado para a integração inicial)
+- Além de coletar, contextualizar e analisar comentários do Instagram, permitir que usuários autorizados respondam a comentários diretamente pela interface do ClarithmIA.
+- A resposta deve estar vinculada ao comentário e à publicação de origem, com confirmação clara do envio e tratamento de erros/limites da API.
+- Aplicar autorização por organização, controle de papel, trilha de auditoria e proteção contra respostas duplicadas.
+- A permissão `instagram_manage_comments` deve ser mantida na configuração Meta para suportar leitura/gerenciamento e a capacidade de resposta, sujeita à validação dos endpoints e requisitos atuais da Meta.
+- **Limite explícito do escopo atual:** não construir ferramenta de publicação de posts, agendamento de conteúdo, gerenciamento de anúncios ou caixa de entrada de mensagens privadas. Não solicitar permissões exclusivamente destinadas a essas capacidades nesta fase, salvo se a Meta demonstrar dependência técnica obrigatória.
+- **Prioridade:** P1 para avaliar e planejar após a conexão OAuth e sincronização de comentários estarem estáveis. Não amplia automaticamente o escopo da etapa OAuth atual.
+
+### P3 — Evolução futura: central de gestão de redes sociais
+- Ideia comercial/produto futura, registrada mas **não aprovada para implementação no momento**: evoluir o ClarithmIA Connect para uma central de gestão de redes sociais.
+- Possíveis capacidades futuras: criação e publicação de conteúdo, calendário/agendamento editorial, gestão de mensagens privadas e fluxos ampliados de interação em múltiplas redes.
+- Essa expansão deverá ser avaliada separadamente quanto a demanda dos clientes, valor comercial, permissões e revisão de aplicativos das plataformas, limites das APIs, segurança, custos e impacto na experiência.
+- **Diretriz atual do produto:** manter o ClarithmIA focado em análise e gestão de feedbacks, com resposta a comentários como extensão operacional pontual; a central social completa permanece no roadmap futuro.
+
+---
+
 ## Registro de decisões e revisões
 
 | Data | Decisão / registro | Estado |
@@ -210,6 +228,8 @@
 | 2026-11-14 | Adicionar XLSX como formato de exportação do Reports, além de CSV e PDF. | Ideia futura P2 |
 | 2026-11-14 | Preservar identidade visual atual; branco frio + cinza metálico, sem preto no gradiente dos componentes em evolução. | Direção visual aprovada |
 | 2026-11-14 | Registrar seletor de organização/workspace como dependência transversal para multitenancy de múltiplas organizações. | P1 — futuro |
+| 2026-11-18 | Para a integração Instagram inicial, manter o ClarithmIA focado em coleta/análise de feedbacks e adicionar resposta a comentários pela interface; não implementar publicação, agendamento, anúncios ou mensagens privadas nesta fase. | Escopo aprovado pelo usuário |
+| 2026-11-18 | Registrar como visão futura a evolução do ClarithmIA Connect para uma central de gestão de redes sociais, sem autorização de implementação agora. | P3 — futuro |
 
 ## Como manter este documento
 
