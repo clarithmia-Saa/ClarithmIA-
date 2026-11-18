@@ -503,19 +503,9 @@ export function ConnectSourceModal({
         let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string');
         let integrationId: string;
         if (existing) {
+          // Preserve the current connection until OAuth succeeds. The callback updates
+          // this same tenant-scoped integration with the newly authorized credentials.
           integrationId = String(existing.id);
-          // Clear any legacy API-key credentials before switching this record to OAuth.
-          const disconnectResponse = await fetch(`/api/integrations?id=${encodeURIComponent(integrationId)}`, {
-            method: 'DELETE',
-            headers: { authorization: `Bearer ${sessionToken}` },
-            signal: ac.signal,
-          });
-          const disconnected = await disconnectResponse.json().catch(() => null);
-          if (!disconnectResponse.ok || disconnected?.disconnected !== true) {
-            setPhase('form');
-            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', `${oauthProvider} integration could not be prepared`));
-            return;
-          }
         } else {
           const createResponse = await fetch('/api/integrations', {
             method: 'POST',
