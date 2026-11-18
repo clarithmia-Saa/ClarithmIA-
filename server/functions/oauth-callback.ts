@@ -166,8 +166,13 @@ async function resolveInstagramIdentityViaMeta(accessToken: string) {
   const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return null;
   const payload = await response.json() as { data?: Array<{ id?: string | number; username?: string }> };
-  const account = payload.data?.find((item) => item.id !== undefined && item.id !== null);
-  return account ? { id: String(account.id), username: account.username ?? null } : null;
+  // Never attach the first account returned by Meta when the authorizing user
+  // has access to multiple Instagram professional accounts. The OAuth result
+  // must identify one unambiguous account or remain pending for explicit selection.
+  const accounts = (payload.data ?? []).filter((item) => item.id !== undefined && item.id !== null && String(item.id));
+  if (accounts.length !== 1) return null;
+  const account = accounts[0];
+  return { id: String(account.id), username: account.username ?? null };
 }
 
 function safeProvider(value: string): string {
