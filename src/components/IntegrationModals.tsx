@@ -487,7 +487,7 @@ export function ConnectSourceModal({
     try {
       if (isProviderOAuth) {
         const sessionToken = await getAuthToken();
-        // Reuse the tenant's existing ${oauthProvider} integration: the database intentionally
+        // Reuse the tenant's existing provider integration: the database intentionally
         // permits one account without an external account ID per provider/tenant.
         const listResponse = await fetch('/api/integrations', {
           method: 'GET',
@@ -497,7 +497,7 @@ export function ConnectSourceModal({
         const listData = await listResponse.json().catch(() => null);
         if (!listResponse.ok || !Array.isArray(listData?.integrations)) {
           setPhase('form');
-          setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', 'Unable to check existing ${oauthProvider} integration'));
+          setServerError(listData?.error?.message || im.errServerGeneric.replace('{status}', String(listResponse.status)).replace('{message}', `${oauthProvider} integration could not be checked`));
           return;
         }
         let existing = listData.integrations.find((item: { provider?: string; id?: string }) => item.provider === oauthProvider && typeof item.id === 'string');
@@ -513,7 +513,7 @@ export function ConnectSourceModal({
           const disconnected = await disconnectResponse.json().catch(() => null);
           if (!disconnectResponse.ok || disconnected?.disconnected !== true) {
             setPhase('form');
-            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', 'Unable to prepare existing ${oauthProvider} integration'));
+            setServerError(disconnected?.error?.message || im.errServerGeneric.replace('{status}', String(disconnectResponse.status)).replace('{message}', `${oauthProvider} integration could not be prepared`));
             return;
           }
         } else {
@@ -541,7 +541,7 @@ export function ConnectSourceModal({
               : undefined;
             if (!existing) {
               setPhase('form');
-              setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', 'Unable to create ${oauthProvider} integration'));
+              setServerError(created?.error?.message || im.errServerGeneric.replace('{status}', String(createResponse.status)).replace('{message}', `${oauthProvider} integration could not be created`));
               return;
             }
             integrationId = String(existing.id);
@@ -561,7 +561,7 @@ export function ConnectSourceModal({
         if (!startResponse.ok || !authorizationUrl) {
           await rollbackPendingXIntegration();
           setPhase('form');
-          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', '${oauthProvider} OAuth could not be started'));
+          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
           return;
         }
         pendingXIntegrationId = undefined;
