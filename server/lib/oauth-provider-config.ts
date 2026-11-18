@@ -136,7 +136,7 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
 /** Adds native Instagram Login credentials without replacing other provider config. */
 export function withMetaInstagramEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
-  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string },
+  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string; instagramAppId?: string; instagramAppSecret?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
@@ -145,7 +145,20 @@ export function withMetaInstagramEnvironmentConfig(
   }
   const clientId = requiredString(input.appId, 'META_INSTAGRAM_APP_ID');
   const clientSecret = requiredString(input.appSecret, 'META_INSTAGRAM_APP_SECRET');
-  if (input.configId?.trim()) {
+  if (Boolean(input.instagramAppId) !== Boolean(input.instagramAppSecret)) {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_LOGIN_CREDENTIALS_INCOMPLETE', 'Both Instagram Login App ID and App Secret must be configured together.', { retryable: false });
+  }
+  if (input.instagramAppId && input.instagramAppSecret) {
+    configs.instagram = {
+      authorizationUrl: 'https://www.instagram.com/oauth/authorize',
+      tokenUrl: 'https://api.instagram.com/oauth/access_token',
+      clientId: requiredString(input.instagramAppId, 'META_INSTAGRAM_LOGIN_APP_ID'),
+      clientSecret: requiredString(input.instagramAppSecret, 'META_INSTAGRAM_LOGIN_APP_SECRET'),
+      redirectUri,
+      scopes: ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'],
+      extraParams: { response_type: 'code' },
+    };
+  } else if (input.configId?.trim()) {
     // This app is configured for Meta Login for Business / Instagram Unified Login.
     // Do not send its Meta App ID to instagram.com/oauth/authorize: that endpoint
     // requires the separate Instagram Login product credentials.
