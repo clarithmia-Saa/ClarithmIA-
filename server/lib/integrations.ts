@@ -150,7 +150,7 @@ export async function updateIntegration(organizationId: string, id: string, patc
 }): Promise<IntegrationRecord | null> {
   return manageIntegration<IntegrationRecord>({
     p_operation: 'update', p_organization_id: organizationId, p_integration_id: id,
-    p_display_name: patch.displayName ?? null, p_external_account_id: patch.externalAccountId ?? null, p_config: patch.config ?? null,
+    p_display_name: patch.displayName ?? null, p_external_account_id: patch.externalAccountId === undefined ? undefined : patch.externalAccountId, p_config: patch.config ?? null,
     p_secrets: rpcSecrets(patch.secrets ?? []),
   });
 }
