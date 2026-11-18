@@ -77,6 +77,7 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 export interface SourcesAuthIdentity {
+  userId?: string;
   orgId: string;
   role: 'admin' | 'editor' | 'viewer';
   source: 'internal_key' | 'supabase_token';
@@ -202,6 +203,7 @@ async function authenticateSupabaseUser(token: string, requestedOrgId: string | 
 
   const membership = valid[0]!;
   return {
+    userId: user.id,
     orgId: membership.organization_id as string,
     role: membership.role as SourcesAuthIdentity['role'],
     source: 'supabase_token',
