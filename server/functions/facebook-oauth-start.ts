@@ -1,7 +1,7 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { optionalEnv, requireEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
-import { createHandler, json } from '../lib/http.ts';
+import { createHandler } from '../lib/http.ts';
 import { createFacebookOAuthState } from '../lib/facebook-oauth.ts';
 
 function trustedAppOrigin(req: Request): string {
