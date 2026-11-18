@@ -3,7 +3,7 @@ import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
-import { createIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations, updateIntegration } from '../lib/integrations.ts';
+import { createIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
 
 type MetaPage = { id?: string; name?: string; access_token?: string; category?: string; tasks?: string[]; picture?: { data?: { url?: string } } };
 const VERSION = () => {
@@ -99,6 +99,7 @@ export default createHandler({
             externalAccountId: pageId, config, secrets: [{ type: 'access_token', ...encrypted }],
           });
       if (!row) throw new AppError(502, 'FACEBOOK_PAGE_SAVE_FAILED', 'A selected Facebook Page could not be saved.', { retryable: true });
+      await setIntegrationStatus(auth.orgId, row.id, 'connected');
       saved.push({ id: row.id, pageId, name: row.display_name });
     }
     return { body: { connected: saved } };
