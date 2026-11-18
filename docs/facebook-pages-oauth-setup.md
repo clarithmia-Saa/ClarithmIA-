@@ -1,0 +1,64 @@
+# Facebook Pages OAuth — Stage 1 foundation
+
+This document records the configuration contract for the ClarithmIA Facebook Pages connector. It is intentionally separate from the Instagram connector and its unified Instagram Login configuration.
+
+## Selected authentication approach
+
+Use the standard **Facebook Login OAuth authorization-code flow** for the Facebook Pages integration. Do not reuse an Instagram Login App ID, Instagram Unified Login ID, Instagram redirect URI, or Instagram token.
+
+The app can be shared with other Meta products only if the corresponding product configuration and permissions are independently enabled. The Facebook connector must keep its own OAuth routes, scopes, token handling, and account metadata.
+
+This is not the Facebook Business Extension (FBE) / Business Login onboarding flow. FBE is a separate product with additional setup and review requirements and is not needed for the initial read-only Pages feedback connector.
+
+## Planned server environment variables
+
+All values are backend-only Vercel environment variables:
+
+- `FACEBOOK_APP_ID`: Meta App ID for the app with Facebook Login configured.
+- `FACEBOOK_APP_SECRET`: App Secret for that same Meta app. Never expose it to the browser, logs, source control, or client-side environment variables.
+- `FACEBOOK_OAUTH_REDIRECT_URI`: exact absolute callback URL registered in Meta. Planned route: `https://<production-host>/api/auth/facebook/callback`.
+
+The callback route is a planned contract and is not implemented by this Stage 1 documentation/configuration change. Do not register it as production-ready until the backend route is deployed.
+
+## Initial permissions to request
+
+For the first read-only Pages feedback use case, request only the permissions needed:
+
+- `pages_show_list` — discover Pages the authorizing person can access.
+- `pages_read_engagement` — read Page-owned content and engagement data allowed by Meta.
+- `pages_read_user_content` — read user-generated content on a Page, subject to Meta's access rules and review.
+
+Do not request publishing, messaging, advertising, business management, or insights permissions in the initial scope unless a separately approved feature requires them. Meta App Review / Advanced Access may be required before customers outside app roles can use certain permissions.
+
+## Meta for Developers configuration checklist
+
+1. Select the Meta app intended for ClarithmIA's Facebook integration. Confirm its **App ID** in App Settings > Basic; do not copy an Instagram Login identifier.
+2. Add/configure the **Facebook Login** product/use case for a web application.
+3. Enable the web OAuth flow and authorization-code response.
+4. Register the exact value of `FACEBOOK_OAUTH_REDIRECT_URI` in the app's valid OAuth redirect URI list.
+5. Set the app domains and website URL to the actual ClarithmIA production domain.
+6. Keep the app in Development mode while testing with app roles. Before public customer access, complete the applicable App Review / Advanced Access and business verification requirements.
+7. Store the App Secret only in Vercel server-side environment variables for Preview/Production as appropriate.
+
+## Security and implementation requirements for Stage 2
+
+- Generate and validate a cryptographically random, one-time OAuth `state` bound to the authenticated ClarithmIA user and organization.
+- Use authorization-code flow; never return access tokens in browser URLs or local storage.
+- Exchange the code server-side using the App Secret.
+- Validate callback origin/redirect URI and prevent open redirects.
+- Store user and Page tokens only through the existing encrypted integration-secret storage.
+- Keep the Facebook provider identifier `facebook`; do not write credentials into public `config` metadata.
+- Fetch the authorized Page list server-side and let the user explicitly select which Page(s) to connect.
+- Keep tenant ownership checks on every start, callback, page-selection, and disconnect operation.
+
+## Official Meta references
+
+- Facebook Login / Business Login concepts and redirect URI configuration: https://developers.facebook.com/docs/facebook-business-extension/fbe/get-started/business-login/
+- Pages API reference and Page-owned content permission requirements: https://developers.facebook.com/docs/graph-api/reference/page/
+- User accounts edge (Page discovery): https://developers.facebook.com/docs/graph-api/reference/user/accounts/
+
+## Stage 1 status and outstanding external inputs
+
+The repository now documents the server-side configuration contract and the proposed callback path. This does **not** prove that the Meta app is configured, that App Review is approved, that Vercel variables are present, or that the callback endpoint exists.
+
+Before Stage 2 can be completed, confirm the actual Meta App ID and production ClarithmIA domain. Never send the App Secret in chat; add it directly to Vercel environment variables.
