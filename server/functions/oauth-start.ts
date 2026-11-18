@@ -7,6 +7,13 @@ import { createOAuthAuthorizationRequest } from '../lib/oauth-core.ts';
 import { parseOAuthProviderConfigs } from '../lib/oauth-provider-config.ts';
 import { createOAuthState } from '../lib/oauth-state.ts';
 
+function randomBase64Url(byteLength: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(byteLength));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
+}
+
 function providerConfigs() {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
   if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
@@ -29,19 +36,46 @@ export default createHandler({
     if (!config) {
       throw new AppError(503, 'OAUTH_PROVIDER_NOT_CONFIGURED', 'This provider is not configured for OAuth.', { retryable: false });
     }
-    const request = await createOAuthAuthorizationRequest(config);
+    let authorizationUrl: string;
+    let state: string;
+    let codeVerifier: string;
+    if (integration.provider === 'instagram') {
+      if (!config.configId) throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_MISSING', 'Meta Login for Business configId is not configured.', { retryable: false });
+      const endpoint = new URL(config.authorizationUrl);
+      if (endpoint.protocol !== 'https:' || endpoint.hostname !== 'www.facebook.com') {
+        throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Meta authorization endpoint is invalid.', { retryable: false });
+      }
+      state = randomBase64Url(32);
+      // Meta's Login for Business flow does not use the generic PKCE challenge.
+      // The state table currently requires a verifier, so persist an unused random value.
+      codeVerifier = randomBase64Url(32);
+      endpoint.searchParams.set('client_id', config.clientId);
+      endpoint.searchParams.set('config_id', config.configId);
+      endpoint.searchParams.set('display', config.extraParams?.display ?? 'popup');
+      endpoint.searchParams.set('override_default_response_type', config.extraParams?.override_default_response_type ?? 'true');
+      endpoint.searchParams.set('redirect_uri', config.redirectUri);
+      endpoint.searchParams.set('response_type', 'code');
+      endpoint.searchParams.set('state', state);
+      endpoint.searchParams.set('prompt', config.extraParams?.prompt ?? 'login');
+      authorizationUrl = endpoint.toString();
+    } else {
+      const request = await createOAuthAuthorizationRequest(config);
+      authorizationUrl = request.authorizationUrl;
+      state = request.state;
+      codeVerifier = request.codeVerifier;
+    }
     const stateRecord = await createOAuthState({
       organizationId: identity.orgId,
       userId: identity.userId,
       provider: integration.provider,
       integrationId,
       redirectUri: config.redirectUri,
-      codeVerifier: request.codeVerifier,
-      state: request.state,
+      codeVerifier,
+      state,
     });
     if (url.searchParams.get('response') === 'json') {
-      return { body: { authorizationUrl: request.authorizationUrl, expiresAt: stateRecord.expiresAt }, headers: { 'cache-control': 'no-store' } };
+      return { body: { authorizationUrl, expiresAt: stateRecord.expiresAt }, headers: { 'cache-control': 'no-store' } };
     }
-    return new Response(null, { status: 302, headers: { location: request.authorizationUrl, 'cache-control': 'no-store' } });
+    return new Response(null, { status: 302, headers: { location: authorizationUrl, 'cache-control': 'no-store' } });
   },
 });
