@@ -20,7 +20,7 @@ export default createHandler({
   auth: 'none',
   async handle({ req }) {
     const identity = await requireSourcesAuth(req);
-    if (identity.source !== 'supabase_token') throw unauthorized('A signed-in ClarithmIA user is required.');
+    if (identity.source !== 'supabase_token' || !identity.userId) throw unauthorized('A signed-in ClarithmIA user is required.');
     if (identity.role !== 'admin' && identity.role !== 'editor') {
       throw new AppError(403, 'INSUFFICIENT_ROLE', 'Only organization admins and editors can connect Facebook.', { retryable: false });
     }
