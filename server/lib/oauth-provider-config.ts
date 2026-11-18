@@ -128,6 +128,36 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
   };
 }
 
+
+/** Adds the Meta Unified Login credentials without replacing existing provider config (notably Google). */
+export function withMetaInstagramEnvironmentConfig(
+  configs: Record<string, NormalizedOAuthProviderConfig>,
+  input: { appId?: string; appSecret?: string; configId?: string; redirectUri?: string },
+): Record<string, NormalizedOAuthProviderConfig> {
+  const supplied = [input.appId, input.appSecret, input.configId, input.redirectUri].filter(Boolean).length;
+  if (supplied === 0) return configs;
+  if (!input.appId || !input.appSecret || !input.configId || !input.redirectUri) {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INCOMPLETE', 'Set META_INSTAGRAM_APP_ID, META_INSTAGRAM_APP_SECRET, META_INSTAGRAM_CONFIG_ID, and META_INSTAGRAM_REDIRECT_URI in the server environment.', { retryable: false });
+  }
+  const redirectUri = validateRedirect(input.redirectUri);
+  const authorizationUrl = 'https://www.facebook.com/dialog/oauth';
+  const tokenUrl = 'https://graph.facebook.com/v27.0/oauth/access_token';
+  if (input.appId.length > 512 || input.appSecret.length > 4096 || input.configId.length > 512) {
+    throw new AppError(503, 'OAUTH_INSTAGRAM_CONFIG_INVALID', 'Meta Instagram OAuth credentials are invalid.', { retryable: false });
+  }
+  configs.instagram = {
+    authorizationUrl,
+    tokenUrl,
+    clientId: requiredString(input.appId, 'META_INSTAGRAM_APP_ID'),
+    clientSecret: requiredString(input.appSecret, 'META_INSTAGRAM_APP_SECRET'),
+    redirectUri,
+    configId: requiredString(input.configId, 'META_INSTAGRAM_CONFIG_ID'),
+    scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
+    extraParams: { display: 'popup', override_default_response_type: 'true', prompt: 'login' },
+  };
+  return configs;
+}
+
 /**
  * Accepts ClarithmIA's canonical provider map and Google's downloaded OAuth
  * Web-client JSON. Native provider formats are normalized here, never in UI
