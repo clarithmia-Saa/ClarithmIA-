@@ -94,7 +94,7 @@ function SourcesView({ t }: { t: Translation }) {
         const detail = [code, requestId ? `ID: ${requestId}` : null].filter(Boolean).join(' · ');
         throw new Error(detail || response.statusText);
       }
-      if (Array.isArray(data.sources)) {
+      if (data && Array.isArray(data.sources)) {
         const rows: SourceRow[] = (data.sources as RawSourceItem[]).map((item: RawSourceItem) => ({
           platform: item.platform,
           status: item.status,
