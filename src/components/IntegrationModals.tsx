@@ -381,7 +381,7 @@ export function IntegrationAccountsModal({
                   if (parsed.protocol === 'https:' && (parsed.hostname.endsWith('.googleusercontent.com') || parsed.hostname.endsWith('.ggpht.com'))) avatar = rawAvatar;
                 } catch { /* Ignore invalid provider image URLs. */ }
                 return <div style={{ width: 52, height: 52, flex: '0 0 52px', borderRadius: '50%', overflow: 'hidden', background: '#20272b', display: 'grid', placeItems: 'center' }}>
-                  {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="youtube" size={22} />}
+                  {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="appWindow" size={22} />}
                 </div>;
               })()}
               <div className="im-option-text" style={{ flex: 1, minWidth: 0 }}>
