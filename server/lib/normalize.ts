@@ -227,6 +227,7 @@ export async function normalizeXPost(
       referencedTypes: (tweet.referenced_tweets ?? []).map((ref) => ref.type ?? 'unknown').slice(0, 5),
       ...(tweet.public_metrics ? { publicMetrics: tweet.public_metrics } : {}),
       verifiedAuthor: author?.verified ?? false,
+      isOwnPost: tweet.author_id === ctx.ownUserId,
       authorFollowers: author?.public_metrics?.followers_count ?? null,
     },
   });
