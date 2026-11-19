@@ -33,10 +33,7 @@ const IM_SCHEMAS: Record<PlatformId, FieldDef[]> = {
     { id: 'packageName', kind: 'text' },
     { id: 'serviceAccount', kind: 'textarea' },
   ],
-  x: [
-    { id: 'accountId', kind: 'text' },
-    { id: 'bearerToken', kind: 'secret' },
-  ],
+  x: [],
   instagram: [],
   tiktok: [
     { id: 'clientKey', kind: 'text' },
@@ -216,7 +213,7 @@ export function IntegrationAccountsModal({
   }, [loadAccounts]);
 
   async function syncAccount(account: IntegrationAccount) {
-    if ((provider !== 'youtube' && provider !== 'instagram' && provider !== 'facebook') || syncingId) return;
+    if ((provider !== 'youtube' && provider !== 'instagram' && provider !== 'facebook' && provider !== 'x') || syncingId) return;
     setSyncingId(account.id);
     setSyncMessage(null);
     setError(null);
@@ -406,7 +403,7 @@ export function IntegrationAccountsModal({
                     {pt ? 'Selecionar Páginas' : 'Select Pages'}
                   </button>
                 )}
-                {(provider === 'youtube' || provider === 'instagram' || provider === 'facebook') && account.status === 'connected' && (
+                {(provider === 'youtube' || provider === 'instagram' || provider === 'facebook' || provider === 'x') && account.status === 'connected' && (
                   <button type="button" className="im-btn ghost" disabled={syncingId !== null} onClick={() => void syncAccount(account)}>
                     {syncingId === account.id ? (pt ? 'Sincronizando...' : 'Syncing...') : (pt ? 'Sincronizar agora' : 'Sync now')}
                   </button>
@@ -485,8 +482,9 @@ export function ConnectSourceModal({
   const isYoutubeOAuth = platform === 'youtube';
   const isInstagramOAuth = platform === 'instagram';
   const isFacebookOAuth = platform === 'facebook';
-  const isProviderOAuth = isYoutubeOAuth || isInstagramOAuth || isFacebookOAuth;
-  const oauthProvider: 'youtube' | 'instagram' | 'facebook' = isInstagramOAuth ? 'instagram' : isFacebookOAuth ? 'facebook' : 'youtube';
+  const isXOAuth = platform === 'x';
+  const isProviderOAuth = isYoutubeOAuth || isInstagramOAuth || isFacebookOAuth || isXOAuth;
+  const oauthProvider: 'youtube' | 'instagram' | 'facebook' | 'x' = isXOAuth ? 'x' : isInstagramOAuth ? 'instagram' : isFacebookOAuth ? 'facebook' : 'youtube';
   const name = platformLabel(t, platform);
   const PlatformIcon = PLATFORM_ICONS[platform];
 
@@ -890,8 +888,8 @@ export function ConnectSourceModal({
               <div className="im-alert-notice" style={{ marginBottom: 16 }}>
                 <Icon name="lock" size={16} />
                 <div>
-                  <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth || isFacebookOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
-                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : isFacebookOAuth ? 'You will authorize your Meta account and then choose the Facebook Pages you want to connect.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
+                  <strong style={{ display: 'block', marginBottom: 2 }}>{isXOAuth ? (pt ? 'Conexão segura com X' : 'Secure connection with X') : t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth || isFacebookOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
+                  <span>{isXOAuth ? (pt ? 'Você será redirecionado ao X para autorizar a leitura do perfil, publicações e menções. Nenhum token manual será solicitado.' : 'You will be redirected to X to authorize profile, posts and mentions reading. No manual token is required.') : t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : isFacebookOAuth ? 'You will authorize your Meta account and then choose the Facebook Pages you want to connect.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
                 </div>
               </div>
             )}
@@ -915,7 +913,7 @@ export function ConnectSourceModal({
                   {serverError}
                   {oauthFallbackUrl && (
                     <a href={oauthFallbackUrl} style={{ display: 'block', marginTop: 8, color: 'inherit', textDecoration: 'underline' }}>
-                      {pt ? 'Abrir autorização da Meta' : 'Open Meta authorization'}
+                      {pt ? '{isXOAuth ? (pt ? 'Abrir autorização do X' : 'Open X authorization') : pt ? 'Abrir autorização da Meta' : 'Open Meta authorization'}' : 'Open Meta authorization'}
                     </a>
                   )}
                 </span>
@@ -995,7 +993,7 @@ export function ConnectSourceModal({
                 <button type="submit" className="im-btn primary" disabled={submitting}>
                   <Icon name="plugZap" size={16} />
                   {isProviderOAuth
-                    ? (isInstagramOAuth || isFacebookOAuth ? (t.language === 'PT' ? 'Conectar com Meta' : 'Connect with Meta') : (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google'))
+                    ? (isXOAuth ? (t.language === 'PT' ? 'Conectar com X' : 'Connect with X') : isInstagramOAuth || isFacebookOAuth ? (t.language === 'PT' ? 'Conectar com Meta' : 'Connect with Meta') : (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google'))
                     : platform === 'webhook'
                     ? im.testEventText
                     : mode === 'configure'
