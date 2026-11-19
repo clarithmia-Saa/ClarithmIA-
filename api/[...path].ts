@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { runWebHandler } from './_lib/adapter.ts';
-import organizationsHandler from '../api/organizations.ts';
+import organizationsHandler from './_lib/organizations.ts';
 import dashboardHandler from '../server/functions/dashboard.ts';
 import feedbackHandler from '../server/functions/feedback.ts';
 import reportsHandler from '../server/functions/reports.ts';
