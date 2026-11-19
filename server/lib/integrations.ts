@@ -119,7 +119,7 @@ export function sanitizeIntegrationConfig(value: unknown): Record<string, unknow
         if (!cursor || typeof cursor !== 'object' || Array.isArray(cursor)) continue;
         const fields = cursor as Record<string, unknown>;
         safeCursors[endpoint] = {
-          sinceId: typeof fields.sinceId === 'string' && /^\\d{1,25}$/.test(fields.sinceId) ? fields.sinceId : null,
+          sinceId: typeof fields.sinceId === 'string' && /^\d{1,25}$/.test(fields.sinceId) ? fields.sinceId : null,
           paginationToken: typeof fields.paginationToken === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(fields.paginationToken) ? fields.paginationToken : null,
           startTime: typeof fields.startTime === 'string' && Number.isFinite(Date.parse(fields.startTime)) ? fields.startTime : null,
         };
