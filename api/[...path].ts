@@ -36,7 +36,6 @@ function notFound(res: ServerResponse): void {
  */
 export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
   const pathname = new URL(req.url || '/', 'https://vercel.internal').pathname.replace(/\\/+$/, '') || '/';
-  const method = req.method || 'GET';
   let handler: WebHandler | null = null;
 
   if (pathname === '/api/organizations') {
@@ -69,11 +68,6 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   if (!handler) {
     notFound(res);
     return;
-  }
-  // Webhook bodies are signed over the original bytes; disable Vercel body parsing
-  // in this single-function route and let the shared adapter pass the raw stream.
-  if (pathname === '/api/webhooks/incoming' || pathname === '/api/webhooks/verify') {
-    // bodyParser is disabled in the function config below.
   }
   await runWebHandler(req, res, handler);
 }
