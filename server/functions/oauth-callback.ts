@@ -248,14 +248,14 @@ export default createHandler({
         // fetched and stored separately only after an explicit Page selection.
         try {
           const version = optionalEnv('META_GRAPH_API_VERSION') ?? 'v27.0';
-          if (!/^v\\d+\\.\\d+$/.test(version)) throw new Error('invalid version');
+          if (!/^v\d+\.\d+$/.test(version)) throw new Error('invalid version');
           const endpoint = new URL(`https://graph.facebook.com/${version}/me`);
           endpoint.searchParams.set('fields', 'id,name');
           endpoint.searchParams.set('access_token', tokens.accessToken);
           const response = await fetch(endpoint, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
           if (!response.ok) throw new Error('identity unavailable');
           const identity = await response.json() as { id?: string; name?: string };
-          if (!identity.id || !/^\\d{5,30}$/.test(identity.id)) throw new Error('invalid identity');
+          if (!identity.id || !/^\d{5,30}$/.test(identity.id)) throw new Error('invalid identity');
           externalAccountId = `meta-user:${identity.id}`;
           resolvedDisplayName = identity.name ? `Meta: ${identity.name}` : 'Meta account — select Pages';
           providerIdentity = { facebook_meta_user_id: identity.id, facebook_page_selection_required: true };
