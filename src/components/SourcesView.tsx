@@ -52,8 +52,8 @@ interface RawSourceItem {
 }
 
 function SourcesView({ t }: { t: Translation }) {
-  const initial = t.sources.sources as readonly SourceRow[];
-  const [sources, setSources] = useState<SourceRow[]>(() => initial.map((s) => ({ ...s })));
+  // Sources are loaded from the authenticated API; translation dictionaries contain labels only.
+  const [sources, setSources] = useState<SourceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<PlatformId | null>(null);
@@ -83,11 +83,17 @@ function SourcesView({ t }: { t: Translation }) {
         signal: ac.signal,
       });
 
+      const data = await response.json().catch(() => null) as {
+        sources?: RawSourceItem[];
+        persistedTo?: 'supabase' | 'none';
+        error?: { code?: string; message?: string; requestId?: string };
+      } | null;
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const code = data?.error?.code ?? `HTTP_${response.status}`;
+        const requestId = data?.error?.requestId ?? response.headers.get('x-request-id');
+        const detail = [code, requestId ? `ID: ${requestId}` : null].filter(Boolean).join(' · ');
+        throw new Error(detail || response.statusText);
       }
-
-      const data = await response.json();
       if (Array.isArray(data.sources)) {
         const rows: SourceRow[] = (data.sources as RawSourceItem[]).map((item: RawSourceItem) => ({
           platform: item.platform,
@@ -101,9 +107,11 @@ function SourcesView({ t }: { t: Translation }) {
         setSources(rows);
         setPersistedTarget(data.persistedTo ?? 'none');
       }
-    } catch {
+    } catch (error) {
       if (!ac.signal.aborted) {
-        setLoadError(t.sources.errorLoading);
+        const detail = error instanceof Error ? error.message : 'UNKNOWN_ERROR';
+        console.error('[ClarithmIA Sources] Failed to load sources:', detail);
+        setLoadError(`${t.sources.errorLoading} (${detail})`);
       }
     } finally {
       if (!ac.signal.aborted) {
