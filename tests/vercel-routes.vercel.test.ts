@@ -26,7 +26,7 @@ describe('Vercel API route packaging', () => {
     };
     walk(apiRoot);
     assert.ok(routes.length <= 12,
-      \`Vercel Hobby supports at most 12 Serverless Functions; found \${routes.length}: \${routes.join(', ')}\`);
+      `Vercel Hobby supports at most 12 Serverless Functions; found \${routes.length}: \${routes.join(', ')}`);
     assert.deepEqual(routes, ['[...path].ts'],
       'All API endpoints must be dispatched by the single catch-all function.');
   });
