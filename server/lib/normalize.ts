@@ -201,7 +201,6 @@ export async function normalizeXPost(
   ctx: { ownUserId: string; receivedAt: string },
 ): Promise<NormalizedFeedback | { skip: string }> {
   if (!tweet.id) return { skip: 'missing_id' };
-  if (tweet.author_id && tweet.author_id === ctx.ownUserId) return { skip: 'own_tweet' };
   const text = cleanText(tweet.text);
   if (text.length < 2) return { skip: 'empty_text' };
   const createdAt = toIso(tweet.created_at);
