@@ -158,7 +158,8 @@ export default createHandler({
       }
 
       const nextToken = mentionsBody.meta?.next_token ?? null;
-      const newestId = mentionsBody.meta?.newest_id ?? null;
+      const newestCandidates = [mentionsBody.meta?.newest_id, postsBody.meta?.newest_id].filter((value): value is string => Boolean(value && NUMERIC_ID.test(value)));
+      const newestId = newestCandidates.reduce<string | null>((latest, value) => latest === null || BigInt(value) > BigInt(latest) ? value : latest, null);
       const rateLimit = readRateLimit(mentionsResponse.headers);
       const report = tracker.finish({
         hasMore: Boolean(nextToken),
