@@ -34,13 +34,17 @@ function notFound(res: ServerResponse): void {
  * Keeping dispatch centralized prevents the Hobby 12-function deployment cap
  * from being consumed by every small route file.
  */
-export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
-  const requestUrl = new URL(req.url || '/', 'https://vercel.internal');
+export function resolveApiPath(input: string): string {
+  const requestUrl = new URL(input, 'https://vercel.internal');
   const rewrittenPath = requestUrl.searchParams.get('__path');
   const incomingPath = rewrittenPath !== null
-    ? `/api/${rewrittenPath.replace(/^\/+/, '')}`
+    ? `/api/${rewrittenPath.replace(/^\\/+/, '')}`
     : requestUrl.pathname;
-  const pathname = incomingPath.replace(/\/+$/, '') || '/';
+  return incomingPath.replace(/\\/+$/, '') || '/';
+}
+
+export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
+  const pathname = resolveApiPath(req.url || '/');
   let handler: WebHandler | null = null;
 
   if (pathname === '/api/organizations') handler = organizationsHandler;
