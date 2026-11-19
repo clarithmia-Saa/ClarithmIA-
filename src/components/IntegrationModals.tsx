@@ -225,7 +225,15 @@ export function IntegrationAccountsModal({
         headers: { authorization: `Bearer ${token}` },
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error?.message || data?.error?.code || `HTTP ${response.status}`);
+      if (!response.ok) {
+        const code = data?.error?.code;
+        if (provider === 'x' && code === 'X_API_CREDITS_DEPLETED') {
+          throw new Error(pt
+            ? 'Os créditos da API do X acabaram. A conta continua conectada; adicione créditos no X Developer Console para sincronizar novamente.'
+            : 'The X API credits are depleted. Your account is still connected; add credits in the X Developer Console to sync again.');
+        }
+        throw new Error(data?.error?.message || code || `HTTP ${response.status}`);
+      }
       const counts = data?.sync?.counts;
       setSyncMessage(provider === 'x'
         ? pt
