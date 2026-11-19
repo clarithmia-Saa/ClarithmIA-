@@ -136,7 +136,7 @@ function normalizeGoogleWebClient(value: unknown): NormalizedOAuthProviderConfig
 /** Adds native Instagram Login credentials without replacing other provider config. */
 export function withMetaInstagramEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
-  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string; instagramAppId?: string; instagramAppSecret?: string },
+  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string; businessConfigId?: string; instagramAppId?: string; instagramAppSecret?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   const redirectUri = validateRedirect(input.redirectUri);
@@ -169,7 +169,7 @@ export function withMetaInstagramEnvironmentConfig(
       clientSecret,
       redirectUri,
       scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages'],
-      configId: requiredString(input.configId, 'META_INSTAGRAM_CONFIG_ID'),
+      configId: requiredString(input.businessConfigId ?? input.configId, input.businessConfigId ? 'META_BUSINESS_LOGIN_CONFIG_ID' : 'META_INSTAGRAM_CONFIG_ID'),
       extraParams: { override_default_response_type: 'true' },
     };
   } else {
@@ -189,7 +189,7 @@ export function withMetaInstagramEnvironmentConfig(
 /** Facebook Page OAuth uses the same Meta app credentials but a separate callback and Page permissions. */
 export function withMetaFacebookEnvironmentConfig(
   configs: Record<string, NormalizedOAuthProviderConfig>,
-  input: { appId?: string; appSecret?: string; redirectUri?: string },
+  input: { appId?: string; appSecret?: string; redirectUri?: string; configId?: string },
 ): Record<string, NormalizedOAuthProviderConfig> {
   if (!input.appId || !input.appSecret || !input.redirectUri) return configs;
   if (input.appId.length > 512 || input.appSecret.length > 4096) {
@@ -201,8 +201,9 @@ export function withMetaFacebookEnvironmentConfig(
     clientId: requiredString(input.appId, 'META_FACEBOOK_APP_ID'),
     clientSecret: requiredString(input.appSecret, 'META_FACEBOOK_APP_SECRET'),
     redirectUri: validateRedirect(input.redirectUri),
-    scopes: ['pages_show_list', 'pages_read_engagement', 'pages_read_user_content'],
-    extraParams: { display: 'page' },
+    scopes: input.configId ? [] : ['pages_show_list', 'pages_read_engagement', 'pages_read_user_content'],
+    ...(input.configId ? { configId: requiredString(input.configId, 'META_BUSINESS_LOGIN_CONFIG_ID') } : {}),
+    extraParams: { display: 'page', ...(input.configId ? { override_default_response_type: 'true' } : {}) },
   };
   return configs;
 }
