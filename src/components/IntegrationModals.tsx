@@ -483,6 +483,7 @@ export function ConnectSourceModal({
   onConnected: (platform: PlatformId, metadata?: { count?: string; lastSync?: string; integrationId?: string }) => void;
 }) {
   const im = t.integrations;
+  const pt = t.language === 'PT';
   const fields = IM_SCHEMAS[platform];
   const isYoutubeOAuth = platform === 'youtube';
   const isInstagramOAuth = platform === 'instagram';
