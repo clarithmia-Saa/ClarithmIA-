@@ -24,6 +24,7 @@ describe('X post normalization', () => {
     assert.equal(result.externalId, '1900000000000000001');
     assert.equal(result.author.handle, '@clarithmia');
     assert.equal(result.url, 'https://x.com/clarithmia/status/1900000000000000001');
+    assert.equal(result.metadata.isOwnPost, true);
     assert.deepEqual(result.metadata.publicMetrics, {
       like_count: 12, reply_count: 3, repost_count: 4,
     });
