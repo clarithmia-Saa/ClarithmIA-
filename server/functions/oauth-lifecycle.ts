@@ -5,6 +5,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { createHandler, json } from '../lib/http.ts';
 import { disconnectIntegration, getIntegration, getIntegrationSecret, isIntegrationId, listIntegrations, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
 import { refreshOAuthAccessToken, revokeOAuthToken } from '../lib/oauth-lifecycle.ts';
+import { parseOAuthProviderConfigs, withXEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 
 interface LifecycleProviderConfig {
   refreshUrl?: string;
@@ -16,11 +17,12 @@ interface LifecycleProviderConfig {
 }
 function providerConfigs(): Record<string, LifecycleProviderConfig> {
   const raw = optionalEnv('OAUTH_PROVIDER_CONFIG');
-  if (!raw) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false }); }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AppError(500, 'OAUTH_PROVIDER_CONFIG_INVALID', 'OAuth provider configuration is invalid.', { retryable: false });
-  return parsed as Record<string, LifecycleProviderConfig>;
+  const parsed = raw ? parseOAuthProviderConfigs(raw) : {};
+  return withXEnvironmentConfig(parsed, {
+    clientId: optionalEnv('X_OAUTH_CLIENT_ID'),
+    clientSecret: optionalEnv('X_OAUTH_CLIENT_SECRET'),
+    redirectUri: optionalEnv('X_OAUTH_REDIRECT_URI'),
+  });
 }
 async function identity(req: Request) {
   const auth = await requireSourcesAuth(req);
