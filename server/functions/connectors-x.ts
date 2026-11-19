@@ -73,7 +73,7 @@ export default createHandler({
 
     const headers = { authorization: `Bearer ${accessToken}` };
     const base = apiBase();
-    const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
+    const tracker = startSync('x', log, { limit, dryRun, mode: (mentionsSinceId || postsSinceId) ? 'since_id' : startTime ? 'start_time' : 'latest' });
     const syncRun: IntegrationSyncRunInput = { organizationId: identity.orgId, integrationId, runId: tracker.runId, startedAt: new Date().toISOString() };
     let durableRunCreated = false;
 
@@ -93,9 +93,9 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (sinceId) query.set('since_id', sinceId);
+      if (mentionsSinceId) query.set('since_id', mentionsSinceId);
       if (startTime) query.set('start_time', startTime);
-      if (paginationToken) query.set('pagination_token', paginationToken);
+      if (mentionsPaginationToken) query.set('pagination_token', mentionsPaginationToken);
 
       const mentionsResponse = await fetchJson<MentionsResponse>({
         upstream: 'X API mentions',
@@ -111,8 +111,9 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (sinceId) postsQuery.set('since_id', sinceId);
+      if (postsSinceId) postsQuery.set('since_id', postsSinceId);
       if (startTime) postsQuery.set('start_time', startTime);
+      if (postsPaginationToken) postsQuery.set('pagination_token', postsPaginationToken);
       const postsResponse = await fetchJson<MentionsResponse>({
         upstream: 'X API user posts',
         url: `${base}/users/${encodeURIComponent(userId)}/tweets?${postsQuery.toString()}`,
@@ -157,13 +158,15 @@ export default createHandler({
         }
       }
 
-      const nextToken = mentionsBody.meta?.next_token ?? null;
-      const newestCandidates = [mentionsBody.meta?.newest_id, postsBody.meta?.newest_id].filter((value): value is string => Boolean(value && NUMERIC_ID.test(value)));
-      const newestId = newestCandidates.reduce<string | null>((latest, value) => latest === null || BigInt(value) > BigInt(latest) ? value : latest, null);
+      const mentionsNextToken = mentionsBody.meta?.next_token ?? null;
+      const postsNextToken = postsBody.meta?.next_token ?? null;
+      const mentionsNewestId = mentionsBody.meta?.newest_id && NUMERIC_ID.test(mentionsBody.meta.newest_id) ? mentionsBody.meta.newest_id : mentionsSinceId ?? null;
+      const postsNewestId = postsBody.meta?.newest_id && NUMERIC_ID.test(postsBody.meta.newest_id) ? postsBody.meta.newest_id : postsSinceId ?? null;
+      const hasMore = Boolean(mentionsNextToken || postsNextToken);
       const rateLimit = readRateLimit(mentionsResponse.headers);
       const report = tracker.finish({
-        hasMore: Boolean(nextToken),
-        cursor: { sinceId: newestId, paginationToken: nextToken },
+        hasMore,
+        cursor: { mentions: { sinceId: mentionsNewestId, paginationToken: mentionsNextToken }, posts: { sinceId: postsNewestId, paginationToken: postsNextToken } },
         ...(rateLimit ? { rateLimit } : {}),
       });
       if (!dryRun && durableRunCreated) {
@@ -176,7 +179,7 @@ export default createHandler({
             normalized: tracker.counts.normalized,
             analyzed: tracker.counts.analyzed,
             skipped: tracker.counts.skipped,
-            hasMore: Boolean(nextToken),
+            hasMore,
             warnings: report.warnings.length,
             errors: report.errors.length,
           },
@@ -188,8 +191,8 @@ export default createHandler({
         body: {
           connector: 'x',
           sync: report,
-          cursor: { sinceId: newestId, paginationToken: nextToken },
-          hasMore: Boolean(nextToken),
+          cursor: { mentions: { sinceId: mentionsNewestId, paginationToken: mentionsNextToken }, posts: { sinceId: postsNewestId, paginationToken: postsNextToken } },
+          hasMore,
           persistedTo: persistTarget,
           items: processed,
         },
