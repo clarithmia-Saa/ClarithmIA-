@@ -496,6 +496,7 @@ export function ConnectSourceModal({
   const [phase, setPhase] = useState<Phase>('form');
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [oauthFallbackUrl, setOauthFallbackUrl] = useState<string | null>(null);
   const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [webhookEndpoint, setWebhookEndpoint] = useState<string | null>(null);
@@ -558,6 +559,7 @@ export function ConnectSourceModal({
     if (Object.values(nextErrors).some(Boolean)) return;
 
     setServerError(null);
+    setOauthFallbackUrl(null);
     setSubmitting(true);
     setPhase('testing');
 
@@ -652,8 +654,16 @@ export function ConnectSourceModal({
         }
         pendingXIntegrationId = undefined;
         pendingXSessionToken = undefined;
-        // Continue OAuth in the current tab; do not create a popup browsing context.
+        // Continue OAuth in the current tab; if the browser blocks navigation, expose a manual fallback.
+        setOauthFallbackUrl(authorizationUrl);
         window.location.assign(authorizationUrl);
+        window.setTimeout(() => {
+          setSubmitting(false);
+          setPhase('form');
+          setServerError(pt
+            ? 'A autorização não abriu automaticamente. Use o link abaixo para continuar.'
+            : 'Authorization did not open automatically. Use the link below to continue.');
+        }, 8000);
         return;
       } else if (platform === 'webhook') {
         const webhookToken = (values.secretKey ?? '').trim();
@@ -901,7 +911,14 @@ export function ConnectSourceModal({
             {serverError && (
               <div className="im-alert-error" role="alert" style={{ marginBottom: 16 }}>
                 <Icon name="x" size={16} />
-                <span>{serverError}</span>
+                <span>
+                  {serverError}
+                  {oauthFallbackUrl && (
+                    <a href={oauthFallbackUrl} style={{ display: 'block', marginTop: 8, color: 'inherit', textDecoration: 'underline' }}>
+                      {pt ? 'Abrir autorização da Meta' : 'Open Meta authorization'}
+                    </a>
+                  )}
+                </span>
               </div>
             )}
 
