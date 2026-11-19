@@ -139,7 +139,7 @@ export function withXEnvironmentConfig(configs: Record<string, NormalizedOAuthPr
   if (supplied === 0) return configs;
   if (!input.clientId || !input.clientSecret || !input.redirectUri) throw new AppError(503, 'OAUTH_X_CONFIG_INCOMPLETE', 'X OAuth requires X_OAUTH_CLIENT_ID, X_OAUTH_CLIENT_SECRET and X_OAUTH_REDIRECT_URI.', { retryable: false });
   if (input.clientId.length > 512 || input.clientSecret.length > 4096) throw new AppError(503, 'OAUTH_X_CONFIG_INVALID', 'X OAuth credentials are invalid.', { retryable: false });
-  configs.x = { authorizationUrl: 'https://twitter.com/i/oauth2/authorize', tokenUrl: 'https://api.x.com/2/oauth2/token', clientId: requiredString(input.clientId, 'X_OAUTH_CLIENT_ID'), clientSecret: requiredString(input.clientSecret, 'X_OAUTH_CLIENT_SECRET'), redirectUri: validateRedirect(input.redirectUri), scopes: ['users.read', 'tweet.read', 'offline.access'], tokenAuthMethod: 'client_secret_basic', refreshUrl: 'https://api.x.com/2/oauth2/token', revokeUrl: 'https://api.x.com/2/oauth2/revoke' };
+  configs.x = { authorizationUrl: 'https://x.com/i/oauth2/authorize', tokenUrl: 'https://api.x.com/2/oauth2/token', clientId: requiredString(input.clientId, 'X_OAUTH_CLIENT_ID'), clientSecret: requiredString(input.clientSecret, 'X_OAUTH_CLIENT_SECRET'), redirectUri: validateRedirect(input.redirectUri), scopes: ['users.read', 'tweet.read', 'offline.access'], tokenAuthMethod: 'client_secret_basic', refreshUrl: 'https://api.x.com/2/oauth2/token', revokeUrl: 'https://api.x.com/2/oauth2/revoke' };
   return configs;
 }
 /** Adds native Instagram Login credentials without replacing other provider config. */
