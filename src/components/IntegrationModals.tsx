@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
 import { PLATFORM_ICONS, platformDesc, platformLabel, type PlatformId } from '@/components/platforms';
@@ -838,7 +839,7 @@ export function ConnectSourceModal({
 
   const isExternalPending = !isProviderOAuth && platform !== 'webhook' && platform !== 'x' && platform !== 'support';
 
-  return (
+  return createPortal((
     <div
       className="im-overlay"
       onMouseDown={(e) => {
@@ -1077,5 +1078,5 @@ export function ConnectSourceModal({
         )}
       </div>
     </div>
-  );
+  ), document.body);
 }
