@@ -35,7 +35,12 @@ function notFound(res: ServerResponse): void {
  * from being consumed by every small route file.
  */
 export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
-  const pathname = new URL(req.url || '/', 'https://vercel.internal').pathname.replace(/\/+$/, '') || '/';
+  const requestUrl = new URL(req.url || '/', 'https://vercel.internal');
+  const rewrittenPath = requestUrl.searchParams.get('__path');
+  const incomingPath = rewrittenPath !== null
+    ? `/api/${rewrittenPath.replace(/^\/+/, '')}`
+    : requestUrl.pathname;
+  const pathname = incomingPath.replace(/\/+$/, '') || '/';
   let handler: WebHandler | null = null;
 
   if (pathname === '/api/organizations') handler = organizationsHandler;
@@ -62,6 +67,7 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
     else if (connector === 'youtube') handler = youtubeConnectorHandler;
   }
 
+  console.info('[api-dispatch]', { requestId: req.headers['x-vercel-id'] || null, method: req.method || 'GET', pathname, matched: Boolean(handler) });
   if (!handler) {
     notFound(res);
     return;

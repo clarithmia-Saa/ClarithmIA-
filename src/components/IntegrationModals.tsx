@@ -649,12 +649,18 @@ export function ConnectSourceModal({
           headers: { authorization: `Bearer ${sessionToken}` },
           signal: ac.signal,
         });
-        const startData = await startResponse.json().catch(() => null);
+        const startResponseText = await startResponse.text();
+        let startData: any = null;
+        try { startData = startResponseText ? JSON.parse(startResponseText) : null; } catch { /* Vercel may return a plain-text routing error. */ }
         const authorizationUrl = typeof startData?.authorizationUrl === 'string' ? startData.authorizationUrl : null;
         if (!startResponse.ok || !authorizationUrl) {
           await rollbackPendingXIntegration();
           setPhase('form');
-          setServerError(startData?.error?.message || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
+          const requestId = startResponse.headers.get('x-vercel-id');
+          const nonJsonRoutingError = !startResponse.headers.get('content-type')?.includes('application/json')
+            ? `Vercel returned a non-JSON response (HTTP ${startResponse.status}${requestId ? `, request ${requestId}` : ''}).`
+            : '';
+          setServerError(startData?.error?.message || nonJsonRoutingError || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
           return;
         }
         pendingXIntegrationId = undefined;
