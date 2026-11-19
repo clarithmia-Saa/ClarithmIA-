@@ -99,6 +99,34 @@ export function sanitizeIntegrationConfig(value: unknown): Record<string, unknow
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    // OAuth metadata and X cursors are non-secret operational state stored beside
+    // encrypted credentials. Preserve only explicit allow-listed fields.
+    if (key === 'oauth' && item && typeof item === 'object' && !Array.isArray(item)) {
+      const oauth = item as Record<string, unknown>;
+      const safe: Record<string, unknown> = {};
+      for (const field of ['token_type', 'expires_at', 'scope', 'refreshed_at']) {
+        const fieldValue = oauth[field];
+        if (typeof fieldValue === 'string' || fieldValue === null) safe[field] = fieldValue;
+      }
+      result.oauth = safe;
+      continue;
+    }
+    if (key === 'x_sync_cursor' && item && typeof item === 'object' && !Array.isArray(item)) {
+      const cursors = item as Record<string, unknown>;
+      const safeCursors: Record<string, unknown> = {};
+      for (const endpoint of ['mentions', 'posts']) {
+        const cursor = cursors[endpoint];
+        if (!cursor || typeof cursor !== 'object' || Array.isArray(cursor)) continue;
+        const fields = cursor as Record<string, unknown>;
+        safeCursors[endpoint] = {
+          sinceId: typeof fields.sinceId === 'string' && /^\\d{1,25}$/.test(fields.sinceId) ? fields.sinceId : null,
+          paginationToken: typeof fields.paginationToken === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(fields.paginationToken) ? fields.paginationToken : null,
+          startTime: typeof fields.startTime === 'string' && Number.isFinite(Date.parse(fields.startTime)) ? fields.startTime : null,
+        };
+      }
+      result.x_sync_cursor = safeCursors;
+      continue;
+    }
     if (/(token|secret|password|authorization|api[-_]?key|credential|private|signature)/i.test(key)) continue;
     if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item === null) result[key] = item;
   }
