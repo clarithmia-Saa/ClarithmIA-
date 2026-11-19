@@ -493,6 +493,7 @@ export function ConnectSourceModal({
   const oauthProvider: 'youtube' | 'instagram' | 'facebook' | 'x' = isXOAuth ? 'x' : isInstagramOAuth ? 'instagram' : isFacebookOAuth ? 'facebook' : 'youtube';
   const name = platformLabel(t, platform);
   const PlatformIcon = PLATFORM_ICONS[platform];
+  const platformKey: string = platform;
 
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -731,9 +732,9 @@ export function ConnectSourceModal({
         });
         setPhase('success');
         onConnected('webhook', { count: '0', lastSync: t.language === 'PT' ? 'agora' : 'just now', integrationId });
-      } else if (platform === 'x' || platform === 'support') {
+      } else if (platformKey === 'x' || platformKey === 'support') {
         const sessionToken = await getAuthToken();
-        const isX = platform === 'x';
+        const isX = platformKey === 'x';
         const provider = isX ? 'x' : 'zendesk';
         const integrationPayload = isX ? {
           provider,
@@ -838,7 +839,7 @@ export function ConnectSourceModal({
     }
   }
 
-  const isExternalPending = !isProviderOAuth && platform !== 'webhook' && platform !== 'x' && platform !== 'support';
+  const isExternalPending = !isProviderOAuth && platformKey !== 'webhook' && platformKey !== 'x' && platformKey !== 'support';
 
   return createPortal((
     <div
