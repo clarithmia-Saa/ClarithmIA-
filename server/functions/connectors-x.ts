@@ -224,7 +224,7 @@ export default createHandler({
         body: {
           connector: 'x',
           sync: report,
-          cursor: { mentions: { sinceId: mentionsNewestId, paginationToken: mentionsNextToken }, posts: { sinceId: postsNewestId, paginationToken: postsNextToken } },
+          cursor: { mentions: nextMentionsCursor, posts: nextPostsCursor },
           hasMore,
           persistedTo: persistTarget,
           items: processed,
