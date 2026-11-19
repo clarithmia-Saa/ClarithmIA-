@@ -35,7 +35,7 @@ function notFound(res: ServerResponse): void {
  * from being consumed by every small route file.
  */
 export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
-  const pathname = new URL(req.url || '/', 'https://vercel.internal').pathname.replace(/\\/+$/, '') || '/';
+  const pathname = new URL(req.url || '/', 'https://vercel.internal').pathname.replace(/\/+$/, '') || '/';
   let handler: WebHandler | null = null;
 
   if (pathname === '/api/organizations') {
@@ -53,11 +53,11 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   else if (pathname === '/api/integrations/oauth/refresh-due') handler = refreshDueOAuthHandler;
   else if (pathname === '/api/integrations/oauth/revoke') handler = revokeOAuthHandler;
   else if (pathname === '/api/integrations/oauth/facebook-pages') handler = facebookPagesHandler;
-  else if (/^\\/api\\/integrations\\/oauth\\/callback\\/[^/]+$/.test(pathname)) handler = oauthCallbackHandler;
+  else if (/^\/api\/integrations\/oauth\/callback\/[^/]+$/.test(pathname)) handler = oauthCallbackHandler;
   else if (pathname === '/api/webhooks/incoming') handler = webhookIncomingHandler;
   else if (pathname === '/api/webhooks/verify') handler = webhookVerifyHandler;
   else {
-    const connector = /^\\/api\\/connectors\\/([^/]+)$/.exec(pathname)?.[1];
+    const connector = /^\/api\/connectors\/([^/]+)$/.exec(pathname)?.[1];
     if (connector === 'x' || connector === 'twitter') handler = xConnectorHandler;
     else if (connector === 'zendesk') handler = zendeskConnectorHandler;
     else if (connector === 'instagram') handler = instagramConnectorHandler;
