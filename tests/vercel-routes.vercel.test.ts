@@ -3,28 +3,11 @@ import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
 
-import integrations from '../api/integrations.ts';
-import sources from '../api/sources.ts';
-import incomingWebhook from '../api/webhooks/incoming.ts';
-import verifyWebhook from '../api/webhooks/verify.ts';
-import connector from '../api/connectors/[provider].ts';
-import rotateIntegrationSecrets from '../api/integrations/rotate-secrets.ts';
+import api from '../api/[...path].ts';
 
 describe('Vercel API route packaging', () => {
-  it('resolves every migrated route handler and its server dependencies', () => {
-    const handlers = [
-      integrations,
-      sources,
-      incomingWebhook,
-      verifyWebhook,
-      connector,
-      rotateIntegrationSecrets,
-    ];
-
-    assert.equal(handlers.length, 6);
-    for (const handler of handlers) {
-      assert.equal(typeof handler, 'function');
-    }
+  it('loads the consolidated API dispatcher', () => {
+    assert.equal(typeof api, 'function');
   });
 
   it('keeps deployable API routes within the Vercel Hobby function limit', () => {
@@ -44,6 +27,7 @@ describe('Vercel API route packaging', () => {
     walk(apiRoot);
     assert.ok(routes.length <= 12,
       `Vercel Hobby supports at most 12 Serverless Functions; found ${routes.length}: ${routes.join(', ')}`);
+    assert.deepEqual(routes, ['[...path].ts'],
+      'All API endpoints must be dispatched by the single catch-all function.');
   });
-
 });
