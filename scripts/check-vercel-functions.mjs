@@ -10,7 +10,7 @@ function walk(directory) {
     const absolute = join(directory, entry);
     const info = statSync(absolute);
     if (info.isDirectory()) walk(absolute);
-    else if (info.isFile() && /\\.(?:[cm]?js|tsx?)$/.test(entry)) {
+    else if (info.isFile() && /\.(?:[cm]?js|tsx?)$/.test(entry)) {
       routes.push(relative(apiRoot, absolute));
     }
   }
