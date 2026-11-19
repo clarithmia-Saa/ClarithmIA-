@@ -109,8 +109,8 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (mentionsSinceId) query.set('since_id', mentionsSinceId);
-      if (mentionsStartTime) query.set('start_time', mentionsStartTime);
+      if (mentionsSinceId && !mentionsPaginationToken) query.set('since_id', mentionsSinceId);
+      if (mentionsStartTime && !mentionsPaginationToken) query.set('start_time', mentionsStartTime);
       if (mentionsPaginationToken) query.set('pagination_token', mentionsPaginationToken);
 
       const mentionsResponse = await fetchJson<MentionsResponse>({
@@ -127,8 +127,8 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (postsSinceId) postsQuery.set('since_id', postsSinceId);
-      if (postsStartTime) postsQuery.set('start_time', postsStartTime);
+      if (postsSinceId && !postsPaginationToken) postsQuery.set('since_id', postsSinceId);
+      if (postsStartTime && !postsPaginationToken) postsQuery.set('start_time', postsStartTime);
       if (postsPaginationToken) postsQuery.set('pagination_token', postsPaginationToken);
       const postsResponse = await fetchJson<MentionsResponse>({
         upstream: 'X API user posts',
@@ -199,7 +199,14 @@ export default createHandler({
       const rateLimit = readRateLimit(mentionsResponse.headers);
       const report = tracker.finish({
         hasMore,
-        cursor: { mentions: nextMentionsCursor, posts: nextPostsCursor },
+        cursor: {
+          mentionsSinceId: nextMentionsCursor.sinceId,
+          mentionsPaginationToken: nextMentionsCursor.paginationToken,
+          mentionsStartTime: nextMentionsCursor.startTime,
+          postsSinceId: nextPostsCursor.sinceId,
+          postsPaginationToken: nextPostsCursor.paginationToken,
+          postsStartTime: nextPostsCursor.startTime,
+        },
         ...(rateLimit ? { rateLimit } : {}),
       });
       if (!dryRun && durableRunCreated) {
