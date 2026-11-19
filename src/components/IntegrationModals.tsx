@@ -850,7 +850,7 @@ export function ConnectSourceModal({
                 <Icon name="lock" size={16} />
                 <div>
                   <strong style={{ display: 'block', marginBottom: 2 }}>{t.language === 'PT' ? (isInstagramOAuth || isFacebookOAuth ? 'Conexão segura com a Meta' : 'Conexão segura com Google') : (isInstagramOAuth || isFacebookOAuth ? 'Secure connection with Meta' : 'Secure Google connection')}</strong>
-                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
+                  <span>{t.language === 'PT' ? (isInstagramOAuth ? 'Você será redirecionado à Meta para autorizar sua conta profissional do Instagram. Nenhum token manual será solicitado.' : isFacebookOAuth ? 'Você autorizará sua conta Meta e depois escolherá as Páginas do Facebook que deseja conectar.' : 'Você será redirecionado ao Google para autorizar o acesso ao canal. Nenhuma API key será solicitada.') : (isInstagramOAuth ? 'You will be redirected to Meta to authorize your Instagram professional account. No manual token is required.' : isFacebookOAuth ? 'You will authorize your Meta account and then choose the Facebook Pages you want to connect.' : 'You will be redirected to Google to authorize channel access. No API key is required.')}</span>
                 </div>
               </div>
             )}
@@ -947,7 +947,7 @@ export function ConnectSourceModal({
                 <button type="submit" className="im-btn primary" disabled={submitting}>
                   <Icon name="plugZap" size={16} />
                   {isProviderOAuth
-                    ? (isInstagramOAuth ? (t.language === 'PT' ? 'Conectar com Instagram' : 'Connect with Instagram') : (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google'))
+                    ? (isInstagramOAuth || isFacebookOAuth ? (t.language === 'PT' ? 'Conectar com Meta' : 'Connect with Meta') : (t.language === 'PT' ? 'Conectar com Google' : 'Connect with Google'))
                     : platform === 'webhook'
                     ? im.testEventText
                     : mode === 'configure'
