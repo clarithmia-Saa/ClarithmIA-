@@ -1,4 +1,3 @@
-import { requireSourcesAuth } from '../lib/auth.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, toAppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
@@ -84,8 +83,8 @@ export default createHandler({
   methods: ['GET', 'POST', 'PATCH'],
   auth: 'sources',
   cors: true,
-  async handle({ req, log, deadlineAt }) {
-    const authIdentity = await requireSourcesAuth(req);
+  async handle({ req, authIdentity, log, deadlineAt }) {
+    if (!authIdentity) throw new AppError(500, 'SOURCE_AUTH_CONTEXT_MISSING', 'Authenticated organization context is missing.');
     const orgId = authIdentity.orgId;
 
     const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
