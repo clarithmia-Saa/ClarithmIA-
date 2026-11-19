@@ -913,7 +913,7 @@ export function ConnectSourceModal({
                   {serverError}
                   {oauthFallbackUrl && (
                     <a href={oauthFallbackUrl} style={{ display: 'block', marginTop: 8, color: 'inherit', textDecoration: 'underline' }}>
-                      {pt ? '{isXOAuth ? (pt ? 'Abrir autorização do X' : 'Open X authorization') : pt ? 'Abrir autorização da Meta' : 'Open Meta authorization'}' : 'Open Meta authorization'}
+                      {isXOAuth ? (pt ? 'Abrir autorização do X' : 'Open X authorization') : pt ? 'Abrir autorização da Meta' : 'Open Meta authorization'}
                     </a>
                   )}
                 </span>
