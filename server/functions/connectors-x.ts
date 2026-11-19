@@ -38,7 +38,7 @@ function readRateLimit(headers: Headers): SyncReport['rateLimit'] | undefined {
 }
 
 const HINTS = {
-  unauthorized: 'Check X_BEARER_TOKEN (an app-only Bearer token from the X Developer Portal).',
+  unauthorized: 'Reconnect the X account to renew its user authorization.',
   forbidden: 'Your X API plan or app permissions may not include reading mentions.',
 } as const;
 
@@ -54,8 +54,8 @@ export default createHandler({
     if (!isIntegrationId(integrationId)) throw badRequest('INVALID_INTEGRATION_ID', 'A valid integrationId is required.');
     const integration = await getIntegration(identity.orgId, integrationId);
     if (!integration || integration.provider !== 'x') throw new AppError(404, 'INTEGRATION_NOT_FOUND', 'X integration was not found.', { retryable: false });
-    const bearer = await getIntegrationSecret(identity.orgId, integrationId, 'bearer_token');
-    if (!bearer) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'X bearer token is missing.', { retryable: false });
+    const accessToken = await getIntegrationSecret(identity.orgId, integrationId, 'access_token');
+    if (!accessToken) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'X OAuth access token is missing. Reconnect this account.', { retryable: false });
     const params = await readParams(req, url);
     const limit = intParam(params, 'limit', 50, 5, 100);
     const sinceId = strParam(params, 'sinceId', NUMERIC_ID);
@@ -71,7 +71,7 @@ export default createHandler({
     }
     if (sinceId && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "sinceId" or "startTime", not both.');
 
-    const headers = { authorization: `Bearer ${bearer}` };
+    const headers = { authorization: `Bearer ${accessToken}` };
     const base = apiBase();
     const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
     const syncRun: IntegrationSyncRunInput = { organizationId: identity.orgId, integrationId, runId: tracker.runId, startedAt: new Date().toISOString() };
@@ -84,7 +84,7 @@ export default createHandler({
       }
       const userId = integration.external_account_id;
       if (!userId || !NUMERIC_ID.test(userId)) {
-        throw new AppError(400, 'X_ACCOUNT_ID_MISSING', 'Configure a valid X account ID for this integration.', { retryable: false });
+        throw new AppError(400, 'X_ACCOUNT_ID_MISSING', 'The authorized X profile is missing. Reconnect this account.', { retryable: false });
       }
 
       const query = new URLSearchParams({
@@ -97,27 +97,38 @@ export default createHandler({
       if (startTime) query.set('start_time', startTime);
       if (paginationToken) query.set('pagination_token', paginationToken);
 
-      const res = await fetchJson<MentionsResponse>({
-        upstream: 'X API',
+      const mentionsResponse = await fetchJson<MentionsResponse>({
+        upstream: 'X API mentions',
         url: `${base}/users/${encodeURIComponent(userId)}/mentions?${query.toString()}`,
-        headers,
-        deadlineAt,
-        log,
-        hints: HINTS,
+        headers, deadlineAt, log, hints: HINTS,
       });
-      const body = res.data;
-      if (!body || typeof body !== 'object') throw upstreamBadResponse('X API');
-      if (body.data !== undefined && !Array.isArray(body.data)) throw upstreamBadResponse('X API');
-      for (const issue of body.errors ?? []) {
+      const mentionsBody = mentionsResponse.data;
+      if (!mentionsBody || typeof mentionsBody !== 'object' || (mentionsBody.data !== undefined && !Array.isArray(mentionsBody.data))) throw upstreamBadResponse('X API mentions');
+
+      const postsQuery = new URLSearchParams({
+        max_results: String(limit),
+        'tweet.fields': 'created_at,public_metrics,lang,conversation_id,author_id,referenced_tweets,in_reply_to_user_id',
+        expansions: 'author_id',
+        'user.fields': 'username,name,verified,public_metrics',
+      });
+      if (sinceId) postsQuery.set('since_id', sinceId);
+      if (startTime) postsQuery.set('start_time', startTime);
+      const postsResponse = await fetchJson<MentionsResponse>({
+        upstream: 'X API user posts',
+        url: `${base}/users/${encodeURIComponent(userId)}/tweets?${postsQuery.toString()}`,
+        headers, deadlineAt, log, hints: HINTS,
+      });
+      const postsBody = postsResponse.data;
+      if (!postsBody || typeof postsBody !== 'object' || (postsBody.data !== undefined && !Array.isArray(postsBody.data))) throw upstreamBadResponse('X API user posts');
+      for (const issue of [...(mentionsBody.errors ?? []), ...(postsBody.errors ?? [])]) {
         tracker.warn(`X API: ${issue.title ?? issue.type ?? 'partial error'}${issue.detail ? ` - ${issue.detail.slice(0, 120)}` : ''}`);
       }
-
-      const tweets = body.data ?? [];
+      const tweetMap = new Map<string, XPostV2>();
+      for (const tweet of [...(mentionsBody.data ?? []), ...(postsBody.data ?? [])]) if (tweet.id) tweetMap.set(tweet.id, tweet);
+      const tweets = [...tweetMap.values()];
       tracker.counts.fetched = tweets.length;
       const users = new Map<string, XUserV2>();
-      for (const user of body.includes?.users ?? []) {
-        if (user.id) users.set(user.id, user);
-      }
+      for (const user of [...(mentionsBody.includes?.users ?? []), ...(postsBody.includes?.users ?? [])]) if (user.id) users.set(user.id, user);
 
       const receivedAt = new Date().toISOString();
       const normalized: NormalizedFeedback[] = [];
@@ -146,9 +157,9 @@ export default createHandler({
         }
       }
 
-      const nextToken = body.meta?.next_token ?? null;
-      const newestId = body.meta?.newest_id ?? null;
-      const rateLimit = readRateLimit(res.headers);
+      const nextToken = mentionsBody.meta?.next_token ?? null;
+      const newestId = mentionsBody.meta?.newest_id ?? null;
+      const rateLimit = readRateLimit(mentionsResponse.headers);
       const report = tracker.finish({
         hasMore: Boolean(nextToken),
         cursor: { sinceId: newestId, paginationToken: nextToken },
