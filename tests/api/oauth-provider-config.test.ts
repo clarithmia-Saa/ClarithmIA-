@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOAuthProviderConfigs } from '../../server/lib/oauth-provider-config.ts';
+import { parseOAuthProviderConfigs, withXEnvironmentConfig } from '../../server/lib/oauth-provider-config.ts';
 
 const googleWebClient = {
   web: {
@@ -13,6 +13,37 @@ const googleWebClient = {
     redirect_uris: ['https://preview.example.com/api/integrations/oauth/callback/youtube'],
   },
 };
+
+describe('X OAuth provider configuration', () => {
+  it('configures Authorization Code + PKCE with read-only user scopes and Basic client auth', () => {
+    const config = withXEnvironmentConfig({}, {
+      clientId: 'x-client-id',
+      clientSecret: 'x-client-secret',
+      redirectUri: 'https://app.example.com/api/integrations/oauth/callback/x',
+    }).x;
+    assert.ok(config);
+    assert.equal(config.authorizationUrl, 'https://twitter.com/i/oauth2/authorize');
+    assert.equal(config.tokenUrl, 'https://api.x.com/2/oauth2/token');
+    assert.deepEqual(config.scopes, ['users.read', 'tweet.read', 'offline.access']);
+    assert.equal(config.tokenAuthMethod, 'client_secret_basic');
+    assert.equal(config.refreshUrl, config.tokenUrl);
+    assert.equal(config.revokeUrl, 'https://api.x.com/2/oauth2/revoke');
+  });
+
+  it('rejects partial X OAuth environment configuration', () => {
+    assert.throws(() => withXEnvironmentConfig({}, {
+      clientId: 'x-client-id',
+      redirectUri: 'https://app.example.com/api/integrations/oauth/callback/x',
+    }), /X_OAUTH_CLIENT_SECRET/);
+  });
+
+  it('rejects non-HTTPS X callback URIs', () => {
+    assert.throws(() => withXEnvironmentConfig({}, {
+      clientId: 'x-client-id', clientSecret: 'x-client-secret',
+      redirectUri: 'http://app.example.com/api/integrations/oauth/callback/x',
+    }), /HTTPS/);
+  });
+});
 
 describe('OAuth provider configuration normalization', () => {
   it('accepts the native Google downloaded Web OAuth JSON', () => {
