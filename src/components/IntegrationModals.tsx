@@ -226,9 +226,13 @@ export function IntegrationAccountsModal({
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message || data?.error?.code || `HTTP ${response.status}`);
       const counts = data?.sync?.counts;
-      setSyncMessage(pt
-        ? `Sincronização concluída: ${counts?.persisted ?? 0} comentários salvos de ${counts?.fetched ?? 0} recebidos.`
-        : `Sync completed: ${counts?.persisted ?? 0} comments saved from ${counts?.fetched ?? 0} fetched.`);
+      setSyncMessage(provider === 'x'
+        ? pt
+          ? `Sincronização concluída: ${counts?.persisted ?? 0} publicações e menções salvas de ${counts?.fetched ?? 0} registros recebidos.`
+          : `Sync completed: ${counts?.persisted ?? 0} posts and mentions saved from ${counts?.fetched ?? 0} fetched.`
+        : pt
+          ? `Sincronização concluída: ${counts?.persisted ?? 0} comentários salvos de ${counts?.fetched ?? 0} recebidos.`
+          : `Sync completed: ${counts?.persisted ?? 0} comments saved from ${counts?.fetched ?? 0} fetched.`);
       await loadAccounts();
       await onChanged();
     } catch (err) {
