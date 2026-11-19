@@ -27,6 +27,20 @@ describe('OAuth token lifecycle', () => {
     assert.equal(result.refreshToken, 'new-refresh-token');
     assert.ok(result.expiresAt);
   });
+
+  it('uses confidential-client Basic authentication for X refresh without a body client_id', async () => {
+    let request: RequestInit | undefined;
+    await refreshOAuthAccessToken({ ...config, tokenAuthMethod: 'client_secret_basic' }, 'x-refresh-token', async (_input, init) => {
+      request = init;
+      return new Response(JSON.stringify({ access_token: 'new-access', refresh_token: 'rotated-refresh', expires_in: 7200 }), { status: 200 });
+    });
+    const body = new URLSearchParams(String(request?.body));
+    assert.equal(body.get('grant_type'), 'refresh_token');
+    assert.equal(body.get('refresh_token'), 'x-refresh-token');
+    assert.equal(body.has('client_id'), false);
+    assert.equal(body.has('client_secret'), false);
+    assert.match(new Headers(request?.headers).get('authorization') ?? '', /^Basic /);
+  });
   it('signals that the user must reconnect after invalid_grant', async () => {
     await assert.rejects(() => refreshOAuthAccessToken(config, 'expired-refresh-token',
       async () => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })),

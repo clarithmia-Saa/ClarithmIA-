@@ -27,11 +27,11 @@ function basic(value: string): string {
 function tokenRequest(config: { clientId: string; clientSecret: string; tokenAuthMethod?: 'client_secret_post' | 'client_secret_basic' }, body: URLSearchParams) {
   const headers = new Headers({ 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' });
   if (config.tokenAuthMethod === 'client_secret_basic') {
-    headers.set('authorization', 'Basic ' + basic(config.clientId + ':' + config.clientSecret));
+    headers.set('authorization', 'Basic ' + basic(encodeURIComponent(config.clientId) + ':' + encodeURIComponent(config.clientSecret)));
   } else {
     body.set('client_secret', config.clientSecret);
   }
-  body.set('client_id', config.clientId);
+  if (config.tokenAuthMethod !== 'client_secret_basic') body.set('client_id', config.clientId);
   return headers;
 }
 async function readTokenResponse(response: Response): Promise<OAuthTokenSet> {

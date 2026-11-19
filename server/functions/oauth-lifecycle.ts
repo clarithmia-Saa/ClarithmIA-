@@ -65,9 +65,9 @@ export const refreshOAuthHandler = createHandler({
       }, refreshToken);
       const context = { organizationId: auth.orgId, integrationId: id };
       const secrets = [{ type: 'access_token', ...await encryptIntegrationSecret(tokens.accessToken, { ...context, secretType: 'access_token' }) }];
-      if (tokens.refreshToken) {
-        secrets.push({ type: 'refresh_token', ...await encryptIntegrationSecret(tokens.refreshToken, { ...context, secretType: 'refresh_token' }) });
-      }
+      // Preserve the current refresh token when the provider does not rotate it.
+      const nextRefreshToken = tokens.refreshToken ?? refreshToken;
+      secrets.push({ type: 'refresh_token', ...await encryptIntegrationSecret(nextRefreshToken, { ...context, secretType: 'refresh_token' }) });
       const safeConfig = sanitizeIntegrationConfig(integration.config);
       const previousOAuth = safeConfig.oauth && typeof safeConfig.oauth === 'object' && !Array.isArray(safeConfig.oauth)
         ? safeConfig.oauth as Record<string, unknown> : {};
@@ -156,7 +156,9 @@ export const refreshDueOAuthHandler = createHandler({
         }, refreshToken);
         const context = { organizationId: auth.orgId, integrationId: integration.id };
         const secrets = [{ type: 'access_token', ...await encryptIntegrationSecret(tokens.accessToken, { ...context, secretType: 'access_token' }) }];
-        if (tokens.refreshToken) secrets.push({ type: 'refresh_token', ...await encryptIntegrationSecret(tokens.refreshToken, { ...context, secretType: 'refresh_token' }) });
+        // Keep the previous refresh token unless the provider explicitly rotates it.
+        const nextRefreshToken = tokens.refreshToken ?? refreshToken;
+        secrets.push({ type: 'refresh_token', ...await encryptIntegrationSecret(nextRefreshToken, { ...context, secretType: 'refresh_token' }) });
         const safeConfig = sanitizeIntegrationConfig(integration.config);
         const previousOAuth = safeConfig.oauth && typeof safeConfig.oauth === 'object' && !Array.isArray(safeConfig.oauth)
           ? safeConfig.oauth as Record<string, unknown> : {};

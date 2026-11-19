@@ -1,6 +1,6 @@
 import { optionalEnv } from '../lib/env.ts';
 import { requireSourcesAuth } from '../lib/auth.ts';
-import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, type IntegrationSyncRunInput, setIntegrationStatus } from '../lib/integrations.ts';
+import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, type IntegrationSyncRunInput, setIntegrationStatus, updateIntegration, sanitizeIntegrationConfig } from '../lib/integrations.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
@@ -58,8 +58,22 @@ export default createHandler({
     if (!accessToken) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'X OAuth access token is missing. Reconnect this account.', { retryable: false });
     const params = await readParams(req, url);
     const limit = intParam(params, 'limit', 50, 5, 100);
-    const sinceId = strParam(params, 'sinceId', NUMERIC_ID);
-    const paginationToken = strParam(params, 'paginationToken', PAGINATION_TOKEN);
+    // Keep independent cursors for the two X endpoints. Legacy aliases are accepted
+    // for existing callers, but new clients should send endpoint-specific values.
+    const legacySinceId = strParam(params, 'sinceId', NUMERIC_ID);
+    const legacyPaginationToken = strParam(params, 'paginationToken', PAGINATION_TOKEN);
+    const savedCursor = integration.config?.x_sync_cursor && typeof integration.config.x_sync_cursor === 'object'
+      ? integration.config.x_sync_cursor as Record<string, unknown> : {};
+    const savedMentions = savedCursor.mentions && typeof savedCursor.mentions === 'object' ? savedCursor.mentions as Record<string, unknown> : {};
+    const savedPosts = savedCursor.posts && typeof savedCursor.posts === 'object' ? savedCursor.posts as Record<string, unknown> : {};
+    const explicitMentionsToken = strParam(params, 'mentionsPaginationToken', PAGINATION_TOKEN) ?? legacyPaginationToken;
+    const explicitPostsToken = strParam(params, 'postsPaginationToken', PAGINATION_TOKEN);
+    const mentionsPaginationToken = explicitMentionsToken ?? (typeof savedMentions.paginationToken === 'string' && PAGINATION_TOKEN.test(savedMentions.paginationToken) ? savedMentions.paginationToken : undefined);
+    const postsPaginationToken = explicitPostsToken ?? (typeof savedPosts.paginationToken === 'string' && PAGINATION_TOKEN.test(savedPosts.paginationToken) ? savedPosts.paginationToken : undefined);
+    const mentionsSinceId = strParam(params, 'mentionsSinceId', NUMERIC_ID) ?? legacySinceId ??
+      (mentionsPaginationToken && typeof savedMentions.sinceId === 'string' && NUMERIC_ID.test(savedMentions.sinceId) ? savedMentions.sinceId : undefined);
+    const postsSinceId = strParam(params, 'postsSinceId', NUMERIC_ID) ?? legacySinceId ??
+      (postsPaginationToken && typeof savedPosts.sinceId === 'string' && NUMERIC_ID.test(savedPosts.sinceId) ? savedPosts.sinceId : undefined);
     const startTimeRaw = params.startTime;
     const dryRun = boolParam(params, 'dryRun');
 
@@ -69,11 +83,13 @@ export default createHandler({
       if (!iso) throw badRequest('INVALID_PARAMETER', 'Parameter "startTime" must be an ISO date or epoch timestamp.', { parameter: 'startTime' });
       startTime = iso.replace(/\.\d{3}Z$/, 'Z');
     }
-    if (sinceId && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "sinceId" or "startTime", not both.');
+    const mentionsStartTime = startTime ?? (mentionsPaginationToken && typeof savedMentions.startTime === 'string' ? savedMentions.startTime : undefined);
+    const postsStartTime = startTime ?? (postsPaginationToken && typeof savedPosts.startTime === 'string' ? savedPosts.startTime : undefined);
+    if ((mentionsSinceId || postsSinceId) && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either endpoint since IDs or startTime, not both.');
 
     const headers = { authorization: `Bearer ${accessToken}` };
     const base = apiBase();
-    const tracker = startSync('x', log, { limit, dryRun, mode: sinceId ? 'since_id' : startTime ? 'start_time' : 'latest' });
+    const tracker = startSync('x', log, { limit, dryRun, mode: (mentionsSinceId || postsSinceId) ? 'since_id' : startTime ? 'start_time' : 'latest' });
     const syncRun: IntegrationSyncRunInput = { organizationId: identity.orgId, integrationId, runId: tracker.runId, startedAt: new Date().toISOString() };
     let durableRunCreated = false;
 
@@ -93,9 +109,9 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (sinceId) query.set('since_id', sinceId);
-      if (startTime) query.set('start_time', startTime);
-      if (paginationToken) query.set('pagination_token', paginationToken);
+      if (mentionsSinceId) query.set('since_id', mentionsSinceId);
+      if (mentionsStartTime) query.set('start_time', mentionsStartTime);
+      if (mentionsPaginationToken) query.set('pagination_token', mentionsPaginationToken);
 
       const mentionsResponse = await fetchJson<MentionsResponse>({
         upstream: 'X API mentions',
@@ -111,8 +127,9 @@ export default createHandler({
         expansions: 'author_id',
         'user.fields': 'username,name,verified,public_metrics',
       });
-      if (sinceId) postsQuery.set('since_id', sinceId);
-      if (startTime) postsQuery.set('start_time', startTime);
+      if (postsSinceId) postsQuery.set('since_id', postsSinceId);
+      if (postsStartTime) postsQuery.set('start_time', postsStartTime);
+      if (postsPaginationToken) postsQuery.set('pagination_token', postsPaginationToken);
       const postsResponse = await fetchJson<MentionsResponse>({
         upstream: 'X API user posts',
         url: `${base}/users/${encodeURIComponent(userId)}/tweets?${postsQuery.toString()}`,
@@ -157,13 +174,32 @@ export default createHandler({
         }
       }
 
-      const nextToken = mentionsBody.meta?.next_token ?? null;
-      const newestCandidates = [mentionsBody.meta?.newest_id, postsBody.meta?.newest_id].filter((value): value is string => Boolean(value && NUMERIC_ID.test(value)));
-      const newestId = newestCandidates.reduce<string | null>((latest, value) => latest === null || BigInt(value) > BigInt(latest) ? value : latest, null);
+      const mentionsNextToken = mentionsBody.meta?.next_token ?? null;
+      const postsNextToken = postsBody.meta?.next_token ?? null;
+      const mentionsNewestId = mentionsBody.meta?.newest_id && NUMERIC_ID.test(mentionsBody.meta.newest_id) ? mentionsBody.meta.newest_id : mentionsSinceId ?? null;
+      const postsNewestId = postsBody.meta?.newest_id && NUMERIC_ID.test(postsBody.meta.newest_id) ? postsBody.meta.newest_id : postsSinceId ?? null;
+      const hasMore = Boolean(mentionsNextToken || postsNextToken);
+      const nextMentionsCursor = {
+        sinceId: mentionsNextToken ? mentionsSinceId ?? null : mentionsNewestId,
+        paginationToken: mentionsNextToken,
+        startTime: mentionsNextToken ? mentionsStartTime ?? null : null,
+      };
+      const nextPostsCursor = {
+        sinceId: postsNextToken ? postsSinceId ?? null : postsNewestId,
+        paginationToken: postsNextToken,
+        startTime: postsNextToken ? postsStartTime ?? null : null,
+      };
+      if (!dryRun) {
+        const safeConfig = sanitizeIntegrationConfig(integration.config);
+        const updated = await updateIntegration(identity.orgId, integrationId, {
+          config: { ...safeConfig, x_sync_cursor: { mentions: nextMentionsCursor, posts: nextPostsCursor } },
+        });
+        if (!updated || updated.id !== integrationId) throw new AppError(502, 'X_CURSOR_STORAGE_FAILED', 'X pagination cursors could not be saved.', { retryable: true });
+      }
       const rateLimit = readRateLimit(mentionsResponse.headers);
       const report = tracker.finish({
-        hasMore: Boolean(nextToken),
-        cursor: { sinceId: newestId, paginationToken: nextToken },
+        hasMore,
+        cursor: { mentions: nextMentionsCursor, posts: nextPostsCursor },
         ...(rateLimit ? { rateLimit } : {}),
       });
       if (!dryRun && durableRunCreated) {
@@ -176,7 +212,7 @@ export default createHandler({
             normalized: tracker.counts.normalized,
             analyzed: tracker.counts.analyzed,
             skipped: tracker.counts.skipped,
-            hasMore: Boolean(nextToken),
+            hasMore,
             warnings: report.warnings.length,
             errors: report.errors.length,
           },
@@ -188,8 +224,8 @@ export default createHandler({
         body: {
           connector: 'x',
           sync: report,
-          cursor: { sinceId: newestId, paginationToken: nextToken },
-          hasMore: Boolean(nextToken),
+          cursor: { mentions: nextMentionsCursor, posts: nextPostsCursor },
+          hasMore,
           persistedTo: persistTarget,
           items: processed,
         },

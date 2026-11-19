@@ -41,7 +41,9 @@ describe('OAuth authorization code exchange', () => {
       return new Response(JSON.stringify({ access_token: 'access' }), { status: 200 });
     });
     assert.match(new Headers(received?.headers).get('authorization') ?? '', /^Basic /);
-    assert.equal(new URLSearchParams(String(received?.body)).has('client_secret'), false);
+    const body = new URLSearchParams(String(received?.body));
+    assert.equal(body.has('client_secret'), false);
+    assert.equal(body.has('client_id'), false);
   });
 
   it('rejects invalid provider token responses and insecure endpoints', async () => {

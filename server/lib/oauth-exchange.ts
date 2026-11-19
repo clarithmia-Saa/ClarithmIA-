@@ -47,13 +47,13 @@ export async function exchangeOAuthAuthorizationCode(
     grant_type: 'authorization_code',
     code: input.code,
     redirect_uri: redirect.toString(),
-    client_id: config.clientId,
     code_verifier: input.codeVerifier,
   });
   const headers = new Headers({ 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' });
   if (config.tokenAuthMethod === 'client_secret_basic') {
-    headers.set('authorization', 'Basic ' + encodeBasic(config.clientId + ':' + config.clientSecret));
+    headers.set('authorization', 'Basic ' + encodeBasic(encodeURIComponent(config.clientId) + ':' + encodeURIComponent(config.clientSecret)));
   } else {
+    body.set('client_id', config.clientId);
     body.set('client_secret', config.clientSecret);
   }
   let response: Response;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import integrations from '../../server/functions/integrations.ts';
 import { decryptIntegrationSecret } from '../../server/lib/integration-crypto.ts';
-import { setIntegrationStatus } from '../../server/lib/integrations.ts';
+import { sanitizeIntegrationConfig, setIntegrationStatus } from '../../server/lib/integrations.ts';
 import { BASE_ENV, jsonResponse, mockFetch, setEnv } from './helpers.ts';
 
 const USER_ID = '123e4567-e89b-42d3-a456-426614174000';
@@ -40,6 +40,29 @@ describe('Integration status contract', () => {
     assert.equal(captured.url?.searchParams.get('id'), 'eq.' + ROW.id);
     assert.equal(captured.url?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
     assert.equal(captured.body?.status, 'connected');
+  });
+});
+
+
+describe('Integration config sanitization', () => {
+  it('preserves allow-listed OAuth metadata and independent X cursors without retaining secrets', () => {
+    const safe = sanitizeIntegrationConfig({
+      oauth: { token_type: 'bearer', expires_at: '2027-01-01T00:00:00.000Z', scope: 'users.read tweet.read offline.access', refreshed_at: null, access_token: 'must-not-survive' },
+      x_sync_cursor: {
+        mentions: { sinceId: '100', paginationToken: 'mention-page-2', startTime: null },
+        posts: { sinceId: '200', paginationToken: null, startTime: null },
+      },
+      client_secret: 'must-not-survive',
+    });
+    assert.deepEqual(safe.oauth, {
+      token_type: 'bearer', expires_at: '2027-01-01T00:00:00.000Z',
+      scope: 'users.read tweet.read offline.access', refreshed_at: null,
+    });
+    assert.deepEqual(safe.x_sync_cursor, {
+      mentions: { sinceId: '100', paginationToken: 'mention-page-2', startTime: null },
+      posts: { sinceId: '200', paginationToken: null, startTime: null },
+    });
+    assert.equal('client_secret' in safe, false);
   });
 });
 

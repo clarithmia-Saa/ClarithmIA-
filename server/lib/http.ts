@@ -1,4 +1,4 @@
-import { requireInternalAuth, requireSourcesAuth, requireWebhookToken } from './auth.ts';
+import { requireInternalAuth, requireSourcesAuth, requireWebhookToken, type SourcesAuthIdentity } from './auth.ts';
 import { intEnv, listEnv } from './env.ts';
 import { methodNotAllowed, payloadTooLarge, toAppError } from './errors.ts';
 import { createLogger, serializeError, type Logger } from './logger.ts';
@@ -65,6 +65,7 @@ function corsHeaders(req: Request): Record<string, string> {
 
 export interface HandlerContext {
   req: Request;
+  authIdentity?: SourcesAuthIdentity;
   url: URL;
   requestId: string;
   log: Logger;
@@ -97,6 +98,7 @@ export function createHandler(options: HandlerOptions): (req: Request) => Promis
     const url = new URL(req.url);
     const cors = options.cors ? corsHeaders(req) : {};
     let response: Response;
+    let authIdentity: SourcesAuthIdentity | undefined;
 
     try {
       if (req.method === 'OPTIONS' && options.cors) {
@@ -106,10 +108,10 @@ export function createHandler(options: HandlerOptions): (req: Request) => Promis
         if (options.auth === 'none') { /* Route performs its own session authentication. */ }
         else if (options.auth === 'internal') await requireInternalAuth(req);
         else if (options.auth === 'webhook') await requireWebhookToken(req);
-        else if (options.auth === 'sources') await requireSourcesAuth(req);
+        else if (options.auth === 'sources') authIdentity = await requireSourcesAuth(req);
 
         const deadlineAt = startedAt + intEnv('REQUEST_DEADLINE_MS', 8000, 1000, 25000);
-        const result = await options.handle({ req, url, requestId, log, startedAt, deadlineAt });
+        const result = await options.handle({ req, authIdentity, url, requestId, log, startedAt, deadlineAt });
         response =
           result instanceof Response
             ? result

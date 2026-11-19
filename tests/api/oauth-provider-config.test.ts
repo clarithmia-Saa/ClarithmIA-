@@ -22,7 +22,7 @@ describe('X OAuth provider configuration', () => {
       redirectUri: 'https://app.example.com/api/integrations/oauth/callback/x',
     }).x;
     assert.ok(config);
-    assert.equal(config.authorizationUrl, 'https://twitter.com/i/oauth2/authorize');
+    assert.equal(config.authorizationUrl, 'https://x.com/i/oauth2/authorize');
     assert.equal(config.tokenUrl, 'https://api.x.com/2/oauth2/token');
     assert.deepEqual(config.scopes, ['users.read', 'tweet.read', 'offline.access']);
     assert.equal(config.tokenAuthMethod, 'client_secret_basic');
