@@ -279,7 +279,7 @@ function InboxView({
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {channelLabels[fb.source] ?? channelLabels[fb.channel] ?? fb.source}</span>
+                      <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {(fb.source ? channelLabels[fb.source] : undefined) ?? channelLabels[fb.channel] ?? fb.source}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
