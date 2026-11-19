@@ -58,8 +58,14 @@ export default createHandler({
     if (!accessToken) throw new AppError(400, 'INTEGRATION_CREDENTIALS_MISSING', 'X OAuth access token is missing. Reconnect this account.', { retryable: false });
     const params = await readParams(req, url);
     const limit = intParam(params, 'limit', 50, 5, 100);
-    const sinceId = strParam(params, 'sinceId', NUMERIC_ID);
-    const paginationToken = strParam(params, 'paginationToken', PAGINATION_TOKEN);
+    // Keep independent cursors for the two X endpoints. Legacy aliases are accepted
+    // for existing callers, but new clients should send endpoint-specific values.
+    const legacySinceId = strParam(params, 'sinceId', NUMERIC_ID);
+    const legacyPaginationToken = strParam(params, 'paginationToken', PAGINATION_TOKEN);
+    const mentionsSinceId = strParam(params, 'mentionsSinceId', NUMERIC_ID) ?? legacySinceId;
+    const postsSinceId = strParam(params, 'postsSinceId', NUMERIC_ID) ?? legacySinceId;
+    const mentionsPaginationToken = strParam(params, 'mentionsPaginationToken', PAGINATION_TOKEN) ?? legacyPaginationToken;
+    const postsPaginationToken = strParam(params, 'postsPaginationToken', PAGINATION_TOKEN);
     const startTimeRaw = params.startTime;
     const dryRun = boolParam(params, 'dryRun');
 
@@ -69,7 +75,7 @@ export default createHandler({
       if (!iso) throw badRequest('INVALID_PARAMETER', 'Parameter "startTime" must be an ISO date or epoch timestamp.', { parameter: 'startTime' });
       startTime = iso.replace(/\.\d{3}Z$/, 'Z');
     }
-    if (sinceId && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either "sinceId" or "startTime", not both.');
+    if ((mentionsSinceId || postsSinceId) && startTime) throw badRequest('CONFLICTING_PARAMETERS', 'Use either endpoint since IDs or startTime, not both.');
 
     const headers = { authorization: `Bearer ${accessToken}` };
     const base = apiBase();
