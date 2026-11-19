@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { runWebHandler } from './_lib/adapter.ts';
-import organizationsHandler from './_lib/organizations.ts';
+import { runWebHandler } from '../server/lib/vercel-adapter.ts';
+import organizationsHandler from '../server/functions/organizations.ts';
 import dashboardHandler from '../server/functions/dashboard.ts';
 import feedbackHandler from '../server/functions/feedback.ts';
 import reportsHandler from '../server/functions/reports.ts';
@@ -38,11 +38,8 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   const pathname = new URL(req.url || '/', 'https://vercel.internal').pathname.replace(/\/+$/, '') || '/';
   let handler: WebHandler | null = null;
 
-  if (pathname === '/api/organizations') {
-    await organizationsHandler(req, res);
-    return;
-  }
-  if (pathname === '/api/dashboard') handler = dashboardHandler;
+  if (pathname === '/api/organizations') handler = organizationsHandler;
+  else if (pathname === '/api/dashboard') handler = dashboardHandler;
   else if (pathname === '/api/feedback') handler = feedbackHandler;
   else if (pathname === '/api/reports') handler = reportsHandler;
   else if (pathname === '/api/sources') handler = sourcesHandler;
