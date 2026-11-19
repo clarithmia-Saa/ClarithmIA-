@@ -22,6 +22,7 @@ function providerConfigs() {
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
     configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
+    businessConfigId: optionalEnv('META_BUSINESS_LOGIN_CONFIG_ID'),
     instagramAppId: optionalEnv('META_INSTAGRAM_LOGIN_APP_ID'),
     instagramAppSecret: optionalEnv('META_INSTAGRAM_LOGIN_APP_SECRET'),
   });
@@ -29,6 +30,7 @@ function providerConfigs() {
     appId: optionalEnv('META_FACEBOOK_APP_ID'),
     appSecret: optionalEnv('META_FACEBOOK_APP_SECRET'),
     redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
+    configId: optionalEnv('META_BUSINESS_LOGIN_CONFIG_ID'),
   });
   if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
   return configs;
@@ -78,7 +80,12 @@ export default createHandler({
       }
       if (integration.provider === 'facebook') {
         endpoint.searchParams.set('display', config.extraParams?.display ?? 'page');
-        endpoint.searchParams.set('scope', config.scopes.join(','));
+        if (config.configId) {
+          endpoint.searchParams.set('config_id', config.configId);
+          if (config.extraParams?.override_default_response_type) endpoint.searchParams.set('override_default_response_type', config.extraParams.override_default_response_type);
+        } else {
+          endpoint.searchParams.set('scope', config.scopes.join(','));
+        }
       }
       endpoint.searchParams.set('redirect_uri', config.redirectUri);
       endpoint.searchParams.set('response_type', 'code');
