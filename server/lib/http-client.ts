@@ -119,6 +119,36 @@ export async function fetchJson<T = unknown>(req: UpstreamRequest): Promise<Upst
         bodyPreview: text.slice(0, 300),
       });
 
+      // X returns a structured 402 problem when the app's prepaid credit
+      // balance is depleted. This is an account/billing condition, not a
+      // transient upstream failure: surface a stable code and never retry it.
+      let xProblem: { type?: unknown; detail?: unknown } | null = null;
+      if (status === 402 && req.upstream.toLowerCase().startsWith('x api')) {
+        try {
+          const payload: unknown = JSON.parse(text);
+          if (payload && typeof payload === 'object') {
+            xProblem = payload as { type?: unknown; detail?: unknown };
+          }
+        } catch {
+          // Fall through to the standard upstream status mapping.
+        }
+      }
+      const isCreditsDepleted = status === 402 && req.upstream.toLowerCase().startsWith('x api') && (
+        (typeof xProblem?.type === 'string' && xProblem.type.endsWith('/credits-depleted')) ||
+        (typeof xProblem?.detail === 'string' && /credits? depleted/i.test(xProblem.detail))
+      );
+      if (isCreditsDepleted) {
+        throw new AppError(
+          402,
+          'X_API_CREDITS_DEPLETED',
+          'The X Developer app has run out of API credits. Add credits in the X Developer Console before syncing again.',
+          {
+            retryable: false,
+            details: { upstream: req.upstream, upstreamStatus: 402, provider: 'x', reason: 'credits_depleted' },
+          },
+        );
+      }
+
       if (status === 429) {
         const waitMs = retryAfterMs(response.headers) ?? backoffMs(attempt, baseMs);
         const canWait = attempt < maxRetries && Date.now() + waitMs < req.deadlineAt - 500;
