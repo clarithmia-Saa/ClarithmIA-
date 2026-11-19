@@ -38,9 +38,9 @@ export function resolveApiPath(input: string): string {
   const requestUrl = new URL(input, 'https://vercel.internal');
   const rewrittenPath = requestUrl.searchParams.get('__path');
   const incomingPath = rewrittenPath !== null
-    ? `/api/${rewrittenPath.replace(/^\\/+/, '')}`
+    ? `/api/${rewrittenPath.replace(/^\/+/, '')}`
     : requestUrl.pathname;
-  return incomingPath.replace(/\\/+$/, '') || '/';
+  return incomingPath.replace(/\/+$/, '') || '/';
 }
 
 export default async function api(req: VercelRequest, res: ServerResponse): Promise<void> {
