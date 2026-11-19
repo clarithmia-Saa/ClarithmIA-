@@ -259,7 +259,7 @@ export default createHandler({
               public_metrics?: { followers_count?: number; following_count?: number; tweet_count?: number } };
           } | null;
           const user = payload?.data;
-          if (!response.ok || !user?.id || !/^\\d{1,25}$/.test(user.id) || !user.username) throw new Error('X user identity unavailable');
+          if (!response.ok || !user?.id || !/^\d{1,25}$/.test(user.id) || !user.username) throw new Error('X user identity unavailable');
           externalAccountId = user.id;
           resolvedDisplayName = `@${user.username}`;
           providerIdentity = {
