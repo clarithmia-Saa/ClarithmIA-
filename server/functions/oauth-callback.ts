@@ -248,6 +248,33 @@ export default createHandler({
       let resolvedDisplayName = integration.display_name;
       let externalAccountId: string | undefined;
       let integrationStatus: 'connected' | 'pending' = 'connected';
+      if (provider === 'x') {
+        try {
+          const response = await fetch('https://api.x.com/2/users/me?user.fields=id,name,username,profile_image_url,public_metrics,verified', {
+            headers: { authorization: `Bearer ${tokens.accessToken}`, accept: 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+          const payload = await response.json().catch(() => null) as {
+            data?: { id?: string; name?: string; username?: string; profile_image_url?: string; verified?: boolean;
+              public_metrics?: { followers_count?: number; following_count?: number; tweet_count?: number } };
+          } | null;
+          const user = payload?.data;
+          if (!response.ok || !user?.id || !/^\\d{1,25}$/.test(user.id) || !user.username) throw new Error('X user identity unavailable');
+          externalAccountId = user.id;
+          resolvedDisplayName = `@${user.username}`;
+          providerIdentity = {
+            x_username: user.username,
+            x_name: typeof user.name === 'string' ? user.name.slice(0, 100) : null,
+            x_profile_image_url: typeof user.profile_image_url === 'string' ? user.profile_image_url : null,
+            x_verified: user.verified === true,
+            x_followers_count: Number.isFinite(user.public_metrics?.followers_count) ? user.public_metrics?.followers_count : null,
+            x_following_count: Number.isFinite(user.public_metrics?.following_count) ? user.public_metrics?.following_count : null,
+            x_tweet_count: Number.isFinite(user.public_metrics?.tweet_count) ? user.public_metrics?.tweet_count : null,
+          };
+        } catch {
+          throw new AppError(502, 'X_IDENTITY_LOOKUP_FAILED', 'X authorization succeeded, but the authorized profile could not be identified.', { retryable: true });
+        }
+      }
       if (provider === 'facebook') {
         // Store the authorizing Meta user token temporarily; Page tokens are
         // fetched and stored separately only after an explicit Page selection.
