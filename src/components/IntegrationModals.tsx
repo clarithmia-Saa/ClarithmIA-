@@ -183,6 +183,8 @@ export function IntegrationAccountsModal({
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [pagePickerId, setPagePickerId] = useState<string | null>(null);
+  const [loadingPages, setLoadingPages] = useState(false);
+  const [pageSelectionError, setPageSelectionError] = useState<string | null>(null);
   const [availablePages, setAvailablePages] = useState<Array<{ id: string; name: string; category?: string | null; connected?: boolean }>>([]);
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const pt = t.language === 'PT';
@@ -241,6 +243,8 @@ export function IntegrationAccountsModal({
 
   async function openFacebookPagePicker(account: IntegrationAccount) {
     setPagePickerId(account.id);
+    setLoadingPages(true);
+    setPageSelectionError(null);
     setError(null);
     setAvailablePages([]);
     setSelectedPageIds([]);
@@ -250,17 +254,29 @@ export function IntegrationAccountsModal({
         headers: { authorization: `Bearer ${token}` },
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      if (!response.ok) throw new Error(data?.error?.message || data?.error?.code || `HTTP ${response.status}`);
       const pages = Array.isArray(data?.pages) ? data.pages : [];
       setAvailablePages(pages);
       setSelectedPageIds(pages.filter((page: { connected?: boolean }) => page.connected).map((page: { id: string }) => page.id));
+      if (pages.length === 0) {
+        setPageSelectionError(pt
+          ? 'A Meta não retornou Páginas disponíveis para esta conta. Verifique se o perfil tem acesso às Páginas e se a permissão de listagem foi concedida no Login para Empresas.'
+          : 'Meta returned no available Pages for this account. Check the profile Page access and whether Page listing permission was granted in Business Login.');
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setPageSelectionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingPages(false);
     }
   }
 
   async function saveFacebookPages() {
-    if (!pagePickerId || selectedPageIds.length === 0) return;
+    if (!pagePickerId) return;
+    if (selectedPageIds.length === 0) {
+      setPageSelectionError(pt ? 'Selecione pelo menos uma Página antes de conectar.' : 'Select at least one Page before connecting.');
+      return;
+    }
+    setPageSelectionError(null);
     setBusyId(pagePickerId);
     setError(null);
     try {
@@ -411,15 +427,30 @@ export function IntegrationAccountsModal({
           <div className="im-alert-notice" style={{ display: 'block', marginTop: 12 }}>
             <strong>{pt ? 'Escolha as Páginas do Facebook' : 'Choose Facebook Pages'}</strong>
             <p>{pt ? 'Selecione as Páginas que deseja conectar ao ClarithmIA.' : 'Select the Pages you want to connect to ClarithmIA.'}</p>
-            {availablePages.length === 0 ? <p>{pt ? 'Carregando Páginas ou nenhuma Página disponível.' : 'Loading Pages or no Pages available.'}</p> : availablePages.map((page) => (
-              <label key={page.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0' }}>
-                <input type="checkbox" checked={selectedPageIds.includes(page.id)} onChange={(event) => setSelectedPageIds((current) => event.target.checked ? [...current, page.id] : current.filter((id) => id !== page.id))} />
-                <span>{page.name}{page.category ? <small style={{ display: 'block' }}>{page.category}</small> : null}{page.connected ? <small style={{ display: 'block' }}>{pt ? 'Já conectada' : 'Already connected'}</small> : null}</span>
-              </label>
-            ))}
+            {loadingPages ? (
+              <p role="status">{pt ? 'Buscando suas Páginas na Meta...' : 'Loading your Pages from Meta...'}</p>
+            ) : availablePages.length === 0 ? (
+              <p>{pageSelectionError ?? (pt ? 'Nenhuma Página disponível foi encontrada.' : 'No available Pages were found.')}</p>
+            ) : (
+              <>
+                <p>{pt ? `${selectedPageIds.length} de ${availablePages.length} selecionada(s)` : `${selectedPageIds.length} of ${availablePages.length} selected`}</p>
+                {availablePages.map((page) => (
+                  <label key={page.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0' }}>
+                    <input type="checkbox" checked={selectedPageIds.includes(page.id)} onChange={(event) => {
+                      setPageSelectionError(null);
+                      setSelectedPageIds((current) => event.target.checked ? [...current, page.id] : current.filter((id) => id !== page.id));
+                    }} />
+                    <span>{page.name}{page.category ? <small style={{ display: 'block' }}>{page.category}</small> : null}{page.connected ? <small style={{ display: 'block' }}>{pt ? 'Já conectada' : 'Already connected'}</small> : null}</span>
+                  </label>
+                ))}
+              </>
+            )}
+            {pageSelectionError && availablePages.length > 0 && <p className="im-error" role="alert">{pageSelectionError}</p>}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
               <button type="button" className="im-btn ghost" onClick={() => setPagePickerId(null)}>{pt ? 'Cancelar' : 'Cancel'}</button>
-              <button type="button" className="im-btn primary" disabled={selectedPageIds.length === 0 || busyId !== null} onClick={() => void saveFacebookPages()}>{pt ? 'Conectar selecionadas' : 'Connect selected'}</button>
+              <button type="button" className="im-btn primary" disabled={loadingPages || availablePages.length === 0 || busyId !== null} onClick={() => void saveFacebookPages()}>
+                {busyId === pagePickerId ? (pt ? 'Conectando...' : 'Connecting...') : (pt ? `Conectar (${selectedPageIds.length})` : `Connect (${selectedPageIds.length})`)}
+              </button>
             </div>
           </div>
         )}
