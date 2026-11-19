@@ -16,6 +16,7 @@ function providerConfigs() {
     appSecret: optionalEnv('META_INSTAGRAM_APP_SECRET'),
     redirectUri: optionalEnv('META_INSTAGRAM_REDIRECT_URI'),
     configId: optionalEnv('META_INSTAGRAM_CONFIG_ID'),
+    businessConfigId: optionalEnv('META_BUSINESS_LOGIN_CONFIG_ID'),
     instagramAppId: optionalEnv('META_INSTAGRAM_LOGIN_APP_ID'),
     instagramAppSecret: optionalEnv('META_INSTAGRAM_LOGIN_APP_SECRET'),
   });
@@ -23,6 +24,7 @@ function providerConfigs() {
     appId: optionalEnv('META_FACEBOOK_APP_ID'),
     appSecret: optionalEnv('META_FACEBOOK_APP_SECRET'),
     redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
+    configId: optionalEnv('META_BUSINESS_LOGIN_CONFIG_ID'),
   });
   if (!Object.keys(configs).length) throw new AppError(503, 'OAUTH_PROVIDER_CONFIG_MISSING', 'OAuth providers are not configured.', { retryable: false });
   return configs;
