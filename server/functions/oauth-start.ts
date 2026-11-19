@@ -4,7 +4,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { createHandler } from '../lib/http.ts';
 import { getIntegration, isIntegrationId, type IntegrationProvider } from '../lib/integrations.ts';
 import { createOAuthAuthorizationRequest } from '../lib/oauth-core.ts';
-import { parseOAuthProviderConfigs, withMetaFacebookEnvironmentConfig, withMetaInstagramEnvironmentConfig } from '../lib/oauth-provider-config.ts';
+import { parseOAuthProviderConfigs, withMetaFacebookEnvironmentConfig, withMetaInstagramEnvironmentConfig, withXEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 import { createOAuthState } from '../lib/oauth-state.ts';
 
 function randomBase64Url(byteLength: number): string {
@@ -26,7 +26,12 @@ function providerConfigs() {
     instagramAppId: optionalEnv('META_INSTAGRAM_LOGIN_APP_ID'),
     instagramAppSecret: optionalEnv('META_INSTAGRAM_LOGIN_APP_SECRET'),
   });
-  const configs = withMetaFacebookEnvironmentConfig(instagramConfigs, {
+  const xConfigs = withXEnvironmentConfig(instagramConfigs, {
+    clientId: optionalEnv('X_OAUTH_CLIENT_ID'),
+    clientSecret: optionalEnv('X_OAUTH_CLIENT_SECRET'),
+    redirectUri: optionalEnv('X_OAUTH_REDIRECT_URI'),
+  });
+  const configs = withMetaFacebookEnvironmentConfig(xConfigs, {
     appId: optionalEnv('META_BUSINESS_APP_ID') ?? optionalEnv('META_INSTAGRAM_APP_ID') ?? optionalEnv('META_FACEBOOK_APP_ID'),
     appSecret: optionalEnv('META_BUSINESS_APP_SECRET') ?? optionalEnv('META_INSTAGRAM_APP_SECRET') ?? optionalEnv('META_FACEBOOK_APP_SECRET'),
     redirectUri: optionalEnv('META_FACEBOOK_REDIRECT_URI'),
