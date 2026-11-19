@@ -179,6 +179,7 @@ async function resolveInstagramIdentityViaMeta(accessToken: string) {
   const accounts = (payload.data ?? []).filter((item) => item.id !== undefined && item.id !== null && String(item.id));
   if (accounts.length !== 1) return null;
   const account = accounts[0];
+  if (!account) return null;
   return { id: String(account.id), username: account.username ?? null };
 }
 

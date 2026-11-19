@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import handler from '../api/organizations.ts';
+import handler from '../api/_lib/organizations.ts';
 
 type FakeResponse = {
   statusCode: number;
