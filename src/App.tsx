@@ -31,6 +31,7 @@ import WorkspaceView, { WS_DEFAULTS, WS_MEMBERS, type Member, type WorkspaceSett
 import type { FeedbackActionState } from '@/components/FeedbackDetailModal';
 import { MenuDrawer, MobileNav } from '@/components/AppNav';
 import SignIn from '@/components/SignIn';
+import LegalPage from '@/components/LegalPage';
 import ResetPassword from '@/components/ResetPassword';
 import SignUp, { type SignUpResult } from '@/components/SignUp';
 import OnboardingWizard, { type OnboardingResult } from '@/components/OnboardingWizard';
@@ -355,7 +356,8 @@ function LandingPage({
               <span>{t.landing.footerGroups.company}</span>
               <a href="#contato">{t.landing.footerLinks[3]}</a>
               <a href="#contato">{t.landing.footerLinks[4]}</a>
-              <a href="#contato">{t.landing.footerLinks[5]}</a>
+              <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
+              <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.connect}</span>
@@ -810,6 +812,11 @@ function App() {
     setOnboardingDone(false);
     setPendingPlan(null);
     setView('signin');
+  }
+
+  const legalPath = window.location.pathname.replace(/\\/$/, '');
+  if (legalPath === '/privacy-policy' || legalPath === '/terms-of-service') {
+    return <LegalPage document={legalPath === '/privacy-policy' ? 'privacy' : 'terms'} language={language} />;
   }
 
   const noticePlan = pendingPlan ? t.billing.plans[pendingPlan.plan].name : null;
