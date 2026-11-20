@@ -235,6 +235,11 @@ function SignIn({
               {a.signIn.createAccount}
             </button>
           </p>
+          <p className="au-legal-footnote au-legal-login">
+            <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>
+            {' · '}
+            <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
+          </p>
         </div>
       )}
 
