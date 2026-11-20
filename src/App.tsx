@@ -814,7 +814,7 @@ function App() {
     setView('signin');
   }
 
-  const legalPath = window.location.pathname.replace(/\\/$/, '');
+  const legalPath = window.location.pathname.replace(/\/$/, '');
   if (legalPath === '/privacy-policy' || legalPath === '/terms-of-service') {
     return <LegalPage document={legalPath === '/privacy-policy' ? 'privacy' : 'terms'} language={language} />;
   }
