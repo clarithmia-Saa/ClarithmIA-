@@ -1398,11 +1398,11 @@ em { color: #7fede0; font-style: normal; }
 .integration-platform-icon.instagram { background:linear-gradient(135deg,#feda75 0%,#fa7e1e 24%,#d62976 58%,#962fbf 80%,#4f5bd5 100%); color:#fff; }
 .integration-platform-icon.tiktok { background:#111; color:#fff; border-color:#343434; }
 .integration-platform-icon.x { background:#111; color:#fff; border-color:#343434; }
-.integration-platform-icon.support { background:linear-gradient(135deg,#17494b,#0b9b8c); color:#fff; }
+.integration-platform-icon.support { background:#fff; color:#11110d; border-color:#fff; }
 .integration-platform-icon.appstore { background:linear-gradient(135deg,#1769e8,#08a9e8); color:#fff; }
 .integration-platform-icon.linkedin { background:linear-gradient(135deg,#0a66c2,#004182); color:#fff; }
 .integration-platform-icon.facebook { background:linear-gradient(135deg,#1877f2,#0866ff); color:#fff; }
-.integration-platform-icon.playstore { background:linear-gradient(135deg,#087f5b,#19a765); color:#fff; }
+.integration-platform-icon.playstore { background:#fff; color:#111; border-color:#fff; }
 .integration-platform-icon.webhook { background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff; }
 .integration-platform-icon.small { height:36px; width:36px; }
 .integration-card h3 { color:#e9f0ec; font-size:14px; letter-spacing:-.035em; margin:0 0 6px; }
