@@ -1362,8 +1362,9 @@ em { color: #7fede0; font-style: normal; }
 .integration-hero-providers { align-items:center; border-left:1px solid #303839; display:flex; gap:6px; padding-left:14px; }
 .integration-provider-mark { align-items:center; background:#202829; border:1px solid rgba(255,255,255,.07); border-radius:50%; color:#dce6e3; display:inline-flex; height:34px; justify-content:center; width:34px; }
 .integration-provider-mark.youtube { color:#ff7777; }
-.integration-provider-mark.zendesk { color:#9bd3bd; }
+.integration-provider-mark.zendesk { background:#fff; border-color:#fff; color:#111; }
 .integration-provider-mark.appstore { color:#a9b8ff; }
+.integration-provider-mark.playstore { background:#fff; border-color:#fff; color:#111; }
 .integration-hero-access { align-items:center; background:#d9eee6; border-radius:50%; color:#14221e; display:inline-flex; height:38px; justify-content:center; margin-left:1px; width:38px; }
 .integration-hero-caption { color:#818c8c; font-size:11px; line-height:1.6; margin:0; max-width:440px; }
 .integration-notice,.integration-error { align-items:center; border-radius:10px; display:flex; font-size:12px; gap:9px; padding:12px 14px; }
