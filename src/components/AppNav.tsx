@@ -7,7 +7,7 @@ type MenuDestination = (typeof MENU_DESTINATIONS)[number];
 
 const MENU_ICONS: Record<MenuDestination, IconName> = {
   main: 'layout',
-  sources: 'database',
+  sources: 'plug',
   reports: 'fileText',
   settings: 'building',
   billing: 'card',
