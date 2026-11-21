@@ -253,7 +253,7 @@ const en = {
       subtitle: 'Pick the channels you want to connect first.',
       selected: '{count} selected',
       none: 'None selected yet',
-      hint: 'You can connect more later in Data sources.',
+      hint: 'You can connect more later in Integrations.',
       items: {
         appstore: { name: 'App Store', desc: 'Ratings and reviews' },
         playstore: { name: 'Google Play', desc: 'Ratings and reviews' },
@@ -580,7 +580,7 @@ const en = {
     backToSite: 'Back to site',
     items: {
       main: { title: 'Dashboard', desc: 'Metrics and sentiment overview' },
-      sources: { title: 'Data sources', desc: 'Connect and manage your channels' },
+      sources: { title: 'Integrations', desc: 'Connect and manage your channels' },
       reports: { title: 'Reports', desc: 'Executive summaries and exports' },
       settings: { title: 'Workspace & team', desc: 'Company profile and members' },
       billing: { title: 'Plans & billing', desc: 'Subscription and invoices' },
@@ -589,7 +589,7 @@ const en = {
   dashboard: {
     workspace: 'Workspace',
     mainDashboard: 'Main dashboard',
-    dataSources: 'Data sources',
+    dataSources: 'Integrations',
     aiInsights: 'AI insights',
     reports: 'Reports',
     settings: 'Workspace & team',
@@ -635,9 +635,9 @@ const en = {
     allRanges: ['Last 7 days', 'Last 30 days', 'This quarter'],
   },
   sources: {
-    title: 'Data sources',
-    subtitle: 'Connect your customer feedback channels and keep every signal in sync.',
-    connectNew: 'Connect new source',
+    title: 'Integrations',
+    subtitle: 'Connect your feedback channels and bring every customer signal into one intelligent workspace.',
+    connectNew: 'Connect integration',
     connectedCount: (n: number) => `${n} connected`,
     feedbacksCaptured: 'feedbacks captured',
     statusOperational: 'Operational',
@@ -759,7 +759,7 @@ const en = {
     actionLabels: {
       inbox: 'Open Inbox',
       main: 'Open Dashboard',
-      sources: 'Open Data sources',
+      sources: 'Open Integrations',
       reports: 'Open Reports',
       settings: 'Open Workspace & team',
       billing: 'Open Plans & billing',
@@ -767,7 +767,7 @@ const en = {
     nav: {
       inbox: 'Sure. Your Inbox has every customer feedback classified by AI, with urgency scores and quick actions for the product team.',
       main: 'Here is your Dashboard, with sentiment trends, key metrics and the latest AI insights.',
-      sources: 'Your Data sources are one tap away. You can connect Zendesk, App Store, X and more.',
+      sources: 'Your Integrations are one tap away. You can connect Zendesk, App Store, X and more.',
       reports: 'Your Reports hold executive summaries ready to share with the team.',
       settings: 'Opening your Workspace & team settings, where you manage the company profile and members.',
       billing: 'Plans & billing is where you can compare plans, upgrade or manage your subscription.',
