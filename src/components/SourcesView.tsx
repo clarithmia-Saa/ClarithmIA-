@@ -57,7 +57,6 @@ function SourcesView({ t }: { t: Translation }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<PlatformId | null>(null);
-  const [persistedTarget, setPersistedTarget] = useState<'supabase' | 'none' | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [target, setTarget] = useState<ConnectTarget | null>(null);
@@ -85,7 +84,6 @@ function SourcesView({ t }: { t: Translation }) {
 
       const data = await response.json().catch(() => null) as {
         sources?: RawSourceItem[];
-        persistedTo?: 'supabase' | 'none';
         error?: { code?: string; message?: string; requestId?: string };
       } | null;
       if (!response.ok) {
@@ -105,7 +103,6 @@ function SourcesView({ t }: { t: Translation }) {
           ...(typeof item.integrationCount === 'number' ? { integrationCount: item.integrationCount } : {}),
         }));
         setSources(rows);
-        setPersistedTarget(data.persistedTo ?? 'none');
       }
     } catch (error) {
       if (!ac.signal.aborted) {
@@ -248,7 +245,7 @@ function SourcesView({ t }: { t: Translation }) {
   const errorCount = connectedSources.filter((item) => item.status === 'error').length;
 
   return (
-    <div className="sources-view integrations-view">
+    <div className="sources-view integrations-view integrations-dashboard-theme">
       <header className="integrations-heading">
         <div>
           <p className="panel-kicker"><Icon name="plug" size={13} /> CLARITHMIA CONNECT</p>
@@ -257,9 +254,6 @@ function SourcesView({ t }: { t: Translation }) {
             ? 'Todas as vozes dos seus clientes, conectadas em um só lugar.'
             : 'Every customer voice, connected in one place.'}</p>
         </div>
-        {persistedTarget === 'supabase' && (
-          <span className="integrations-storage"><Icon name="checkCircle" size={13} /> {t.sources.storageStatusSupabase}</span>
-        )}
       </header>
 
       <section className="integration-hero" aria-label={isPt ? 'Conectar integração' : 'Connect integration'}>
@@ -431,7 +425,7 @@ function SourcesView({ t }: { t: Translation }) {
       {activeTab === 'settings' && (
         <section className="integration-settings-panel">
           <div className="integration-settings-intro"><span><Icon name="lock" size={20} /></span><div><h2>{isPt ? 'Configurações de conexão' : 'Connection settings'}</h2><p>{isPt ? 'A infraestrutura compartilhada protege as credenciais e mantém os dados separados por workspace.' : 'Shared infrastructure protects credentials and keeps data isolated by workspace.'}</p></div></div>
-          <div className="integration-setting-row"><div><strong>{isPt ? 'Armazenamento de conexões' : 'Connection storage'}</strong><span>{isPt ? 'Credenciais protegidas no servidor' : 'Credentials protected server-side'}</span></div><span className={`integration-setting-value ${persistedTarget === 'supabase' ? 'ok' : ''}`}>{persistedTarget === 'supabase' ? t.sources.storageStatusSupabase : (persistedTarget === 'none' ? t.sources.storageStatusLocal : '—')}</span></div>
+          <div className="integration-setting-row"><div><strong>{isPt ? 'Contas conectadas' : 'Connected accounts'}</strong><span>{isPt ? 'Gerencie as autorizações diretamente em cada provedor.' : 'Manage authorizations directly within each provider.'}</span></div><span className="integration-setting-value">{connectedCount}</span></div>
           <div className="integration-setting-row"><div><strong>{isPt ? 'Isolamento por workspace' : 'Workspace isolation'}</strong><span>{isPt ? 'Cada conexão pertence à organização autenticada.' : 'Each connection belongs to the authenticated organization.'}</span></div><span className="integration-setting-value ok"><Icon name="checkCircle" size={14} /> {isPt ? 'Ativo' : 'Active'}</span></div>
           <p className="integration-settings-note">{isPt ? 'Tokens e segredos não são exibidos nesta área. Gerencie autorizações individualmente em cada integração.' : 'Tokens and secrets are never displayed here. Manage authorizations individually within each integration.'}</p>
         </section>
