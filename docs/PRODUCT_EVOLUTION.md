@@ -237,3 +237,14 @@
 - Ao iniciar uma etapa, indicar quais ideias serão incorporadas e quais permanecerão futuras.
 - Ao concluir, atualizar o estado para: proposta, priorizada, planejada, em implementação, validada, entregue ou descartada (com justificativa).
 - Resumir no chat do projeto cada inclusão ou mudança de prioridade.
+
+
+## 2026-11-21 — ClarithmIA Connect / Integrations
+
+A aba Sources passa a ser apresentada como **Integrations**, mantendo o ID interno `sources` para compatibilidade. A direção visual aprovada inclui um CTA-pílula central **Connect your integration**, com exemplos visuais de YouTube, Zendesk e App Store, mais uma explicação curta do propósito.
+
+A experiência está organizada em quatro áreas: Connected, Discover, Activity e Settings. Connected e Discover reutilizam os fluxos existentes; Activity exibe por enquanto o último status/horário de sincronização fornecido pela API (não é histórico completo); Settings é informativa nesta etapa.
+
+**Ideia comercial/frase:** “Cada conexão revela uma perspectiva. Todas juntas revelam o que realmente importa.”
+
+**Informativo de produto:** catálogo Discover não equivale a coleta operacional disponível; autorização concluída não garante feedback coletado. A interface deve diferenciar conexão, permissões, sincronização e feedback efetivamente persistido.
