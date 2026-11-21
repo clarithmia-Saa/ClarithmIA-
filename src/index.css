@@ -686,7 +686,7 @@ em { color: #7fede0; font-style: normal; }
 
 /* ===== Integrations & Feedback detail ===== */
 .source-platform-icon.appstore { background: linear-gradient(135deg, #1d4ed8, #0ea5e9); color: #fff; }
-.source-platform-icon.playstore { background: linear-gradient(135deg, #0f766e, #16a34a); color: #fff; }
+.source-platform-icon.playstore { background: #fff; border: 1px solid #fff; color: #111; }
 .feedback-card.clickable { cursor: pointer; }
 .feedback-card.clickable:focus-visible { border-color: #cbd5e1; box-shadow: 0 0 0 3px rgba(226,232,240,.25); outline: none; }
 .feedback-card.resolved { opacity: .62; }
