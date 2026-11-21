@@ -50,7 +50,7 @@ function YouTubeIcon({ size = 20 }: { size?: number }) {
 function SupportIcon({ size = 20 }: { size?: number }) {
   return (
     <img
-      src="https://web-assets.zendesk.com/cdn-cgi/image/q%3D65%2Cf%3Dauto%2Cwidth%3D1600%2Cfit%3Dscale-down/zendesk/pages/company/brand-guidelines/z.png"
+      src="https://cdn.simpleicons.org/zendesk/FFFFFF"
       width={size}
       height={size}
       alt="Zendesk"
