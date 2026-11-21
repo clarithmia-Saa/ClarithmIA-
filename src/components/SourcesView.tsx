@@ -228,228 +228,227 @@ function SourcesView({ t }: { t: Translation }) {
     });
   }
 
+  const [activeTab, setActiveTab] = useState<'connected' | 'discover' | 'activity' | 'settings'>('connected');
+  const [searchTerm, setSearchTerm] = useState('');
+  const isPt = t.language === 'PT';
+  const tabLabels = isPt
+    ? { connected: 'Conectadas', discover: 'Descobrir', activity: 'Atividade', settings: 'Configurações' }
+    : { connected: 'Connected', discover: 'Discover', activity: 'Activity', settings: 'Settings' };
+  const connectedSources = sources.filter((item) => item.connected);
+  const catalogPlatforms = t.sources.availableSources as readonly PlatformId[];
+  const filteredPlatforms = catalogPlatforms.filter((platform) => {
+    const label = platformLabel(t, platform).toLowerCase();
+    const description = platformDesc(t, platform).toLowerCase();
+    return label.includes(searchTerm.toLowerCase()) || description.includes(searchTerm.toLowerCase());
+  });
+  const filteredConnected = connectedSources.filter((item) => {
+    return platformLabel(t, item.platform).toLowerCase().includes(searchTerm.toLowerCase());
+  });
+  const syncingCount = connectedSources.filter((item) => item.status === 'syncing').length;
+  const errorCount = connectedSources.filter((item) => item.status === 'error').length;
+
   return (
-    <div className="sources-view">
-      <div className="sources-header">
+    <div className="sources-view integrations-view">
+      <header className="integrations-heading">
         <div>
-          <p className="panel-kicker"><Icon name="database" size={13} /> {t.dashboard.connectivity}</p>
-          <h1 className="sources-title">{t.sources.title}</h1>
-          <p className="sources-subtitle">{t.sources.subtitle}</p>
+          <p className="panel-kicker"><Icon name="workflow" size={13} /> CLARITHMIA CONNECT</p>
+          <h1 className="sources-title">{isPt ? 'Integrações' : 'Integrations'}</h1>
+          <p className="sources-subtitle">{isPt
+            ? 'Todas as vozes dos seus clientes, conectadas em um só lugar.'
+            : 'Every customer voice, connected in one place.'}</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {persistedTarget === 'supabase' && (
-            <span
-              style={{
-                fontSize: '11px',
-                padding: '4px 8px',
-                borderRadius: '6px',
-                background: 'rgba(52, 211, 153, 0.1)',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.2)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <Icon name="check" size={12} />
-              {t.sources.storageStatusSupabase}
-            </span>
-          )}
-          <button className="button button-dark sources-add" onClick={() => setPickerOpen(true)}>
-            <Icon name="plus" size={16} /> {t.sources.connectNew}
-          </button>
-        </div>
-      </div>
+        {persistedTarget === 'supabase' && (
+          <span className="integrations-storage"><Icon name="check-circle" size={13} /> {t.sources.storageStatusSupabase}</span>
+        )}
+      </header>
+
+      <section className="integration-hero" aria-label={isPt ? 'Conectar integração' : 'Connect integration'}>
+        <button type="button" className="integration-hero-pill" onClick={() => setPickerOpen(true)}>
+          <span className="integration-hero-label">{isPt ? 'Conecte sua integração' : 'Connect your integration'}</span>
+          <span className="integration-hero-providers" aria-hidden="true">
+            <span className="integration-provider-mark youtube"><Icon name="youtube" size={17} /></span>
+            <span className="integration-provider-mark zendesk"><Icon name="headset" size={17} /></span>
+            <span className="integration-provider-mark appstore"><Icon name="app-window" size={16} /></span>
+          </span>
+          <span className="integration-hero-access"><Icon name="arrow-up-right" size={17} /></span>
+        </button>
+        <p className="integration-hero-caption">{isPt
+          ? 'Conecte seus canais para reunir feedbacks e transformar cada sinal em inteligência útil.'
+          : 'Connect your channels to bring feedback together and turn every signal into useful intelligence.'}</p>
+      </section>
 
       {feedbackNotice && (
-        <div
-          role="status"
-          style={{
-            marginBottom: 16,
-            padding: '12px 16px',
-            borderRadius: '8px',
-            background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
-            color: '#7dd3fc',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="checkCircle" size={16} />
-            <span>{feedbackNotice}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFeedbackNotice(null)}
-            style={{ background: 'none', border: 'none', color: '#7dd3fc', cursor: 'pointer' }}
-          >
-            <Icon name="x" size={14} />
-          </button>
+        <div className="integration-notice" role="status">
+          <Icon name="check-circle" size={16} /><span>{feedbackNotice}</span>
+          <button type="button" aria-label={isPt ? 'Fechar aviso' : 'Dismiss notice'} onClick={() => setFeedbackNotice(null)}><Icon name="x" size={14} /></button>
         </div>
       )}
-
       {loadError && (
-        <div
-          role="alert"
-          style={{
-            marginBottom: 16,
-            padding: '12px 16px',
-            borderRadius: '8px',
-            background: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.25)',
-            color: '#f87171',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="x" size={16} />
-            <span>{loadError}</span>
-          </div>
-          <button
-            type="button"
-            className="source-action configure"
-            onClick={fetchSources}
-            style={{ padding: '4px 10px', fontSize: '12px' }}
-          >
-            <Icon name="refresh" size={12} /> {t.sources.retry}
-          </button>
+        <div className="integration-error" role="alert">
+          <Icon name="alert-circle" size={16} /><span>{loadError}</span>
+          <button type="button" className="source-action configure" onClick={fetchSources}><Icon name="refresh-cw" size={13} /> {t.sources.retry}</button>
         </div>
       )}
 
-      <div className="sources-summary">
-        <div className="sources-summary-card">
-          <span className="sources-summary-value">{connectedCount.toString().padStart(2, '0')}</span>
-          <span className="sources-summary-label">{t.sources.connectedCount(connectedCount)}</span>
-        </div>
-        <div className="sources-summary-card">
-          <span className="sources-summary-value operational-dot">{t.sources.statusOperational}</span>
-          <span className="sources-summary-label">{t.dashboard.operational}</span>
-        </div>
-      </div>
+      <nav className="integration-tabs" aria-label={isPt ? 'Seções de integrações' : 'Integration sections'}>
+        {(['connected', 'discover', 'activity', 'settings'] as const).map((tab) => (
+          <button key={tab} type="button" className={`integration-tab ${activeTab === tab ? 'active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); setSearchTerm(''); }}>
+            {tab === 'connected' && <Icon name="plug" size={15} />}
+            {tab === 'discover' && <Icon name="compass" size={15} />}
+            {tab === 'activity' && <Icon name="activity" size={15} />}
+            {tab === 'settings' && <Icon name="settings-2" size={15} />}
+            {tabLabels[tab]}
+            {tab === 'connected' && <span className="integration-tab-count">{connectedCount}</span>}
+          </button>
+        ))}
+      </nav>
 
-      {loading ? (
-        <div className="sources-grid" aria-busy="true" aria-label={t.sources.loadingSources}>
-          {Array.from({ length: 6 }).map((_, i) => (
-            <article className="source-card disconnected" key={`skeleton-${i}`} style={{ opacity: 0.6 }}>
-              <div className="source-card-top">
-                <span className="source-platform-icon" style={{ background: '#1e293b' }} />
-                <span className="source-status-badge disconnected">...</span>
-              </div>
-              <div style={{ height: 18, width: '40%', background: '#334155', borderRadius: 4, margin: '8px 0' }} />
-              <div style={{ height: 12, width: '80%', background: '#1e293b', borderRadius: 4, margin: '4px 0' }} />
-            </article>
-          ))}
+      <section className="integration-overview" aria-label={isPt ? 'Resumo das integrações' : 'Integration overview'}>
+        <div className="integration-overview-card">
+          <span className="integration-overview-icon"><Icon name="plug" size={16} /></span>
+          <div><strong>{loading ? '—' : connectedCount.toString().padStart(2, '0')}</strong><span>{isPt ? 'Conexões ativas' : 'Active connections'}</span></div>
         </div>
-      ) : (
-        <div className="sources-grid">
-          {sources.map((source, index) => {
-            const PlatformIcon = PLATFORM_ICONS[source.platform];
-            const isDisconnectingThis = disconnecting === source.platform;
+        <div className="integration-overview-card">
+          <span className="integration-overview-icon"><Icon name="refresh-cw" size={16} /></span>
+          <div><strong>{loading ? '—' : syncingCount.toString().padStart(2, '0')}</strong><span>{isPt ? 'Sincronizando' : 'Syncing now'}</span></div>
+        </div>
+        <div className="integration-overview-card">
+          <span className="integration-overview-icon"><Icon name="alert-circle" size={16} /></span>
+          <div><strong>{loading ? '—' : errorCount.toString().padStart(2, '0')}</strong><span>{isPt ? 'Precisam de atenção' : 'Need attention'}</span></div>
+        </div>
+      </section>
+
+      {(activeTab === 'connected' || activeTab === 'discover') && (
+        <div className="integration-section-toolbar">
+          <div>
+            <h2>{activeTab === 'connected' ? (isPt ? 'Suas conexões' : 'Your connections') : (isPt ? 'Explore integrações' : 'Explore integrations')}</h2>
+            <p>{activeTab === 'connected'
+              ? (isPt ? 'Gerencie contas conectadas e acompanhe a coleta de feedback.' : 'Manage connected accounts and monitor feedback collection.')
+              : (isPt ? 'Escolha os canais que trazem feedback legítimo para sua operação.' : 'Choose the channels that bring meaningful feedback into your workspace.')}</p>
+          </div>
+          <label className="integration-search">
+            <Icon name="search" size={15} />
+            <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder={isPt ? 'Buscar integração' : 'Search integrations'} />
+          </label>
+        </div>
+      )}
+
+      {activeTab === 'connected' && (
+        loading ? (
+          <div className="integration-card-grid" aria-busy="true" aria-label={t.sources.loadingSources}>
+            {Array.from({ length: 3 }).map((_, index) => <div className="integration-skeleton" key={index} />)}
+          </div>
+        ) : filteredConnected.length ? (
+          <div className="integration-card-grid">
+            {filteredConnected.map((source, index) => {
+              const PlatformIcon = PLATFORM_ICONS[source.platform];
+              const isDisconnectingThis = disconnecting === source.platform;
+              return (
+                <article className="integration-card is-connected" key={`${source.platform}-${index}`}>
+                  <div className="integration-card-top">
+                    <span className={`integration-platform-icon ${source.platform}`}><PlatformIcon size={23} /></span>
+                    <span className={`integration-status ${source.status}`}>
+                      <span className="integration-status-dot" />{statusLabel(t, source.status)}
+                    </span>
+                  </div>
+                  <h3>{platformLabel(t, source.platform)}</h3>
+                  <p className="integration-card-description">{platformDesc(t, source.platform)}</p>
+                  <div className="integration-card-metrics">
+                    <div><strong>{source.count}</strong><span>{t.sources.feedbacksCaptured}</span></div>
+                    <div><strong>{source.lastSync}</strong><span>{t.sources.lastSync}</span></div>
+                  </div>
+                  <div className="integration-card-actions">
+                    {(source.integrationCount ?? 0) > 0 ? (
+                      <button className="integration-action primary" type="button" onClick={() => setAccountsPlatform(source.platform)}><Icon name="users" size={14} /> {isPt ? 'Gerenciar contas' : 'Manage accounts'} ({source.integrationCount})</button>
+                    ) : (
+                      <>
+                        <button className="integration-action primary" type="button" onClick={() => setTarget({ platform: source.platform, mode: 'configure', index })}><Icon name="settings" size={14} /> {t.sources.configure}</button>
+                        <button className="integration-action quiet" type="button" disabled={isDisconnectingThis} onClick={() => disconnect(source.platform)}>{isDisconnectingThis ? <Icon name="loader-circle" className="spin" size={14} /> : <Icon name="unplug" size={14} />} {isDisconnectingThis ? t.sources.disconnecting : t.sources.disconnect}</button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="integration-empty">
+            <span><Icon name="plug" size={22} /></span>
+            <h3>{isPt ? 'Suas conexões começam aqui' : 'Your connections start here'}</h3>
+            <p>{isPt ? 'Conecte seu primeiro canal para reunir feedbacks em um só lugar.' : 'Connect your first channel to bring feedback together in one place.'}</p>
+            <button type="button" className="integration-empty-action" onClick={() => setPickerOpen(true)}>{isPt ? 'Conectar integração' : 'Connect integration'} <Icon name="arrow-up-right" size={15} /></button>
+          </div>
+        )
+      )}
+
+      {activeTab === 'discover' && (
+        <div className="integration-card-grid">
+          {filteredPlatforms.map((platform) => {
+            const PlatformIcon = PLATFORM_ICONS[platform];
+            const connected = connectedPlatforms.has(platform);
+            const source = sources.find((item) => item.platform === platform);
             return (
-              <article className={`source-card ${source.connected ? 'connected' : 'disconnected'}`} key={`${source.platform}-${index}`}>
-                <div className="source-card-top">
-                  <span className={`source-platform-icon ${source.platform}`}><PlatformIcon size={22} /></span>
-                  <span className={`source-status-badge ${source.status}`}>
-                    {source.status === 'operational' && <Icon name="check" size={10} />}
-                    {source.status === 'syncing' && <Icon name="refresh" size={10} className="spin" />}
-                    {source.status === 'disconnected' && <Icon name="plug" size={10} />}
-                    {source.status === 'error' && <Icon name="x" size={10} />}
-                    {statusLabel(t, source.status)}
-                  </span>
+              <article className={`integration-card discover-card ${connected ? 'is-connected' : ''}`} key={platform}>
+                <div className="integration-card-top">
+                  <span className={`integration-platform-icon ${platform}`}><PlatformIcon size={23} /></span>
+                  <span className={`integration-discover-label ${connected ? 'connected' : ''}`}>{connected ? (isPt ? 'Conectada' : 'Connected') : (isPt ? 'Disponível' : 'Available')}</span>
                 </div>
-                <h3 className="source-card-name">{platformLabel(t, source.platform)}</h3>
-                <p className="source-card-desc">{platformDesc(t, source.platform)}</p>
-                <div className="source-card-stats">
-                  <div>
-                    <strong>{source.count}</strong>
-                    <span>{t.sources.feedbacksCaptured}</span>
-                  </div>
-                  <div>
-                    <strong>{source.lastSync}</strong>
-                    <span>{t.sources.lastSync}</span>
-                  </div>
-                </div>
-                <div className="source-card-actions">
-                  {(source.integrationCount ?? 0) > 0 ? (
-                    <button className="source-action configure" onClick={() => setAccountsPlatform(source.platform)}>
-                      <Icon name="users" size={13} /> {t.language === 'PT' ? 'Gerenciar contas' : 'Manage accounts'} ({source.integrationCount})
-                    </button>
-                  ) : (
-                    <>
-                      <button className="source-action configure" onClick={() => setTarget({ platform: source.platform, mode: 'configure', index })}>
-                        <Icon name="settings" size={13} /> {t.sources.configure}
-                      </button>
-                      {source.connected && (
-                        <button
-                          className="source-action disconnect"
-                          disabled={isDisconnectingThis}
-                          onClick={() => disconnect(source.platform)}
-                        >
-                          {isDisconnectingThis ? (
-                            <><Icon name="refresh" size={12} className="spin" /> {t.sources.disconnecting}</>
-                          ) : (
-                            t.sources.disconnect
-                          )}
-                        </button>
-                      )}
-                      {!source.connected && (
-                        <button className="source-action connect" onClick={() => setTarget({ platform: source.platform, mode: 'connect', index })}>
-                          <Icon name="plugZap" size={13} /> {t.sources.connect}
-                        </button>
-                      )}
-                    </>
-                  )}
+                <h3>{platformLabel(t, platform)}</h3>
+                <p className="integration-card-description">{platformDesc(t, platform)}</p>
+                <div className="integration-discover-footer">
+                  {connected && (source?.integrationCount ?? 0) > 0
+                    ? <button className="integration-action primary" type="button" onClick={() => setAccountsPlatform(platform)}><Icon name="users" size={14} /> {isPt ? 'Gerenciar contas' : 'Manage accounts'}</button>
+                    : <button className="integration-action primary" type="button" onClick={() => { const index = sources.findIndex((item) => item.platform === platform); setTarget({ platform, mode: connected ? 'configure' : 'connect', index: index >= 0 ? index : null }); }}><Icon name={connected ? 'settings' : 'plus'} size={14} /> {connected ? t.sources.configure : t.sources.connect}</button>}
                 </div>
               </article>
             );
           })}
+          {!filteredPlatforms.length && <div className="integration-empty compact"><p>{isPt ? 'Nenhuma integração corresponde à busca.' : 'No integrations match your search.'}</p></div>}
         </div>
       )}
 
+      {activeTab === 'activity' && (
+        <section className="integration-activity-panel">
+          <div className="integration-section-toolbar">
+            <div><h2>{isPt ? 'Atividade recente' : 'Recent activity'}</h2><p>{isPt ? 'Último estado de sincronização informado por cada conexão.' : 'Latest sync status reported by each connection.'}</p></div>
+            <button type="button" className="integration-action primary" onClick={fetchSources}><Icon name="refresh-cw" size={14} /> {isPt ? 'Atualizar' : 'Refresh'}</button>
+          </div>
+          {loading ? <p className="integration-muted">{isPt ? 'Carregando atividade…' : 'Loading activity…'}</p> : connectedSources.length ? (
+            <div className="integration-activity-list">
+              {connectedSources.map((source, index) => {
+                const PlatformIcon = PLATFORM_ICONS[source.platform];
+                return <div className="integration-activity-row" key={`${source.platform}-activity-${index}`}>
+                  <span className={`integration-platform-icon small ${source.platform}`}><PlatformIcon size={18} /></span>
+                  <div className="integration-activity-copy"><strong>{platformLabel(t, source.platform)}</strong><span>{isPt ? 'Última sincronização' : 'Last sync'} · {source.lastSync}</span></div>
+                  <span className={`integration-status ${source.status}`}><span className="integration-status-dot" />{statusLabel(t, source.status)}</span>
+                </div>;
+              })}
+            </div>
+          ) : <div className="integration-empty compact"><p>{isPt ? 'Ainda não há atividade. Conecte uma integração para começar.' : 'No activity yet. Connect an integration to get started.'}</p></div>}
+        </section>
+      )}
+
+      {activeTab === 'settings' && (
+        <section className="integration-settings-panel">
+          <div className="integration-settings-intro"><span><Icon name="shield-check" size={20} /></span><div><h2>{isPt ? 'Configurações de conexão' : 'Connection settings'}</h2><p>{isPt ? 'A infraestrutura compartilhada protege as credenciais e mantém os dados separados por workspace.' : 'Shared infrastructure protects credentials and keeps data isolated by workspace.'}</p></div></div>
+          <div className="integration-setting-row"><div><strong>{isPt ? 'Armazenamento de conexões' : 'Connection storage'}</strong><span>{isPt ? 'Credenciais protegidas no servidor' : 'Credentials protected server-side'}</span></div><span className={`integration-setting-value ${persistedTarget === 'supabase' ? 'ok' : ''}`}>{persistedTarget === 'supabase' ? t.sources.storageStatusSupabase : (persistedTarget === 'none' ? t.sources.storageStatusLocal : '—')}</span></div>
+          <div className="integration-setting-row"><div><strong>{isPt ? 'Isolamento por workspace' : 'Workspace isolation'}</strong><span>{isPt ? 'Cada conexão pertence à organização autenticada.' : 'Each connection belongs to the authenticated organization.'}</span></div><span className="integration-setting-value ok"><Icon name="check-circle" size={14} /> {isPt ? 'Ativo' : 'Active'}</span></div>
+          <p className="integration-settings-note">{isPt ? 'Tokens e segredos não são exibidos nesta área. Gerencie autorizações individualmente em cada integração.' : 'Tokens and secrets are never displayed here. Manage authorizations individually within each integration.'}</p>
+        </section>
+      )}
+
       {pickerOpen && (
-        <SourcePickerModal
-          t={t}
-          connected={connectedPlatforms}
-          onClose={() => setPickerOpen(false)}
-          onSelect={(platform) => {
-            setPickerOpen(false);
-            setTarget({ platform, mode: 'connect', index: null });
-          }}
-        />
+        <SourcePickerModal t={t} connected={connectedPlatforms} onClose={() => setPickerOpen(false)} onSelect={(platform) => { setPickerOpen(false); setTarget({ platform, mode: 'connect', index: null }); }} />
       )}
-
       {accountsPlatform && (
-        <IntegrationAccountsModal
-          t={t}
-          platform={accountsPlatform}
-          onClose={() => setAccountsPlatform(null)}
-          onChanged={fetchSources}
-          onAdd={() => {
-            if (!accountsPlatform) return;
-            setTarget({ platform: accountsPlatform, mode: 'connect', index: null });
-            setAccountsPlatform(null);
-          }}
-        />
+        <IntegrationAccountsModal t={t} platform={accountsPlatform} onClose={() => setAccountsPlatform(null)} onChanged={fetchSources} onAdd={() => { if (!accountsPlatform) return; setTarget({ platform: accountsPlatform, mode: 'connect', index: null }); setAccountsPlatform(null); }} />
       )}
-
       {target && (
-        <ConnectSourceModal
-          key={`${target.platform}-${target.mode}-${target.index}`}
-          t={t}
-          platform={target.platform}
-          mode={target.mode}
-          onClose={() => setTarget(null)}
-          onConnected={(platform, meta) => markConnected(platform, target.index, meta)}
-        />
+        <ConnectSourceModal key={`${target.platform}-${target.mode}-${target.index}`} t={t} platform={target.platform} mode={target.mode} onClose={() => setTarget(null)} onConnected={(platform, meta) => markConnected(platform, target.index, meta)} />
       )}
     </div>
   );
+
 }
 
 export default SourcesView;
