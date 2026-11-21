@@ -50,11 +50,11 @@ function YouTubeIcon({ size = 20 }: { size?: number }) {
 function SupportIcon({ size = 20 }: { size?: number }) {
   return (
     <img
-      src="https://cdn.simpleicons.org/zendesk/FFFFFF"
-      width={size}
-      height={size}
+      src="https://cdn.simpleicons.org/zendesk/000000"
+      width={size + 8}
+      height={size + 8}
       alt="Zendesk"
-      style={{ objectFit: 'contain' }}
+      style={{ objectFit: 'contain', display: 'block' }}
     />
   );
 }
