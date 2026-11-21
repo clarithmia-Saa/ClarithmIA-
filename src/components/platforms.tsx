@@ -71,15 +71,41 @@ function AppStoreIcon({ size = 20 }: { size?: number }) {
 
 function PlayStoreIcon({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Google Play" xmlns="http://www.w3.org/2000/svg">
-      <path d="M3.25 2.45c-.28.34-.43.83-.43 1.48v16.14c0 .65.15 1.14.43 1.48L12.35 12 3.25 2.45Z" fill="#4285F4" />
-      <path d="M3.25 2.45 17.35 10.1 12.35 12 3.25 2.45Z" fill="#34A853" />
-      <path d="M3.25 21.55 17.35 13.9 12.35 12 3.25 21.55Z" fill="#EA4335" />
-      <path d="m17.35 10.1 3.55 1.93c.88.48.88 1.46 0 1.94l-3.55 1.93L12.35 12l5-1.9Z" fill="#FBBC04" />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width={size} height={size} aria-label="Google Play" role="img">
+      <defs>
+        <linearGradient id="gp-blue" x1="218" y1="33.29" x2="42.17" y2="209.12" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#00a0ff" />
+          <stop offset="0.01" stopColor="#00a1ff" />
+          <stop offset="0.26" stopColor="#00beff" />
+          <stop offset="0.51" stopColor="#00d2ff" />
+          <stop offset="0.76" stopColor="#00dfff" />
+          <stop offset="1" stopColor="#00e3ff" />
+        </linearGradient>
+        <linearGradient id="gp-yellow" x1="438.34" y1="256" x2="112.16" y2="256" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffe000" />
+          <stop offset="0.41" stopColor="#ffbd00" />
+          <stop offset="0.78" stopColor="#ffa500" />
+          <stop offset="1" stopColor="#ff9c00" />
+        </linearGradient>
+        <linearGradient id="gp-red" x1="348.27" y1="296.96" x2="62.08" y2="583.15" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ff3a44" />
+          <stop offset="1" stopColor="#c31162" />
+        </linearGradient>
+        <linearGradient id="gp-green" x1="72.97" y1="-87.62" x2="200.78" y2="40.19" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#32a071" />
+          <stop offset="0.07" stopColor="#2da771" />
+          <stop offset="0.48" stopColor="#15cf74" />
+          <stop offset="0.8" stopColor="#06e775" />
+          <stop offset="1" stopColor="#00f076" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#gp-blue)" d="M48.5,24.2C43.1,29.9,40,38.7,40,50.1v411.8c0,11.4,3.1,20.2,8.5,25.9l1.4,1.3L280.6,258.4v-4.8L49.9,22.9L48.5,24.2z" />
+      <path fill="url(#gp-yellow)" d="M357.5,335.3l-76.9-76.9v-4.8l76.9-76.9l1.7,1l91.1,51.8c26,14.8,26,39,0,53.8l-91.1,51.8L357.5,335.3z" />
+      <path fill="url(#gp-red)" d="M359.2,334.3L280.6,256L48.5,488.1c8.6,9.1,22.8,10.2,38.8,1.1L359.2,334.3" />
+      <path fill="url(#gp-green)" d="M359.2,177.7L87.3,23.2c-16-9.1-30.2-8-38.8,1.1L280.6,256L359.2,177.7z" />
     </svg>
   );
 }
-
 function FacebookIcon({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
