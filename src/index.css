@@ -134,7 +134,7 @@ em { color: #7fede0; font-style: normal; }
 .source-platform-icon.tiktok { background: #161616; border: 1px solid #2a2a2a; color: #fff; }
 .source-platform-icon.x { background: #161616; border: 1px solid #2a2a2a; color: #fff; }
 .source-platform-icon.youtube { background: #ff0033; color: #fff; }
-.source-platform-icon.support { background: linear-gradient(135deg, #2b6b78, #1b9e8f); color: #fff; }
+.source-platform-icon.support { background: #fff; border: 1px solid #fff; color: #111; }
 .source-platform-icon.facebook { background: linear-gradient(135deg, #1877f2, #0d5ec4); color: #fff; }
 .source-platform-icon.linkedin { background: linear-gradient(135deg, #0a66c2, #004182); color: #fff; }
 .source-platform-icon.webhook { background: linear-gradient(135deg, #0f766e, #14b8a6); color: #fff; }
