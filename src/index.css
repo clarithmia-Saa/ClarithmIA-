@@ -1393,8 +1393,17 @@ em { color: #7fede0; font-style: normal; }
 .integration-card:hover { border-color:#354745; transform:translateY(-2px); }
 .integration-card.is-connected { border-color:#293b37; }
 .integration-card-top { align-items:center; display:flex; justify-content:space-between; margin-bottom:16px; }
-.integration-platform-icon { align-items:center; background:#1c2526; border:1px solid rgba(255,255,255,.06); border-radius:10px; color:#d9e5df; display:inline-flex; height:43px; justify-content:center; width:43px; }
-.integration-platform-icon.youtube { color:#ff7777; }.integration-platform-icon.instagram { color:#e7a3c7; }.integration-platform-icon.tiktok { color:#a5e7df; }.integration-platform-icon.x { color:#e5e9e8; }.integration-platform-icon.support { color:#9ed2bd; }.integration-platform-icon.appstore { color:#aab9ff; }.integration-platform-icon.linkedin { color:#8ebfff; }.integration-platform-icon.facebook { color:#8ab6ff; }.integration-platform-icon.playstore { color:#a6d6a6; }
+.integration-platform-icon { align-items:center; border:1px solid rgba(255,255,255,.13); border-radius:11px; color:#fff; display:inline-flex; height:43px; justify-content:center; width:43px; box-shadow:0 3px 12px rgba(0,0,0,.2); }
+.integration-platform-icon.youtube { background:#ff0033; color:#fff; }
+.integration-platform-icon.instagram { background:linear-gradient(135deg,#feda75 0%,#fa7e1e 24%,#d62976 58%,#962fbf 80%,#4f5bd5 100%); color:#fff; }
+.integration-platform-icon.tiktok { background:#111; color:#fff; border-color:#343434; }
+.integration-platform-icon.x { background:#111; color:#fff; border-color:#343434; }
+.integration-platform-icon.support { background:linear-gradient(135deg,#17494b,#0b9b8c); color:#fff; }
+.integration-platform-icon.appstore { background:linear-gradient(135deg,#1769e8,#08a9e8); color:#fff; }
+.integration-platform-icon.linkedin { background:linear-gradient(135deg,#0a66c2,#004182); color:#fff; }
+.integration-platform-icon.facebook { background:linear-gradient(135deg,#1877f2,#0866ff); color:#fff; }
+.integration-platform-icon.playstore { background:linear-gradient(135deg,#087f5b,#19a765); color:#fff; }
+.integration-platform-icon.webhook { background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff; }
 .integration-platform-icon.small { height:36px; width:36px; }
 .integration-card h3 { color:#e9f0ec; font-size:14px; letter-spacing:-.035em; margin:0 0 6px; }
 .integration-card-description { color:#87918f; font-size:10px; line-height:1.55; margin:0 0 17px; min-height:32px; }
