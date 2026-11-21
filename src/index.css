@@ -133,7 +133,7 @@ em { color: #7fede0; font-style: normal; }
 .source-platform-icon.instagram { background: linear-gradient(135deg, #f58542, #dd2a7b, #8134af); color: #fff; }
 .source-platform-icon.tiktok { background: #161616; border: 1px solid #2a2a2a; color: #fff; }
 .source-platform-icon.x { background: #161616; border: 1px solid #2a2a2a; color: #fff; }
-.source-platform-icon.youtube { background: #ff0033; color: #fff; }
+.source-platform-icon.youtube { background: #fff; border: 1px solid #fff; color: #111; }
 .source-platform-icon.support { background: #fff; border: 1px solid #fff; color: #111; }
 .source-platform-icon.facebook { background: linear-gradient(135deg, #1877f2, #0d5ec4); color: #fff; }
 .source-platform-icon.linkedin { background: linear-gradient(135deg, #0a66c2, #004182); color: #fff; }
@@ -1361,7 +1361,7 @@ em { color: #7fede0; font-style: normal; }
 .integration-hero-label { font-size:14px; font-weight:700; letter-spacing:-.025em; white-space:nowrap; }
 .integration-hero-providers { align-items:center; border-left:1px solid #303839; display:flex; gap:6px; padding-left:14px; }
 .integration-provider-mark { align-items:center; background:#202829; border:1px solid rgba(255,255,255,.07); border-radius:50%; color:#dce6e3; display:inline-flex; height:34px; justify-content:center; width:34px; }
-.integration-provider-mark.youtube { color:#ff7777; }
+.integration-provider-mark.youtube { background:#fff; border-color:#fff; color:#111; }
 .integration-provider-mark.zendesk { background:#fff; border-color:#fff; color:#111; }
 .integration-provider-mark.appstore { color:#a9b8ff; }
 .integration-provider-mark.playstore { background:#fff; border-color:#fff; color:#111; }
@@ -1395,7 +1395,7 @@ em { color: #7fede0; font-style: normal; }
 .integration-card.is-connected { border-color:#293b37; }
 .integration-card-top { align-items:center; display:flex; justify-content:space-between; margin-bottom:16px; }
 .integration-platform-icon { align-items:center; border:1px solid rgba(255,255,255,.13); border-radius:11px; color:#fff; display:inline-flex; height:43px; justify-content:center; width:43px; box-shadow:0 3px 12px rgba(0,0,0,.2); }
-.integration-platform-icon.youtube { background:#ff0033; color:#fff; }
+.integration-platform-icon.youtube { background:#fff; border-color:#fff; color:#111; }
 .integration-platform-icon.instagram { background:linear-gradient(135deg,#feda75 0%,#fa7e1e 24%,#d62976 58%,#962fbf 80%,#4f5bd5 100%); color:#fff; }
 .integration-platform-icon.tiktok { background:#111; color:#fff; border-color:#343434; }
 .integration-platform-icon.x { background:#111; color:#fff; border-color:#343434; }
