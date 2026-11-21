@@ -72,10 +72,10 @@ function AppStoreIcon({ size = 20 }: { size?: number }) {
 function PlayStoreIcon({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Google Play" xmlns="http://www.w3.org/2000/svg">
-      <path d="M3.2 2.55c-.3.34-.47.86-.47 1.53v15.84c0 .67.17 1.19.47 1.53L12.1 12 3.2 2.55Z" fill="#4285F4" />
-      <path d="m3.2 2.55 11.1 11.8 3.1-3.3L5.15 1.36C4.36.9 3.67 1.25 3.2 2.55Z" fill="#34A853" />
-      <path d="m3.2 21.45 11.1-11.8 3.1 3.3L5.15 22.64c-.79.46-1.48.11-1.95-1.19Z" fill="#EA4335" />
-      <path d="m17.4 10.1 3.42 1.93c1.08.61 1.08 1.33 0 1.94L17.4 15.9 14.3 12l3.1-1.9Z" fill="#FBBC04" />
+      <path d="M3.25 2.45c-.28.34-.43.83-.43 1.48v16.14c0 .65.15 1.14.43 1.48L12.35 12 3.25 2.45Z" fill="#4285F4" />
+      <path d="M3.25 2.45 17.35 10.1 12.35 12 3.25 2.45Z" fill="#34A853" />
+      <path d="M3.25 21.55 17.35 13.9 12.35 12 3.25 21.55Z" fill="#EA4335" />
+      <path d="m17.35 10.1 3.55 1.93c.88.48.88 1.46 0 1.94l-3.55 1.93L12.35 12l5-1.9Z" fill="#FBBC04" />
     </svg>
   );
 }
