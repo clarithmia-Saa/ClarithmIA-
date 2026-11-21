@@ -12,6 +12,9 @@ import {
 } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
 
+const PlayStoreBrandIcon = PLATFORM_ICONS.playstore;
+const ZendeskBrandIcon = PLATFORM_ICONS.support;
+
 type SourceRow = {
   platform: PlatformId;
   status: StatusId;
@@ -261,8 +264,8 @@ function SourcesView({ t }: { t: Translation }) {
           <span className="integration-hero-label">{isPt ? 'Conecte sua integração' : 'Connect your integration'}</span>
           <span className="integration-hero-providers" aria-hidden="true">
             <span className="integration-provider-mark youtube"><Icon name="appWindow" size={17} /></span>
-            <span className="integration-provider-mark zendesk"><Icon name="lifeBuoy" size={17} /></span>
-            <span className="integration-provider-mark appstore"><Icon name="appWindow" size={16} /></span>
+            <span className="integration-provider-mark zendesk"><ZendeskBrandIcon size={20} /></span>
+            <span className="integration-provider-mark playstore"><PlayStoreBrandIcon size={22} /></span>
           </span>
           <span className="integration-hero-access"><Icon name="arrowRight" size={17} /></span>
         </button>
