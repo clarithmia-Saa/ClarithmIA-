@@ -49,10 +49,13 @@ function YouTubeIcon({ size = 20 }: { size?: number }) {
 
 function SupportIcon({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2v3l-4-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />
-      <path d="M8 10h8M8 13h5" />
-    </svg>
+    <img
+      src="https://web-assets.zendesk.com/cdn-cgi/image/q%3D65%2Cf%3Dauto%2Cwidth%3D1600%2Cfit%3Dscale-down/zendesk/pages/company/brand-guidelines/z.png"
+      width={size}
+      height={size}
+      alt="Zendesk"
+      style={{ objectFit: 'contain' }}
+    />
   );
 }
 
@@ -68,8 +71,11 @@ function AppStoreIcon({ size = 20 }: { size?: number }) {
 
 function PlayStoreIcon({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 3 20 12 6 21z" />
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Google Play" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3.2 2.55c-.3.34-.47.86-.47 1.53v15.84c0 .67.17 1.19.47 1.53L12.1 12 3.2 2.55Z" fill="#00D6FF" />
+      <path d="m3.2 2.55 11.1 11.8 3.1-3.3L5.15 1.36C4.36.9 3.67 1.25 3.2 2.55Z" fill="#00E676" />
+      <path d="m3.2 21.45 11.1-11.8 3.1 3.3L5.15 22.64c-.79.46-1.48.11-1.95-1.19Z" fill="#FF3D00" />
+      <path d="m17.4 10.1 3.42 1.93c1.08.61 1.08 1.33 0 1.94L17.4 15.9 14.3 12l3.1-1.9Z" fill="#FFD600" />
     </svg>
   );
 }
