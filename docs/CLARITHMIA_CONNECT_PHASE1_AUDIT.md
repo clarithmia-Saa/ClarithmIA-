@@ -272,3 +272,42 @@ Escopo:
 A auditoria de código, modelo de dados, RLS/advisors, consumidores diretos, desconexão e configuração de ambientes está concluída em nível de leitura estática/configuração. O mapeamento confirmado é: Preview test/vercel-multitenant → Supabase secundário; Production é descrito na configuração Vercel como Supabase principal. Revisão de dependências SQL indiretas e validação final de execução CI/Preview permanecem gates operacionais antes de rollout.
 
 **Fase 1: auditoria concluída, com ressalvas operacionais listadas.** Nenhuma correção funcional, migration, variável Vercel ou dado Supabase foi alterado. Próxima etapa: primeira correção do ciclo de desconexão descrita na seção 16.
+
+
+## 8. Evolução visual aprovada e implementada — 21/11/2026
+
+A experiência de Sources foi redesenhada visualmente como **Integrations**, preservando a rota/ID interno `sources` para evitar migração desnecessária de navegação e links.
+
+### Direção visual
+- CTA central superior em formato de pílula: **Connect your integration** (PT: **Conecte sua integração**).
+- Exemplos visuais de conectores de áreas distintas: YouTube (vídeo), Zendesk (suporte) e App Store (avaliações de apps), acompanhados de affordance de acesso.
+- Texto auxiliar explica que as conexões reúnem feedback e transformam sinais em inteligência útil.
+- Cards escuros, discretos, com estados, contagem capturada, última sincronização e ações.
+
+### Organização implementada
+- **Connected:** conexões reais retornadas por `GET /api/sources`, com gerenciamento e desconexão preservando os fluxos anteriores.
+- **Discover:** catálogo disponível baseado na lista existente de plataformas, busca local e ação de conectar/configurar.
+- **Activity:** resumo do último estado/horário de sincronização por conexão. Ainda não é um histórico de eventos persistido; requer endpoint/histórico próprio para evoluir.
+- **Settings:** informações de armazenamento e isolamento do workspace. Nesta etapa é uma área informativa, não um editor de políticas/credenciais.
+
+### Arquivos alterados na branch de trabalho
+- `src/components/SourcesView.tsx`
+- `src/components/icons.tsx`
+- `src/components/AppNav.tsx`
+- `src/index.css`
+- `src/i18n/en.ts`
+- `src/i18n/pt.ts`
+
+A nomenclatura visível foi atualizada em inglês e português. O identificador interno `sources` permanece por compatibilidade.
+
+### Limitações que devem permanecer explícitas
+1. A presença de uma plataforma em Discover indica que ela está no catálogo atual; não garante que OAuth, coleta ou permissões estejam plenamente operacionais.
+2. Activity apresenta o estado/último sync fornecido pela API atual, não uma trilha de auditoria completa.
+3. Settings é informativa nesta entrega; não altera políticas de segurança nem configurações de sincronização.
+4. O CTA mostra exemplos de conectores, mas a ação abre o seletor existente para preservar o fluxo real de conexão.
+
+### Próximos passos técnicos
+- Corrigir e validar a desconexão do X de ponta a ponta, garantindo remoção/invalidação da integração e dos segredos.
+- Evoluir o contrato da API para separar autorização, estado de coleta, último sync bem-sucedido, quantidade efetivamente persistida e erros.
+- Implementar eventos persistidos para Activity e configurações reais por integração quando houver requisitos concretos.
+- Executar build/typecheck e validar o Preview da branch antes de considerar a mudança concluída.
