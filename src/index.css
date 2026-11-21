@@ -1438,3 +1438,130 @@ em { color: #7fede0; font-style: normal; }
 @keyframes integration-pulse { 0%,100%{opacity:.45}50%{opacity:.85} }
 @media(max-width:1050px){.integration-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:680px){.integrations-view{gap:20px}.integrations-heading{align-items:flex-start;flex-direction:column}.integration-hero{padding:5px 0}.integration-hero-pill{gap:9px;min-height:58px;padding:8px 9px 8px 16px}.integration-hero-label{font-size:12px}.integration-provider-mark{height:29px;width:29px}.integration-hero-access{height:33px;width:33px}.integration-hero-providers{gap:4px;padding-left:9px}.integration-overview{gap:7px}.integration-overview-card{align-items:flex-start;flex-direction:column;gap:8px;min-height:95px;padding:11px}.integration-overview-card strong{font-size:17px}.integration-overview-card span:not(.integration-overview-icon){font-size:8px}.integration-tabs{gap:0}.integration-tab{font-size:10px;padding:12px 10px}.integration-section-toolbar{align-items:stretch;flex-direction:column}.integration-search{max-width:none;width:100%}.integration-card-grid{grid-template-columns:1fr}.integration-activity-panel,.integration-settings-panel{padding:14px}.integration-activity-row{gap:8px}.integration-activity-row .integration-status{font-size:8px;padding:4px 6px}}
+
+
+/* Integrations — inherit the Dashboard's atmospheric graphite + silver visual language */
+.integrations-dashboard-theme {
+  isolation:isolate;
+  position:relative;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.integrations-dashboard-theme::before {
+  background:
+    radial-gradient(ellipse 82% 30% at 14% 0%,rgba(35,105,158,.29) 0%,rgba(25,74,112,.12) 48%,transparent 100%),
+    radial-gradient(ellipse 78% 28% at 86% 100%,rgba(32,101,145,.23) 0%,rgba(22,65,96,.09) 48%,transparent 100%),
+    linear-gradient(180deg,#07111a 0%,#05080b 24%,#030405 52%,#05090d 78%,#07111a 100%);
+  content:"";
+  filter:blur(34px);
+  inset:-46px -42px -70px;
+  opacity:.96;
+  pointer-events:none;
+  position:absolute;
+  z-index:-1;
+}
+.integrations-dashboard-theme .integrations-heading .sources-title { color:#f0f2f3; text-shadow:0 1px 14px rgba(225,231,235,.08); }
+.integrations-dashboard-theme .integrations-heading .sources-subtitle { color:#aab6bc; }
+.integrations-dashboard-theme .integration-hero-pill {
+  background:linear-gradient(145deg,rgba(19,25,30,.96),rgba(7,11,14,.98)) padding-box,
+    linear-gradient(135deg,#d0d8dd 0%,#89949b 22%,#424c53 48%,#a0abb2 76%,#59636a 100%) border-box;
+  border:1px solid transparent;
+  border-radius:999px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 14px 32px rgba(0,0,0,.24);
+}
+.integrations-dashboard-theme .integration-hero-pill:hover {
+  background:linear-gradient(145deg,rgba(25,33,39,.98),rgba(9,14,18,.99)) padding-box,
+    linear-gradient(135deg,#f4f7f9 0%,#b9c4cb 28%,#65727a 65%,#d9e0e4 100%) border-box;
+  border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 17px 34px rgba(0,0,0,.32);
+}
+.integrations-dashboard-theme .integration-hero-access {
+  background:linear-gradient(145deg,#f4f7f8,#aebbc3);
+  color:#10171b;
+}
+.integrations-dashboard-theme .integration-hero-caption,
+.integrations-dashboard-theme .integration-section-toolbar p { color:#aab6bc; }
+.integrations-dashboard-theme .integration-tabs { border-bottom-color:rgba(180,194,202,.2); }
+.integrations-dashboard-theme .integration-tab { color:#aab6bc; }
+.integrations-dashboard-theme .integration-tab.active { border-bottom-color:#e3e9ed; color:#f0f3f5; }
+.integrations-dashboard-theme .integration-tab-count { background:rgba(174,190,198,.13); color:#d7e0e5; }
+.integrations-dashboard-theme .integration-overview-card,
+.integrations-dashboard-theme .integration-card,
+.integrations-dashboard-theme .integration-activity-panel,
+.integrations-dashboard-theme .integration-settings-panel {
+  background:linear-gradient(145deg,rgba(17,23,28,.94),rgba(7,11,14,.97)) padding-box,
+    linear-gradient(135deg,#aeb8bd 0%,#727d84 18%,#3a4349 44%,#77828a 73%,#414a50 100%) border-box;
+  border:1px solid transparent;
+  border-radius:20px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.075),0 14px 32px rgba(0,0,0,.23);
+  -webkit-backdrop-filter:blur(18px);
+  backdrop-filter:blur(18px);
+}
+.integrations-dashboard-theme .integration-overview-card { min-height:82px; }
+.integrations-dashboard-theme .integration-overview-icon { background:rgba(174,190,198,.11); border-color:rgba(174,190,198,.22); color:#d5dfe4; border-radius:12px; }
+.integrations-dashboard-theme .integration-overview-card strong { color:#f2f6f7; }
+.integrations-dashboard-theme .integration-overview-card span:not(.integration-overview-icon) { color:#aab6bc; }
+.integrations-dashboard-theme .integration-card:hover {
+  background:linear-gradient(145deg,rgba(25,33,39,.97),rgba(9,14,18,.99)) padding-box,
+    linear-gradient(135deg,#d0d8dd 0%,#89949b 22%,#424c53 48%,#a0abb2 76%,#59636a 100%) border-box;
+  border-color:transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 17px 34px rgba(0,0,0,.32);
+  transform:translateY(-2px);
+}
+.integrations-dashboard-theme .integration-card.is-connected { border-color:transparent; }
+.integrations-dashboard-theme .integration-card h3,
+.integrations-dashboard-theme .integration-section-toolbar h2,
+.integrations-dashboard-theme .integration-settings-intro h2 { color:#edf2f4; }
+.integrations-dashboard-theme .integration-card-description,
+.integrations-dashboard-theme .integration-activity-copy span,
+.integrations-dashboard-theme .integration-setting-row div span { color:#aab6bc; }
+.integrations-dashboard-theme .integration-card-metrics { border-top-color:rgba(180,194,202,.18); }
+.integrations-dashboard-theme .integration-card-metrics strong,
+.integrations-dashboard-theme .integration-activity-copy strong,
+.integrations-dashboard-theme .integration-setting-row strong { color:#e7edef; }
+.integrations-dashboard-theme .integration-card-metrics span { color:#9aa6aa; }
+.integrations-dashboard-theme .integration-action.primary {
+  background:linear-gradient(145deg,#252d32,#11171b);
+  border:1px solid rgba(205,215,221,.35);
+  color:#e2e9ed;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+.integrations-dashboard-theme .integration-action.primary:hover { background:linear-gradient(145deg,#333d44,#171e23); border-color:rgba(235,241,244,.62); }
+.integrations-dashboard-theme .integration-action.quiet { border-color:rgba(174,190,198,.24); color:#b1bdc3; }
+.integrations-dashboard-theme .integration-action.quiet:hover { border-color:rgba(235,241,244,.5); color:#f0f4f6; }
+.integrations-dashboard-theme .integration-search {
+  background:rgba(7,11,14,.78);
+  border-color:rgba(174,190,198,.34);
+  border-radius:999px;
+  color:#aab6bc;
+}
+.integrations-dashboard-theme .integration-search:focus-within { border-color:rgba(235,241,244,.7); box-shadow:0 0 0 3px rgba(190,205,214,.08); }
+.integrations-dashboard-theme .integration-search input { color:#edf2f4; }
+.integrations-dashboard-theme .integration-search input::placeholder { color:#85939a; }
+.integrations-dashboard-theme .integration-empty {
+  background:linear-gradient(145deg,rgba(17,23,28,.94),rgba(7,11,14,.97)) padding-box,
+    linear-gradient(135deg,#aeb8bd 0%,#727d84 18%,#3a4349 44%,#77828a 73%,#414a50 100%) border-box;
+  border:1px solid transparent;
+  border-radius:20px;
+  color:#dce5e9;
+}
+.integrations-dashboard-theme .integration-empty h3 { color:#edf2f4; }
+.integrations-dashboard-theme .integration-empty p,
+.integrations-dashboard-theme .integration-muted { color:#aab6bc; }
+.integrations-dashboard-theme .integration-empty > span,
+.integrations-dashboard-theme .integration-settings-intro > span { background:rgba(174,190,198,.12); border:1px solid rgba(174,190,198,.22); color:#dce5e9; }
+.integrations-dashboard-theme .integration-activity-row,
+.integrations-dashboard-theme .integration-setting-row { border-top-color:rgba(180,194,202,.17); }
+.integrations-dashboard-theme .integration-settings-note { background:rgba(174,190,198,.08); color:#b9c5cb; }
+.integrations-dashboard-theme .integration-skeleton { background:linear-gradient(145deg,#171f24,#090e12); border-color:rgba(174,190,198,.3); }
+.integrations-dashboard-theme .integration-notice { background:rgba(174,190,198,.08); border-color:rgba(174,190,198,.25); color:#d1dbe0; }
+@media(max-width:680px) {
+  .integrations-dashboard-theme::before { filter:blur(28px); inset:-28px -18px -48px; }
+  .integrations-dashboard-theme .integration-overview-card,
+  .integrations-dashboard-theme .integration-card,
+  .integrations-dashboard-theme .integration-activity-panel,
+  .integrations-dashboard-theme .integration-settings-panel,
+  .integrations-dashboard-theme .integration-empty { border-radius:16px; }
+}
