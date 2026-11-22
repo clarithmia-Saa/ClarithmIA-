@@ -309,26 +309,19 @@ function WorkspaceView({
     if (nameInvalid || slugInvalid || saving || !organizationId) return;
     setSaving(true);
     const next = { ...form, name: form.name.trim() };
-    const { error: orgError } = await supabase.from('organizations')
-      .update({ name: next.name, slug: next.slug, updated_at: new Date().toISOString() })
-      .eq('id', organizationId);
-    if (orgError) {
+    const { error } = await supabase.rpc('update_workspace_settings', {
+      p_organization_id: organizationId,
+      p_name: next.name,
+      p_slug: next.slug,
+      p_timezone: next.timezone,
+      p_language: next.language,
+      p_weekly_digest: next.digest,
+      p_activity_alerts: next.alerts,
+      p_automatic_tagging: next.autoTag,
+    });
+    if (error) {
       setSaving(false);
-      showToast(orgError.message);
-      return;
-    }
-    const { error: settingsError } = await supabase.from('organization_settings').upsert({
-      organization_id: organizationId,
-      timezone: next.timezone,
-      language: next.language,
-      weekly_digest: next.digest,
-      activity_alerts: next.alerts,
-      automatic_tagging: next.autoTag,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'organization_id' });
-    if (settingsError) {
-      setSaving(false);
-      showToast(settingsError.message);
+      showToast(error.message);
       return;
     }
     onSettingsSave(next);
