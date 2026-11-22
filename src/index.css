@@ -1681,3 +1681,22 @@ em { color: #7fede0; font-style: normal; }
     padding-inline: 6px;
   }
 }
+
+
+/* Workspace background: restore full-bleed gradient without changing content sizing. */
+@media (min-width: 761px) {
+  .ws-view {
+    margin: -36px;
+    padding: 36px clamp(36px, calc((100% - 1040px) / 2), 40px);
+    width: auto;
+    max-width: none;
+  }
+}
+@media (max-width: 760px) {
+  .ws-view {
+    margin: -24px -16px;
+    padding: 36px 16px 56px;
+    width: auto;
+    max-width: none;
+  }
+}
