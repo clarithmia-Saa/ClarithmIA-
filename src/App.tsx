@@ -27,7 +27,7 @@ import ReportsView from '@/components/ReportsView';
 import AIChatView from '@/components/AIChatView';
 import DashboardAnalytics from '@/components/DashboardAnalytics';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import WorkspaceView, { WS_DEFAULTS, WS_MEMBERS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
+import WorkspaceView, { WS_DEFAULTS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
 import type { FeedbackActionState } from '@/components/FeedbackDetailModal';
 import { MenuDrawer, MobileNav } from '@/components/AppNav';
 import SignIn from '@/components/SignIn';
@@ -524,7 +524,7 @@ function Dashboard({
   const [active, setActive] = useState(initialTab ?? 'insights');
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
-  const [members, setMembers] = useState<Member[]>(WS_MEMBERS);
+  const [members, setMembers] = useState<Member[]>([]);
   const [billing, setBilling] = useState<BillingState>(initialBilling ?? BILLING_DEFAULT);
   const [feedbackActions, setFeedbackActions] = useState<Record<number, FeedbackActionState>>({});
   const activeLabels: Record<string, string> = {
