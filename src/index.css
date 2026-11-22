@@ -1575,3 +1575,109 @@ em { color: #7fede0; font-style: normal; }
   .integrations-dashboard-theme .integration-settings-panel,
   .integrations-dashboard-theme .integration-empty { border-radius:16px; }
 }
+
+
+/* Workspace & Team — prevent the full-bleed theme from overlapping the dashboard header
+   or expanding beyond the viewport on narrow screens. */
+.ws-view {
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  padding: 36px clamp(16px, calc((100% - 1040px) / 2), 40px);
+  width: 100%;
+}
+.ws-view *,
+.ws-view *::before,
+.ws-view *::after {
+  box-sizing: border-box;
+}
+.ws-head,
+.ws-card,
+.ws-card-head,
+.ws-form,
+.ws-team-tools,
+.ws-table,
+.ws-row,
+.ws-member,
+.ws-member-info {
+  min-width: 0;
+  max-width: 100%;
+}
+.ws-card-head > div,
+.ws-team-head > div:first-child {
+  min-width: 0;
+}
+.ws-member-info strong {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.ws-member-info span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ws-badge,
+.ws-status {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .ws-view {
+    gap: 18px;
+    margin: 0;
+    padding: 24px 0 56px;
+    width: 100%;
+  }
+  .ws-head {
+    padding-inline: 2px;
+  }
+  .ws-card {
+    width: 100%;
+  }
+  .ws-team-tools {
+    min-width: 0;
+  }
+  .ws-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 12px;
+  }
+  .ws-member {
+    gap: 9px;
+  }
+  .ws-member-info strong {
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .ws-member-info span {
+    font-size: 11px;
+  }
+  .ws-status {
+    font-size: 11px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .ws-card-head {
+    gap: 10px;
+    padding-inline: 13px;
+  }
+  .ws-form {
+    padding-inline: 13px;
+  }
+  .ws-row {
+    gap: 10px 6px;
+    padding-inline: 10px;
+  }
+  .ws-avatar {
+    height: 34px;
+    width: 34px;
+  }
+  .ws-member-info strong {
+    font-size: 12px;
+  }
+  .ws-you {
+    font-size: 9px;
+    padding-inline: 6px;
+  }
+}
