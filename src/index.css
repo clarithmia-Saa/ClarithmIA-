@@ -296,7 +296,7 @@ em { color: #7fede0; font-style: normal; }
 }
 
 /* ===== Workspace & Team ===== */
-.ws-view { color: #e2e8f0; display: flex; flex-direction: column; gap: 24px; margin: 0 auto; max-width: 1040px; min-width: 0; width: 100%; }
+.ws-view { align-self: stretch; background: radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.24) 0%, rgba(14,116,144,.13) 45%, transparent 100%), radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.32) 0%, transparent 100%), radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.2) 0%, transparent 100%), linear-gradient(180deg, #07111a 0%, #050b14 48%, #030b14 100%); color: #e2e8f0; display: flex; flex-direction: column; gap: 24px; margin: -36px; max-width: none; min-width: 0; padding: 36px max(36px, calc((100% - 1040px) / 2)); position: relative; width: auto; }
 .ws-head { display: flex; flex-direction: column; gap: 6px; }
 .ws-kicker { color: #aebdca; font-size: 11px; font-weight: 700; letter-spacing: .14em; margin: 0; text-transform: uppercase; }
 .ws-head h1 { color: #f8fafc; font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; margin: 0; }
