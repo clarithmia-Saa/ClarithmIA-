@@ -58,14 +58,7 @@ export const WS_DEFAULTS: WorkspaceSettings = {
   autoTag: false,
 };
 
-export const WS_MEMBERS: Member[] = [
-  { id: 1, name: 'Marina Costa', email: 'marina.costa@novalabs.com', role: 'admin', status: 'active', isYou: true },
-  { id: 2, name: 'Rafael Almeida', email: 'rafael.almeida@novalabs.com', role: 'admin', status: 'active' },
-  { id: 3, name: 'Camila Souza', email: 'camila.souza@novalabs.com', role: 'editor', status: 'active' },
-  { id: 4, name: 'Diego Martins', email: 'diego.martins@novalabs.com', role: 'editor', status: 'pending' },
-  { id: 5, name: 'Lucas Ferreira', email: 'lucas.ferreira@novalabs.com', role: 'viewer', status: 'active' },
-  { id: 6, name: 'Ana Beatriz Lima', email: 'ana.lima@novalabs.com', role: 'viewer', status: 'inactive' },
-];
+
 
 function wsInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
