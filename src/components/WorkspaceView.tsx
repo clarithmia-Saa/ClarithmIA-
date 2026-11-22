@@ -28,17 +28,7 @@ export type WorkspaceSettings = {
 
 const WS_ROLES: Role[] = ['admin', 'editor', 'viewer'];
 
-const WS_FREE_DOMAINS = [
-  'gmail.com',
-  'hotmail.com',
-  'outlook.com',
-  'yahoo.com',
-  'icloud.com',
-  'live.com',
-  'aol.com',
-  'proton.me',
-  'protonmail.com',
-];
+
 
 const WS_TIMEZONES = [
   { value: 'America/Sao_Paulo', label: '(GMT-03:00) São Paulo' },
@@ -68,12 +58,6 @@ function wsInitials(name: string) {
   return (first + last).toUpperCase();
 }
 
-function wsNameFromEmail(email: string) {
-  const local = email.split('@')[0] ?? '';
-  const words = local.split(/[._-]+/).filter(Boolean);
-  if (words.length === 0) return email;
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-}
 
 const WS_ICONS: Record<IconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
