@@ -28,6 +28,14 @@ export type WorkspaceSettings = {
 
 const WS_ROLES: Role[] = ['admin', 'editor', 'viewer'];
 
+function wsNameFromEmail(email: string): string {
+  const localPart = email.split('@')[0] || email;
+  return localPart
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+
 
 
 const WS_TIMEZONES = [
@@ -331,7 +339,7 @@ function WorkspaceView({
     showToast(w.toastRemoved);
   }
 
-  function resendInvite(id: number) {
+  function resendInvite(id: string | number) {
     const member = members.find((m) => m.id === id);
     if (member) showToast(`${w.toastResent} ${member.email}`);
   }
