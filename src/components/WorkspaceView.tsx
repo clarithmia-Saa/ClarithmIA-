@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { Translation } from '@/i18n';
+import { supabase } from '@/lib/supabase';
 
 type Role = 'admin' | 'editor' | 'viewer';
 type Status = 'active' | 'pending' | 'inactive';
@@ -7,7 +8,7 @@ type InviteError = 'email' | 'corporate' | 'duplicate' | null;
 type IconName = 'plus' | 'search' | 'trash' | 'check' | 'x' | 'chevron' | 'refresh';
 
 export type Member = {
-  id: number;
+  id: string | number;
   name: string;
   email: string;
   role: Role;
@@ -170,7 +171,11 @@ function WorkspaceView({
   // ---------- Team ----------
   const setMembers = onMembersChange;
   const [query, setQuery] = useState('');
-  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [confirmId, setConfirmId] = useState<string | number | null>(null);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [teamLoading, setTeamLoading] = useState(true);
+  const [teamError, setTeamError] = useState<string | null>(null);
 
   // ---------- Invite modal ----------
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -196,6 +201,76 @@ function WorkspaceView({
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWorkspaceTeam() {
+      setTeamLoading(true);
+      setTeamError(null);
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        if (!cancelled) { setTeamError('Your session could not be verified.'); setTeamLoading(false); }
+        return;
+      }
+      const userId = authData.user.id;
+      const { data: memberships, error: membershipError } = await supabase
+        .from('organization_members')
+        .select('organization_id, role')
+        .eq('user_id', userId);
+      if (membershipError || !memberships || memberships.length !== 1) {
+        if (!cancelled) { setTeamError(membershipError?.message || 'A single active organization is required.'); setTeamLoading(false); }
+        return;
+      }
+      const orgId = memberships[0].organization_id as string;
+      if (cancelled) return;
+      setOrganizationId(orgId);
+      setCurrentUserId(userId);
+
+      const [{ data: org, error: orgError }, { data: prefs, error: prefsError }, { data: team, error: teamErrorResult }] = await Promise.all([
+        supabase.from('organizations').select('name, slug').eq('id', orgId).single(),
+        supabase.from('organization_settings').select('timezone, language, weekly_digest, activity_alerts, automatic_tagging').eq('organization_id', orgId).maybeSingle(),
+        supabase.rpc('list_organization_members', { p_organization_id: orgId }),
+      ]);
+      if (cancelled) return;
+      if (orgError || teamErrorResult) {
+        setTeamError(orgError?.message || teamErrorResult?.message || 'Workspace data could not be loaded.');
+        setTeamLoading(false);
+        return;
+      }
+      if (org) {
+        const nextSettings: WorkspaceSettings = {
+          ...saved,
+          name: org.name,
+          slug: org.slug,
+          ...(prefs ? {
+            timezone: prefs.timezone,
+            language: prefs.language,
+            digest: prefs.weekly_digest,
+            alerts: prefs.activity_alerts,
+            autoTag: prefs.automatic_tagging,
+          } : {}),
+        };
+        onSettingsSave(nextSettings);
+        setForm(nextSettings);
+      }
+      if (prefsError && prefsError.code !== 'PGRST116') {
+        setTeamError(prefsError.message);
+      }
+      const mapped: Member[] = (team || []).map((row: any) => ({
+        id: row.member_id,
+        name: row.full_name || wsNameFromEmail(row.email || ''),
+        email: row.email || '',
+        role: row.role,
+        status: 'active',
+        isYou: row.user_id === userId,
+      }));
+      onMembersChange(mapped);
+      setTeamLoading(false);
+    }
+    void loadWorkspaceTeam();
+    return () => { cancelled = true; };
+  }, []);
+
 
   useEffect(() => {
     if (!inviteOpen) return;
@@ -227,19 +302,39 @@ function WorkspaceView({
     return value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 32);
   }
 
-  function saveSettings() {
+  async function saveSettings() {
     const nameInvalid = form.name.trim().length < 2;
     const slugInvalid = !/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(form.slug);
     setErrors({ name: nameInvalid, slug: slugInvalid });
-    if (nameInvalid || slugInvalid || saving) return;
+    if (nameInvalid || slugInvalid || saving || !organizationId) return;
     setSaving(true);
-    saveTimer.current = window.setTimeout(() => {
-      const next = { ...form, name: form.name.trim() };
-      onSettingsSave(next);
-      setForm(next);
+    const next = { ...form, name: form.name.trim() };
+    const { error: orgError } = await supabase.from('organizations')
+      .update({ name: next.name, slug: next.slug, updated_at: new Date().toISOString() })
+      .eq('id', organizationId);
+    if (orgError) {
       setSaving(false);
-      showToast(w.saved);
-    }, 700);
+      showToast(orgError.message);
+      return;
+    }
+    const { error: settingsError } = await supabase.from('organization_settings').upsert({
+      organization_id: organizationId,
+      timezone: next.timezone,
+      language: next.language,
+      weekly_digest: next.digest,
+      activity_alerts: next.alerts,
+      automatic_tagging: next.autoTag,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'organization_id' });
+    if (settingsError) {
+      setSaving(false);
+      showToast(settingsError.message);
+      return;
+    }
+    onSettingsSave(next);
+    setForm(next);
+    setSaving(false);
+    showToast(w.saved);
   }
 
   function discardSettings() {
@@ -247,12 +342,20 @@ function WorkspaceView({
     setErrors({ name: false, slug: false });
   }
 
-  function changeRole(id: number, role: Role) {
+  async function changeRole(id: string | number, role: Role) {
+    if (!organizationId) return;
+    const { error } = await supabase.from('organization_members')
+      .update({ role }).eq('id', id).eq('organization_id', organizationId);
+    if (error) { showToast(error.message); return; }
     setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role } : m)));
     showToast(w.toastRole);
   }
 
-  function removeMember(id: number) {
+  async function removeMember(id: string | number) {
+    if (!organizationId) return;
+    const { error } = await supabase.from('organization_members')
+      .delete().eq('id', id).eq('organization_id', organizationId);
+    if (error) { showToast(error.message); setConfirmId(null); return; }
     setMembers((prev) => prev.filter((m) => m.id !== id));
     setConfirmId(null);
     showToast(w.toastRemoved);
@@ -275,30 +378,10 @@ function WorkspaceView({
   }
 
   function submitInvite() {
-    const email = inviteEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setInviteError('email');
-      return;
-    }
-    const domain = email.split('@')[1];
-    if (WS_FREE_DOMAINS.includes(domain)) {
-      setInviteError('corporate');
-      return;
-    }
-    if (members.some((m) => m.email.toLowerCase() === email)) {
-      setInviteError('duplicate');
-      return;
-    }
-    const member: Member = {
-      id: members.reduce((max, m) => Math.max(max, m.id), 0) + 1,
-      name: wsNameFromEmail(email),
-      email,
-      role: inviteRole,
-      status: 'pending',
-    };
-    setMembers((prev) => [...prev, member]);
+    // Invitation records are prepared in the database, but delivery/acceptance
+    // is intentionally not simulated until a verified mail sender is configured.
+    showToast('Email invitation delivery is not configured yet.');
     setInviteOpen(false);
-    showToast(`${w.toastInvite} ${email}`);
   }
 
   const inviteErrorMessage =
@@ -443,12 +526,14 @@ function WorkspaceView({
             <span role="columnheader" className="ws-col-actions">{w.colActions}</span>
           </div>
 
-          {filtered.length === 0 && <div className="ws-empty">{w.empty}</div>}
+          {teamLoading && <div className="ws-empty">Loading team…</div>}
+          {!teamLoading && teamError && <div className="ws-empty">{teamError}</div>}
+          {!teamLoading && !teamError && filtered.length === 0 && <div className="ws-empty">{w.empty}</div>}
 
           {filtered.map((m) => (
             <div className="ws-row" role="row" key={m.id}>
               <div className="ws-member" role="cell">
-                <span className={`ws-avatar tone-${m.id % 4}`} aria-hidden="true">{wsInitials(m.name)}</span>
+                <span className={`ws-avatar tone-${String(m.id).length % 4}`} aria-hidden="true">{wsInitials(m.name)}</span>
                 <div className="ws-member-info">
                   <strong>
                     {m.name}
