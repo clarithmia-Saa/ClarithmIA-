@@ -35,7 +35,7 @@ import LegalPage from '@/components/LegalPage';
 import ResetPassword from '@/components/ResetPassword';
 import SignUp, { type SignUpResult } from '@/components/SignUp';
 import OnboardingWizard, { type OnboardingResult } from '@/components/OnboardingWizard';
-import BillingView, { BILLING_DEFAULT, type BillingState, type PendingPlan } from '@/components/BillingView';
+import BillingView, { type PendingPlan } from '@/components/BillingView';
 import PricingPage from '@/components/PricingPage';
 import { PlanGrid, type Cycle, type PlanId } from '@/components/PlanGrid';
 import { authRecovery, isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -499,9 +499,7 @@ function Dashboard({
   onExit,
   initialWorkspace,
   initialTab,
-  initialBilling,
-  checkout,
-  onCheckoutHandled,
+  organizationId,
   language,
   onLanguageChange,
   t,
@@ -511,9 +509,7 @@ function Dashboard({
   onExit: () => void;
   initialWorkspace?: WorkspaceSettings;
   initialTab?: string;
-  initialBilling?: BillingState;
-  checkout?: PendingPlan | null;
-  onCheckoutHandled?: () => void;
+  organizationId: string | null;
   language: Language;
   onLanguageChange: (language: Language) => void;
   t: Translation;
@@ -525,7 +521,6 @@ function Dashboard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
   const [members, setMembers] = useState<Member[]>([]);
-  const [billing, setBilling] = useState<BillingState>(initialBilling ?? BILLING_DEFAULT);
   const [feedbackActions, setFeedbackActions] = useState<Record<number, FeedbackActionState>>({});
   const activeLabels: Record<string, string> = {
     main: t.dashboard.mainDashboard,
@@ -638,12 +633,9 @@ function Dashboard({
             <ErrorBoundary key="BillingView" label={activeLabels[active]}>
               <BillingView
                 t={t}
-                billing={billing}
-                onBillingChange={setBilling}
                 workspaceName={workspace.name}
+                organizationId={organizationId}
                 seatsUsed={members.length}
-                checkout={checkout}
-                onCheckoutHandled={onCheckoutHandled}
               />
             </ErrorBoundary>
           </div>
@@ -691,7 +683,7 @@ function App() {
   const [initialWorkspace, setInitialWorkspace] = useState<WorkspaceSettings | undefined>(undefined);
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
   const [dashboardTab, setDashboardTab] = useState('insights');
-  const [initialBilling, setInitialBilling] = useState<BillingState | undefined>(undefined);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [organizationReady, setOrganizationReady] = useState(!isSupabaseConfigured());
   const [organizationError, setOrganizationError] = useState<string | null>(null);
   const t = getTranslation(language);
@@ -711,6 +703,7 @@ function App() {
         if (data.length > 1) { setOrganizationError('Esta conta pertence a mais de uma organização. A seleção de organização precisa ser configurada antes de continuar.'); return; }
         const { data: org, error: orgError } = await supabase.from('organizations').select('name, slug').eq('id', data[0].organization_id).single();
         if (orgError || !org) { setOrganizationError('Não foi possível carregar os dados da organização.'); return; }
+        setOrganizationId(data[0].organization_id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: org.name, slug: org.slug });
         setOnboardingDone(true); setOrganizationReady(true);
         setView((previous) => ['landing', 'signin', 'signup', 'onboarding'].includes(previous) ? 'dashboard' : previous);
@@ -766,7 +759,6 @@ function App() {
 
   function completeSignUp(result: SignUpResult) {
     setAccount(result);
-    if (pendingPlan) setInitialBilling({ plan: 'free', cycle: 'monthly', status: 'active' });
     setView('onboarding');
   }
 
@@ -790,8 +782,9 @@ function App() {
         }
         const payload = await response.json() as { organization?: { id: string; name: string; slug: string }; error?: { message?: string } };
         if (!response.ok || !payload.organization) throw new Error(payload.error?.message || 'Não foi possível criar sua organização.');
+        setOrganizationId(payload.organization.id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: payload.organization.name, slug: payload.organization.slug, ...(preferences ? { alerts: preferences.alerts, digest: preferences.digest, autoTag: preferences.autoTag } : {}) });
-      } else setInitialWorkspace({ ...WS_DEFAULTS, name, slug });
+      } else { setOrganizationId(null); setInitialWorkspace({ ...WS_DEFAULTS, name, slug }); }
       setOnboardingDone(true); setOrganizationReady(true); openDashboard(pendingPlan ? 'billing' : 'insights');
     } catch (error) { setOrganizationError(error instanceof Error ? error.message : 'Falha ao configurar a organização.'); setOrganizationReady(true); }
   }
@@ -809,6 +802,7 @@ function App() {
   async function handleSignOut() {
     if (isSupabaseConfigured() && !await authRecovery.signOut()) return;
     setAccount(null);
+    setOrganizationId(null);
     setOnboardingDone(false);
     setPendingPlan(null);
     setView('signin');
@@ -948,9 +942,7 @@ function App() {
         onExit={handleSignOut}
         initialWorkspace={initialWorkspace}
         initialTab={dashboardTab}
-        initialBilling={initialBilling}
-        checkout={pendingPlan}
-        onCheckoutHandled={() => setPendingPlan(null)}
+        organizationId={organizationId}
         language={language}
         onLanguageChange={setLanguage}
         t={t}
