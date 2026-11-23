@@ -107,7 +107,7 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed }: {
     }
     void load();
     return () => { active = false; };
-  }, [organizationId]);
+  }, [organizationId, copy.loadError]);
 
   const current = subscription?.plan_code ?? 'free';
   const currentPlan = plans.find((plan) => plan.code === current);
