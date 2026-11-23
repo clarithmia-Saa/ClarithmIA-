@@ -100,3 +100,27 @@ O Billing atual é uma **demonstração visual e local**, não um sistema de ass
 ## Escopo desta investigação
 
 Somente leitura em código, Vercel e bancos. Não houve alteração de código, schema, variáveis de ambiente ou deployments.
+
+
+## Progresso de implementação — Fase 1
+
+Autorizada em 23/11/2026 e implementada inicialmente na branch `test/vercel-multitenant`.
+
+- Criadas `public.billing_plans` e `public.organization_subscriptions` nos dois Supabase (teste primeiro, principal em seguida).
+- Inseridos os planos Free, Pro e Ultra com os preços e limites que já constavam no catálogo visual.
+- Criada assinatura interna Free para cada organização existente e trigger para organizações futuras.
+- RLS habilitada nas duas tabelas; planos ativos são legíveis por usuários autenticados e assinatura é legível apenas por membros da organização. Nenhum acesso de escrita foi concedido a usuários autenticados.
+- BillingView passou a consultar catálogo, assinatura, total de feedbacks e quantidade de membros do tenant, removendo o plano Pro ativo por padrão, a renovação fixa e o cartão Visa fictício.
+- Upgrade/downgrade e checkout não simulam mais uma cobrança ou mudança de assinatura; a interface informa que a operação ainda não está disponível.
+- Nenhuma função Serverless nova foi criada. O Billing lê dados com Supabase e RLS, preservando o dispatcher centralizado.
+- Verificação de contagem: teste = 3 planos, 4 assinaturas para 4 organizações, 0 organizações sem assinatura; principal = 3 planos, 2 assinaturas para 2 organizações, 0 organizações sem assinatura.
+- Migration versionada no repositório como `20261123181900_billing_foundation.sql`. A execução via ferramenta Supabase já registrou a mesma migração como `billing_foundation` nos dois bancos (cada projeto atribuiu seu próprio timestamp). O arquivo versionado é idempotente e pode ser aplicado em uma instalação nova.
+- Deployment Preview da última revisão foi solicitado automaticamente, mas permanecia em estado QUEUED na última consulta. Não declarar build validado até que Vercel informe READY.
+
+### Ainda pendente
+
+- Teste real de sessão no browser e validação do carregamento da aba Billing.
+- Confirmar build TypeScript/produção pelo deployment READY.
+- Fase 2: modo de simulação restrito a Preview/desenvolvimento, com auditoria e sem possibilidade de ativação pelo cliente em produção.
+- Fase 3: enforcement de limites no backend nos fluxos de feedback e membros.
+- Fase 4: interface de provedor externo, checkout/webhooks e integração Creem somente quando aprovada para onboarding.
