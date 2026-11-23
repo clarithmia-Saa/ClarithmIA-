@@ -468,7 +468,7 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <button onClick={() => navigateTo('settings')}>
+        <button onClick={() => onNavigate('settings')}>
           <Settings size={18} />
           {!collapsed && <span>{t.dashboard.settings}</span>}
         </button>
