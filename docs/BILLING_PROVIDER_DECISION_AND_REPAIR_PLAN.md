@@ -124,3 +124,14 @@ Autorizada em 23/11/2026 e implementada inicialmente na branch `test/vercel-mult
 - Fase 2: modo de simulação restrito a Preview/desenvolvimento, com auditoria e sem possibilidade de ativação pelo cliente em produção.
 - Fase 3: enforcement de limites no backend nos fluxos de feedback e membros.
 - Fase 4: interface de provedor externo, checkout/webhooks e integração Creem somente quando aprovada para onboarding.
+
+
+### Complemento da Fase 3 — enforcement no banco
+
+- Adicionados triggers no banco para impedir que o tenant ultrapasse o limite mensal de feedbacks e o limite de assentos do plano efetivo.
+- O plano efetivo volta a Free quando a assinatura está cancelada/expirada ou o período pago terminou; `past_due` mantém o plano durante o período de tolerância ainda válido.
+- Upserts idempotentes de feedback não consomem uma nova unidade do limite.
+- Limites ilimitados (`NULL`) permanecem sem bloqueio.
+- Teste transacional executado no Supabase de teste: 1.001º feedback do mês foi bloqueado pelo limite Free de 1.000; organização de prova removida e nenhum registro de teste permaneceu.
+- Teste transacional executado no Supabase de teste: ao reduzir temporariamente o limite Free para 1 assento, a segunda associação foi bloqueada; o limite foi restaurado para 3 e a organização de prova foi removida.
+- Os três triggers (assinatura padrão, limite de feedback e limite de assentos) foram confirmados nos dois bancos.
