@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Translation } from '@/i18n';
-import { supabase } from '@/lib/supabase';
+import { getAuthToken, supabase } from '@/lib/supabase';
 import {
   BL_FEEDBACK,
   BL_PRICE,
@@ -64,9 +64,10 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
   const b = t.billing;
   const locale = b.locale;
   const isPt = locale.toLowerCase().startsWith('pt');
+  const simulationEnabled = import.meta.env.VITE_BILLING_SIMULATION_UI === 'true';
   const copy = isPt
-    ? { loading: 'Carregando dados de cobrança…', loadError: 'Não foi possível carregar os dados de cobrança.', unavailable: 'A alteração de planos e o checkout ainda não estão disponíveis. Sua assinatura não foi modificada.', free: 'Plano gratuito', active: 'Ativo', trialing: 'Período de avaliação', past_due: 'Pagamento pendente', canceling: 'Cancelamento agendado', canceled: 'Cancelado', expired: 'Expirado', provider: 'Provedor', internal: 'ClarithmIA (sem gateway)', period: 'Início do período', end: 'Fim do período', noPeriod: 'Sem período de cobrança definido', noInvoices: 'Nenhuma fatura disponível.', noCard: 'Nenhum método de pagamento cadastrado.', demoNotice: 'O checkout ainda não está conectado. Nenhuma cobrança será realizada nesta etapa.' }
-    : { loading: 'Loading billing data…', loadError: 'Billing data could not be loaded.', unavailable: 'Plan changes and checkout are not available yet. Your subscription was not changed.', free: 'Free plan', active: 'Active', trialing: 'Trialing', past_due: 'Payment pending', canceling: 'Cancellation scheduled', canceled: 'Canceled', expired: 'Expired', provider: 'Provider', internal: 'ClarithmIA (no gateway)', period: 'Period started', end: 'Period ends', noPeriod: 'No billing period defined', noInvoices: 'No invoices available.', noCard: 'No payment method registered.', demoNotice: 'Checkout is not connected yet. No charge will be made at this stage.' };
+    ? { loading: 'Carregando dados de cobrança…', loadError: 'Não foi possível carregar os dados de cobrança.', unavailable: 'A alteração de planos e o checkout ainda não estão disponíveis. Sua assinatura não foi modificada.', free: 'Plano gratuito', active: 'Ativo', trialing: 'Período de avaliação', past_due: 'Pagamento pendente', canceling: 'Cancelamento agendado', canceled: 'Cancelado', expired: 'Expirado', provider: 'Provedor', internal: 'ClarithmIA (sem gateway)', period: 'Início do período', end: 'Fim do período', noPeriod: 'Sem período de cobrança definido', noInvoices: 'Nenhuma fatura disponível.', noCard: 'Nenhum método de pagamento cadastrado.', demoNotice: 'O checkout ainda não está conectado. Nenhuma cobrança será realizada nesta etapa.', simulationSuccess: 'Simulação concluída. Os dados da assinatura foram atualizados.', simulationCancel: 'Cancelar assinatura simulada?', simulationResume: 'Retomar assinatura simulada?', cancel: 'Simular cancelamento', resume: 'Retomar assinatura' }
+    : { loading: 'Loading billing data…', loadError: 'Billing data could not be loaded.', unavailable: 'Plan changes and checkout are not available yet. Your subscription was not changed.', free: 'Free plan', active: 'Active', trialing: 'Trialing', past_due: 'Payment pending', canceling: 'Cancellation scheduled', canceled: 'Canceled', expired: 'Expired', provider: 'Provider', internal: 'ClarithmIA (no gateway)', period: 'Period started', end: 'Period ends', noPeriod: 'No billing period defined', noInvoices: 'No invoices available.', noCard: 'No payment method registered.', demoNotice: 'Checkout is not connected yet. No charge will be made at this stage.', simulationSuccess: 'Simulation completed. Subscription data has been updated.', simulationCancel: 'Cancel the simulated subscription?', simulationResume: 'Resume the simulated subscription?', cancel: 'Simulate cancellation', resume: 'Resume subscription' };
 
   const [cycle, setCycle] = useState<Cycle>('monthly');
   const [plans, setPlans] = useState<PlanRecord[]>([]);
@@ -76,6 +77,8 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -107,7 +110,7 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
     }
     void load();
     return () => { active = false; };
-  }, [organizationId, copy.loadError]);
+  }, [organizationId, copy.loadError, refreshToken]);
 
   const priceOverrides = Object.fromEntries(plans.map((plan) => [plan.code, {
     monthly: plan.monthly_price_cents / 100,
@@ -124,8 +127,34 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
     ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
     : copy.noPeriod;
 
-  function onPlanAction(_plan: PlanId, action: PlanAction) {
-    if (action !== 'current' && action !== 'free') setNotice(copy.unavailable);
+  async function runSimulation(action: 'change_plan' | 'cancel' | 'resume', plan?: PlanId) {
+    if (!simulationEnabled || saving) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error(isPt ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const response = await fetch('/api/billing/simulate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+        body: JSON.stringify({ action, ...(action === 'change_plan' ? { plan, cycle } : {}) }),
+      });
+      const payload = await response.json() as { error?: { message?: string }; simulated?: boolean };
+      if (!response.ok || !payload.simulated) throw new Error(payload.error?.message || copy.unavailable);
+      setNotice(copy.simulationSuccess);
+      setRefreshToken((value) => value + 1);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : copy.unavailable);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function onPlanAction(plan: PlanId, action: PlanAction) {
+    if (action !== 'current' && action !== 'free') {
+      if (simulationEnabled) void runSimulation('change_plan', plan);
+      else setNotice(copy.unavailable);
+    }
   }
 
   return (
@@ -154,6 +183,12 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
               </p>
               <div className="bl-summary-actions">
                 <span className="bl-label">{copy.provider}: {subscription?.provider === 'creem' ? 'Creem' : copy.internal}</span>
+                {simulationEnabled && current !== 'free' && status === 'canceling' && (
+                  <button type="button" className="ws-btn primary" disabled={saving} onClick={() => { if (window.confirm(copy.simulationResume)) void runSimulation('resume'); }}>{copy.resume}</button>
+                )}
+                {simulationEnabled && current !== 'free' && status !== 'canceling' && (
+                  <button type="button" className="ws-btn danger-ghost" disabled={saving} onClick={() => { if (window.confirm(copy.simulationCancel)) void runSimulation('cancel'); }}>{copy.cancel}</button>
+                )}
               </div>
               {subscription?.current_period_start && (
                 <p className="bl-summary-sub">{copy.period}: {date(subscription.current_period_start)}</p>
@@ -182,7 +217,7 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
               <p className="bl-summary-sub">{copy.noCard}</p>
             </div>
           </section>
-          <p className="bl-summary-sub" role="note">{copy.demoNotice}</p>
+          <p className="bl-summary-sub" role="note">{simulationEnabled ? (isPt ? 'Modo de simulação ativo somente neste Preview. Nenhuma cobrança real será feita.' : 'Simulation mode is enabled only in this Preview. No real charges will be made.') : copy.demoNotice}</p>
           {requestedPlan && requestedPlan.plan !== current && (
             <p className="bl-summary-sub" role="status">
               {isPt ? `Você selecionou o plano ${b.plans[requestedPlan.plan].name}, mas nenhuma assinatura foi alterada porque o checkout ainda não está disponível.` : `You selected the ${b.plans[requestedPlan.plan].name} plan, but no subscription was changed because checkout is not available yet.`}
