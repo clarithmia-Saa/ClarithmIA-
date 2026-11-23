@@ -153,3 +153,10 @@ Autorizada em 23/11/2026 e implementada inicialmente na branch `test/vercel-mult
 - Fase 2: implementada — simulação auditada e restrita ao Preview.
 - Fase 3: enforcement de feedback e assentos no banco implementado e testado no banco de teste.
 - Fase 4: preparada parcialmente — coluna/provider e identificadores externos reservados; checkout Creem, webhooks e reconciliação externa permanecem para quando a conta estiver pronta.
+
+### Correção do medidor de uso mensal — 23/11/2026
+
+- Ajustado BillingView.tsx para contar feedbacks somente entre o início do mês UTC atual (inclusive) e o início do próximo mês (exclusive), alinhando o número exibido com a janela mensal aplicada pelo trigger BILLING_FEEDBACK_LIMIT_REACHED.
+- O medidor de assentos continua contando os membros atuais da organização, conforme o limite de seats.
+- A proteção de limites no banco permanece como autoridade; o medidor é informativo e não substitui o bloqueio server-side.
+- Nenhuma alteração de schema ou nova função Serverless foi necessária.
