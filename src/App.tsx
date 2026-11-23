@@ -500,6 +500,7 @@ function Dashboard({
   initialWorkspace,
   initialTab,
   organizationId,
+  requestedPlan,
   language,
   onLanguageChange,
   t,
@@ -510,6 +511,7 @@ function Dashboard({
   initialWorkspace?: WorkspaceSettings;
   initialTab?: string;
   organizationId: string | null;
+  requestedPlan: PendingPlan | null;
   language: Language;
   onLanguageChange: (language: Language) => void;
   t: Translation;
@@ -636,6 +638,7 @@ function Dashboard({
                 workspaceName={workspace.name}
                 organizationId={organizationId}
                 seatsUsed={members.length}
+                requestedPlan={requestedPlan}
               />
             </ErrorBoundary>
           </div>
@@ -943,6 +946,7 @@ function App() {
         initialWorkspace={initialWorkspace}
         initialTab={dashboardTab}
         organizationId={organizationId}
+        requestedPlan={pendingPlan}
         language={language}
         onLanguageChange={setLanguage}
         t={t}
