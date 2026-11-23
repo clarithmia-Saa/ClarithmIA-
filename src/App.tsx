@@ -410,6 +410,8 @@ function Sidebar({
   workspaceName,
   account,
   onSignOut,
+  attention,
+  onNavigate,
 }: {
   collapsed: boolean;
   setCollapsed: (value: boolean) => void;
@@ -419,6 +421,8 @@ function Sidebar({
   workspaceName: string;
   account?: SignUpResult | null;
   onSignOut?: () => void;
+  attention: Record<string, boolean>;
+  onNavigate: (id: string) => void;
 }) {
   const items = [
     { id: 'insights', label: t.dashboard.aiInsights, icon: Sparkles },
@@ -456,7 +460,7 @@ function Sidebar({
       <nav className="dash-nav">
         <span className="nav-label">{t.dashboard.workspace}</span>
         {items.map(({ id, label, icon: IconComponent }) => (
-          <button className={active === id ? 'active' : ''} onClick={() => navigateTo(id)} key={id}>
+          <button className={active === id ? 'active' : ''} onClick={() => onNavigate(id)} key={id}>
             <IconComponent size={18} />
             {!collapsed && <span>{label}</span>}
             {attention[id] && <i className="nav-attention-dot" aria-label="Precisa de atenção"/>}
@@ -556,6 +560,8 @@ function Dashboard({
         workspaceName={workspace.name}
         account={account}
         onSignOut={onSignOut}
+        attention={attention}
+        onNavigate={navigateTo}
       />
       <MobileNav
         t={t}
