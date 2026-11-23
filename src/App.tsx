@@ -456,7 +456,7 @@ function Sidebar({
       <nav className="dash-nav">
         <span className="nav-label">{t.dashboard.workspace}</span>
         {items.map(({ id, label, icon: IconComponent }) => (
-          <button className={active === id ? 'active' : ''} onClick={() => setActive(id)} key={id}>
+          <button className={active === id ? 'active' : ''} onClick={() => navigateTo(id)} key={id}>
             <IconComponent size={18} />
             {!collapsed && <span>{label}</span>}
             {!collapsed && id === 'insights' && <i className="nav-badge">3</i>}
@@ -464,7 +464,7 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <button onClick={() => setActive('settings')}>
+        <button onClick={() => navigateTo('settings')}>
           <Settings size={18} />
           {!collapsed && <span>{t.dashboard.settings}</span>}
         </button>
@@ -526,6 +526,12 @@ function Dashboard({
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
   const [members, setMembers] = useState<Member[]>([]);
   const [feedbackActions, setFeedbackActions] = useState<Record<number, FeedbackActionState>>({});
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [attention, setAttention] = useState<Record<string, boolean>>({ insights: true, sources: true, reports: true, workspace: true });
+  const clearAttention = (id: string) => setAttention((current) => ({ ...current, [id]: false }));
+  const navigateTo = (id: string) => { setActive(id); clearAttention(id); setSearchOpen(false); setNotificationsOpen(false); setSearchQuery(''); };
   const activeLabels: Record<string, string> = {
     main: t.dashboard.mainDashboard,
     inbox: t.inbox.title,
@@ -582,19 +588,44 @@ function Dashboard({
             <strong>{activeLabels[active]}</strong>
           </div>
           <div className="dash-header-actions">
-            <button className="header-workspace-button" onClick={() => setActive('workspace')} aria-label="Workspace" title="Workspace"><Building2 size={19}/><span>Workspace</span></button>
-            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search}>
+            <button className="header-workspace-button" onClick={() => navigateTo('workspace')} aria-label="Workspace" title="Workspace"><Building2 size={19}/><span>Workspace</span>{attention.workspace && <i className="header-attention-dot"/>}</button>
+            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search} onClick={() => { setSearchOpen(true); setNotificationsOpen(false); }}>
               <Search size={20} />
               <span>{t.dashboard.search}</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button className="icon-button header-icon-action" aria-label="Notificações" title="Notificações">
+            <button className="icon-button header-icon-action" aria-label="Notificações" title="Notificações" onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); }}>
               <Bell size={19} />
               <i />
             </button>
-            <button className="header-settings-button" onClick={() => setActive('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
+            <button className="header-settings-button" onClick={() => navigateTo('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
           </div>
         </header>
+        {searchOpen && <div className="global-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
+          <section className="global-search-panel" role="dialog" aria-modal="true" aria-label="Pesquisa global">
+            <div className="global-search-input"><Search size={19}/><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Pesquisar páginas, áreas e recursos..." onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)} aria-label="Fechar pesquisa"><X size={17}/></button></div>
+            <p className="global-panel-label">{searchQuery.trim() ? 'RESULTADOS' : 'ACESSO RÁPIDO'}</p>
+            <div className="global-search-results">
+              {[
+                {id:'insights',label:'AI Insights',desc:'Análises, tendências e inteligência',terms:'insights ia análise sentimento'},
+                {id:'sources',label:'Sources',desc:'Integrações e fontes conectadas',terms:'sources integrações conexões aplicativos'},
+                {id:'reports',label:'Relatórios',desc:'Relatórios, métricas e exportações',terms:'relatórios métricas exportações'},
+                {id:'workspace',label:'Workspace',desc:'Organização, membros e preferências',terms:'workspace equipe membros organização'},
+                {id:'settings',label:'Configurações',desc:'Conta, notificações e privacidade',terms:'configurações conta privacidade idioma notificações'},
+                {id:'billing',label:'Plano e faturamento',desc:'Plano, uso e cobrança',terms:'billing plano faturamento cobrança'}
+              ].filter((item) => !searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())).map((item) => <button className="global-result" key={item.id} onClick={() => navigateTo(item.id)}><span className="global-result-icon"><Search size={15}/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
+              {searchQuery.trim() && ![
+                'AI Insights insights ia análise sentimento','Sources sources integrações conexões aplicativos','Relatórios relatórios métricas exportações','Workspace workspace equipe membros organização','Configurações configurações conta privacidade idioma notificações','Plano e faturamento billing plano faturamento cobrança'
+              ].some((item) => item.toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())) && <div className="global-search-empty">Nenhuma área encontrada. Feedbacks individuais são pesquisados exclusivamente no Inbox.</div>}
+            </div>
+            <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
+          </section>
+        </div>}
+        {notificationsOpen && <div className="notification-popover" role="dialog" aria-label="Central de notificações">
+          <div className="notification-head"><div><strong>Notificações</strong><small>Alertas importantes do ClarithmIA</small></div><button onClick={() => setNotificationsOpen(false)} aria-label="Fechar"><X size={16}/></button></div>
+          <div className="notification-empty"><Bell size={24}/><strong>Nenhum alerta novo</strong><span>Quando houver algo que precise da sua atenção, aparecerá aqui.</span></div>
+          <div className="notification-foot"><span>Feedbacks: somente alertas de positividade ou negatividade elevadas, em resumo semanal.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
+        </div>}
         {active === 'inbox' ? (
           <div className="dashboard-content">
             <ErrorBoundary key="InboxView" label={activeLabels[active]}>
