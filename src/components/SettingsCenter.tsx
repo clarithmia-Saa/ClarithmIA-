@@ -24,7 +24,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [toast, setToast] = useState('');
-  const [notificationPrefs, setNotificationPrefs] = useState({ feedback: true, insights: true, integrations: true, workspace: true, product: false });
+  const [notificationPrefs, setNotificationPrefs] = useState({ highPositive: true, highNegative: true, insights: true, integrations: true, workspace: true, product: false });
+  const [sentimentFrequency, setSentimentFrequency] = useState<'weekly' | 'daily' | 'off'>('weekly');
   const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
@@ -63,8 +64,13 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
             <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Sessão da conta</strong><span>Encerrar sua sessão neste dispositivo.</span></div><button className="sc-danger-button" onClick={onSignOut}><LogOut size={14}/> Sair da conta</button></div>
           </div>}
           {tab === 'notifications' && <div className="sc-settings-list">
-            <p className="sc-section-note">Preferências visuais desta interface. A persistência e os canais de entrega serão conectados na etapa de Backend.</p>
-            {([['feedback','Novos feedbacks','Avisos quando novas respostas forem recebidas.'],['insights','Insights e relatórios','Atualizações sobre análises e relatórios.'],['integrations','Integrações','Avisos sobre conexões e falhas de integração.'],['workspace','Workspace e equipe','Atividades relacionadas aos membros e à organização.'],['product','Novidades do ClarithmIA','Comunicados sobre melhorias e novos recursos.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
+            <p className="sc-section-note">A central reúne alertas importantes, não uma cópia do Inbox. Feedbacks individuais continuam exclusivos do Inbox.</p>
+            <div className="sc-notification-group-label">ANÁLISE DE SENTIMENTO · FEEDBACKS</div>
+            {([['highPositive','Alta positividade','Avisar quando a análise identificar um nível excepcional de avaliações positivas.'],['highNegative','Alta negatividade','Avisar quando houver concentração ou aumento relevante de avaliações negativas.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
+            <div className="sc-setting-row sc-frequency-row"><div className="sc-setting-copy"><strong>Frequência do resumo de sentimento</strong><span>Padrão recomendado: resumo semanal, sem alertas por feedback individual.</span></div><label className="sc-select"><select value={sentimentFrequency} onChange={(e) => setSentimentFrequency(e.target.value as 'weekly' | 'daily' | 'off')}><option value="weekly">Semanal</option><option value="daily">Diário</option><option value="off">Desativado</option></select><ChevronRight size={14}/></label></div>
+            <div className="sc-notification-group-label">OUTROS ALERTAS</div>
+            {([['insights','Insights e relatórios','Atualizações importantes sobre análises, relatórios e tendências.'],['integrations','Integrações','Conexões interrompidas, falhas e ações necessárias.'],['workspace','Workspace e equipe','Atividades administrativas que exigem atenção.'],['product','Novidades do ClarithmIA','Comunicados sobre melhorias e novos recursos.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
+            <p className="sc-notification-disclaimer">Estas preferências são visuais nesta fase. A geração, entrega e persistência dos alertas serão conectadas ao Backend posteriormente.</p>
           </div>}
           {tab === 'privacy' && <div className="sc-settings-list">
             <div className="sc-privacy-intro"><Shield size={17}/><div><strong>Permissões padrão do Workspace</strong><span>Defina visualmente quais tipos de informação podem ser disponibilizados aos membros. As regras efetivas serão aplicadas pelo Backend em uma próxima fase.</span></div></div>
