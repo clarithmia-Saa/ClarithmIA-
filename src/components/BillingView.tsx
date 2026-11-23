@@ -58,8 +58,8 @@ function BlMeter({ label, used, limit, locale, unlimitedText, limitText }: {
   );
 }
 
-function BillingView({ t, workspaceName, organizationId, seatsUsed }: {
-  t: Translation; workspaceName: string; organizationId: string | null; seatsUsed: number;
+function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPlan }: {
+  t: Translation; workspaceName: string; organizationId: string | null; seatsUsed: number; requestedPlan?: PendingPlan | null;
 }) {
   const b = t.billing;
   const locale = b.locale;
@@ -179,6 +179,11 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed }: {
             </div>
           </section>
           <p className="bl-summary-sub" role="note">{copy.demoNotice}</p>
+          {requestedPlan && requestedPlan.plan !== current && (
+            <p className="bl-summary-sub" role="status">
+              {isPt ? `Você selecionou o plano ${b.plans[requestedPlan.plan].name}, mas nenhuma assinatura foi alterada porque o checkout ainda não está disponível.` : `You selected the ${b.plans[requestedPlan.plan].name} plan, but no subscription was changed because checkout is not available yet.`}
+            </p>
+          )}
           {notice && <div className="ws-toast" role="status" aria-live="polite"><BlIcon name="check" size={15} /><span>{notice}</span></div>}
         </>
       )}
