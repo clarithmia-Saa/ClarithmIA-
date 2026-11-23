@@ -582,20 +582,17 @@ function Dashboard({
             <strong>{activeLabels[active]}</strong>
           </div>
           <div className="dash-header-actions">
-            <button className="header-workspace-button" onClick={() => setActive('workspace')}><Building2 size={16}/><span>Workspace</span></button>
-            <button className="header-settings-button" onClick={() => setActive('settings')} aria-label="Configurações" title="Configurações"><Settings size={17}/></button>
-            <button className="search-button">
-              <Search size={17} />
+            <button className="header-workspace-button" onClick={() => setActive('workspace')} aria-label="Workspace" title="Workspace"><Building2 size={19}/><span>Workspace</span></button>
+            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search}>
+              <Search size={20} />
               <span>{t.dashboard.search}</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button className="icon-button">
-              <Bell size={18} />
+            <button className="icon-button header-icon-action" aria-label="Notificações" title="Notificações">
+              <Bell size={19} />
               <i />
             </button>
-            <button className="top-avatar" onClick={() => setActive('settings')} aria-label={t.dashboard.settings}>
-              {initials}
-            </button>
+            <button className="header-settings-button" onClick={() => setActive('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
           </div>
         </header>
         {active === 'inbox' ? (
