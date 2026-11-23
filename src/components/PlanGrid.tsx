@@ -58,6 +58,7 @@ export function PlanGrid({
   current,
   heading,
   onAction,
+  priceOverrides,
 }: {
   t: Translation;
   cycle: Cycle;
@@ -65,6 +66,7 @@ export function PlanGrid({
   current: PlanId | null;
   heading?: ReactNode;
   onAction: (plan: PlanId, action: PlanAction) => void;
+  priceOverrides?: Partial<Record<PlanId, Record<Cycle, number>>>;
 }) {
   const b = t.billing;
   const locale = b.locale;
@@ -86,7 +88,7 @@ export function PlanGrid({
       <div className="bl-grid" role="list">
         {BL_PLANS.map((p) => {
           const recommended = p === BL_RECOMMENDED;
-          const price = BL_PRICE[p][cycle];
+          const price = priceOverrides?.[p]?.[cycle] ?? BL_PRICE[p][cycle];
           const isCurrent = current !== null && p === current;
           const higher = current !== null && BL_RANK[p] > BL_RANK[current];
 
