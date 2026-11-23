@@ -41,7 +41,7 @@ export default createHandler({
       throw badRequest('INVALID_BILLING_PLAN', 'A valid plan and billing cycle are required.');
     }
 
-    const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+    const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
     const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
     if (!supabaseUrl) throw new AppError(500, 'CONFIG_MISSING', 'Server configuration is incomplete: SUPABASE_URL.', { retryable: false });
     if (!serviceKey) throw new AppError(500, 'CONFIG_MISSING', 'Server configuration is incomplete: SUPABASE_SERVICE_ROLE_KEY.', { retryable: false });
