@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import { ArrowLeft, Bell, Check, ChevronRight, CircleHelp, Copy, Eye, EyeOff, Globe2, KeyRound, LockKeyhole, LogOut, Mail, Shield, Trash2, Unplug, Users, Webhook, X } from 'lucide-react';
+import type { Language } from '@/i18n';
+
+type Props = { language: Language; onLanguageChange: (language: Language) => void; email?: string; onSignOut: () => void; onOpenWorkspace: () => void };
+
+type SavedSection = 'members' | 'integrations' | 'secrets' | 'sensitive' | null;
+
+const savedCards = [
+  { id: 'members' as const, title: 'Membros salvos', description: 'Contas preservadas fora do Workspace', icon: Users },
+  { id: 'integrations' as const, title: 'Integrações salvas', description: 'Conexões vinculadas ao Workspace', icon: Unplug },
+  { id: 'secrets' as const, title: 'Integrações com segredos', description: 'Webhooks, tokens e identificadores técnicos', icon: KeyRound },
+  { id: 'sensitive' as const, title: 'Informações sensíveis', description: 'Dados pessoais e segurança da conta', icon: Shield },
+];
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <div className="sc-notice"><LockKeyhole size={15} /> <span>{children}</span></div>;
+}
+
+export default function SettingsCenter({ language, onLanguageChange, email, onSignOut, onOpenWorkspace }: Props) {
+  const [section, setSection] = useState<SavedSection>(null);
+  const [tab, setTab] = useState<'account' | 'notifications' | 'privacy'>('account');
+  const [showEmailCopied, setShowEmailCopied] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const [showPasswordPanel, setShowPasswordPanel] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [toast, setToast] = useState('');
+  const [notificationPrefs, setNotificationPrefs] = useState({ feedback: true, insights: true, integrations: true, workspace: true, product: false });
+  const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
+
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
+  const copyEmail = async () => {
+    if (!email) return;
+    try { await navigator.clipboard.writeText(email); setShowEmailCopied(true); notify('E-mail copiado'); window.setTimeout(() => setShowEmailCopied(false), 1800); }
+    catch { notify('Não foi possível copiar neste navegador'); }
+  };
+  const toggleNotification = (key: keyof typeof notificationPrefs) => setNotificationPrefs((p) => ({ ...p, [key]: !p[key] }));
+  const togglePrivacy = (key: keyof typeof privacyPrefs) => setPrivacyPrefs((p) => ({ ...p, [key]: !p[key] }));
+
+  const heading = section ? savedCards.find((item) => item.id === section)?.title : 'Central de configurações';
+
+  return (
+    <div className="sc-view">
+      <header className="sc-header">
+        <div>
+          <p className="sc-kicker">CLARITHMIA · PREFERÊNCIAS E CONTROLE</p>
+          <h1>{heading}</h1>
+          <p className="sc-subtitle">{section ? 'Consulte as informações desta categoria e suas opções disponíveis.' : 'Gerencie sua conta, preferências, privacidade e informações armazenadas.'}</p>
+        </div>
+        {section && <button className="sc-back" onClick={() => setSection(null)}><ArrowLeft size={15}/> Voltar às configurações</button>}
+      </header>
+
+      {!section ? <>
+        <section className="sc-panel">
+          <div className="sc-panel-heading"><div><span className="sc-eyebrow">PREFERÊNCIAS</span><h2>Conta e funcionamento</h2></div><span className="sc-heading-icon"><Globe2 size={18}/></span></div>
+          <div className="sc-tabs" role="tablist">
+            <button className={tab === 'account' ? 'active' : ''} onClick={() => setTab('account')}>Conta e idioma</button>
+            <button className={tab === 'notifications' ? 'active' : ''} onClick={() => setTab('notifications')}>Notificações</button>
+            <button className={tab === 'privacy' ? 'active' : ''} onClick={() => setTab('privacy')}>Privacidade</button>
+          </div>
+          {tab === 'account' && <div className="sc-settings-list">
+            <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Idioma da interface</strong><span>Escolha o idioma utilizado no ClarithmIA nesta conta.</span></div><label className="sc-select"><select value={language} onChange={(e) => onLanguageChange(e.target.value as Language)}><option value="pt">Português</option><option value="en">English</option></select><ChevronRight size={14}/></label></div>
+            <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Workspace</strong><span>Gerencie informações da organização e seus membros.</span></div><button className="sc-inline-action" onClick={onOpenWorkspace}>Abrir Workspace <ChevronRight size={15}/></button></div>
+            <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Sessão da conta</strong><span>Encerrar sua sessão neste dispositivo.</span></div><button className="sc-danger-button" onClick={onSignOut}><LogOut size={14}/> Sair da conta</button></div>
+          </div>}
+          {tab === 'notifications' && <div className="sc-settings-list">
+            <p className="sc-section-note">Preferências visuais desta interface. A persistência e os canais de entrega serão conectados na etapa de Backend.</p>
+            {([['feedback','Novos feedbacks','Avisos quando novas respostas forem recebidas.'],['insights','Insights e relatórios','Atualizações sobre análises e relatórios.'],['integrations','Integrações','Avisos sobre conexões e falhas de integração.'],['workspace','Workspace e equipe','Atividades relacionadas aos membros e à organização.'],['product','Novidades do ClarithmIA','Comunicados sobre melhorias e novos recursos.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
+          </div>}
+          {tab === 'privacy' && <div className="sc-settings-list">
+            <div className="sc-privacy-intro"><Shield size={17}/><div><strong>Permissões padrão do Workspace</strong><span>Defina visualmente quais tipos de informação podem ser disponibilizados aos membros. As regras efetivas serão aplicadas pelo Backend em uma próxima fase.</span></div></div>
+            {([['feedback','Feedbacks individuais'],['reports','Relatórios e exportações'],['insights','Insights e análises'],['integrations','Detalhes técnicos das integrações']] as const).map(([key,label]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>Disponibilidade padrão para membros autorizados.</span></div><button className={privacyPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={privacyPrefs[key]} onClick={() => togglePrivacy(key)}><i/></button></div>)}
+            <Notice>As permissões individuais por membro e a aplicação de segurança real serão configuradas na etapa de Backend.</Notice>
+          </div>}
+        </section>
+
+        <section className="sc-saved-section">
+          <div className="sc-section-heading"><div><span className="sc-eyebrow">INVENTÁRIO</span><h2>Informações salvas</h2><p>Apresentações organizadas dos dados vinculados à sua conta e ao Workspace.</p></div><span className="sc-heading-icon"><LockKeyhole size={18}/></span></div>
+          <div className="sc-saved-grid">
+            {savedCards.map(({ id, title, description, icon: Icon }) => <button className="sc-saved-card" key={id} onClick={() => setSection(id)}><span className="sc-saved-icon"><Icon size={19}/></span><span className="sc-saved-copy"><strong>{title}</strong><small>{description}</small></span><span className="sc-saved-count">—</span><ChevronRight className="sc-saved-chevron" size={17}/></button>)}
+          </div>
+          <p className="sc-inventory-footnote"><LockKeyhole size={12}/> Quantidades e registros reais serão exibidos após a conexão com o Backend. Nenhum dado fictício é apresentado.</p>
+        </section>
+      </> : <section className="sc-panel sc-detail-panel">
+        {section === 'members' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Users size={20}/></span><div><h2>Membros preservados</h2><p>Contas removidas do Workspace que poderão ser restauradas posteriormente.</p></div></div><div className="sc-empty-state"><Users size={27}/><strong>Nenhum membro salvo disponível</strong><span>Os membros preservados aparecerão aqui quando o recurso estiver conectado ao Backend.</span></div><Notice>Resgatar ou excluir um registro nesta tela ainda não executa alterações reais.</Notice></>}
+        {section === 'integrations' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Unplug size={20}/></span><div><h2>Conexões armazenadas</h2><p>Resumo das integrações vinculadas ao Workspace.</p></div></div><div className="sc-empty-state"><Unplug size={27}/><strong>Inventário ainda não conectado</strong><span>As integrações conectadas serão listadas aqui. A única ação disponível será desconectar, com confirmação.</span></div><Notice>A desconexão será vinculada à mesma operação da aba Sources na fase de Backend.</Notice></>}
+        {section === 'secrets' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Webhook size={20}/></span><div><h2>Credenciais e dados técnicos</h2><p>Valores protegidos utilizados pelas integrações conectadas.</p></div></div><div className="sc-secret-list">{[['Webhook URL','URL de recebimento de eventos'],['API Token','Token de acesso do provedor'],['OAuth Client ID','Identificador público do aplicativo'],['OAuth Client Secret','Segredo de autenticação OAuth'],['Signing Secret','Chave de assinatura de eventos'],['Callback URL','Endereço de retorno da autenticação']].map(([name,desc]) => <div className="sc-secret-row" key={name}><div><strong>{name}</strong><span>{desc}</span></div><span className="sc-secret-value">Não conectado</span><button className="sc-icon-action" disabled title="Disponível após integração"><Eye size={15}/></button><button className="sc-icon-action" disabled title="Disponível após integração"><Copy size={15}/></button></div>)}</div><Notice>Segredos que não puderem ser recuperados com segurança terão opção de substituição, sem revelar o valor original.</Notice></>}
+        {section === 'sensitive' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Shield size={20}/></span><div><h2>Dados da conta</h2><p>Informações de identificação e segurança da sua conta.</p></div></div><div className="sc-sensitive-list"><div className="sc-sensitive-row"><div><small>E-MAIL DA CONTA</small><strong>{email || 'E-mail indisponível'}</strong></div><button className="sc-inline-action" onClick={copyEmail}><Copy size={14}/>{showEmailCopied ? 'Copiado' : 'Copiar'}</button></div><div className="sc-sensitive-row"><div><small>SENHA</small><strong>••••••••••••••••</strong><span>A senha nunca é exibida nesta área.</span></div><button className="sc-danger-button" onClick={() => setShowPasswordPanel(!showPasswordPanel)}><KeyRound size={14}/> Mudar senha</button></div>{showPasswordPanel && <div className="sc-password-panel"><strong>Alteração de senha</strong><p>O formulário de atualização será conectado ao fluxo seguro de autenticação na etapa de Backend.</p><label>Nova senha<input type="password" placeholder="Disponível na próxima etapa" disabled/></label></div>}<div className="sc-sensitive-row sc-delete-row"><div><small>ÁREA DE RISCO</small><strong>Apagar conta</strong><span>A exclusão é permanente e requer confirmação e reautenticação.</span></div><button className="sc-danger-button" onClick={() => setShowConfirmDelete(true)}><Trash2 size={14}/> Apagar conta</button></div></div><Notice>A senha não é armazenada nem recuperada pelo Frontend. Nenhuma exclusão real será iniciada nesta fase.</Notice></>}
+      </section>}
+
+      {showConfirmDelete && <div className="sc-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowConfirmDelete(false); }}><div className="sc-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="sc-delete-title"><button className="sc-modal-close" onClick={() => setShowConfirmDelete(false)} aria-label="Fechar"><X size={17}/></button><span className="sc-danger-mark"><Trash2 size={20}/></span><h2 id="sc-delete-title">Apagar conta?</h2><p>Esta ação será permanente quando o processo estiver conectado. Nenhuma conta será apagada nesta fase visual.</p><div><button className="sc-secondary-button" onClick={() => setShowConfirmDelete(false)}>Cancelar</button><button className="sc-danger-button" onClick={() => { setShowConfirmDelete(false); notify('Exclusão de conta ainda não está habilitada nesta fase'); }}>Entendi</button></div></div></div>}
+      {toast && <div className="sc-toast"><Check size={15}/>{toast}</div>}
+    </div>
+  );
+}
