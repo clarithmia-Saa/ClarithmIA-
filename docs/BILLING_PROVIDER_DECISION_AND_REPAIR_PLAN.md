@@ -135,3 +135,21 @@ Autorizada em 23/11/2026 e implementada inicialmente na branch `test/vercel-mult
 - Teste transacional executado no Supabase de teste: 1.001º feedback do mês foi bloqueado pelo limite Free de 1.000; organização de prova removida e nenhum registro de teste permaneceu.
 - Teste transacional executado no Supabase de teste: ao reduzir temporariamente o limite Free para 1 assento, a segunda associação foi bloqueada; o limite foi restaurado para 3 e a organização de prova foi removida.
 - Os três triggers (assinatura padrão, limite de feedback e limite de assentos) foram confirmados nos dois bancos.
+
+
+### Fase 2 — simulação de assinatura no Preview
+
+- Criada tabela `billing_events` para registrar alterações simuladas com organização, ator, tipo de evento, payload e chave de idempotência.
+- Criada RPC interna `simulate_billing_action`, executável somente por `service_role`, com atualização transacional da assinatura e registro do evento.
+- Criada rota `POST /api/billing/simulate`, roteada pelo dispatcher já existente. Exige sessão Supabase válida, papel admin, `VERCEL_ENV=preview` e `BILLING_SIMULATION_ENABLED=true`.
+- A interface recebe o recurso de simulação somente com `VITE_BILLING_SIMULATION_UI=true`. Os dois env vars foram criados apenas para Preview da branch `test/vercel-multitenant`; não foram adicionados a Production.
+- Upgrade/downgrade, cancelamento e retomada simulados atualizam o Supabase e geram eventos. Nenhuma cobrança ou checkout externo é iniciado.
+- Teste transacional da RPC executado no banco de teste: Free → Pro anual → canceling → active → Free. Estado final restaurado e eventos temporários removidos.
+- A simulação recusa assinatura cujo provedor seja externo; não sobrescreve estado Creem.
+
+### Estado das fases
+
+- Fase 1: concluída — catálogo e assinatura persistentes, Billing ligado à organização.
+- Fase 2: implementada — simulação auditada e restrita ao Preview.
+- Fase 3: enforcement de feedback e assentos no banco implementado e testado no banco de teste.
+- Fase 4: preparada parcialmente — coluna/provider e identificadores externos reservados; checkout Creem, webhooks e reconciliação externa permanecem para quando a conta estiver pronta.
