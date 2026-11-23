@@ -109,6 +109,10 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
     return () => { active = false; };
   }, [organizationId, copy.loadError]);
 
+  const priceOverrides = Object.fromEntries(plans.map((plan) => [plan.code, {
+    monthly: plan.monthly_price_cents / 100,
+    annual: plan.annual_monthly_equivalent_cents / 100,
+  }])) as Partial<Record<PlanId, Record<Cycle, number>>>;
   const current = subscription?.plan_code ?? 'free';
   const currentPlan = plans.find((plan) => plan.code === current);
   const status = subscription?.status ?? 'active';
@@ -166,7 +170,7 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
           </section>
 
           <section aria-labelledby="bl-plans-title">
-            <PlanGrid t={t} cycle={cycle} onCycleChange={setCycle} current={current}
+            <PlanGrid t={t} cycle={cycle} onCycleChange={setCycle} current={current} priceOverrides={priceOverrides}
               heading={<div><h2 id="bl-plans-title">{b.comparePlans}</h2><p>{b.pricesNote}</p></div>}
               onAction={onPlanAction} />
           </section>
