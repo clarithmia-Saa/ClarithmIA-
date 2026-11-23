@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, Bell, Check, ChevronRight, CircleHelp, Copy, Eye, EyeOff, Globe2, KeyRound, LockKeyhole, LogOut, Mail, Shield, Trash2, Unplug, Users, Webhook, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, Check, ChevronRight, Copy, Eye, Globe2, KeyRound, LockKeyhole, LogOut, Shield, Trash2, Unplug, Users, Webhook, X } from 'lucide-react';
 import type { Language } from '@/i18n';
 
 type Props = { language: Language; onLanguageChange: (language: Language) => void; email?: string; onSignOut: () => void; onOpenWorkspace: () => void };
@@ -13,7 +13,7 @@ const savedCards = [
   { id: 'sensitive' as const, title: 'Informações sensíveis', description: 'Dados pessoais e segurança da conta', icon: Shield },
 ];
 
-function Notice({ children }: { children: React.ReactNode }) {
+function Notice({ children }: { children: ReactNode }) {
   return <div className="sc-notice"><LockKeyhole size={15} /> <span>{children}</span></div>;
 }
 
@@ -23,7 +23,6 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [showEmailCopied, setShowEmailCopied] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [toast, setToast] = useState('');
   const [notificationPrefs, setNotificationPrefs] = useState({ feedback: true, insights: true, integrations: true, workspace: true, product: false });
   const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
