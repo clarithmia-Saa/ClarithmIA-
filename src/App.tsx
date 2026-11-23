@@ -16,6 +16,7 @@ import {
   Menu,
   Search,
   Settings,
+  Building2,
   Sparkles,
   TrendingUp,
   X,
@@ -28,6 +29,7 @@ import AIChatView from '@/components/AIChatView';
 import DashboardAnalytics from '@/components/DashboardAnalytics';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WorkspaceView, { WS_DEFAULTS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
+import SettingsCenter from '@/components/SettingsCenter';
 import type { FeedbackActionState } from '@/components/FeedbackDetailModal';
 import { MenuDrawer, MobileNav } from '@/components/AppNav';
 import SignIn from '@/components/SignIn';
@@ -531,6 +533,7 @@ function Dashboard({
     insights: t.dashboard.aiInsights,
     reports: t.dashboard.reports,
     settings: t.dashboard.settings,
+    workspace: 'Workspace',
     billing: t.billing.title,
   };
 
@@ -579,7 +582,8 @@ function Dashboard({
             <strong>{activeLabels[active]}</strong>
           </div>
           <div className="dash-header-actions">
-            <LanguageSwitcher language={language} onChange={onLanguageChange} />
+            <button className="header-workspace-button" onClick={() => setActive('workspace')}><Building2 size={16}/><span>Workspace</span></button>
+            <button className="header-settings-button" onClick={() => setActive('settings')} aria-label="Configurações" title="Configurações"><Settings size={17}/></button>
             <button className="search-button">
               <Search size={17} />
               <span>{t.dashboard.search}</span>
@@ -618,7 +622,7 @@ function Dashboard({
               <AIChatView t={t} onNavigate={setActive} />
             </ErrorBoundary>
           </div>
-        ) : active === 'settings' ? (
+        ) : active === 'workspace' ? (
           <div className="dashboard-content">
             <ErrorBoundary key="WorkspaceView" label={activeLabels[active]}>
               <WorkspaceView
@@ -628,6 +632,12 @@ function Dashboard({
                 members={members}
                 onMembersChange={setMembers}
               />
+            </ErrorBoundary>
+          </div>
+        ) : active === 'settings' ? (
+          <div className="dashboard-content">
+            <ErrorBoundary key="SettingsCenter" label={activeLabels[active]}>
+              <SettingsCenter language={language} onLanguageChange={onLanguageChange} email={account?.email} onSignOut={onSignOut} onOpenWorkspace={() => setActive('workspace')} />
             </ErrorBoundary>
           </div>
         ) : active === 'billing' ? (
