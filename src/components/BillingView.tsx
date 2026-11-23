@@ -90,10 +90,14 @@ function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPla
       }
       setLoading(true);
       setError(null);
+      // Match the database enforcement window: feedback usage is counted per UTC calendar month.
+      const now = new Date();
+      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+      const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
       const [planResult, subscriptionResult, feedbackResult, memberResult] = await Promise.all([
         supabase.from('billing_plans').select('code,display_name,monthly_price_cents,annual_monthly_equivalent_cents,seat_limit,feedback_limit').eq('is_active', true).order('monthly_price_cents'),
         supabase.from('organization_subscriptions').select('plan_code,billing_cycle,status,provider,current_period_start,current_period_end,cancel_at_period_end').eq('organization_id', organizationId).maybeSingle(),
-        supabase.from('feedback').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId),
+        supabase.from('feedback').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).gte('received_at', monthStart).lt('received_at', nextMonthStart),
         supabase.from('organization_members').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId),
       ]);
       if (!active) return;
