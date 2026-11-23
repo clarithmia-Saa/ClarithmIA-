@@ -459,7 +459,7 @@ function Sidebar({
           <button className={active === id ? 'active' : ''} onClick={() => navigateTo(id)} key={id}>
             <IconComponent size={18} />
             {!collapsed && <span>{label}</span>}
-            {!collapsed && id === 'insights' && <i className="nav-badge">3</i>}
+            {attention[id] && <i className="nav-attention-dot" aria-label="Precisa de atenção"/>}
           </button>
         ))}
       </nav>
