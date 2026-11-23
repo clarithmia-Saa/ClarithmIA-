@@ -602,7 +602,6 @@ function Dashboard({
             </button>
             <button className="icon-button header-icon-action" aria-label="Notificações" title="Notificações" onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); }}>
               <Bell size={19} />
-              <i />
             </button>
             <button className="header-settings-button" onClick={() => navigateTo('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
           </div>
