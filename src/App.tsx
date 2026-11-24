@@ -855,6 +855,11 @@ function App() {
     setView('signin');
   }
 
+  function handleReturnToSite() {
+    // Navigation only: preserve the authenticated Supabase session and account state.
+    setView('landing');
+  }
+
   const legalPath = window.location.pathname.replace(/\/$/, '');
   if (legalPath === '/privacy-policy' || legalPath === '/terms-of-service') {
     return <LegalPage document={legalPath === '/privacy-policy' ? 'privacy' : 'terms'} language={language} />;
@@ -994,7 +999,7 @@ function App() {
   return (
     <ErrorBoundary label="Dashboard">
       <Dashboard
-        onExit={handleSignOut}
+        onExit={handleReturnToSite}
         initialWorkspace={initialWorkspace}
         initialTab={dashboardTab}
         organizationId={organizationId}
