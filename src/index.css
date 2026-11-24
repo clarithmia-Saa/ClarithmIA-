@@ -2346,3 +2346,53 @@ em { color: #7fede0; font-style: normal; }
     transition: background .18s ease, color .18s ease;
   }
 }
+
+
+/* Desktop viewport fit: Workspace and Settings should use the available canvas */
+@media (min-width: 761px) {
+  .ws-view {
+    min-height: calc(100vh - 65px);
+    min-height: calc(100dvh - 65px);
+    padding: 36px clamp(36px, 4.5vw, 76px) 56px;
+    gap: 24px;
+  }
+  .ws-head,
+  .ws-card {
+    width: 100%;
+  }
+  .ws-card {
+    max-width: none;
+  }
+  .ws-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-view {
+    max-width: none;
+    min-height: calc(100vh - 65px);
+    min-height: calc(100dvh - 65px);
+    padding: 34px clamp(36px, 4.5vw, 76px) 64px;
+  }
+  .sc-header,
+  .sc-panel,
+  .sc-saved-section,
+  .sc-detail-panel {
+    width: 100%;
+    max-width: none;
+  }
+  .sc-panel {
+    padding: 26px 30px;
+  }
+  .sc-saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Reports: channel feedback is a full-width section below the trend chart */
+@media (min-width: 761px) {
+  .reports-view .reports-charts:not(.reports-distribution-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reports-view .reports-charts:not(.reports-distribution-grid) > .reports-channel-panel {
+    width: 100%;
+  }
+}
