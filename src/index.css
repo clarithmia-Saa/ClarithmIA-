@@ -2561,3 +2561,173 @@ em { color: #7fede0; font-style: normal; }
     width: 100%;
   }
 }
+
+
+/* Desktop-site viewport parity (including mobile browsers requesting desktop mode).
+   The application shell keeps the sidebar as a fixed flex column; page canvases
+   must size to the remaining .dashboard-main width, not the raw device viewport. */
+@media (min-width: 900px) {
+  .dashboard-main {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: calc(100% - 244px);
+  }
+  .dashboard-shell:has(> .sidebar.collapsed) > .dashboard-main {
+    width: calc(100% - 76px);
+  }
+  .dashboard-content {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0 auto;
+    max-width: 1450px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Workspace: cards now use the same full main-column canvas as Dashboard. */
+  .dashboard-content > .ws-view:not(.bl-view) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(390px, 1fr);
+    min-height: max(650px, calc(100dvh - 145px));
+    align-content: stretch;
+    align-items: stretch;
+    gap: 26px;
+    margin: 0;
+    max-width: none;
+    padding: 0;
+    width: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-head {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 390px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Billing uses full width for each section and a real three-column plan grid. */
+  .dashboard-content > .bl-view {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+    margin: 0;
+    max-width: none;
+    min-height: max(720px, calc(100dvh - 145px));
+    padding: 0;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view > .ws-head,
+  .dashboard-content > .bl-view > .bl-summary,
+  .dashboard-content > .bl-view > section,
+  .dashboard-content > .bl-view > p {
+    box-sizing: border-box;
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view > .bl-summary {
+    min-height: 230px;
+  }
+  .dashboard-content > .bl-view .bl-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view .bl-plan {
+    height: 100%;
+    min-height: 410px;
+    min-width: 0;
+  }
+
+  /* Settings is a full-width page canvas inside the same main column as the Drawer.
+     Remove the old 1120px centered island and its viewport-centered background. */
+  .dashboard-content:has(> .sc-view) {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    align-items: start;
+    gap: 26px;
+    margin: 0;
+    max-width: none;
+    min-height: max(680px, calc(100dvh - 65px));
+    padding: 34px 36px 48px;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view::before {
+    left: 0;
+    right: 0;
+    transform: none;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view > .sc-header {
+    grid-column: 1 / -1;
+    margin: 0;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view > .sc-panel {
+    min-height: 100%;
+    padding: 26px 28px;
+  }
+  .dashboard-content > .sc-view > .sc-saved-section {
+    padding: 4px 0 0;
+  }
+  .dashboard-content > .sc-view .sc-saved-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-content > .sc-view:has(> .sc-detail-panel) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(420px, 1fr);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 899px) {
+  /* Tablet/compact desktop: retain one-column content, but keep it attached to main. */
+  .dashboard-content:has(> .sc-view) {
+    padding: 0;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view {
+    margin: 0;
+    max-width: none;
+    min-height: 0;
+    padding: 28px 24px 42px;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view::before {
+    left: 0;
+    transform: none;
+    width: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view),
+  .dashboard-content > .bl-view {
+    min-height: 0;
+  }
+}
