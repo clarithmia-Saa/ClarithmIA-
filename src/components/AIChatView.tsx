@@ -96,16 +96,6 @@ function resolveIntent(input: string, t: Translation): Intent {
   return null;
 }
 
-function Greeting({ text }: { text: string }) {
-  const parts = text.split(/(feedbacks?|Marina)/i);
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? <span key={i} className="ai-accent">{part}</span> : <span key={i}>{part}</span>
-      )}
-    </>
-  );
-}
 
 function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
