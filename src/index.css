@@ -1776,3 +1776,66 @@ em { color: #7fede0; font-style: normal; }
 
 .sc-notification-group-label{color:#9ab0bd;font-family:'DM Mono',monospace;font-size:8px;letter-spacing:.14em;margin:18px 2px 4px}.sc-notification-disclaimer{color:#849ba8;font-size:9px;line-height:1.6;margin:13px 2px 2px}.sc-frequency-row{align-items:center}
 .nav-attention-dot{background:#f0787f;border:2px solid rgba(12,24,36,.95);border-radius:50%;display:block;flex:none;height:8px;margin-left:auto;width:8px}
+
+
+/* Settings Center — extend the ClarithmIA blue gradient across the full page */
+.sc-view {
+  isolation: isolate;
+  position: relative;
+  background: transparent;
+}
+.sc-view::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 78% 38% at 14% 8%, rgba(37, 99, 235, .27) 0%, rgba(14, 116, 144, .12) 48%, transparent 100%),
+    radial-gradient(ellipse 68% 36% at 88% 62%, rgba(79, 70, 229, .17) 0%, transparent 100%),
+    radial-gradient(ellipse 72% 34% at 48% 100%, rgba(34, 211, 238, .16) 0%, transparent 100%),
+    linear-gradient(180deg, #071421 0%, #07101a 48%, #030b14 100%);
+}
+
+/* Mobile Dashboard — keep the document as the single vertical scroll surface.
+   The fixed bottom navigation stays pinned without trapping Dashboard content. */
+@media (max-width: 760px) {
+  html,
+  body {
+    min-height: 100%;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dashboard-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
+  }
+  .dashboard-main {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+  .dashboard-content,
+  .dash-analytics {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+  .dash-analytics {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+}
