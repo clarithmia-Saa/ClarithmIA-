@@ -55,7 +55,7 @@ interface RawSourceItem {
   integrationCount?: number;
 }
 
-function SourcesView({ t }: { t: Translation }) {
+function SourcesView({ t, connectPlatform = null, onConnectRequestHandled }: { t: Translation; connectPlatform?: PlatformId | null; onConnectRequestHandled?: () => void }) {
   // Sources are loaded from the authenticated API; translation dictionaries contain labels only.
   const [sources, setSources] = useState<SourceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +65,14 @@ function SourcesView({ t }: { t: Translation }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [target, setTarget] = useState<ConnectTarget | null>(null);
   const [accountsPlatform, setAccountsPlatform] = useState<PlatformId | null>(null);
+
+  useEffect(() => {
+    if (!connectPlatform) return;
+    setActiveTab('discover');
+    setSearchTerm('');
+    setTarget({ platform: connectPlatform, mode: 'connect', index: null });
+    onConnectRequestHandled?.();
+  }, [connectPlatform, onConnectRequestHandled]);
 
   const abortRef = useRef<AbortController | null>(null);
 
