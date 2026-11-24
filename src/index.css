@@ -1839,3 +1839,27 @@ em { color: #7fede0; font-style: normal; }
     padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+
+/* Global overlays — subtle charcoal surfaces for search and notifications */
+.global-search-panel {
+  background: linear-gradient(155deg, #202326 0%, #171a1d 58%, #111417 100%);
+  border-color: rgba(214, 224, 231, .16);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.notification-popover {
+  background: linear-gradient(155deg, #202326 0%, #171a1d 58%, #111417 100%);
+  border-color: rgba(214, 224, 231, .16);
+  box-shadow: 0 20px 65px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.global-search-input {
+  border-bottom-color: rgba(214, 224, 231, .13);
+}
+.global-search-footnote,
+.notification-empty {
+  border-color: rgba(214, 224, 231, .12);
+}
+.global-result:hover {
+  background: rgba(220, 230, 236, .075);
+  border-color: rgba(220, 230, 236, .12);
+}
