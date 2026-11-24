@@ -107,7 +107,7 @@ function Greeting({ text }: { text: string }) {
   );
 }
 
-function AIChatView({ t, onNavigate }: { t: Translation; onNavigate: (target: string) => void }) {
+function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -174,7 +174,13 @@ function AIChatView({ t, onNavigate }: { t: Translation; onNavigate: (target: st
     <div className="ai-view">
       <div className={`ai-stage ${isEmpty ? 'is-empty' : ''}`}>
         {isEmpty ? (
-          <h1 className="ai-greeting"><Greeting text={t.aichat.impactPhrase} /></h1>
+          <div className="ai-empty-actions">
+            <button type="button" className="ai-connect-integration" onClick={onConnectIntegration}>
+              <Icon name="plug" size={16} />
+              <span>{t.language === 'PT' ? 'Conectar integração' : 'Connect your integration'}</span>
+              <Icon name="arrowRight" size={16} />
+            </button>
+          </div>
         ) : (
           <div className="aichat-messages">
             {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} />)}
