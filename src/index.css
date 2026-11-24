@@ -2348,42 +2348,78 @@ em { color: #7fede0; font-style: normal; }
 }
 
 
-/* Desktop viewport fit: Workspace and Settings should use the available canvas */
+/* Canonical desktop content canvas
+   Keep every dashboard page on the same parent sizing model used by Dashboard
+   and Reports. Page-specific wrappers must not become shrink-to-fit flex items. */
 @media (min-width: 761px) {
-  .ws-view {
-    min-height: calc(100vh - 65px);
-    min-height: calc(100dvh - 65px);
-    padding: 36px clamp(36px, 4.5vw, 76px) 56px;
+  .dashboard-content {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0 auto;
+    max-width: 1450px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view,
+  .dashboard-content > .sc-view,
+  .dashboard-content > .bl-view {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 1 0 auto;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view {
     gap: 24px;
   }
-  .ws-head,
-  .ws-card {
+
+  .dashboard-content > .ws-view > .ws-head,
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .bl-view > .ws-head,
+  .dashboard-content > .bl-view > .ws-card,
+  .dashboard-content > .bl-view > section,
+  .dashboard-content > .sc-view > .sc-header,
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    margin-left: 0;
+    margin-right: 0;
+    max-width: none;
+    min-width: 0;
     width: 100%;
   }
-  .ws-card {
-    max-width: none;
-  }
-  .ws-grid {
+
+  .dashboard-content > .ws-view .ws-grid,
+  .dashboard-content > .bl-view .ws-grid,
+  .dashboard-content > .sc-view .sc-saved-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sc-view {
-    max-width: none;
-    min-height: calc(100vh - 65px);
-    min-height: calc(100dvh - 65px);
-    padding: 34px clamp(36px, 4.5vw, 76px) 64px;
+
+  .dashboard-content > .sc-view {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
   }
-  .sc-header,
-  .sc-panel,
-  .sc-saved-section,
-  .sc-detail-panel {
-    width: 100%;
-    max-width: none;
-  }
-  .sc-panel {
+
+  .dashboard-content > .sc-view > .sc-panel {
     padding: 26px 30px;
   }
-  .sc-saved-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  .dashboard-content > .sc-view > .sc-saved-section {
+    margin-top: 0;
+  }
+
+  .dashboard-content > .bl-view {
+    gap: 24px;
   }
 }
 
@@ -2394,228 +2430,5 @@ em { color: #7fede0; font-style: normal; }
   }
   .reports-view .reports-charts:not(.reports-distribution-grid) > .reports-channel-panel {
     width: 100%;
-  }
-}
-
-
-/* Desktop page canvas correction — prevent Settings/Workspace cards from shrinking */
-@media (min-width: 761px) {
-  .dashboard-content:has(> .ws-view),
-  .dashboard-content:has(> .sc-view) {
-    align-self: stretch;
-    box-sizing: border-box;
-    min-width: 0;
-    width: 100%;
-  }
-  .ws-view,
-  .sc-view {
-    align-items: stretch;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    width: 100%;
-  }
-  .ws-head,
-  .ws-card,
-  .sc-header,
-  .sc-panel,
-  .sc-saved-section,
-  .sc-detail-panel {
-    align-self: stretch;
-    box-sizing: border-box;
-    min-width: 0;
-    width: 100%;
-  }
-  .sc-panel,
-  .sc-saved-section {
-    flex: 0 0 auto;
-  }
-}
-
-
-/* True desktop canvas: use the complete workspace area on wide PC screens.
-   Below 1200px the compact/tablet layout remains in control, including mobile
-   browsers requesting a desktop site. */
-@media (min-width: 1200px) {
-  .dashboard-content:has(> .ws-view),
-  .dashboard-content:has(> .sc-view),
-  .dashboard-content:has(> .bl-view) {
-    align-self: stretch;
-    box-sizing: border-box;
-    flex: 1 1 auto;
-    margin: 0;
-    max-width: none;
-    min-width: 0;
-    padding: clamp(30px, 2.4vw, 46px) clamp(38px, 3.2vw, 76px);
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view,
-  .dashboard-content > .sc-view,
-  .dashboard-content > .bl-view {
-    align-self: stretch;
-    box-sizing: border-box;
-    margin: 0;
-    max-width: none;
-    min-height: calc(100vh - 65px - 92px);
-    min-height: calc(100dvh - 65px - 92px);
-    min-width: 0;
-    padding: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view {
-    gap: 26px;
-  }
-
-  .dashboard-content > .ws-view > .ws-head,
-  .dashboard-content > .ws-view > .ws-card,
-  .dashboard-content > .bl-view > .ws-head,
-  .dashboard-content > .bl-view > .ws-card,
-  .dashboard-content > .bl-view > section,
-  .dashboard-content > .sc-view > .sc-header,
-  .dashboard-content > .sc-view > .sc-panel,
-  .dashboard-content > .sc-view > .sc-saved-section,
-  .dashboard-content > .sc-view > .sc-detail-panel {
-    align-self: stretch;
-    box-sizing: border-box;
-    max-width: none;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view > .ws-card,
-  .dashboard-content > .bl-view > .ws-card {
-    flex: 0 0 auto;
-  }
-
-  .dashboard-content > .sc-view {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .dashboard-content > .sc-view > .sc-panel {
-    padding: clamp(26px, 2vw, 36px);
-  }
-
-  .dashboard-content > .sc-view > .sc-saved-section {
-    margin-top: 34px;
-  }
-
-  .dashboard-content > .bl-view {
-    gap: 24px;
-  }
-}
-
-
-/* Desktop parity: use the same content canvas as Dashboard and Reports.
-   Page wrappers must not introduce a second centered/max-width container. */
-@media (min-width: 761px) {
-  .dashboard-content:has(> .ws-view),
-  .dashboard-content:has(> .sc-view),
-  .dashboard-content:has(> .bl-view) {
-    box-sizing: border-box;
-    flex: 1 1 auto;
-    margin: 0 auto;
-    max-width: 1450px;
-    min-width: 0;
-    padding: 36px;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view {
-    box-sizing: border-box;
-    margin: -36px;
-    max-width: none;
-    min-width: 0;
-    padding: 36px;
-    width: auto;
-  }
-
-  .dashboard-content > .sc-view,
-  .dashboard-content > .bl-view {
-    box-sizing: border-box;
-    margin: 0;
-    max-width: none;
-    min-width: 0;
-    padding: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view > .ws-head,
-  .dashboard-content > .ws-view > .ws-card,
-  .dashboard-content > .bl-view > .ws-head,
-  .dashboard-content > .bl-view > .ws-card,
-  .dashboard-content > .bl-view > section,
-  .dashboard-content > .sc-view > .sc-header,
-  .dashboard-content > .sc-view > .sc-panel,
-  .dashboard-content > .sc-view > .sc-saved-section,
-  .dashboard-content > .sc-view > .sc-detail-panel {
-    box-sizing: border-box;
-    margin-left: 0;
-    margin-right: 0;
-    max-width: none;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view > .ws-card,
-  .dashboard-content > .bl-view > .ws-card {
-    flex: 0 0 auto;
-  }
-
-  .dashboard-content > .ws-view .ws-grid,
-  .dashboard-content > .bl-view .ws-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-content > .sc-view .sc-saved-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-
-/* Real desktop monitor layout: cancel the dashboard gutter at the page root,
-   then give Workspace, Settings and Billing the same 1450px canvas as Reports. */
-@media (min-width: 1200px) {
-  .dashboard-content {
-    align-self: center;
-    box-sizing: border-box;
-    flex: 1 1 auto;
-    margin-left: auto;
-    margin-right: auto;
-    max-width: 1450px;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view,
-  .dashboard-content > .sc-view {
-    align-self: stretch;
-    box-sizing: border-box;
-    margin: -36px;
-    max-width: none;
-    min-width: 0;
-    padding: 36px clamp(28px, 2.5vw, 48px) 56px;
-    width: calc(100% + 72px);
-  }
-
-  .dashboard-content > .ws-view > .ws-head,
-  .dashboard-content > .ws-view > .ws-card,
-  .dashboard-content > .sc-view > .sc-header,
-  .dashboard-content > .sc-view > .sc-panel,
-  .dashboard-content > .sc-view > .sc-saved-section,
-  .dashboard-content > .sc-view > .sc-detail-panel {
-    box-sizing: border-box;
-    max-width: none;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .dashboard-content > .ws-view .ws-grid,
-  .dashboard-content > .sc-view .sc-saved-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
