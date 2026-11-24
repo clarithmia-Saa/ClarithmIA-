@@ -55,7 +55,7 @@ interface RawSourceItem {
   integrationCount?: number;
 }
 
-function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onPickerRequestHandled, onConnectRequestHandled, onIntegrationConnected }: { t: Translation; connectPlatform?: PlatformId | null; openPickerRequest?: boolean; onPickerRequestHandled?: () => void; onConnectRequestHandled?: () => void; onIntegrationConnected?: () => void }) {
+function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onPickerRequestHandled, onConnectRequestHandled, onIntegrationConnected, onIntegrationFlowCancelled }: { t: Translation; connectPlatform?: PlatformId | null; openPickerRequest?: boolean; onPickerRequestHandled?: () => void; onConnectRequestHandled?: () => void; onIntegrationConnected?: () => void; onIntegrationFlowCancelled?: () => void }) {
   // Sources are loaded from the authenticated API; translation dictionaries contain labels only.
   const [sources, setSources] = useState<SourceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -440,13 +440,13 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
       )}
 
       {pickerOpen && (
-        <SourcePickerModal t={t} connected={connectedPlatforms} onClose={() => setPickerOpen(false)} onSelect={(platform) => { setPickerOpen(false); setTarget({ platform, mode: 'connect', index: null }); }} />
+        <SourcePickerModal t={t} connected={connectedPlatforms} onClose={() => { setPickerOpen(false); onIntegrationFlowCancelled?.(); }} onSelect={(platform) => { setPickerOpen(false); setTarget({ platform, mode: 'connect', index: null }); }} />
       )}
       {accountsPlatform && (
         <IntegrationAccountsModal t={t} platform={accountsPlatform} onClose={() => setAccountsPlatform(null)} onChanged={fetchSources} onAdd={() => { if (!accountsPlatform) return; setTarget({ platform: accountsPlatform, mode: 'connect', index: null }); setAccountsPlatform(null); }} />
       )}
       {target && (
-        <ConnectSourceModal key={`${target.platform}-${target.mode}-${target.index}`} t={t} platform={target.platform} mode={target.mode} onClose={() => setTarget(null)} onConnected={(platform, meta) => { markConnected(platform, target.index, meta); onIntegrationConnected?.(); }} />
+        <ConnectSourceModal key={`${target.platform}-${target.mode}-${target.index}`} t={t} platform={target.platform} mode={target.mode} onClose={() => { setTarget(null); onIntegrationFlowCancelled?.(); }} onConnected={(platform, meta) => { markConnected(platform, target.index, meta); onIntegrationConnected?.(); }} />
       )}
     </div>
   );
