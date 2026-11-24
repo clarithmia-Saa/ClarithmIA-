@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
+import { PLATFORM_ICONS } from '@/components/platforms';
 
 type Role = 'user' | 'ai';
 type BlockKind = 'heading' | 'topic' | 'note' | 'actions';
@@ -97,6 +98,10 @@ function resolveIntent(input: string, t: Translation): Intent {
 }
 
 
+const ChatYouTubeIcon = PLATFORM_ICONS.youtube;
+const ChatZendeskIcon = PLATFORM_ICONS.support;
+const ChatPlayStoreIcon = PLATFORM_ICONS.playstore;
+
 function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -166,9 +171,13 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         {isEmpty ? (
           <div className="ai-empty-actions">
             <button type="button" className="ai-connect-integration" onClick={onConnectIntegration}>
-              <Icon name="plug" size={16} />
-              <span>{t.language === 'PT' ? 'Conectar integração' : 'Connect your integration'}</span>
-              <Icon name="arrowRight" size={16} />
+              <span className="ai-connect-logos" aria-hidden="true">
+                <span className="ai-connect-logo youtube"><ChatYouTubeIcon size={19} /></span>
+                <span className="ai-connect-logo zendesk"><ChatZendeskIcon size={20} /></span>
+                <span className="ai-connect-logo playstore"><ChatPlayStoreIcon size={21} /></span>
+              </span>
+              <span className="ai-connect-label">{t.language === 'PT' ? 'Conectar integração' : 'Connect your integration'}</span>
+              <Icon name="arrowRight" size={17} />
             </button>
           </div>
         ) : (
