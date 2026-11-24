@@ -2950,3 +2950,57 @@ em { color: #7fede0; font-style: normal; }
   .ai-connect-integration { font-size: 12px; min-height: 41px; padding: 7px 20px; width: min(100%, 340px); }
   .integration-hero-caption-quiet { font-size: 9px; }
 }
+
+
+/* Restore the original integration CTA composition in the AI chat,
+   retaining the compact, wider footprint requested. */
+.ai-connect-integration {
+  gap: 11px;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 6px 15px 6px 10px;
+  width: min(100%, 410px);
+}
+.ai-connect-logos {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding-left: 0;
+}
+.ai-connect-logo {
+  align-items: center;
+  background: #fff;
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 50%;
+  color: #111820;
+  display: inline-flex;
+  height: 31px;
+  justify-content: center;
+  margin-left: -5px;
+  width: 31px;
+}
+.ai-connect-logo:first-child { margin-left: 0; }
+.ai-connect-logo.youtube { color: #161616; }
+.ai-connect-logo.zendesk { color: #111; }
+.ai-connect-logo.playstore { color: #111; }
+.ai-connect-label {
+  flex: 1 1 auto;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ai-connect-integration > svg:last-child {
+  color: #dce6eb;
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+@media (max-width: 760px) {
+  .ai-connect-integration {
+    gap: 9px;
+    min-height: 43px;
+    padding: 6px 13px 6px 9px;
+    width: min(100%, 370px);
+  }
+  .ai-connect-logo { height: 29px; width: 29px; }
+  .ai-connect-label { font-size: 12px; }
+}
