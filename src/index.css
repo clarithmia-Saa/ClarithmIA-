@@ -2073,20 +2073,21 @@ em { color: #7fede0; font-style: normal; }
 /* ClarithmIA — page transitions and branded loading experience */
 .dashboard-content,
 .dashboard-main > .dash-analytics {
-  animation: clarithmia-page-enter .42s cubic-bezier(.2,.72,.25,1) both;
+  animation: clarithmia-page-enter .48s cubic-bezier(.18,.72,.22,1) both;
   transform-origin: 50% 12%;
   will-change: opacity, transform, filter;
 }
 @keyframes clarithmia-page-enter {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); filter: blur(3px); }
+  from { opacity: 0; transform: translate3d(0, 9px, 0); filter: blur(1.5px); }
   to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
 }
 .clarithmia-loading-screen {
   align-items: center;
   background:
-    radial-gradient(ellipse 70% 48% at 50% 38%, rgba(28, 103, 139, .25), transparent 72%),
-    radial-gradient(ellipse 65% 42% at 14% 90%, rgba(42, 126, 130, .13), transparent 70%),
-    linear-gradient(155deg, #081827 0%, #07111d 52%, #030a12 100%);
+    radial-gradient(ellipse 66% 44% at 50% 38%, rgba(42, 76, 105, .17), transparent 72%),
+    radial-gradient(ellipse 58% 38% at 13% 88%, rgba(67, 91, 108, .09), transparent 72%),
+    radial-gradient(ellipse 44% 30% at 82% 16%, rgba(226, 235, 242, .035), transparent 74%),
+    linear-gradient(155deg, #050d18 0%, #070d16 48%, #02060d 100%);
   color: #e5f2f4;
   display: flex;
   inset: 0;
@@ -2188,4 +2189,18 @@ em { color: #7fede0; font-style: normal; }
     transform: none !important;
   }
   .dashboard-content, .dashboard-main > .dash-analytics { opacity: 1; }
+}
+
+/* Consistent, subtle motion for workspace navigation */
+.dash-nav button,
+.sidebar-bottom > button,
+.mn-item,
+.mn-link {
+  transition: color .22s ease, background-color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .22s cubic-bezier(.2,.7,.2,1);
+}
+.dash-nav button:active,
+.mn-item:active,
+.mn-link:active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .dash-nav button, .sidebar-bottom > button, .mn-item, .mn-link { transition: none !important; }
 }
