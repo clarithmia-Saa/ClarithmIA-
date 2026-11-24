@@ -861,11 +861,19 @@ function App() {
   // Initial loading state while restoring session and tenant membership.
   if (isSupabaseConfigured() && (auth.status === 'checking' || (canAccessProtected(auth) && !organizationReady && !organizationError))) {
     return (
-      <div className="landing flex items-center justify-center min-h-screen bg-black text-neutral-300">
-        <div className="flex flex-col items-center gap-3">
+      <div className="clarithmia-loading-screen" role="status" aria-live="polite">
+        <div className="clarithmia-loading-orbit clarithmia-loading-orbit-one" />
+        <div className="clarithmia-loading-orbit clarithmia-loading-orbit-two" />
+        <div className="clarithmia-loading-content">
           <Brand compact />
-          <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+          <div className="clarithmia-loading-mark" aria-hidden="true">
+            <span /><span /><span /><span /><span />
+          </div>
+          <strong>ClarithmIA</strong>
+          <p>Preparando seu workspace</p>
+          <div className="clarithmia-loading-track"><span /></div>
         </div>
+        <span className="clarithmia-loading-caption">FEEDBACK INTELLIGENCE</span>
       </div>
     );
   }
