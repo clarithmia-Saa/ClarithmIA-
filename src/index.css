@@ -2432,3 +2432,79 @@ em { color: #7fede0; font-style: normal; }
     flex: 0 0 auto;
   }
 }
+
+
+/* True desktop canvas: use the complete workspace area on wide PC screens.
+   Below 1200px the compact/tablet layout remains in control, including mobile
+   browsers requesting a desktop site. */
+@media (min-width: 1200px) {
+  .dashboard-content:has(> .ws-view),
+  .dashboard-content:has(> .sc-view),
+  .dashboard-content:has(> .bl-view) {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    padding: clamp(30px, 2.4vw, 46px) clamp(38px, 3.2vw, 76px);
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view,
+  .dashboard-content > .sc-view,
+  .dashboard-content > .bl-view {
+    align-self: stretch;
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+    min-height: calc(100vh - 65px - 92px);
+    min-height: calc(100dvh - 65px - 92px);
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view {
+    gap: 26px;
+  }
+
+  .dashboard-content > .ws-view > .ws-head,
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .bl-view > .ws-head,
+  .dashboard-content > .bl-view > .ws-card,
+  .dashboard-content > .bl-view > section,
+  .dashboard-content > .sc-view > .sc-header,
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    align-self: stretch;
+    box-sizing: border-box;
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .bl-view > .ws-card {
+    flex: 0 0 auto;
+  }
+
+  .dashboard-content > .sc-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .dashboard-content > .sc-view > .sc-panel {
+    padding: clamp(26px, 2vw, 36px);
+  }
+
+  .dashboard-content > .sc-view > .sc-saved-section {
+    margin-top: 34px;
+  }
+
+  .dashboard-content > .bl-view {
+    gap: 24px;
+  }
+}
