@@ -124,8 +124,8 @@ export function MenuDrawer({
               >
                 <span className="mn-link-icon"><Icon name={MENU_ICONS[id]} size={20} /></span>
                 <span className="mn-link-text">
-                  <strong>{t.appNav.items[id].title}</strong>
-                  <small>{t.appNav.items[id].desc}</small>
+                  <strong>{id === 'inbox' ? t.inbox.title : t.appNav.items[id as Exclude<MenuDestination, 'inbox'>].title}</strong>
+                  <small>{id === 'inbox' ? (t.language === 'PT' ? 'Gerencie e responda feedbacks' : 'Manage and respond to feedback') : t.appNav.items[id as Exclude<MenuDestination, 'inbox'>].desc}</small>
                 </span>
                 <Icon name="chevronRight" size={18} />
               </button>
