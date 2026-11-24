@@ -2432,3 +2432,132 @@ em { color: #7fede0; font-style: normal; }
     width: 100%;
   }
 }
+
+
+/* Desktop composition refinement — use the available width and height intentionally */
+@media (min-width: 1100px) {
+  /* Workspace: place the two primary cards side by side and stretch them evenly. */
+  .dashboard-content > .ws-view:not(.bl-view) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(420px, 1fr);
+    align-content: stretch;
+    align-items: stretch;
+    min-height: max(680px, calc(100dvh - 150px));
+    gap: 26px;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-head {
+    grid-column: 1 / -1;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 420px;
+    height: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-card .ws-form,
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-card .ws-table {
+    flex: 1 1 auto;
+  }
+
+  /* Billing: distribute summary, plan comparison and payment information
+     across the full desktop canvas without creating narrow centered columns. */
+  .dashboard-content > .bl-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: max(760px, calc(100dvh - 150px));
+    gap: 28px;
+  }
+  .dashboard-content > .bl-view > .ws-head,
+  .dashboard-content > .bl-view > .bl-summary,
+  .dashboard-content > .bl-view > section,
+  .dashboard-content > .bl-view > p {
+    min-width: 0;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view > .bl-summary {
+    min-height: 230px;
+    align-items: stretch;
+  }
+  .dashboard-content > .bl-view > section[aria-labelledby="bl-plans-title"] {
+    min-width: 0;
+  }
+  .dashboard-content > .bl-view .bl-grid {
+    align-items: stretch;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dashboard-content > .bl-view .bl-plan {
+    height: 100%;
+    min-height: 430px;
+  }
+
+  /* Settings: a true two-column desktop composition, not a narrow stacked form.
+     Keep the title full-width, with preferences and saved inventory beside each other. */
+  .dashboard-content > .sc-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    align-items: start;
+    min-height: max(720px, calc(100dvh - 150px));
+    gap: 26px;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+  }
+  .dashboard-content > .sc-view > .sc-header {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .dashboard-content > .sc-view > .sc-panel {
+    min-height: 100%;
+    padding: 28px 30px;
+  }
+  .dashboard-content > .sc-view > .sc-saved-section {
+    margin: 0;
+    min-width: 0;
+    padding: 4px 0 0;
+  }
+  .dashboard-content > .sc-view .sc-saved-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .dashboard-content > .sc-view .sc-saved-card {
+    min-height: 104px;
+    padding: 19px;
+  }
+  .dashboard-content > .sc-view:has(> .sc-detail-panel) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(420px, 1fr);
+  }
+  .dashboard-content > .sc-view:has(> .sc-detail-panel) > .sc-detail-panel {
+    min-height: 420px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1099px) {
+  .dashboard-content > .ws-view:not(.bl-view) {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+  }
+  .dashboard-content > .sc-view {
+    display: flex;
+    flex-direction: column;
+    min-height: auto;
+    gap: 22px;
+  }
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section {
+    width: 100%;
+  }
+}
