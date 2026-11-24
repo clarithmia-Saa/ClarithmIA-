@@ -1863,3 +1863,80 @@ em { color: #7fede0; font-style: normal; }
   background: rgba(220, 230, 236, .075);
   border-color: rgba(220, 230, 236, .12);
 }
+
+
+/* Mobile layout stabilization: use one document scroll surface */
+@media (max-width: 760px) {
+  html {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: auto;
+  }
+  .dashboard-shell {
+    min-height: 100%;
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
+  }
+  .dashboard-main {
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+  .dashboard-content {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* Chat fills the usable viewport and leaves room for the fixed mobile nav */
+  .dashboard-content:has(> .ai-view) {
+    padding: 0;
+  }
+  .ai-view {
+    box-sizing: border-box;
+    margin: 0;
+    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    padding: 24px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+  }
+  .ai-stage {
+    flex: 1 0 auto;
+    justify-content: flex-end;
+    min-height: 0;
+  }
+  .ai-stage.is-empty {
+    justify-content: center;
+  }
+  .aichat-messages {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ai-input {
+    flex: 0 0 auto;
+  }
+
+  /* Settings content reaches both viewport edges without being clipped */
+  .dashboard-content:has(> .sc-view) {
+    padding: 0;
+  }
+  .sc-view {
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    padding: 28px 16px calc(104px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+  }
+  .sc-view::before {
+    bottom: 0;
+    min-height: 100%;
+  }
+}
