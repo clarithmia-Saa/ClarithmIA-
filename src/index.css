@@ -2731,3 +2731,116 @@ em { color: #7fede0; font-style: normal; }
     min-height: 0;
   }
 }
+
+
+/* Final page-specific refinement from the real desktop-mode screenshot.
+   Keep sizing fluid to the Drawer/main flex relationship; no screenshot pixel values. */
+@media (min-width: 761px) {
+  /* The main column must consume the flex remainder. A viewport-based calc
+     was subtracting a fixed sidebar width and leaving unused horizontal space. */
+  .dashboard-main {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+  }
+  .dashboard-content {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Workspace background follows the actual page canvas, not 100vw centered
+     on the device viewport. Cards retain their two-column relationship but
+     return to content-driven height instead of stretching into tall columns. */
+  .dashboard-content > .ws-view:not(.bl-view) {
+    align-content: start;
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    min-height: 0;
+    padding: 28px clamp(20px, 3vw, 42px) 42px;
+    width: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view)::before {
+    left: 0;
+    right: 0;
+    transform: none;
+    width: 100%;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) > .ws-card {
+    align-self: start;
+    height: auto;
+    min-height: 0;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-card-head {
+    padding: 20px 22px 0;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-form {
+    gap: 17px;
+    padding: 18px 22px 20px;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-grid {
+    gap: 14px;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-toggle-row {
+    padding: 9px 0;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-row {
+    grid-template-columns: minmax(0, 1.55fr) minmax(64px, .75fr) minmax(76px, .85fr) minmax(64px, .7fr);
+    gap: 9px;
+  }
+  .dashboard-content > .ws-view:not(.bl-view) .ws-member-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Billing: full-width vertical plan hierarchy; plan height follows its content. */
+  .dashboard-content > .bl-view {
+    min-height: 0;
+    padding: 28px clamp(20px, 3vw, 42px) 42px;
+  }
+  .dashboard-content > .bl-view::before {
+    left: 0;
+    right: 0;
+    transform: none;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view > .bl-summary {
+    min-height: 0;
+  }
+  .dashboard-content > .bl-view .bl-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    max-width: none;
+    margin: 0;
+    padding-top: 16px;
+    width: 100%;
+  }
+  .dashboard-content > .bl-view .bl-plan {
+    box-sizing: border-box;
+    height: auto;
+    min-height: 0;
+    padding: 25px clamp(22px, 3vw, 34px);
+    width: 100%;
+  }
+  .dashboard-content > .bl-view .bl-tagline {
+    min-height: 0;
+  }
+
+  /* Settings was already aligned with the Drawer: only compact the
+     Account & operation panel, without changing the page composition. */
+  .dashboard-content > .sc-view > .sc-panel {
+    align-self: start;
+    min-height: 0;
+    padding: 19px 22px;
+  }
+  .dashboard-content > .sc-view > .sc-panel .sc-tabs {
+    margin-top: 14px;
+  }
+  .dashboard-content > .sc-view > .sc-panel .sc-setting-row {
+    min-height: 62px;
+    padding: 10px 2px;
+  }
+}
