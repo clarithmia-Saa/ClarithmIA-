@@ -2068,3 +2068,124 @@ em { color: #7fede0; font-style: normal; }
   .reports-view .reports-range-pill { padding: 9px 8px; }
   .dash-analytics-actions select { max-width: 100%; }
 }
+
+
+/* ClarithmIA — page transitions and branded loading experience */
+.dashboard-content,
+.dashboard-main > .dash-analytics {
+  animation: clarithmia-page-enter .42s cubic-bezier(.2,.72,.25,1) both;
+  transform-origin: 50% 12%;
+  will-change: opacity, transform, filter;
+}
+@keyframes clarithmia-page-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); filter: blur(3px); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+.clarithmia-loading-screen {
+  align-items: center;
+  background:
+    radial-gradient(ellipse 70% 48% at 50% 38%, rgba(28, 103, 139, .25), transparent 72%),
+    radial-gradient(ellipse 65% 42% at 14% 90%, rgba(42, 126, 130, .13), transparent 70%),
+    linear-gradient(155deg, #081827 0%, #07111d 52%, #030a12 100%);
+  color: #e5f2f4;
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  position: fixed;
+  z-index: 999;
+}
+.clarithmia-loading-content {
+  align-items: center;
+  animation: clarithmia-loading-arrive .7s cubic-bezier(.2,.72,.25,1) both;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  position: relative;
+  z-index: 2;
+}
+.clarithmia-loading-content .brand { margin-bottom: 7px; }
+.clarithmia-loading-content .brand-logo { filter: drop-shadow(0 0 22px rgba(115, 226, 210, .24)); }
+.clarithmia-loading-content > strong {
+  color: #e6f4f3;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: .035em;
+}
+.clarithmia-loading-content > p {
+  color: #91a9b7;
+  font-size: 11px;
+  letter-spacing: .045em;
+  margin: -5px 0 8px;
+}
+.clarithmia-loading-mark {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  height: 31px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.clarithmia-loading-mark span {
+  animation: clarithmia-signal 1.05s ease-in-out infinite;
+  background: linear-gradient(180deg, #9aead8, #3e9db2);
+  border-radius: 8px;
+  box-shadow: 0 0 13px rgba(105, 220, 205, .19);
+  height: 13px;
+  opacity: .8;
+  width: 4px;
+}
+.clarithmia-loading-mark span:nth-child(2), .clarithmia-loading-mark span:nth-child(4) { animation-delay: .14s; }
+.clarithmia-loading-mark span:nth-child(3) { animation-delay: .28s; }
+.clarithmia-loading-mark span:nth-child(5) { animation-delay: .42s; }
+.clarithmia-loading-track {
+  background: rgba(151, 187, 200, .13);
+  border: 1px solid rgba(151, 220, 213, .12);
+  border-radius: 20px;
+  height: 3px;
+  margin-top: 2px;
+  overflow: hidden;
+  width: 142px;
+}
+.clarithmia-loading-track span {
+  animation: clarithmia-loading-progress 1.6s ease-in-out infinite;
+  background: linear-gradient(90deg, #4a9db8, #9cebd7);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  width: 42%;
+}
+.clarithmia-loading-orbit {
+  border: 1px solid rgba(130, 216, 207, .12);
+  border-radius: 50%;
+  height: min(76vw, 540px);
+  pointer-events: none;
+  position: absolute;
+  width: min(76vw, 540px);
+}
+.clarithmia-loading-orbit-one { animation: clarithmia-orbit 18s linear infinite; border-left-color: rgba(130,216,207,.36); border-right-color: rgba(89,157,192,.24); }
+.clarithmia-loading-orbit-two { animation: clarithmia-orbit 26s linear infinite reverse; height: min(92vw, 660px); opacity: .55; width: min(92vw, 660px); }
+.clarithmia-loading-caption {
+  bottom: max(25px, env(safe-area-inset-bottom));
+  color: rgba(148, 180, 193, .48);
+  font-family: 'DM Mono', monospace;
+  font-size: 8px;
+  letter-spacing: .24em;
+  position: absolute;
+}
+@keyframes clarithmia-loading-arrive { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes clarithmia-signal { 0%,100% { height: 9px; opacity: .55; } 50% { height: 27px; opacity: 1; } }
+@keyframes clarithmia-loading-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(245%); } }
+@keyframes clarithmia-orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-content, .dashboard-main > .dash-analytics,
+  .clarithmia-loading-content, .clarithmia-loading-mark span,
+  .clarithmia-loading-track span, .clarithmia-loading-orbit {
+    animation: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .dashboard-content, .dashboard-main > .dash-analytics { opacity: 1; }
+}
