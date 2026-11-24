@@ -2306,15 +2306,14 @@ em { color: #7fede0; font-style: normal; }
     color: #8298a8;
     letter-spacing: .16em;
   }
-  .dash-nav { gap: 6px; }
+  .dash-nav { gap: 4px; }
   .dash-nav button,
   .sidebar-bottom > button {
     background: transparent;
     border: 1px solid transparent;
     border-radius: 11px;
     color: #a0b1bf;
-    min-height: 42px;
-    padding: 11px;
+    padding: 10px 11px;
   }
   .dash-nav button:hover,
   .sidebar-bottom > button:hover {
