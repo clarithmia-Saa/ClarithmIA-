@@ -2575,3 +2575,47 @@ em { color: #7fede0; font-style: normal; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* Real desktop monitor layout: cancel the dashboard gutter at the page root,
+   then give Workspace, Settings and Billing the same 1450px canvas as Reports. */
+@media (min-width: 1200px) {
+  .dashboard-content {
+    align-self: center;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin-left: auto;
+    margin-right: auto;
+    max-width: 1450px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view,
+  .dashboard-content > .sc-view {
+    align-self: stretch;
+    box-sizing: border-box;
+    margin: -36px;
+    max-width: none;
+    min-width: 0;
+    padding: 36px clamp(28px, 2.5vw, 48px) 56px;
+    width: calc(100% + 72px);
+  }
+
+  .dashboard-content > .ws-view > .ws-head,
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .sc-view > .sc-header,
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    box-sizing: border-box;
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view .ws-grid,
+  .dashboard-content > .sc-view .sc-saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
