@@ -445,20 +445,8 @@ function Sidebar({
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
       </div>
-      <div className="workspace-switch">
-        <div className="workspace-logo">{(workspaceName.trim().charAt(0) || 'N').toUpperCase()}</div>
-        {!collapsed && (
-          <>
-            <div>
-              <strong>{workspaceName.trim() || t.dashboard.workspaceName}</strong>
-              <small>{t.dashboard.workspaceType}</small>
-            </div>
-            <ChevronDown size={15} />
-          </>
-        )}
-      </div>
       <nav className="dash-nav">
-        <span className="nav-label">{t.dashboard.workspace}</span>
+        <span className="nav-label">{t.appNav.menu}</span>
         {items.map(({ id, label, icon: IconComponent }) => (
           <button className={active === id ? 'active' : ''} onClick={() => onNavigate(id)} key={id}>
             <IconComponent size={18} />
@@ -468,10 +456,6 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <button onClick={() => onNavigate('settings')}>
-          <Settings size={18} />
-          {!collapsed && <span>{t.dashboard.settings}</span>}
-        </button>
         <button>
           <CircleHelp size={18} />
           {!collapsed && <span>{t.dashboard.help}</span>}
