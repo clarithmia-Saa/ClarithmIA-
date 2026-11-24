@@ -629,31 +629,31 @@ function Dashboard({
           <div className="notification-foot"><span>Feedbacks: somente alertas de positividade ou negatividade elevadas, em resumo semanal.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
         </div>}
         {active === 'inbox' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="InboxView" label={activeLabels[active]}>
               <InboxView t={t} actions={feedbackActions} onActionsChange={setFeedbackActions} />
             </ErrorBoundary>
           </div>
         ) : active === 'sources' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="SourcesView" label={activeLabels[active]}>
               <SourcesView t={t} connectPlatform={integrationSearchTarget} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} />
             </ErrorBoundary>
           </div>
         ) : active === 'reports' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="ReportsView" label={activeLabels[active]}>
               <ReportsView t={t} />
             </ErrorBoundary>
           </div>
         ) : active === 'insights' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="AIChatView" label={activeLabels[active]}>
               <AIChatView t={t} onNavigate={setActive} />
             </ErrorBoundary>
           </div>
         ) : active === 'workspace' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="WorkspaceView" label={activeLabels[active]}>
               <WorkspaceView
                 t={t}
@@ -665,13 +665,13 @@ function Dashboard({
             </ErrorBoundary>
           </div>
         ) : active === 'settings' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="SettingsCenter" label={activeLabels[active]}>
               <SettingsCenter language={language} onLanguageChange={onLanguageChange} email={account?.email} onSignOut={onSignOut} onOpenWorkspace={() => setActive('workspace')} />
             </ErrorBoundary>
           </div>
         ) : active === 'billing' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="BillingView" label={activeLabels[active]}>
               <BillingView
                 t={t}
@@ -683,7 +683,7 @@ function Dashboard({
             </ErrorBoundary>
           </div>
         ) : (
-          <DashboardAnalytics language={language} onNavigate={setActive} />
+          <DashboardAnalytics key={active} language={language} onNavigate={setActive} />
         )}    </main>
       <button className="exit-demo" onClick={onExit}>
         <ChevronLeft size={15} /> {t.actions.backToSite}
