@@ -55,7 +55,7 @@ interface RawSourceItem {
   integrationCount?: number;
 }
 
-function SourcesView({ t, connectPlatform = null, onConnectRequestHandled }: { t: Translation; connectPlatform?: PlatformId | null; onConnectRequestHandled?: () => void }) {
+function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onPickerRequestHandled, onConnectRequestHandled, onIntegrationConnected }: { t: Translation; connectPlatform?: PlatformId | null; openPickerRequest?: boolean; onPickerRequestHandled?: () => void; onConnectRequestHandled?: () => void; onIntegrationConnected?: () => void }) {
   // Sources are loaded from the authenticated API; translation dictionaries contain labels only.
   const [sources, setSources] = useState<SourceRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +73,13 @@ function SourcesView({ t, connectPlatform = null, onConnectRequestHandled }: { t
     setTarget({ platform: connectPlatform, mode: 'connect', index: null });
     onConnectRequestHandled?.();
   }, [connectPlatform, onConnectRequestHandled]);
+
+  useEffect(() => {
+    if (!openPickerRequest) return;
+    setActiveTab('discover');
+    setPickerOpen(true);
+    onPickerRequestHandled?.();
+  }, [openPickerRequest]);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -268,20 +275,9 @@ function SourcesView({ t, connectPlatform = null, onConnectRequestHandled }: { t
         </div>
       </header>
 
-      <section className="integration-hero" aria-label={isPt ? 'Conectar integração' : 'Connect integration'}>
-        <button type="button" className="integration-hero-pill" onClick={() => setPickerOpen(true)}>
-          <span className="integration-hero-label">{isPt ? 'Conecte sua integração' : 'Connect your integration'}</span>
-          <span className="integration-hero-providers" aria-hidden="true">
-            <span className="integration-provider-mark youtube"><YouTubeBrandIcon size={19} /></span>
-            <span className="integration-provider-mark zendesk"><ZendeskBrandIcon size={20} /></span>
-            <span className="integration-provider-mark playstore"><PlayStoreBrandIcon size={22} /></span>
-          </span>
-          <span className="integration-hero-access"><Icon name="arrowRight" size={17} /></span>
-        </button>
-        <p className="integration-hero-caption">{isPt
-          ? 'Conecte seus canais para reunir feedbacks e transformar cada sinal em inteligência útil.'
-          : 'Connect your channels to bring feedback together and turn every signal into useful intelligence.'}</p>
-      </section>
+      <p className="integration-hero-caption integration-hero-caption-quiet">{isPt
+        ? 'Conecte seus canais para reunir feedbacks e transformar cada sinal em inteligência útil.'
+        : 'Connect your channels to bring feedback together and turn every signal into useful intelligence.'}</p>
 
       {feedbackNotice && (
         <div className="integration-notice" role="status">
@@ -450,7 +446,7 @@ function SourcesView({ t, connectPlatform = null, onConnectRequestHandled }: { t
         <IntegrationAccountsModal t={t} platform={accountsPlatform} onClose={() => setAccountsPlatform(null)} onChanged={fetchSources} onAdd={() => { if (!accountsPlatform) return; setTarget({ platform: accountsPlatform, mode: 'connect', index: null }); setAccountsPlatform(null); }} />
       )}
       {target && (
-        <ConnectSourceModal key={`${target.platform}-${target.mode}-${target.index}`} t={t} platform={target.platform} mode={target.mode} onClose={() => setTarget(null)} onConnected={(platform, meta) => markConnected(platform, target.index, meta)} />
+        <ConnectSourceModal key={`${target.platform}-${target.mode}-${target.index}`} t={t} platform={target.platform} mode={target.mode} onClose={() => setTarget(null)} onConnected={(platform, meta) => { markConnected(platform, target.index, meta); onIntegrationConnected?.(); }} />
       )}
     </div>
   );
