@@ -646,7 +646,7 @@ function Dashboard({
         ) : active === 'sources' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="SourcesView" label={activeLabels[active]}>
-              <SourcesView t={t} connectPlatform={integrationSearchTarget} openPickerRequest={integrationPickerRequest} onPickerRequestHandled={() => setIntegrationPickerRequest(false)} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} onIntegrationConnected={() => { if (returnToChatAfterConnect) { setReturnToChatAfterConnect(false); navigateTo('insights'); } }} />
+              <SourcesView t={t} connectPlatform={integrationSearchTarget} openPickerRequest={integrationPickerRequest} onPickerRequestHandled={() => setIntegrationPickerRequest(false)} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} onIntegrationConnected={() => { if (returnToChatAfterConnect) { setReturnToChatAfterConnect(false); navigateTo('insights'); } }} onIntegrationFlowCancelled={() => setReturnToChatAfterConnect(false)} />
             </ErrorBoundary>
           </div>
         ) : active === 'reports' ? (
