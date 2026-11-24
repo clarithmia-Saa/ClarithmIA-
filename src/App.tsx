@@ -423,10 +423,10 @@ function Sidebar({
   onNavigate: (id: string) => void;
 }) {
   const items = [
-    { id: 'insights', label: t.dashboard.aiInsights, icon: Sparkles },
-    { id: 'inbox', label: t.inbox.title, icon: Inbox },
     { id: 'main', label: t.dashboard.mainDashboard, icon: LayoutDashboard },
+    { id: 'insights', label: t.dashboard.aiInsights, icon: Sparkles },
     { id: 'sources', label: t.dashboard.dataSources, icon: Database },
+    { id: 'inbox', label: t.inbox.title, icon: Inbox },
     { id: 'reports', label: t.dashboard.reports, icon: FileText },
     { id: 'billing', label: t.billing.title, icon: BillingNavIcon },
   ];
@@ -557,7 +557,7 @@ function Dashboard({
           active={active}
           workspaceName={workspace.name}
           onSelect={(id) => {
-            setActive(id);
+            navigateTo(id);
             setMenuOpen(false);
           }}
           onClose={() => setMenuOpen(false)}
