@@ -457,7 +457,35 @@ em { color: #7fede0; font-style: normal; }
 .ws-btn:disabled { cursor: default; }
 .ws-btn.ghost:disabled { opacity: .55; }
 
-.bl-view { max-width: 1120px; }
+.bl-view {
+  align-self: stretch;
+  box-sizing: border-box;
+  max-width: none;
+  min-height: calc(100vh - 65px);
+  min-height: calc(100dvh - 65px);
+  width: auto;
+}
+.bl-view > .ws-head,
+.bl-view > .ws-card,
+.bl-view > section,
+.bl-view > p {
+  min-width: 0;
+}
+.bl-view > section[aria-labelledby="bl-plans-title"] {
+  width: 100%;
+}
+.bl-view .bl-summary {
+  width: 100%;
+}
+.bl-view .bl-summary[aria-busy="true"] {
+  min-height: 210px;
+  align-content: center;
+}
+@media (max-width: 760px) {
+  .bl-view {
+    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+  }
+}
 .bl-summary { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); padding: 26px 28px; }
 .bl-summary-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .bl-label { color: #94a3b8; font-size: 12px; font-weight: 600; letter-spacing: .04em; margin: 0; overflow-wrap: anywhere; text-transform: uppercase; }
