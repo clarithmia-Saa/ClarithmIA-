@@ -407,7 +407,6 @@ function Sidebar({
   active,
   setActive,
   t,
-  workspaceName,
   account,
   onSignOut,
   attention,
@@ -418,7 +417,6 @@ function Sidebar({
   active: string;
   setActive: (value: string) => void;
   t: Translation;
-  workspaceName: string;
   account?: SignUpResult | null;
   onSignOut?: () => void;
   attention: Record<string, boolean>;
@@ -541,7 +539,6 @@ function Dashboard({
         active={active}
         setActive={setActive}
         t={t}
-        workspaceName={workspace.name}
         account={account}
         onSignOut={onSignOut}
         attention={attention}
