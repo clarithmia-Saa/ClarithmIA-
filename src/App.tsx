@@ -526,6 +526,8 @@ function Dashboard({
   const [searchQuery, setSearchQuery] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [integrationSearchTarget, setIntegrationSearchTarget] = useState<PlatformId | null>(null);
+  const [integrationPickerRequest, setIntegrationPickerRequest] = useState(false);
+  const [returnToChatAfterConnect, setReturnToChatAfterConnect] = useState(false);
   const [attention, setAttention] = useState<Record<string, boolean>>({ insights: true, sources: true, reports: true, workspace: true });
   const clearAttention = (id: string) => setAttention((current) => ({ ...current, [id]: false }));
   const navigateTo = (id: string) => { setActive(id); clearAttention(id); setSearchOpen(false); setNotificationsOpen(false); setSearchQuery(''); };
@@ -644,7 +646,7 @@ function Dashboard({
         ) : active === 'sources' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="SourcesView" label={activeLabels[active]}>
-              <SourcesView t={t} connectPlatform={integrationSearchTarget} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} />
+              <SourcesView t={t} connectPlatform={integrationSearchTarget} openPickerRequest={integrationPickerRequest} onPickerRequestHandled={() => setIntegrationPickerRequest(false)} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} onIntegrationConnected={() => { if (returnToChatAfterConnect) { setReturnToChatAfterConnect(false); navigateTo('insights'); } }} />
             </ErrorBoundary>
           </div>
         ) : active === 'reports' ? (
@@ -656,7 +658,7 @@ function Dashboard({
         ) : active === 'insights' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="AIChatView" label={activeLabels[active]}>
-              <AIChatView t={t} onNavigate={setActive} />
+              <AIChatView t={t} onNavigate={setActive} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
             </ErrorBoundary>
           </div>
         ) : active === 'workspace' ? (
