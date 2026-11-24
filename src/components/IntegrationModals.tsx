@@ -102,7 +102,7 @@ export function SourcePickerModal({
   onSelect: (platform: PlatformId) => void;
 }) {
   useModalBehavior(onClose, true);
-  return (
+  return createPortal(
     <div
       className="im-overlay"
       onMouseDown={(e) => {
@@ -144,7 +144,8 @@ export function SourcePickerModal({
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
