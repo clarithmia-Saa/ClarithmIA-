@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '@/dashboard-analytics.css';
 import { AlertCircle, CheckCircle2, Clock3, Database, MessageSquare, RefreshCw, ShieldAlert, Smile, TrendingUp } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -22,6 +22,30 @@ const dateLabel = (value: string, locale: string) => new Intl.DateTimeFormat(loc
 export default function DashboardAnalytics({ language, onNavigate }: Props) {
   const pt = language === 'pt';
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('7d');
+  const [rangeMenuOpen, setRangeMenuOpen] = useState(false);
+  const rangeMenuRef = useRef<HTMLDivElement>(null);
+  const rangeOptions = [
+    { value: '7d' as const, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
+    { value: '30d' as const, label: pt ? 'Últimos 30 dias' : 'Last 30 days' },
+    { value: '90d' as const, label: pt ? 'Últimos 90 dias' : 'Last 90 days' },
+  ];
+  const selectedRangeLabel = rangeOptions.find((option) => option.value === range)?.label ?? rangeOptions[0].label;
+
+  useEffect(() => {
+    if (!rangeMenuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rangeMenuRef.current?.contains(event.target)) setRangeMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRangeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [rangeMenuOpen]);
   const [data, setData] = useState<DashboardAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,11 +145,39 @@ export default function DashboardAnalytics({ language, onNavigate }: Props) {
         </div>
         <div className="dash-analytics-actions">
           <label>{labels.period}</label>
-          <select value={range} onChange={(event) => setRange(event.target.value as typeof range)} aria-label={labels.period}>
-            <option value="7d">{pt ? 'Últimos 7 dias' : 'Last 7 days'}</option>
-            <option value="30d">{pt ? 'Últimos 30 dias' : 'Last 30 days'}</option>
-            <option value="90d">{pt ? 'Últimos 90 dias' : 'Last 90 days'}</option>
-          </select>
+          <div className="dash-filter-select" ref={rangeMenuRef}>
+            <button
+              type="button"
+              className="dash-filter-trigger"
+              aria-label={labels.period}
+              aria-haspopup="listbox"
+              aria-expanded={rangeMenuOpen}
+              onClick={() => setRangeMenuOpen((open) => !open)}
+            >
+              <span>{selectedRangeLabel}</span>
+              <span className={'dash-filter-chevron' + (rangeMenuOpen ? ' open' : '')} aria-hidden="true" />
+            </button>
+            {rangeMenuOpen && (
+              <div className="dash-filter-menu" role="listbox" aria-label={labels.period}>
+                {rangeOptions.map((option) => (
+                  <button
+                    type="button"
+                    key={option.value}
+                    role="option"
+                    aria-selected={range === option.value}
+                    className={'dash-filter-option' + (range === option.value ? ' selected' : '')}
+                    onClick={() => {
+                      setRange(option.value);
+                      setRangeMenuOpen(false);
+                    }}
+                  >
+                    <span>{option.label}</span>
+                    <span className="dash-filter-check" aria-hidden="true">{range === option.value ? '✓' : ''}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button type="button" className="dash-refresh" onClick={() => setReload((value) => value + 1)} disabled={loading} aria-label={pt ? 'Atualizar' : 'Refresh'}>
             <RefreshCw size={15} className={loading ? 'dash-spinning' : ''} />
           </button>
