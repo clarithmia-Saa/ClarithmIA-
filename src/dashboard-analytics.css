@@ -465,3 +465,88 @@
   background:linear-gradient(#080a0c,#080a0c) padding-box,
     linear-gradient(135deg,#c2cbd0 0%,#89949b 22%,#424c53 48%,#a0abb2 76%,#59636a 100%) border-box;
 }
+
+
+/* ClarithmIA custom filter dropdown — replaces browser/OS-native select UI */
+.dash-analytics-actions .dash-filter-select { min-width: 0; position: relative; }
+.dash-analytics-actions .dash-filter-trigger {
+  align-items: center;
+  background: linear-gradient(145deg,rgba(17,31,45,.96),rgba(8,17,27,.98));
+  border: 1px solid rgba(141,231,210,.38);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07),0 5px 18px rgba(0,0,0,.2);
+  color: #e1eeed;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 24px;
+  justify-content: space-between;
+  min-height: 44px;
+  min-width: 190px;
+  padding: 0 15px;
+  text-align: left;
+  transition: background .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.dash-analytics-actions .dash-filter-trigger:hover,
+.dash-analytics-actions .dash-filter-trigger[aria-expanded="true"] {
+  background: linear-gradient(145deg,rgba(25,48,63,.98),rgba(10,24,36,.99));
+  border-color: rgba(141,231,210,.7);
+  box-shadow: 0 0 0 3px rgba(126,229,211,.08),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.dash-filter-chevron {
+  border-bottom: 2px solid #8de7d2;
+  border-right: 2px solid #8de7d2;
+  flex: 0 0 9px;
+  height: 9px;
+  margin: -4px 2px 0 0;
+  transform: rotate(45deg);
+  transition: transform .18s ease,margin .18s ease;
+  width: 9px;
+}
+.dash-filter-chevron.open { margin-top: 5px; transform: rotate(225deg); }
+.dash-filter-menu {
+  animation: dash-filter-in .16s ease-out;
+  background: linear-gradient(155deg,rgba(22,39,52,.99),rgba(8,16,25,.995));
+  border: 1px solid rgba(141,231,210,.32);
+  border-radius: 15px;
+  box-shadow: 0 18px 42px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.07);
+  left: 0;
+  min-width: 100%;
+  overflow: hidden;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 9px);
+  z-index: 80;
+}
+.dash-filter-option {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #bdcbd2;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  justify-content: space-between;
+  min-height: 43px;
+  padding: 9px 11px;
+  text-align: left;
+  transition: background .16s ease,border-color .16s ease,color .16s ease;
+  white-space: nowrap;
+  width: 100%;
+}
+.dash-filter-option + .dash-filter-option { margin-top: 3px; }
+.dash-filter-option:hover { background: rgba(75,119,143,.2); border-color: rgba(141,231,210,.18); color: #f0f8f7; }
+.dash-filter-option.selected {
+  background: linear-gradient(100deg,rgba(126,229,211,.18),rgba(49,108,139,.2));
+  border-color: rgba(141,231,210,.28);
+  color: #dcf8f1;
+}
+.dash-filter-check { color: #8de7d2; font-size: 15px; font-weight: 700; min-width: 16px; text-align: center; }
+.dash-filter-trigger:focus-visible,.dash-filter-option:focus-visible { outline: 2px solid #8de7d2; outline-offset: 2px; }
+@keyframes dash-filter-in { from { opacity: 0; transform: translateY(-5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media(max-width:650px) {
+  .dash-analytics-actions .dash-filter-select { flex: 1; }
+  .dash-analytics-actions .dash-filter-trigger { min-width: 0; width: 100%; }
+  .dash-filter-menu { min-width: 100%; }
+}
