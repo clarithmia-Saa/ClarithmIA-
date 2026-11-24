@@ -2844,3 +2844,62 @@ em { color: #7fede0; font-style: normal; }
     padding: 10px 2px;
   }
 }
+
+
+/* Full-canvas backgrounds for Workspace and Billing.
+   The page canvas owns the available main-column area; its background is a
+   separate absolute layer so content padding/cards cannot constrain the paint. */
+@media (min-width: 761px) {
+  .dashboard-content:has(> .ws-view) {
+    align-self: stretch;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0;
+    max-width: none;
+    min-height: calc(100dvh - 65px);
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view {
+    align-self: stretch;
+    background: transparent;
+    box-sizing: border-box;
+    flex: 1 0 auto;
+    isolation: isolate;
+    margin: 0;
+    min-height: 100%;
+    min-width: 0;
+    position: relative;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view::before {
+    background:
+      radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.24) 0%, rgba(14,116,144,.13) 45%, transparent 100%),
+      radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.32) 0%, transparent 100%),
+      radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.2) 0%, transparent 100%),
+      linear-gradient(180deg, #07111a 0%, #050b14 48%, #030b14 100%);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+  }
+
+  .dashboard-content > .ws-view > * {
+    position: relative;
+    z-index: 0;
+  }
+
+  .dashboard-content > .ws-view:not(.bl-view) {
+    min-height: calc(100dvh - 65px);
+    padding: 28px clamp(20px, 3vw, 42px) 42px;
+  }
+
+  .dashboard-content > .ws-view.bl-view {
+    min-height: calc(100dvh - 65px);
+    padding: 28px clamp(20px, 3vw, 42px) 42px;
+  }
+}
