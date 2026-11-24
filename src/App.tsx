@@ -413,6 +413,7 @@ function Sidebar({
   t,
   account,
   onSignOut,
+  onExit,
   attention,
   onNavigate,
 }: {
@@ -423,6 +424,7 @@ function Sidebar({
   t: Translation;
   account?: SignUpResult | null;
   onSignOut?: () => void;
+  onExit: () => void;
   attention: Record<string, boolean>;
   onNavigate: (id: string) => void;
 }) {
@@ -458,6 +460,10 @@ function Sidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
+        <button className="sidebar-exit-site" type="button" onClick={onExit} title={t.actions.backToSite} aria-label={t.actions.backToSite}>
+          <ChevronLeft size={18} />
+          {!collapsed && <span>{t.actions.backToSite}</span>}
+        </button>
         <button>
           <CircleHelp size={18} />
           {!collapsed && <span>{t.dashboard.help}</span>}
@@ -546,6 +552,7 @@ function Dashboard({
         t={t}
         account={account}
         onSignOut={onSignOut}
+        onExit={onExit}
         attention={attention}
         onNavigate={navigateTo}
       />
@@ -685,9 +692,6 @@ function Dashboard({
         ) : (
           <DashboardAnalytics key={active} language={language} onNavigate={setActive} />
         )}    </main>
-      <button className="exit-demo" onClick={onExit}>
-        <ChevronLeft size={15} /> {t.actions.backToSite}
-      </button>
     </div>
   );
 }
