@@ -2508,3 +2508,70 @@ em { color: #7fede0; font-style: normal; }
     gap: 24px;
   }
 }
+
+
+/* Desktop parity: use the same content canvas as Dashboard and Reports.
+   Page wrappers must not introduce a second centered/max-width container. */
+@media (min-width: 761px) {
+  .dashboard-content:has(> .ws-view),
+  .dashboard-content:has(> .sc-view),
+  .dashboard-content:has(> .bl-view) {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    margin: 0 auto;
+    max-width: 1450px;
+    min-width: 0;
+    padding: 36px;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view {
+    box-sizing: border-box;
+    margin: -36px;
+    max-width: none;
+    min-width: 0;
+    padding: 36px;
+    width: auto;
+  }
+
+  .dashboard-content > .sc-view,
+  .dashboard-content > .bl-view {
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view > .ws-head,
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .bl-view > .ws-head,
+  .dashboard-content > .bl-view > .ws-card,
+  .dashboard-content > .bl-view > section,
+  .dashboard-content > .sc-view > .sc-header,
+  .dashboard-content > .sc-view > .sc-panel,
+  .dashboard-content > .sc-view > .sc-saved-section,
+  .dashboard-content > .sc-view > .sc-detail-panel {
+    box-sizing: border-box;
+    margin-left: 0;
+    margin-right: 0;
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-content > .ws-view > .ws-card,
+  .dashboard-content > .bl-view > .ws-card {
+    flex: 0 0 auto;
+  }
+
+  .dashboard-content > .ws-view .ws-grid,
+  .dashboard-content > .bl-view .ws-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-content > .sc-view .sc-saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
