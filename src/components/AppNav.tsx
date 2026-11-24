@@ -2,12 +2,12 @@ import { useEffect } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 
-export const MENU_DESTINATIONS = ['main', 'sources', 'reports', 'billing'] as const;
+export const MENU_DESTINATIONS = ['sources', 'inbox', 'reports', 'billing'] as const;
 type MenuDestination = (typeof MENU_DESTINATIONS)[number];
 
 const MENU_ICONS: Record<MenuDestination, IconName> = {
-  main: 'layout',
   sources: 'plug',
+  inbox: 'inbox',
   reports: 'fileText',
   billing: 'card',
 };
@@ -30,12 +30,12 @@ export function MobileNav({
     <nav className="mn-bar" aria-label={t.appNav.navLabel}>
       <button
         type="button"
-        className={`mn-item ${active === 'inbox' && !menuOpen ? 'active' : ''}`}
-        aria-current={active === 'inbox' ? 'page' : undefined}
-        onClick={() => onSelect('inbox')}
+        className={`mn-item ${active === 'main' && !menuOpen ? 'active' : ''}`}
+        aria-current={active === 'main' ? 'page' : undefined}
+        onClick={() => onSelect('main')}
       >
-        <Icon name="inbox" size={22} />
-        <span>{t.appNav.inbox}</span>
+        <Icon name="layout" size={22} />
+        <span>{t.dashboard.mainDashboard}</span>
       </button>
 
       <button
