@@ -95,9 +95,17 @@ describe('Permanent account deletion endpoint', () => {
     const mock = mockFetch((url, init) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId, email: 'user@example.test' });
       if (url.pathname === '/auth/v1/token') return jsonResponse({ user: { id: userId }, access_token: 'reauth-token' });
-      if (url.pathname === '/rest/v1/rpc/check_account_deletion') {\n        const payload = JSON.parse(String(init.body));\n        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);\n        return jsonResponse({ ok: true });\n      }
+      if (url.pathname === '/rest/v1/rpc/check_account_deletion') {
+        const payload = JSON.parse(String(init.body));
+        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);
+        return jsonResponse({ ok: true });
+      }
       if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
-      if (url.pathname === '/rest/v1/rpc/prepare_account_deletion') {\n        const payload = JSON.parse(String(init.body));\n        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);\n        return jsonResponse({ ok: true, removed: {}, deleted_workspaces: 1 });\n      }
+      if (url.pathname === '/rest/v1/rpc/prepare_account_deletion') {
+        const payload = JSON.parse(String(init.body));
+        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);
+        return jsonResponse({ ok: true, removed: {}, deleted_workspaces: 1 });
+      }
       if (url.pathname === '/auth/v1/admin/users/' + userId) {
         assert.equal(init.method, 'DELETE');
         assert.equal(new Headers(init.headers).get('authorization'), 'Bearer service-role-secret');
@@ -113,13 +121,15 @@ describe('Permanent account deletion endpoint', () => {
     assert.equal(response.status, 200);
     const body = await response.json() as { deleted?: boolean; preservedOrganizationData?: boolean; preservedOtherWorkspaceData?: boolean; deletedWorkspaceCount?: number };
     assert.equal(body.deleted, true);
-    assert.equal(body.preservedOrganizationData, false);\n    assert.equal(body.preservedOtherWorkspaceData, true);\n    assert.equal(body.deletedWorkspaceCount, 1);
+    assert.equal(body.preservedOrganizationData, false);
+    assert.equal(body.preservedOtherWorkspaceData, true);
+    assert.equal(body.deletedWorkspaceCount, 1);
     assert.deepEqual(mock.calls.map(call => new URL(call.url).pathname), [
       '/auth/v1/user',
       '/auth/v1/token',
       '/rest/v1/rpc/check_account_deletion',
-      '/auth/v1/logout',
       '/rest/v1/rpc/prepare_account_deletion',
+      '/auth/v1/logout',
       '/auth/v1/admin/users/' + userId,
     ]);
   });
