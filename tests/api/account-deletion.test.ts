@@ -111,9 +111,9 @@ describe('Permanent account deletion endpoint', () => {
       body: JSON.stringify({ password: 'current-password', confirmation: 'EXCLUIR' }),
     }));
     assert.equal(response.status, 200);
-    const body = await response.json() as { deleted?: boolean; preservedOrganizationData?: boolean };
+    const body = await response.json() as { deleted?: boolean; preservedOrganizationData?: boolean; preservedOtherWorkspaceData?: boolean; deletedWorkspaceCount?: number };
     assert.equal(body.deleted, true);
-    assert.equal(body.preservedOrganizationData, true);
+    assert.equal(body.preservedOrganizationData, false);\n    assert.equal(body.preservedOtherWorkspaceData, true);\n    assert.equal(body.deletedWorkspaceCount, 1);
     assert.deepEqual(mock.calls.map(call => new URL(call.url).pathname), [
       '/auth/v1/user',
       '/auth/v1/token',
