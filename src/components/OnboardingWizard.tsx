@@ -13,7 +13,8 @@ export type OnboardingResult = {
   autoTag: boolean;
 };
 
-const OB_CHANNELS: ChannelId[] = ['appstore', 'playstore', 'zendesk', 'instagram'];
+type FeaturedChannelId = 'appstore' | 'playstore' | 'zendesk' | 'instagram';
+const OB_CHANNELS: FeaturedChannelId[] = ['appstore', 'playstore', 'zendesk', 'instagram'];
 const OB_STEP_KEYS = ['profile', 'channels', 'ai'] as const;
 const OB_TOTAL = OB_STEP_KEYS.length;
 
