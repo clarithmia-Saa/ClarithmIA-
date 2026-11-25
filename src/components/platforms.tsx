@@ -19,7 +19,7 @@ export const PLATFORM_CATEGORIES: Record<PlatformId, IntegrationCategory> = {
   youtube: 'social_networks', facebook: 'social_networks', linkedin: 'social_networks',
   appstore: 'reviews', playstore: 'reviews',
 };
-export function integrationCategoryLabel(category: IntegrationCategory, language: 'PT' | 'EN' | 'pt' | 'en'): string {
+export function integrationCategoryLabel(category: IntegrationCategory, language: string): string {
   return INTEGRATION_CATEGORY_LABELS[category][language.toLowerCase() === 'pt' ? 'pt' : 'en'];
 }
 
