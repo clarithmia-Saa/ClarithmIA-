@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { supabase } from '@/lib/supabase';
 import { ArrowLeft, Check, ChevronRight, Copy, Eye, Globe2, KeyRound, LockKeyhole, LogOut, Shield, Trash2, Unplug, Users, Webhook, X } from 'lucide-react';
 import type { Language } from '@/i18n';
 import MetalSelect from '@/components/MetalSelect';
@@ -28,6 +29,34 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [notificationPrefs, setNotificationPrefs] = useState({ highPositive: true, highNegative: true, insights: true, integrations: true, workspace: true, product: false });
   const [sentimentFrequency, setSentimentFrequency] = useState<'weekly' | 'daily' | 'off'>('weekly');
   const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
+  const [preferencesReady, setPreferencesReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) { if (active) setPreferencesReady(true); return; }
+      const { data, error } = await supabase.from('user_preferences').select('language,notification_preferences,sentiment_frequency,privacy_preferences').eq('user_id', user.id).maybeSingle();
+      if (!active) return;
+      if (error) { console.error('[Settings] Could not load preferences', error.message); notify('Não foi possível carregar todas as preferências salvas.'); }
+      if (data) {
+        if (data.language === 'pt' || data.language === 'en') onLanguageChange(data.language);
+        if (data.notification_preferences && typeof data.notification_preferences === 'object') setNotificationPrefs((p) => ({ ...p, ...data.notification_preferences }));
+        if (data.sentiment_frequency === 'weekly' || data.sentiment_frequency === 'daily' || data.sentiment_frequency === 'off') setSentimentFrequency(data.sentiment_frequency);
+        if (data.privacy_preferences && typeof data.privacy_preferences === 'object') setPrivacyPrefs((p) => ({ ...p, ...data.privacy_preferences }));
+      }
+      setPreferencesReady(true);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const persistPreferences = async (patch: Record<string, unknown>) => {
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) { notify('Entre novamente para salvar suas preferências.'); return false; }
+    const { error } = await supabase.from('user_preferences').upsert({ user_id: user.id, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) { console.error('[Settings] Save failed', error.message); notify('Não foi possível salvar. Tente novamente.'); return false; }
+    notify('Preferência salva'); return true;
+  };
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
   const copyEmail = async () => {
@@ -35,8 +64,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
     try { await navigator.clipboard.writeText(email); setShowEmailCopied(true); notify('E-mail copiado'); window.setTimeout(() => setShowEmailCopied(false), 1800); }
     catch { notify('Não foi possível copiar neste navegador'); }
   };
-  const toggleNotification = (key: keyof typeof notificationPrefs) => setNotificationPrefs((p) => ({ ...p, [key]: !p[key] }));
-  const togglePrivacy = (key: keyof typeof privacyPrefs) => setPrivacyPrefs((p) => ({ ...p, [key]: !p[key] }));
+  const toggleNotification = (key: keyof typeof notificationPrefs) => { const next = { ...notificationPrefs, [key]: !notificationPrefs[key] }; setNotificationPrefs(next); if (preferencesReady) void persistPreferences({ notification_preferences: next }); };
+  const togglePrivacy = (key: keyof typeof privacyPrefs) => { const next = { ...privacyPrefs, [key]: !privacyPrefs[key] }; setPrivacyPrefs(next); if (preferencesReady) void persistPreferences({ privacy_preferences: next }); };
 
   const heading = section ? savedCards.find((item) => item.id === section)?.title : 'Central de configurações';
 
@@ -60,7 +89,7 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
             <button className={tab === 'privacy' ? 'active' : ''} onClick={() => setTab('privacy')}>Privacidade</button>
           </div>
           {tab === 'account' && <div className="sc-settings-list">
-            <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Idioma da interface</strong><span>Escolha o idioma utilizado no ClarithmIA nesta conta.</span></div><MetalSelect className="sc-metal-select" ariaLabel="Idioma da interface" value={language} onChange={(value) => onLanguageChange(value as Language)} options={[{ value: 'pt', label: 'Português' }, { value: 'en', label: 'English' }]} /></div>
+            <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Idioma da interface</strong><span>Escolha o idioma utilizado no ClarithmIA nesta conta.</span></div><MetalSelect className="sc-metal-select" ariaLabel="Idioma da interface" value={language} onChange={(value) => { const next = value as Language; onLanguageChange(next); if (preferencesReady) void persistPreferences({ language: next }); }} options={[{ value: 'pt', label: 'Português' }, { value: 'en', label: 'English' }]} /></div>
             <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Workspace</strong><span>Gerencie informações da organização e seus membros.</span></div><button className="sc-inline-action" onClick={onOpenWorkspace}>Abrir Workspace <ChevronRight size={15}/></button></div>
             <div className="sc-setting-row"><div className="sc-setting-copy"><strong>Sessão da conta</strong><span>Encerrar sua sessão neste dispositivo.</span></div><button className="sc-danger-button" onClick={onSignOut}><LogOut size={14}/> Sair da conta</button></div>
           </div>}
@@ -68,15 +97,15 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
             <p className="sc-section-note">A central reúne alertas importantes, não uma cópia do Inbox. Feedbacks individuais continuam exclusivos do Inbox.</p>
             <div className="sc-notification-group-label">ANÁLISE DE SENTIMENTO · FEEDBACKS</div>
             {([['highPositive','Alta positividade','Avisar quando a análise identificar um nível excepcional de avaliações positivas.'],['highNegative','Alta negatividade','Avisar quando houver concentração ou aumento relevante de avaliações negativas.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
-            <div className="sc-setting-row sc-frequency-row"><div className="sc-setting-copy"><strong>Frequência do resumo de sentimento</strong><span>Padrão recomendado: resumo semanal, sem alertas por feedback individual.</span></div><MetalSelect className="sc-metal-select" ariaLabel="Frequência do resumo de sentimento" value={sentimentFrequency} onChange={(value) => setSentimentFrequency(value as 'weekly' | 'daily' | 'off')} options={[{ value: 'weekly', label: 'Semanal' }, { value: 'daily', label: 'Diário' }, { value: 'off', label: 'Desativado' }]} /></div>
+            <div className="sc-setting-row sc-frequency-row"><div className="sc-setting-copy"><strong>Frequência do resumo de sentimento</strong><span>Padrão recomendado: resumo semanal, sem alertas por feedback individual.</span></div><MetalSelect className="sc-metal-select" ariaLabel="Frequência do resumo de sentimento" value={sentimentFrequency} onChange={(value) => { const next = value as 'weekly' | 'daily' | 'off'; setSentimentFrequency(next); if (preferencesReady) void persistPreferences({ sentiment_frequency: next }); }} options={[{ value: 'weekly', label: 'Semanal' }, { value: 'daily', label: 'Diário' }, { value: 'off', label: 'Desativado' }]} /></div>
             <div className="sc-notification-group-label">OUTROS ALERTAS</div>
             {([['insights','Insights e relatórios','Atualizações importantes sobre análises, relatórios e tendências.'],['integrations','Integrações','Conexões interrompidas, falhas e ações necessárias.'],['workspace','Workspace e equipe','Atividades administrativas que exigem atenção.'],['product','Novidades do ClarithmIA','Comunicados sobre melhorias e novos recursos.']] as const).map(([key,label,desc]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>{desc}</span></div><button className={notificationPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={notificationPrefs[key]} onClick={() => toggleNotification(key)}><i/></button></div>)}
-            <p className="sc-notification-disclaimer">Estas preferências são visuais nesta fase. A geração, entrega e persistência dos alertas serão conectadas ao Backend posteriormente.</p>
+            <p className="sc-notification-disclaimer">As preferências são salvas na sua conta. A geração e entrega automática dos alertas será ativada quando o sistema de notificações estiver disponível.</p>
           </div>}
           {tab === 'privacy' && <div className="sc-settings-list">
-            <div className="sc-privacy-intro"><Shield size={17}/><div><strong>Permissões padrão do Workspace</strong><span>Defina visualmente quais tipos de informação podem ser disponibilizados aos membros. As regras efetivas serão aplicadas pelo Backend em uma próxima fase.</span></div></div>
+            <div className="sc-privacy-intro"><Shield size={17}/><div><strong>Permissões padrão do Workspace</strong><span>Defina visualmente quais tipos de informação podem ser disponibilizados aos membros. Estas preferências são armazenadas, mas ainda não alteram permissões de acesso dos membros.</span></div></div>
             {([['feedback','Feedbacks individuais'],['reports','Relatórios e exportações'],['insights','Insights e análises'],['integrations','Detalhes técnicos das integrações']] as const).map(([key,label]) => <div className="sc-setting-row" key={key}><div className="sc-setting-copy"><strong>{label}</strong><span>Disponibilidade padrão para membros autorizados.</span></div><button className={privacyPrefs[key] ? 'sc-switch on' : 'sc-switch'} role="switch" aria-checked={privacyPrefs[key]} onClick={() => togglePrivacy(key)}><i/></button></div>)}
-            <div className="sc-individual-access"><div><strong>Exceções individuais por membro</strong><span>Configuração específica para cada integrante do Workspace.</span></div><button className="sc-inline-action" disabled title="Será conectado na etapa de Backend">Gerenciar membros <ChevronRight size={14}/></button></div><Notice>As permissões individuais e a aplicação de segurança real serão configuradas na etapa de Backend.</Notice>
+            <div className="sc-individual-access"><div><strong>Exceções individuais por membro</strong><span>Configuração específica para cada integrante do Workspace.</span></div><button className="sc-inline-action" disabled title="Será conectado na etapa de Backend">Gerenciar membros <ChevronRight size={14}/></button></div><Notice>As opções acima ainda não substituem as políticas de acesso do Workspace. Permissões efetivas exigem regras próprias por função e membro.</Notice>
           </div>}
         </section>
 
