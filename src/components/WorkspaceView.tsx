@@ -332,8 +332,10 @@ function WorkspaceView({
 
   async function removeMember(id: string | number) {
     if (!organizationId) return;
-    const { error } = await supabase.from('organization_members')
-      .delete().eq('id', id).eq('organization_id', organizationId);
+    const { error } = await supabase.rpc('archive_organization_member', {
+      p_organization_id: organizationId,
+      p_member_id: String(id),
+    });
     if (error) { showToast(error.message); setConfirmId(null); return; }
     setMembers((prev) => prev.filter((m) => m.id !== id));
     setConfirmId(null);
