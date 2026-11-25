@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { supabase } from '@/lib/supabase';
+import { getAuthToken, supabase } from '@/lib/supabase';
 import { ArrowLeft, Check, ChevronRight, Copy, Eye, Globe2, KeyRound, LockKeyhole, LogOut, Shield, Trash2, Unplug, Users, Webhook, X } from 'lucide-react';
 import type { Language } from '@/i18n';
 import MetalSelect from '@/components/MetalSelect';
@@ -37,6 +37,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [deleteRequest, setDeleteRequest] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState('');
+  const [deletionConfirmation, setDeletionConfirmation] = useState('');
   const [archiveError, setArchiveError] = useState(false);
   const [inventoryError, setInventoryError] = useState(false);
   const [privacyError, setPrivacyError] = useState(false);
@@ -127,13 +129,45 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
     setNewPassword(''); setConfirmPassword(''); setShowPasswordPanel(false); notify('Senha atualizada com sucesso');
   };
   const submitDeletionRequest = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user?.email) { notify('Não foi possível verificar o e-mail da conta.'); return; }
+    if (!deletionPassword || deletionConfirmation !== 'EXCLUIR') {
+      notify('Informe sua senha atual e digite EXCLUIR para confirmar.'); return;
+    }
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user?.email) { notify('Sua sessão expirou. Entre novamente.'); return; }
     setBusyAction(true);
-    const { error } = await supabase.rpc('request_account_deletion');
-    setBusyAction(false);
-    if (error) { notify('Não foi possível registrar a solicitação.'); return; }
-    setDeleteRequest(true); setShowConfirmDelete(false); notify('Solicitação registrada para processamento seguro.');
+    try {
+      if (!deleteRequest) {
+        const { error } = await supabase.rpc('request_account_deletion');
+        if (error) throw new Error('Não foi possível registrar a solicitação de exclusão.');
+        setDeleteRequest(true);
+      }
+      const token = await getAuthToken();
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+      const response = await fetch('/api/account/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+        body: JSON.stringify({ password: deletionPassword, confirmation: deletionConfirmation }),
+      });
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: { code?: string; message?: string; details?: { organizations?: Array<{ organization_name?: string }> } } };
+      if (!response.ok || result.ok === false) {
+        if (result.error?.code === 'WORKSPACE_ADMIN_TRANSFER_REQUIRED') {
+          const names = result.error.details?.organizations?.map(item => item.organization_name).filter(Boolean).join(', ');
+          throw new Error(names
+            ? 'Antes de excluir sua conta, transfira a administração destes Workspaces: ' + names + '.'
+            : 'Transfira a administração de todos os seus Workspaces antes de excluir a conta.');
+        }
+        throw new Error(result.error?.message || 'Não foi possível excluir a conta. Sua solicitação continua pendente.');
+      }
+      setShowConfirmDelete(false);
+      setDeletionPassword('');
+      setDeletionConfirmation('');
+      await supabase.auth.signOut({ scope: 'global' });
+      onSignOut();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Não foi possível concluir a exclusão.');
+    } finally {
+      setBusyAction(false);
+    }
   };
   const cancelDeletionRequest = async () => {
     setBusyAction(true);
@@ -207,10 +241,10 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
         {section === 'members' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Users size={20}/></span><div><h2>Membros preservados</h2><p>Contas removidas do Workspace que poderão ser restauradas posteriormente.</p></div></div><div className="sc-retention-notice"><span className="sc-retention-mark"><Trash2 size={16}/></span><div><strong>Recuperação disponível por até 7 dias</strong><p>Após a remoção, o vínculo fica arquivado por até 7 dias. Registros vencidos são eliminados quando a lista de recuperação é consultada; ainda não há uma rotina independente de limpeza agendada.</p><small>O prazo começa na data em que o membro é removido do Workspace.</small></div></div>{archivedMembers.length===0?<div className="sc-empty-state"><Users size={27}/><strong>Nenhum membro salvo disponível</strong><span>Não há membros removidos dentro do prazo de recuperação.</span></div>:<div className="sc-action-preview"><span>MEMBROS RECUPERÁVEIS · ATÉ 7 DIAS</span>{archivedMembers.map(member=><div key={member.member_id}><div><strong>{member.full_name||member.email}</strong><small>{member.email} · {member.role}</small><small className="sc-retention-countdown">Expira em {new Date(member.expires_at).toLocaleString()}</small></div><button className="sc-restore-button" onClick={()=>void restoreMember(member.member_id)}>Resgatar</button></div>)}</div>}{archiveError && <Notice>Não foi possível carregar os membros arquivados. Esta área exige perfil administrador.</Notice>}</>}
         {section === 'integrations' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Unplug size={20}/></span><div><h2>Conexões armazenadas</h2><p>Resumo das integrações vinculadas ao Workspace.</p></div></div>{integrationInventory.length===0?<div className="sc-empty-state"><Unplug size={27}/><strong>Nenhuma integração encontrada</strong><span>Não há integrações cadastradas neste Workspace.</span></div>:<div className="sc-action-preview"><span>INTEGRAÇÕES DO WORKSPACE</span>{integrationInventory.map(item=><div key={item.integration_id}><div><strong>{item.display_name}</strong><small>{item.provider} · {item.status}</small><small>Tipos de credencial: {(item.secret_types||[]).length}</small></div></div>)}</div>}{inventoryError && <Notice>Não foi possível carregar o inventário. A listagem de credenciais requer perfil administrador.</Notice>}<Notice>Esta área é somente de consulta. Para desconectar ou substituir credenciais, utilize a área de integrações.</Notice></>}
         {section === 'secrets' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Webhook size={20}/></span><div><h2>Credenciais e dados técnicos</h2><p>Valores protegidos utilizados pelas integrações conectadas.</p></div></div><div className="sc-secret-list">{integrationInventory.flatMap(item=>(item.secret_types||[]).map((secret:string)=><div className="sc-secret-row" key={item.integration_id+secret}><div><strong>{item.display_name} · {secret}</strong><span>{item.provider} · Credencial protegida</span></div><span className="sc-secret-value">Armazenada</span><button className="sc-icon-action" disabled title="O valor original não pode ser revelado"><Eye size={15}/></button><button className="sc-icon-action" disabled title="Use a rotação de segredos na área de integrações"><Copy size={15}/></button></div>))}</div><Notice>Segredos que não puderem ser recuperados com segurança terão opção de substituição, sem revelar o valor original.</Notice></>}
-        {section === 'sensitive' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Shield size={20}/></span><div><h2>Dados da conta</h2><p>Informações de identificação e segurança da sua conta.</p></div></div><div className="sc-sensitive-list"><div className="sc-sensitive-row"><div><small>E-MAIL DA CONTA</small><strong>{email || 'E-mail indisponível'}</strong></div><button className="sc-inline-action" onClick={copyEmail}><Copy size={14}/>{showEmailCopied ? 'Copiado' : 'Copiar'}</button></div><div className="sc-sensitive-row"><div><small>SENHA</small><strong>••••••••••••••••</strong><span>A senha nunca é exibida nesta área.</span></div><button className="sc-danger-button" onClick={() => setShowPasswordPanel(!showPasswordPanel)}><KeyRound size={14}/> Mudar senha</button></div>{showPasswordPanel && <div className="sc-password-panel"><strong>Alteração de senha</strong><p>Use pelo menos 12 caracteres.</p><label>Nova senha<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label>Confirmar nova senha<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><button className="sc-danger-button" disabled={busyAction||!newPassword||!confirmPassword} onClick={()=>void changePassword()}>{busyAction?'Salvando…':'Atualizar senha'}</button></div>}<div className="sc-sensitive-row sc-delete-row"><div><small>ÁREA DE RISCO</small><strong>Apagar conta</strong><span>O pedido será registrado para processamento. A exclusão definitiva ainda depende de um fluxo seguro de confirmação e tratamento dos dados.</span></div>{deleteRequest?<button className="sc-inline-action" onClick={()=>void cancelDeletionRequest()}>Cancelar solicitação</button>:<button className="sc-danger-button" onClick={() => setShowConfirmDelete(true)}><Trash2 size={14}/> Solicitar exclusão</button>}</div></div><Notice>A senha é atualizada diretamente pelo Supabase Auth e nunca é lida nem armazenada pela aplicação. A solicitação de exclusão aguarda processamento seguro.</Notice></>}
+        {section === 'sensitive' && <><div className="sc-detail-intro"><span className="sc-detail-icon"><Shield size={20}/></span><div><h2>Dados da conta</h2><p>Informações de identificação e segurança da sua conta.</p></div></div><div className="sc-sensitive-list"><div className="sc-sensitive-row"><div><small>E-MAIL DA CONTA</small><strong>{email || 'E-mail indisponível'}</strong></div><button className="sc-inline-action" onClick={copyEmail}><Copy size={14}/>{showEmailCopied ? 'Copiado' : 'Copiar'}</button></div><div className="sc-sensitive-row"><div><small>SENHA</small><strong>••••••••••••••••</strong><span>A senha nunca é exibida nesta área.</span></div><button className="sc-danger-button" onClick={() => setShowPasswordPanel(!showPasswordPanel)}><KeyRound size={14}/> Mudar senha</button></div>{showPasswordPanel && <div className="sc-password-panel"><strong>Alteração de senha</strong><p>Use pelo menos 12 caracteres.</p><label>Nova senha<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label><label>Confirmar nova senha<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label><button className="sc-danger-button" disabled={busyAction||!newPassword||!confirmPassword} onClick={()=>void changePassword()}>{busyAction?'Salvando…':'Atualizar senha'}</button></div>}<div className="sc-sensitive-row sc-delete-row"><div><small>ÁREA DE RISCO</small><strong>Apagar conta</strong><span>A exclusão é definitiva e exige a senha atual e confirmação explícita. Os dados compartilhados dos Workspaces são preservados.</span></div>{deleteRequest?<><button className="sc-danger-button" onClick={() => setShowConfirmDelete(true)}><Trash2 size={14}/> Continuar exclusão</button><button className="sc-inline-action" onClick={()=>void cancelDeletionRequest()}>Cancelar solicitação</button></>:<button className="sc-danger-button" onClick={() => setShowConfirmDelete(true)}><Trash2 size={14}/> Excluir conta</button>}</div></div><Notice>A senha é atualizada diretamente pelo Supabase Auth e nunca é lida nem armazenada pela aplicação. A exclusão exige reautenticação, confirmação explícita e transferência prévia da administração de qualquer Workspace em que você seja o último administrador.</Notice></>}
       </section>}
 
-      {showConfirmDelete && <div className="sc-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowConfirmDelete(false); }}><div className="sc-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="sc-delete-title"><button className="sc-modal-close" onClick={() => setShowConfirmDelete(false)} aria-label="Fechar"><X size={17}/></button><span className="sc-danger-mark"><Trash2 size={20}/></span><h2 id="sc-delete-title">Apagar conta?</h2><p>Esta ação registra um pedido de exclusão para análise. A conta e os dados não são apagados imediatamente por este botão.</p><div><button className="sc-secondary-button" onClick={() => setShowConfirmDelete(false)}>Cancelar</button><button className="sc-danger-button" disabled={busyAction} onClick={()=>void submitDeletionRequest()}>{busyAction?'Registrando…':'Solicitar exclusão'}</button></div></div></div>}
+      {showConfirmDelete && <div className="sc-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyAction) setShowConfirmDelete(false); }}><div className="sc-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="sc-delete-title"><button className="sc-modal-close" onClick={() => !busyAction && setShowConfirmDelete(false)} aria-label="Fechar"><X size={17}/></button><span className="sc-danger-mark"><Trash2 size={20}/></span><h2 id="sc-delete-title">Excluir conta permanentemente?</h2><p>Esta ação é irreversível. Seus dados pessoais, preferências e vínculos de acesso serão removidos. Dados compartilhados dos Workspaces serão preservados. Se você for o último administrador de algum Workspace, será necessário transferir essa função antes.</p><label>Senha atual<input type="password" autoComplete="current-password" value={deletionPassword} onChange={e=>setDeletionPassword(e.target.value)} disabled={busyAction}/></label><label>Digite EXCLUIR para confirmar<input type="text" autoComplete="off" value={deletionConfirmation} onChange={e=>setDeletionConfirmation(e.target.value.toUpperCase())} disabled={busyAction}/></label><div><button className="sc-secondary-button" disabled={busyAction} onClick={() => setShowConfirmDelete(false)}>Cancelar</button><button className="sc-danger-button" disabled={busyAction||!deletionPassword||deletionConfirmation!=='EXCLUIR'} onClick={()=>void submitDeletionRequest()}>{busyAction?'Excluindo…':'Excluir definitivamente'}</button></div></div></div>}
       {toast && <div className="sc-toast"><Check size={15}/>{toast}</div>}
     </div>
   );
