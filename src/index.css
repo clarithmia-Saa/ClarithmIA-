@@ -3082,3 +3082,55 @@ em { color: #7fede0; font-style: normal; }
   .ai-connect-divider { height: 21px; }
   .ai-connect-logo { height: 28px; width: 28px; }
 }
+
+
+/* Chat CTA final spacing and compact metallic composition */
+.ai-connect-integration {
+  gap: 8px;
+  justify-content: center;
+  padding: 6px 13px 6px 16px;
+  width: fit-content;
+  max-width: 100%;
+}
+.ai-connect-label {
+  color: #929da6;
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+.ai-connect-divider {
+  margin: 0 1px;
+}
+.ai-connect-logos {
+  gap: 0;
+  margin-left: 0;
+}
+.ai-connect-integration > svg:last-child {
+  margin-left: 2px;
+}
+.ai-stage.is-empty .ai-empty-actions {
+  margin-bottom: 42px;
+  transform: translateY(-34px);
+}
+@media (max-width: 760px) {
+  .ai-connect-integration {
+    gap: 7px;
+    min-height: 42px;
+    padding: 6px 11px 6px 13px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .ai-connect-label {
+    font-size: 11px;
+  }
+  .ai-connect-logos {
+    flex: 0 0 auto;
+  }
+  .ai-connect-logo {
+    height: 27px;
+    width: 27px;
+  }
+  .ai-stage.is-empty .ai-empty-actions {
+    margin-bottom: 36px;
+    transform: translateY(-30px);
+  }
+}
