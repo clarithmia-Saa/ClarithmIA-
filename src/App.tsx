@@ -84,7 +84,6 @@ function LanguageSwitcher({ language, onChange }: { language: Language; onChange
 function LandingPage({
   onEnter,
   onSignIn,
-  onPricing,
   onSubscribe,
   language,
   onLanguageChange,
@@ -92,7 +91,6 @@ function LandingPage({
 }: {
   onEnter: () => void;
   onSignIn: () => void;
-  onPricing: () => void;
   onSubscribe: (plan: PlanId, cycle: Cycle) => void;
   language: Language;
   onLanguageChange: (language: Language) => void;
@@ -1138,7 +1136,6 @@ function App() {
       <LandingPage
         onEnter={enterFromLanding}
         onSignIn={signInFromLanding}
-        onPricing={openPricing}
         onSubscribe={subscribeToPlan}
         language={language}
         onLanguageChange={setLanguage}
