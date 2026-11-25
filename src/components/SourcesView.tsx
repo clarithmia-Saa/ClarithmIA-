@@ -337,11 +337,11 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
 
       {activeTab === 'connected' && (
         loading ? (
-          <div className="integration-card-grid" aria-busy="true" aria-label={t.sources.loadingSources}>
+          <div className="integration-card-grid integration-tab-panel" aria-busy="true" aria-label={t.sources.loadingSources}>
             {Array.from({ length: 3 }).map((_, index) => <div className="integration-skeleton" key={index} />)}
           </div>
         ) : filteredConnected.length ? (
-          <div className="integration-card-grid">
+          <div className="integration-card-grid integration-tab-panel">
             {filteredConnected.map((source, index) => {
               const PlatformIcon = PLATFORM_ICONS[source.platform];
               const isDisconnectingThis = disconnecting === source.platform;
@@ -384,7 +384,7 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
       )}
 
       {activeTab === 'discover' && (
-        <div className="integration-card-grid">
+        <div className="integration-card-grid integration-tab-panel">
           {filteredPlatforms.map((platform) => {
             const PlatformIcon = PLATFORM_ICONS[platform];
             const connected = connectedPlatforms.has(platform);
@@ -410,7 +410,7 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
       )}
 
       {activeTab === 'activity' && (
-        <section className="integration-activity-panel">
+        <section className="integration-activity-panel integration-tab-panel">
           <div className="integration-section-toolbar">
             <div><h2>{isPt ? 'Atividade recente' : 'Recent activity'}</h2><p>{isPt ? 'Último estado de sincronização informado por cada conexão.' : 'Latest sync status reported by each connection.'}</p></div>
             <button type="button" className="integration-action primary" onClick={fetchSources}><Icon name="refresh" size={14} /> {isPt ? 'Atualizar' : 'Refresh'}</button>
@@ -431,7 +431,7 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
       )}
 
       {activeTab === 'settings' && (
-        <section className="integration-settings-panel">
+        <section className="integration-settings-panel integration-tab-panel">
           <div className="integration-settings-intro"><span><Icon name="lock" size={20} /></span><div><h2>{isPt ? 'Configurações de conexão' : 'Connection settings'}</h2><p>{isPt ? 'A infraestrutura compartilhada protege as credenciais e mantém os dados separados por workspace.' : 'Shared infrastructure protects credentials and keeps data isolated by workspace.'}</p></div></div>
           <div className="integration-setting-row"><div><strong>{isPt ? 'Contas conectadas' : 'Connected accounts'}</strong><span>{isPt ? 'Gerencie as autorizações diretamente em cada provedor.' : 'Manage authorizations directly within each provider.'}</span></div><span className="integration-setting-value">{connectedCount}</span></div>
           <div className="integration-setting-row"><div><strong>{isPt ? 'Isolamento por workspace' : 'Workspace isolation'}</strong><span>{isPt ? 'Cada conexão pertence à organização autenticada.' : 'Each connection belongs to the authenticated organization.'}</span></div><span className="integration-setting-value ok"><Icon name="checkCircle" size={14} /> {isPt ? 'Ativo' : 'Active'}</span></div>
