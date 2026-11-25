@@ -569,6 +569,81 @@ function Dashboard({
   const [searchCategory, setSearchCategory] = useState<'all' | 'customer_service' | 'social_networks' | 'reviews'>('all');
   const [searchCatalogPlatforms, setSearchCatalogPlatforms] = useState<string[] | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  type NotificationRow = { id: string; category: string; event_type: string; title: string; body: string; metadata: Record<string, unknown>; read_at: string | null; created_at: string };
+  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState<string | null>(null);
+  const unreadNotifications = notifications.filter((item) => !item.read_at).length;
+
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const loadNotifications = async () => {
+      if (!organizationId) { setNotifications([]); return; }
+      setNotificationsLoading(true);
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        if (active) { setNotifications([]); setNotificationError(true); setNotificationsLoading(false); }
+        return;
+      }
+      const { data, error } = await supabase.from('notifications')
+        .select('id,category,event_type,title,body,metadata,read_at,created_at')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(40);
+      if (!active) return;
+      if (error) {
+        console.error('[ClarithmIA Notifications] Load failed:', error.message);
+        setNotificationError(true);
+      } else {
+        setNotifications((data ?? []) as NotificationRow[]);
+        setNotificationError(false);
+      }
+      setNotificationsLoading(false);
+      channel = supabase.channel('user-notifications-' + user.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + user.id }, (payload) => {
+          if (!active) return;
+          if (payload.eventType === 'DELETE') {
+            const removed = payload.old as { id?: string };
+            if (removed.id) setNotifications((current) => current.filter((item) => item.id !== removed.id));
+            return;
+          }
+          const row = payload.new as NotificationRow;
+          if (!row?.id) return;
+          setNotifications((current) => [row, ...current.filter((item) => item.id !== row.id)].slice(0, 40));
+        }).subscribe();
+    };
+    void loadNotifications();
+    return () => {
+      active = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [organizationId]);
+
+  const markNotificationRead = async (id: string) => {
+    setNotificationBusy(id);
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', id);
+    if (error) console.error('[ClarithmIA Notifications] Mark read failed:', error.message);
+    else setNotifications((current) => current.map((item) => item.id === id ? { ...item, read_at: readAt } : item));
+    setNotificationBusy(null);
+  };
+  const markAllNotificationsRead = async () => {
+    const unreadIds = notifications.filter((item) => !item.read_at).map((item) => item.id);
+    if (!unreadIds.length) return;
+    setNotificationBusy('all');
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).in('id', unreadIds);
+    if (error) console.error('[ClarithmIA Notifications] Mark all read failed:', error.message);
+    else setNotifications((current) => current.map((item) => item.read_at ? item : { ...item, read_at: readAt }));
+    setNotificationBusy(null);
+  };
+  const deleteNotification = async (id: string) => {
+    setNotificationBusy(id);
+    const { error } = await supabase.from('notifications').delete().eq('id', id);
+    if (error) console.error('[ClarithmIA Notifications] Delete failed:', error.message);
+    else setNotifications((current) => current.filter((item) => item.id !== id));
+    setNotificationBusy(null);
+  };
   useEffect(() => {
     if (!searchOpen) return;
     const controller = new AbortController();
@@ -657,8 +732,9 @@ function Dashboard({
               <span>{t.dashboard.search}</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button className="icon-button header-icon-action" aria-label="Notificações" title="Notificações" onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); }}>
+            <button className="icon-button header-icon-action notification-trigger" aria-label={`Notificações${unreadNotifications ? `: ${unreadNotifications} não lidas` : ''}`} title="Notificações" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); }}>
               <Bell size={19} />
+              {unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
             </button>
             <button className="header-settings-button" onClick={() => navigateTo('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
           </div>
@@ -698,9 +774,31 @@ function Dashboard({
           </section>
         </div>}
         {notificationsOpen && <div className="notification-popover" role="dialog" aria-label="Central de notificações">
-          <div className="notification-head"><div><strong>Notificações</strong><small>Alertas importantes do ClarithmIA</small></div><button onClick={() => setNotificationsOpen(false)} aria-label="Fechar"><X size={16}/></button></div>
-          <div className="notification-empty"><Bell size={24}/><strong>Nenhum alerta novo</strong><span>Quando houver algo que precise da sua atenção, aparecerá aqui.</span></div>
-          <div className="notification-foot"><span>Feedbacks: somente alertas de positividade ou negatividade elevadas, em resumo semanal.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
+          <div className="notification-head">
+            <div><strong>Notificações {unreadNotifications > 0 && <span className="notification-unread-label">{unreadNotifications} não lidas</span>}</strong><small>Alertas importantes do ClarithmIA</small></div>
+            <div className="notification-head-actions">
+              {unreadNotifications > 0 && <button className="notification-mark-all" disabled={notificationBusy === 'all'} onClick={() => void markAllNotificationsRead()}>Marcar todas como lidas</button>}
+              <button onClick={() => setNotificationsOpen(false)} aria-label="Fechar"><X size={16}/></button>
+            </div>
+          </div>
+          <div className="notification-list" aria-live="polite">
+            {notificationsLoading ? <div className="notification-state"><span className="notification-spinner"/>Carregando notificações...</div>
+              : notificationError ? <div className="notification-state"><strong>Não foi possível carregar</strong><span>Verifique sua conexão e tente novamente.</span><button onClick={() => { setNotificationError(false); setNotifications([]); setOrganizationId((current) => current); }}>Tentar novamente</button></div>
+              : notifications.length === 0 ? <div className="notification-empty"><Bell size={24}/><strong>Nenhuma notificação</strong><span>Quando houver algo que precise da sua atenção, aparecerá aqui.</span></div>
+              : notifications.map((item) => <article className={`notification-item ${item.read_at ? 'is-read' : 'is-unread'}`} key={item.id}>
+                <span className={`notification-item-icon category-${item.category}`}>{item.category === 'integrations' ? <Plug size={15}/> : item.category === 'sentiment' ? <BrainCircuit size={15}/> : item.category === 'workspace' ? <Building2 size={15}/> : <Bell size={15}/>}</span>
+                <div className="notification-item-content">
+                  <div className="notification-item-title"><strong>{item.title}</strong>{!item.read_at && <i aria-label="Não lida"/>}</div>
+                  <p>{item.body}</p>
+                  <time dateTime={item.created_at}>{new Intl.DateTimeFormat(language === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.created_at))}</time>
+                  <div className="notification-item-actions">
+                    {!item.read_at && <button disabled={notificationBusy === item.id} onClick={() => void markNotificationRead(item.id)}>Marcar como lida</button>}
+                    <button disabled={notificationBusy === item.id} onClick={() => void deleteNotification(item.id)}>Excluir</button>
+                  </div>
+                </div>
+              </article>)}
+          </div>
+          <div className="notification-foot"><span>As notificações são pessoais e respeitam suas preferências.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
         </div>}
         {active === 'inbox' ? (
           <div className="dashboard-content" key={active}>
