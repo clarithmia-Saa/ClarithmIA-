@@ -130,16 +130,16 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.email) { notify('Não foi possível verificar o e-mail da conta.'); return; }
     setBusyAction(true);
-    const { error } = await supabase.from('account_deletion_requests').upsert({user_id:user.id,confirmation_email:user.email,status:'pending',requested_at:new Date().toISOString()},{onConflict:'user_id'});
+    const { error } = await supabase.rpc('request_account_deletion');
     setBusyAction(false);
     if (error) { notify('Não foi possível registrar a solicitação.'); return; }
     setDeleteRequest(true); setShowConfirmDelete(false); notify('Solicitação registrada para processamento seguro.');
   };
   const cancelDeletionRequest = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error } = await supabase.from('account_deletion_requests').update({status:'cancelled'}).eq('user_id',user.id).eq('status','pending');
-    if (error) { notify('Não foi possível cancelar.'); return; }
+    setBusyAction(true);
+    const { error } = await supabase.rpc('cancel_account_deletion_request');
+    setBusyAction(false);
+    if (error) { notify('Não foi possível cancelar a solicitação.'); return; }
     setDeleteRequest(false); notify('Solicitação cancelada');
   };
   const restoreMember = async (memberId: string) => {
