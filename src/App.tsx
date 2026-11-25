@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   FileText,
   Globe2,
   Inbox,
+  Instagram,
   LayoutDashboard,
   Lightbulb,
   LifeBuoy,
@@ -98,20 +99,31 @@ function LandingPage({
   t: Translation;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => { document.removeEventListener('pointerdown', closeOnOutside); document.removeEventListener('keydown', closeOnEscape); };
+  }, [menuOpen]);
   const [planCycle, setPlanCycle] = useState<Cycle>('monthly');
   const navItems: { label: string; href: string; action?: () => void }[] = [
     { label: t.nav.features, href: '#recursos' },
     { label: t.nav.method, href: '#como-funciona' },
-    { label: t.nav.pricing, href: '#preços', action: onPricing },
-    { label: t.nav.contact, href: '#contato' },
+    { label: t.nav.pricing, href: '#plans' },
+    { label: t.nav.contact, href: 'mailto:clarithmia@gmail.com' },
   ];
   return (
     <div className="landing">
-      <header className="site-header">
+      <header className="site-header" ref={menuRef}>
         <a className="brand-link" href="#top">
           <Brand />
         </a>
-        <nav className={`site-nav ${menuOpen ? 'open' : ''}`}>
+        <nav id="landing-navigation" className={`site-nav ${menuOpen ? 'open' : ''}`} aria-label={language === 'pt' ? 'Navegação principal' : 'Main navigation'}>
           {navItems.map((item) => (
             <a
               href={item.href}
@@ -129,10 +141,10 @@ function LandingPage({
           ))}
           <div className="mobile-actions">
             <LanguageSwitcher language={language} onChange={onLanguageChange} />
-            <button className="text-button" onClick={onSignIn}>
+            <button className="text-button" onClick={() => { setMenuOpen(false); onSignIn(); }}>
               {t.actions.signIn}
             </button>
-            <button className="button button-primary" onClick={onEnter}>
+            <button className="button button-primary" onClick={() => { setMenuOpen(false); onEnter(); }}>
               {t.actions.startNow} <ArrowRight size={16} />
             </button>
           </div>
@@ -149,7 +161,7 @@ function LandingPage({
         <button
           className="menu-toggle"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuOpen} aria-controls="landing-navigation" type="button"
         >
           {menuOpen ? <X /> : <Menu />}
         </button>
@@ -352,29 +364,18 @@ function LandingPage({
               <span>{t.landing.footerGroups.product}</span>
               <a href="#recursos">{t.landing.footerLinks[0]}</a>
               <a href="#como-funciona">{t.landing.footerLinks[1]}</a>
-              <a
-                href="#preços"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onPricing();
-                }}
-              >
-                {t.landing.footerLinks[2]}
-              </a>
+              <a href="#plans">{t.landing.footerLinks[2]}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.company}</span>
-              <a href="#contato">{t.landing.footerLinks[3]}</a>
-              <a href="#contato">{t.landing.footerLinks[4]}</a>
+              <a href="#como-funciona">{t.landing.footerLinks[3]}</a>
+              <a href="mailto:clarithmia@gmail.com">{t.landing.footerLinks[4]}</a>
               <a href="#contato">{t.landing.footerLinks[5]}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.connect}</span>
-              <a href="#contato">
-                <XBrandIcon /> X
-              </a>
-              <a href="#contato">
-                <Globe2 size={14} /> LinkedIn
+              <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">
+                <Instagram size={14} /> Instagram
               </a>
             </div>
           </div>
