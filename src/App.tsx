@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight,
   Plug,
@@ -12,6 +12,7 @@ import {
   FileText,
   Globe2,
   Inbox,
+  Instagram,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -92,17 +93,28 @@ function LandingPage({
   t: Translation;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => { document.removeEventListener('pointerdown', closeOnOutside); document.removeEventListener('keydown', closeOnEscape); };
+  }, [menuOpen]);
   const [planCycle, setPlanCycle] = useState<Cycle>('monthly');
   const [activeDemo, setActiveDemo] = useState<number | null>(null);
   const navItems: { label: string; href: string; action?: () => void }[] = [
     { label: t.nav.features, href: '#recursos' },
     { label: t.nav.method, href: '#como-funciona' },
-    { label: t.nav.pricing, href: '#preços', action: onPricing },
+    { label: t.nav.pricing, href: '#plans' },
     { label: t.nav.contact, href: '#contato' },
   ];
   return (
     <div className="landing">
-      <header className="site-header">
+      <header className="site-header" ref={menuRef}>
         <a className="brand-link" href="#top">
           <Brand />
         </a>
@@ -124,10 +136,10 @@ function LandingPage({
           ))}
           <div className="mobile-actions">
             <LanguageSwitcher language={language} onChange={onLanguageChange} />
-            <button className="text-button" onClick={onSignIn}>
+            <button className="text-button" onClick={() => { setMenuOpen(false); onSignIn(); }}>
               {t.actions.signIn}
             </button>
-            <button className="button button-primary" onClick={onEnter}>
+            <button className="button button-primary" onClick={() => { setMenuOpen(false); onEnter(); }}>
               {t.actions.startNow} <ArrowRight size={16} />
             </button>
           </div>
@@ -144,7 +156,7 @@ function LandingPage({
         <button
           className="menu-toggle"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuOpen} aria-controls="landing-navigation" type="button"
         >
           {menuOpen ? <X /> : <Menu />}
         </button>
@@ -394,7 +406,7 @@ function LandingPage({
             </div>
             <div>
               <span>{t.landing.footerGroups.company}</span>
-              <a href="#contato">{t.landing.footerLinks[3]}</a>
+              <a href="#como-funciona">{t.landing.footerLinks[3]}</a>
               <a href="#contato">{t.landing.footerLinks[4]}</a>
               <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
               <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>
@@ -404,8 +416,8 @@ function LandingPage({
               <a href="#contato">
                 <XBrandIcon /> X
               </a>
-              <a href="#contato">
-                <Globe2 size={14} /> LinkedIn
+              <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">
+                <Instagram size={14} /> Instagram
               </a>
             </div>
           </div>
