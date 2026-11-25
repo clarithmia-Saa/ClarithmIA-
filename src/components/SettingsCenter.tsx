@@ -145,7 +145,12 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const restoreMember = async (memberId: string) => {
     if (!organizationId) return;
     const { error } = await supabase.rpc('restore_archived_organization_member',{p_organization_id:organizationId,p_member_id:memberId});
-    if (error) { notify('Não foi possível restaurar. Verifique o prazo e o limite de membros.'); return; }
+    if (error) {
+      const message = error.code === '42501' ? 'Somente administradores podem restaurar membros.' :
+        error.code === 'P0002' ? 'O prazo de recuperação expirou ou o registro não existe mais.' :
+        'Não foi possível restaurar o membro. Verifique se ele já voltou ao Workspace.';
+      notify(message); return;
+    }
     setArchivedMembers(items => items.filter(item => item.member_id !== memberId)); notify('Membro restaurado ao Workspace');
   };
 
