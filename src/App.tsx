@@ -125,6 +125,15 @@ function LandingPage({
                 if (item.action) {
                   e.preventDefault();
                   item.action();
+                } else if (item.href.startsWith('#')) {
+                  e.preventDefault();
+                  const targetId = decodeURIComponent(item.href.slice(1));
+                  const target = document.getElementById(targetId);
+                  if (target) {
+                    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+                    window.history.replaceState(null, '', item.href);
+                  }
                 }
                 setMenuOpen(false);
               }}
