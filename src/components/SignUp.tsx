@@ -104,6 +104,7 @@ function SignUp({
           emailRedirectTo: window.location.origin,
           data: {
             full_name: fullName.trim(),
+            clarithmia_first_chat_completed: false,
           },
         },
       });
