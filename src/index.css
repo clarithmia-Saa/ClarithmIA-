@@ -3626,3 +3626,33 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   .language-switcher-trigger,.language-switcher-option,.language-chevron { transition: none; }
 }
+
+
+/* Shared filters: replace remaining flat/default pills with the same graphite-silver language. */
+.inbox-filters .filter-pill,
+.reports-range-pill {
+  background: linear-gradient(145deg,rgba(34,42,49,.88),rgba(9,13,17,.96));
+  border: 1px solid rgba(178,190,198,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045),0 3px 9px rgba(0,0,0,.16);
+  color: #bfc9cf;
+  transition: background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.inbox-filters .filter-pill:hover,
+.reports-range-pill:hover:not(:disabled) {
+  background: linear-gradient(145deg,#303a42,#111820 78%);
+  border-color: rgba(218,227,233,.48);
+  color: #f3f6f8;
+}
+.inbox-filters .filter-pill.active,
+.reports-range-pill.active {
+  background: linear-gradient(110deg,rgba(237,242,246,.2),rgba(116,132,144,.18) 52%,rgba(18,37,50,.62));
+  border-color: rgba(226,234,239,.58);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13),0 0 0 1px rgba(222,231,236,.045);
+  color: #fff;
+}
+.reports-range-pill:disabled { cursor: wait; opacity: .58; }
+.inbox-filters .filter-pill:focus-visible,
+.reports-range-pill:focus-visible { outline: 2px solid rgba(235,242,246,.82); outline-offset: 2px; }
+@media(prefers-reduced-motion:reduce) {
+  .inbox-filters .filter-pill,.reports-range-pill { transition: none; }
+}
