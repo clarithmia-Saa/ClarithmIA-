@@ -90,7 +90,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
         supabase.from('account_deletion_requests').select('status').eq('user_id', user.id).maybeSingle()
       ]);
       if (!active) return;
-      if (privacy.data?.privacy_settings) setPrivacyPrefs(p => ({...p,...privacy.data.privacy_settings}));
+      const privacySettings = privacy.data?.privacy_settings;
+      if (privacySettings) setPrivacyPrefs(p => ({...p,...privacySettings}));
       if (archived.data) setArchivedMembers(archived.data);
       if (inventory.data) {
         const { data: statuses } = await supabase.from('organization_integrations').select('id,status').eq('organization_id', membership.organization_id);
