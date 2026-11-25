@@ -110,7 +110,7 @@ function LandingPage({
     { label: t.nav.features, href: '#recursos' },
     { label: t.nav.method, href: '#como-funciona' },
     { label: t.nav.pricing, href: '#plans' },
-    { label: t.nav.contact, href: '#contato' },
+    { label: t.nav.contact, href: 'mailto:clarithmia@gmail.com' },
   ];
   return (
     <div className="landing">
@@ -399,15 +399,12 @@ function LandingPage({
             <div>
               <span>{t.landing.footerGroups.company}</span>
               <a href="#como-funciona">{t.landing.footerLinks[3]}</a>
-              <a href="#contato">{t.landing.footerLinks[4]}</a>
+              <a href="mailto:clarithmia@gmail.com">{t.landing.footerLinks[4]}</a>
               <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
               <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.connect}</span>
-              <a href="#contato">
-                <XBrandIcon /> X
-              </a>
               <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">
                 <Instagram size={14} /> Instagram
               </a>
