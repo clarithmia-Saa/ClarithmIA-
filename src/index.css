@@ -3134,3 +3134,17 @@ em { color: #7fede0; font-style: normal; }
     transform: translateY(-30px);
   }
 }
+
+
+/* AI integration CTA white label and higher placement */
+.ai-connect-label {
+  color: #ffffff;
+}
+.ai-stage.is-empty .ai-empty-actions {
+  transform: translateY(-48px);
+}
+@media (max-width: 760px) {
+  .ai-stage.is-empty .ai-empty-actions {
+    transform: translateY(-42px);
+  }
+}
