@@ -1,6 +1,5 @@
 import { createHandler } from '../lib/http.ts';
 import { badRequest } from '../lib/errors.ts';
-import { requireSourcesAuth } from '../lib/auth.ts';
 
 const CATALOG = [
   { provider: 'zendesk', platform: 'support', name: 'Zendesk', category: 'customer_service', terms: 'zendesk suporte atendimento helpdesk tickets' },
@@ -20,9 +19,8 @@ export default createHandler({
   name: 'search.integrations',
   methods: ['GET'],
   auth: 'sources',
-  async handle({ req }) {
-    const auth = await requireSourcesAuth(req);
-    if (!auth) throw new Error('Authenticated workspace context is required.');
+  async handle({ req, authIdentity }) {
+    if (!authIdentity?.orgId) throw new Error('Authenticated workspace context is required.');
     const url = new URL(req.url);
     const query = (url.searchParams.get('q') ?? '').trim().toLocaleLowerCase().slice(0, 120);
     const allowed = new Set(['all', 'customer_service', 'social_networks', 'reviews']);
