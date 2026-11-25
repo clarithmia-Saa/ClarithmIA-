@@ -91,18 +91,6 @@ export default createHandler({
       throw new AppError(409, 'DELETION_NOT_READY', 'This account is not ready for deletion.', { retryable: false });
     }
 
-    // Revoke every active session before deleting the Auth user. Supabase JWTs
-    // otherwise remain usable until expiry even after an Auth user is removed.
-    const revokeResponse = await fetch(supabaseUrl + '/auth/v1/logout?scope=global', {
-      method: 'POST',
-      headers: { apikey: anonKey, authorization: 'Bearer ' + token, accept: 'application/json' },
-      signal: AbortSignal.timeout(7000),
-    }).catch(() => { throw new AppError(503, 'SESSION_REVOCATION_UNAVAILABLE', 'Could not revoke active sessions. The account was not deleted.', { retryable: true }); });
-    if (!revokeResponse.ok) {
-      log.error('account_deletion.session_revocation_failed', { status: revokeResponse.status });
-      throw new AppError(503, 'SESSION_REVOCATION_FAILED', 'Could not safely revoke active sessions. The account was not deleted.', { retryable: true });
-    }
-
     const rpcResponse = await fetch(supabaseUrl + '/rest/v1/rpc/prepare_account_deletion', {
       method: 'POST',
       headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey, 'content-type': 'application/json', accept: 'application/json' },
@@ -128,6 +116,19 @@ export default createHandler({
         throw new AppError(409, 'DELETION_REQUEST_REQUIRED', 'Submit an account deletion request before confirming deletion.', { retryable: false });
       }
       throw new AppError(409, 'DELETION_NOT_READY', 'This account is not ready for deletion.', { retryable: false });
+    }
+
+    // Revoke every active session immediately before deleting the Auth user.
+    // Doing this after database preparation prevents a failed cleanup from
+    // looking like a successful account deletion (logout-only).
+    const revokeResponse = await fetch(supabaseUrl + '/auth/v1/logout?scope=global', {
+      method: 'POST',
+      headers: { apikey: anonKey, authorization: 'Bearer ' + token, accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
+    }).catch(() => { throw new AppError(503, 'SESSION_REVOCATION_UNAVAILABLE', 'Could not revoke active sessions. The account was not deleted.', { retryable: true }); });
+    if (!revokeResponse.ok) {
+      log.error('account_deletion.session_revocation_failed', { status: revokeResponse.status });
+      throw new AppError(503, 'SESSION_REVOCATION_FAILED', 'Could not safely revoke active sessions. The account was not deleted.', { retryable: true });
     }
 
     const deleteResponse = await fetch(supabaseUrl + '/auth/v1/admin/users/' + encodeURIComponent(user.id), {
