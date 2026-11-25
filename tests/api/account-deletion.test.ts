@@ -33,6 +33,14 @@ describe('Permanent account deletion endpoint', () => {
     assert.equal(noConfirmation.status, 400);
   });
 
+  it('rejects malformed Workspace deletion selections before contacting Supabase', async () => {
+    const response = await accountDeletion(new Request('https://app.test/api/account/delete', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'current-password', confirmation: 'EXCLUIR', deleteWorkspaceIds: ['bad', 'bad'] }),
+    }));
+    assert.equal(response.status, 400);
+  });
+
   it('rejects an incorrect current password without changing account data', async () => {
     const mock = mockFetch((url) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId, email: 'user@example.test' });
@@ -87,9 +95,9 @@ describe('Permanent account deletion endpoint', () => {
     const mock = mockFetch((url, init) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId, email: 'user@example.test' });
       if (url.pathname === '/auth/v1/token') return jsonResponse({ user: { id: userId }, access_token: 'reauth-token' });
-      if (url.pathname === '/rest/v1/rpc/check_account_deletion') return jsonResponse({ ok: true });
+      if (url.pathname === '/rest/v1/rpc/check_account_deletion') {\n        const payload = JSON.parse(String(init.body));\n        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);\n        return jsonResponse({ ok: true });\n      }
       if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
-      if (url.pathname === '/rest/v1/rpc/prepare_account_deletion') return jsonResponse({ ok: true, removed: {} });
+      if (url.pathname === '/rest/v1/rpc/prepare_account_deletion') {\n        const payload = JSON.parse(String(init.body));\n        assert.deepEqual(payload.p_delete_workspace_ids, ['workspace-1']);\n        return jsonResponse({ ok: true, removed: {}, deleted_workspaces: 1 });\n      }
       if (url.pathname === '/auth/v1/admin/users/' + userId) {
         assert.equal(init.method, 'DELETE');
         assert.equal(new Headers(init.headers).get('authorization'), 'Bearer service-role-secret');
