@@ -867,10 +867,9 @@ function App() {
   }
 
   function completeSignUp(result: SignUpResult) {
+    // Auth restoration owns workspace provisioning. Starting it here as well
+    // could race the auth listener and create duplicate organizations.
     setAccount(result);
-    setOnboardingDone(true);
-    const workspaceSlug = `${result.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${Date.now().toString(36)}`;
-    void provisionAndEnter(`Workspace - ${result.name}`, workspaceSlug);
   }
 
   async function completeSignIn(email: string) {
