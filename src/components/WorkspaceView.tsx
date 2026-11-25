@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { Translation } from '@/i18n';
 import { supabase } from '@/lib/supabase';
+import MetalSelect from '@/components/MetalSelect';
 
 type Role = 'admin' | 'editor' | 'viewer';
 type Status = 'active' | 'pending' | 'inactive';
