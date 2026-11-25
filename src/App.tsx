@@ -802,6 +802,18 @@ function App() {
   const [organizationError, setOrganizationError] = useState<string | null>(null);
   const t = getTranslation(language);
 
+  useEffect(() => {
+    const userId = auth.session?.user?.id;
+    if (!userId) return;
+    let active = true;
+    void supabase.from('user_preferences').select('language').eq('user_id', userId).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) { console.warn('[ClarithmIA] Could not restore account language preference:', error.message); return; }
+      if (data?.language === 'pt' || data?.language === 'en') setLanguage(data.language);
+    });
+    return () => { active = false; };
+  }, [auth.session?.user?.id]);
+
   // The singleton controller subscribes before SDK initialization and survives StrictMode.
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
