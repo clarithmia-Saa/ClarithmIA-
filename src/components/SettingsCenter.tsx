@@ -30,6 +30,13 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [sentimentFrequency, setSentimentFrequency] = useState<'weekly' | 'daily' | 'off'>('weekly');
   const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
   const [preferencesReady, setPreferencesReady] = useState(false);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [archivedMembers, setArchivedMembers] = useState<any[]>([]);
+  const [integrationInventory, setIntegrationInventory] = useState<any[]>([]);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [busyAction, setBusyAction] = useState(false);
+  const [deleteRequest, setDeleteRequest] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -65,7 +72,72 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
     catch { notify('Não foi possível copiar neste navegador'); }
   };
   const toggleNotification = (key: keyof typeof notificationPrefs) => { const next = { ...notificationPrefs, [key]: !notificationPrefs[key] }; setNotificationPrefs(next); if (preferencesReady) void persistPreferences({ notification_preferences: next }); };
-  const togglePrivacy = (key: keyof typeof privacyPrefs) => { const next = { ...privacyPrefs, [key]: !privacyPrefs[key] }; setPrivacyPrefs(next); if (preferencesReady) void persistPreferences({ privacy_preferences: next }); };
+  const togglePrivacy = (key: keyof typeof privacyPrefs) => { const next = { ...privacyPrefs, [key]: !privacyPrefs[key] }; void updatePrivacy(next); };
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: memberships } = await supabase.from('organization_members').select('organization_id,role').eq('user_id', user.id);
+      const membership = memberships?.[0];
+      if (!membership || !active) return;
+      setOrganizationId(membership.organization_id);
+      const [privacy, archived, inventory, deletion] = await Promise.all([
+        supabase.from('organization_settings').select('privacy_settings').eq('organization_id', membership.organization_id).maybeSingle(),
+        membership.role === 'admin' ? supabase.rpc('list_archived_organization_members', { p_organization_id: membership.organization_id }) : Promise.resolve({data:[],error:null}),
+        supabase.rpc('list_settings_integration_secret_metadata', { p_organization_id: membership.organization_id }),
+        supabase.from('account_deletion_requests').select('status').eq('user_id', user.id).maybeSingle()
+      ]);
+      if (!active) return;
+      if (privacy.data?.privacy_settings) setPrivacyPrefs(p => ({...p,...privacy.data.privacy_settings}));
+      if (archived.data) setArchivedMembers(archived.data);
+      if (inventory.data) {
+        const { data: statuses } = await supabase.from('organization_integrations').select('id,status').eq('organization_id', membership.organization_id);
+        const statusMap = new Map((statuses || []).map((row:any) => [row.id,row.status]));
+        setIntegrationInventory(inventory.data.map((item:any) => ({...item,status:statusMap.get(item.integration_id) || 'disconnected'})));
+      }
+      if (deletion.data?.status === 'pending') setDeleteRequest(true);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const updatePrivacy = async (next: typeof privacyPrefs) => {
+    if (!organizationId) { notify('Workspace não encontrado.'); return; }
+    const { error } = await supabase.rpc('update_workspace_privacy', { p_organization_id: organizationId, p_privacy_settings: next });
+    if (error) { notify('Somente administradores podem alterar as permissões do Workspace.'); return; }
+    setPrivacyPrefs(next); notify('Permissões do Workspace salvas');
+  };
+  const changePassword = async () => {
+    if (newPassword.length < 12 || newPassword !== confirmPassword) { notify('Use pelo menos 12 caracteres e confirme a mesma senha.'); return; }
+    setBusyAction(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setBusyAction(false);
+    if (error) { notify(error.message); return; }
+    setNewPassword(''); setConfirmPassword(''); setShowPasswordPanel(false); notify('Senha atualizada com sucesso');
+  };
+  const submitDeletionRequest = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email) { notify('Não foi possível verificar o e-mail da conta.'); return; }
+    setBusyAction(true);
+    const { error } = await supabase.from('account_deletion_requests').upsert({user_id:user.id,confirmation_email:user.email,status:'pending',requested_at:new Date().toISOString()},{onConflict:'user_id'});
+    setBusyAction(false);
+    if (error) { notify('Não foi possível registrar a solicitação.'); return; }
+    setDeleteRequest(true); setShowConfirmDelete(false); notify('Solicitação registrada para processamento seguro.');
+  };
+  const cancelDeletionRequest = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error } = await supabase.from('account_deletion_requests').update({status:'cancelled'}).eq('user_id',user.id).eq('status','pending');
+    if (error) { notify('Não foi possível cancelar.'); return; }
+    setDeleteRequest(false); notify('Solicitação cancelada');
+  };
+  const restoreMember = async (memberId: string) => {
+    if (!organizationId) return;
+    const { error } = await supabase.rpc('restore_archived_organization_member',{p_organization_id:organizationId,p_member_id:memberId});
+    if (error) { notify('Não foi possível restaurar. Verifique o prazo e o limite de membros.'); return; }
+    setArchivedMembers(items => items.filter(item => item.member_id !== memberId)); notify('Membro restaurado ao Workspace');
+  };
 
   const heading = section ? savedCards.find((item) => item.id === section)?.title : 'Central de configurações';
 
