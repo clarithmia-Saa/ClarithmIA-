@@ -61,8 +61,11 @@ export default createHandler({
     if (!reauthResponse.ok) throw new AppError(503, 'AUTH_PROVIDER_UNAVAILABLE', 'Could not re-confirm your identity.', { retryable: true });
     const reauthenticated = await readJson(reauthResponse);
     if (!reauthenticated.user || typeof reauthenticated.user !== 'object' ||
-        (reauthenticated.user as Record<string, unknown>).id !== user.id) {
-      throw unauthorized('Identity confirmation did not match the current account.');
+        (reauthenticated.user as Record<string, unknown>).id !== user.id ||
+        typeof reauthenticated.access_token !== 'string' || !reauthenticated.access_token) {
+      // Password-only MFA challenges do not include a session token. Require a
+      // completed Auth session so account deletion cannot bypass a second factor.
+      throw unauthorized('Identity confirmation was incomplete. Complete any required second-factor verification and try again.');
     }
 
     const checkResponse = await fetch(supabaseUrl + '/rest/v1/rpc/check_account_deletion', {
