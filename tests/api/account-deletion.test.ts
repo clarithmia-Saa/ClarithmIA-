@@ -108,7 +108,7 @@ describe('Permanent account deletion endpoint', () => {
     restoreFetch = mock.restore;
     const response = await accountDeletion(new Request('https://app.test/api/account/delete', {
       method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: JSON.stringify({ password: 'current-password', confirmation: 'EXCLUIR' }),
+      body: JSON.stringify({ password: 'current-password', confirmation: 'EXCLUIR', deleteWorkspaceIds: ['workspace-1'] }),
     }));
     assert.equal(response.status, 200);
     const body = await response.json() as { deleted?: boolean; preservedOrganizationData?: boolean; preservedOtherWorkspaceData?: boolean; deletedWorkspaceCount?: number };
