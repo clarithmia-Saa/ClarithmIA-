@@ -59,9 +59,9 @@ function userInitials(name?: string, email?: string): string {
   return ((parts[0][0] ?? '') + (parts[parts.length - 1][0] ?? '')).toUpperCase();
 }
 
-function Brand({ compact = false }: { compact?: boolean }) {
+function Brand({ compact = false, loading = false }: { compact?: boolean; loading?: boolean }) {
   return (
-    <div className={`brand ${compact ? 'brand-compact' : ''}`} aria-label="ClarithmIA">
+    <div className={`brand ${compact ? 'brand-compact' : ''} ${loading ? 'brand-loading' : ''}`} aria-label="ClarithmIA">
       <img className="brand-logo" src={compact ? '/clarithmia-c.svg' : '/1792066275005.png'} alt="ClarithmIA" />
     </div>
   );
