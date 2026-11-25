@@ -3656,3 +3656,77 @@ html { scroll-behavior: smooth; }
 @media(prefers-reduced-motion:reduce) {
   .inbox-filters .filter-pill,.reports-range-pill { transition: none; }
 }
+
+
+/* Native select controls across account settings and workspace: deep graphite finish. */
+.dashboard-shell select,
+.settings-shell select,
+.settings-page select,
+.settings-content select,
+.account-settings select,
+.preferences-panel select,
+.workspace-settings select,
+.ws-view select,
+select.clarithmia-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #0a1016;
+  background-image:
+    linear-gradient(145deg,#202a33 0%,#111820 52%,#070b10 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%23dce4e9' stroke-width='1.4'/%3E%3C/svg%3E");
+  background-position: center, right 13px center;
+  background-repeat: no-repeat;
+  background-size: cover,12px;
+  border: 1px solid rgba(206,217,224,.34);
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.075),0 4px 13px rgba(0,0,0,.2);
+  color: #edf2f5;
+  min-height: 42px;
+  padding: 9px 36px 9px 13px;
+  transition: border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.dashboard-shell select:focus,
+.settings-shell select:focus,
+.settings-page select:focus,
+.settings-content select:focus,
+.account-settings select:focus,
+.preferences-panel select:focus,
+.workspace-settings select:focus,
+.ws-view select:focus,
+select.clarithmia-select:focus {
+  border-color: rgba(231,239,244,.72);
+  box-shadow: 0 0 0 3px rgba(218,229,236,.08),inset 0 1px 0 rgba(255,255,255,.1);
+  outline: none;
+}
+.dashboard-shell select option,
+.settings-shell select option,
+.settings-page select option,
+.settings-content select option,
+.account-settings select option,
+.preferences-panel select option,
+.workspace-settings select option,
+.ws-view select option,
+select.clarithmia-select option {
+  background: #101820;
+  color: #e7edf1;
+}
+.language-switcher-menu {
+  animation: dash-filter-in .16s ease-out;
+  max-height: min(180px, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 10000;
+}
+.language-switcher-option {
+  min-height: 44px;
+  padding: 10px 12px;
+  touch-action: manipulation;
+}
+.language-switcher { z-index: 10001; }
+@media(max-width:760px) {
+  .language-switcher-menu {
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.1);
+    min-width: 156px;
+  }
+}
