@@ -6,6 +6,24 @@ export type PlatformId =
   | 'appstore' | 'playstore' | 'facebook' | 'linkedin' | 'webhook';
 export type StatusId = 'operational' | 'syncing' | 'disconnected' | 'error';
 
+export type IntegrationCategory = 'customer_service' | 'social_networks' | 'reviews';
+export const INTEGRATION_CATEGORIES: IntegrationCategory[] = ['customer_service', 'social_networks', 'reviews'];
+export const INTEGRATION_CATEGORY_LABELS: Record<IntegrationCategory, { pt: string; en: string }> = {
+  customer_service: { pt: 'Integração de atendimento ao cliente', en: 'Customer service integrations' },
+  social_networks: { pt: 'Integração redes sociais', en: 'Social media integrations' },
+  reviews: { pt: 'Integrações de avaliação', en: 'Review integrations' },
+};
+export const PLATFORM_CATEGORIES: Record<PlatformId, IntegrationCategory> = {
+  support: 'customer_service', webhook: 'customer_service',
+  instagram: 'social_networks', tiktok: 'social_networks', x: 'social_networks',
+  youtube: 'social_networks', facebook: 'social_networks', linkedin: 'social_networks',
+  appstore: 'reviews', playstore: 'reviews',
+};
+export function integrationCategoryLabel(category: IntegrationCategory, language: 'PT' | 'EN' | 'pt' | 'en'): string {
+  return INTEGRATION_CATEGORY_LABELS[category][language.toLowerCase() === 'pt' ? 'pt' : 'en'];
+}
+
+
 function localBrandIcon(symbol: string, alt: string, viewBox = '0 0 24 24') {
   return function LocalBrandIcon({ size = 20 }: { size?: number }): JSX.Element {
     return (
