@@ -93,6 +93,7 @@ function LandingPage({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [planCycle, setPlanCycle] = useState<Cycle>('monthly');
+  const [activeDemo, setActiveDemo] = useState<number | null>(null);
   const navItems: { label: string; href: string; action?: () => void }[] = [
     { label: t.nav.features, href: '#recursos' },
     { label: t.nav.method, href: '#como-funciona' },
@@ -188,7 +189,7 @@ function LandingPage({
             <div className="orbit orbit-b" />
             <div className="signal-card signal-main">
               <div className="signal-header">
-                <span className="live-dot" /> {t.landing.signalLive} <span>•••</span>
+                <span className="live-dot" /> {t.landing.signalLive} <span>{t.landing.demoBadge}</span>
               </div>
               <div className="signal-wave">
                 {Array.from({ length: 12 }, (_, index) => (
@@ -197,9 +198,9 @@ function LandingPage({
               </div>
               <div className="signal-foot">
                 <span>
-                  +24.8% <small>{t.landing.positiveSentiment}</small>
+                  {t.landing.demoMetric} <small>{t.landing.positiveSentiment}</small>
                 </span>
-                <span className="signal-period">{t.landing.lastSevenDays}</span>
+                <span className="signal-period">{t.landing.demoLabel}</span>
               </div>
             </div>
             <div className="floating-card card-sentiment">
@@ -209,7 +210,7 @@ function LandingPage({
               <div>
                 <small>{t.landing.overallSentiment}</small>
                 <strong>
-                  84.6 <i>+6.2%</i>
+                  {t.landing.demoScore} <i>{t.landing.demoChange}</i>
                 </strong>
               </div>
             </div>
@@ -220,7 +221,7 @@ function LandingPage({
                 <span>JL</span>
               </div>
               <div>
-                <strong>1,248</strong>
+                <strong>{t.landing.demoVolume}</strong>
                 <small>{t.landing.newFeedback}</small>
               </div>
               <TrendingUp size={18} />
@@ -262,14 +263,49 @@ function LandingPage({
                   </div>
                   <h3>{label}</h3>
                   <p>{t.landing.featureTexts[index]}</p>
-                  <a href="#dashboard">
+                  <button type="button" className="feature-explore" onClick={() => setActiveDemo(index)}>
                     {t.actions.explore} <ArrowUpRightIcon />
-                  </a>
+                  </button>
                 </article>
               );
             })}
           </div>
         </section>
+        {activeDemo !== null && (
+          <div className="landing-demo-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveDemo(null); }}>
+            <section className="landing-demo-modal" role="dialog" aria-modal="true" aria-labelledby="landing-demo-title">
+              <button type="button" className="landing-demo-close" onClick={() => setActiveDemo(null)} aria-label={t.landing.demoClose}>
+                <X size={18} />
+              </button>
+              <span className="landing-demo-kicker">{t.landing.demoEyebrow}</span>
+              <h2 id="landing-demo-title">{t.landing.demos[activeDemo].title}</h2>
+              <p className="landing-demo-intro">{t.landing.demos[activeDemo].intro}</p>
+              <div className="landing-demo-content">
+                <div className="landing-demo-steps">
+                  {t.landing.demos[activeDemo].steps.map((step, stepIndex) => (
+                    <div className="landing-demo-step" key={step}>
+                      <span>0{stepIndex + 1}</span><p>{step}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="landing-demo-example">
+                  <span className="landing-demo-example-label">{t.landing.demoExample}</span>
+                  <strong>{t.landing.demos[activeDemo].exampleTitle}</strong>
+                  {t.landing.demos[activeDemo].examples.map((example) => (
+                    <div className="landing-demo-example-row" key={example}><i />{example}</div>
+                  ))}
+                  <small>{t.landing.demoDisclaimer}</small>
+                </div>
+              </div>
+              <div className="landing-demo-footer">
+                <p>{t.landing.demos[activeDemo].footnote}</p>
+                <button type="button" className="button button-primary" onClick={onEnter}>
+                  {t.landing.demoCta} <ArrowRight size={16} />
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         <section className="section method-section" id="como-funciona">
           <div className="method-copy">
             <span className="kicker">{t.landing.methodKicker}</span>
