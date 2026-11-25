@@ -550,3 +550,46 @@
   .dash-analytics-actions .dash-filter-trigger { min-width: 0; width: 100%; }
   .dash-filter-menu { min-width: 100%; }
 }
+
+
+/* Dashboard period filter — ClarithmIA cold-white metal and deeper graphite gradient. */
+.dash-analytics-actions .dash-filter-trigger {
+  background:
+    linear-gradient(145deg,#252d34 0%,#141a20 48%,#080c11 100%) padding-box,
+    linear-gradient(135deg,rgba(250,252,253,.92),rgba(213,222,228,.72) 38%,rgba(112,126,137,.66) 72%,rgba(235,241,244,.78)) border-box;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15),inset 0 -1px 0 rgba(0,0,0,.4),0 7px 18px rgba(0,0,0,.28);
+  color: #f0f3f5;
+}
+.dash-analytics-actions .dash-filter-trigger:hover,
+.dash-analytics-actions .dash-filter-trigger[aria-expanded="true"] {
+  background:
+    linear-gradient(145deg,#303a43 0%,#18212a 48%,#0a1016 100%) padding-box,
+    linear-gradient(135deg,#fff,rgba(226,233,237,.88) 38%,rgba(146,160,170,.8) 72%,#f5f7f8) border-box;
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2),0 0 0 2px rgba(224,232,237,.08),0 9px 22px rgba(0,0,0,.34);
+}
+.dash-filter-chevron { border-color: #e7edf1; }
+.dash-filter-menu {
+  background: linear-gradient(155deg,#202a33 0%,#111820 46%,#070b10 100%);
+  border: 1px solid rgba(220,229,235,.42);
+  box-shadow: 0 19px 44px rgba(0,0,0,.56),inset 0 1px 0 rgba(255,255,255,.11);
+}
+.dash-filter-option {
+  background: linear-gradient(110deg,rgba(255,255,255,.035),rgba(117,132,143,.035) 52%,rgba(6,11,16,.12));
+  border-color: rgba(211,221,228,.07);
+  color: #cbd4da;
+}
+.dash-filter-option:hover {
+  background: linear-gradient(105deg,rgba(245,248,250,.15),rgba(125,143,155,.16) 52%,rgba(27,47,61,.34));
+  border-color: rgba(226,234,239,.28);
+  color: #fff;
+}
+.dash-filter-option.selected {
+  background: linear-gradient(105deg,rgba(236,242,246,.2),rgba(123,140,152,.2) 52%,rgba(29,55,71,.4));
+  border-color: rgba(235,241,245,.4);
+  color: #fff;
+}
+.dash-filter-check { color: #f1f5f7; }
+.dash-filter-trigger:focus-visible,.dash-filter-option:focus-visible { outline-color: #eef3f6; }
