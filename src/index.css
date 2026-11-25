@@ -1405,9 +1405,11 @@ em { color: #7fede0; font-style: normal; }
 .integration-error { background:rgba(239,68,68,.07); border:1px solid rgba(239,68,68,.2); color:#f28d8d; }
 .integration-error span { flex:1; }
 .integration-tabs { align-items:center; border-bottom:1px solid #202728; display:flex; gap:7px; overflow-x:auto; padding-bottom:0; }
-.integration-tab { align-items:center; background:transparent; border:0; border-bottom:2px solid transparent; color:#7f898b; cursor:pointer; display:inline-flex; font-size:11px; font-weight:600; gap:8px; margin-bottom:-1px; padding:13px 15px 14px; white-space:nowrap; }
+.integration-tab { align-items:center; background:transparent; border:0; border-bottom:2px solid transparent; color:#7f898b; cursor:pointer; display:inline-flex; font-size:11px; font-weight:600; gap:8px; margin-bottom:-1px; padding:13px 15px 14px; white-space:nowrap; transition:color .22s ease, border-color .22s ease, background .22s ease, transform .22s ease; }
+.integration-tab:active { transform:translateY(1px); }
+.integration-tab:focus-visible { outline:2px solid rgba(145,203,184,.55); outline-offset:3px; border-radius:5px; }
 .integration-tab:hover { color:#d9e2df; }
-.integration-tab.active { border-bottom-color:#91cbb8; color:#e6f2ed; }
+.integration-tab.active { border-bottom-color:#91cbb8; color:#e6f2ed; background:linear-gradient(180deg,rgba(145,203,184,0) 55%,rgba(145,203,184,.055)); }
 .integration-tab-count { align-items:center; background:#202a29; border-radius:999px; color:#a5cfc0; display:inline-flex; font-family:'DM Mono',monospace; font-size:9px; height:19px; justify-content:center; min-width:19px; padding:0 5px; }
 .integration-overview { display:grid; gap:12px; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .integration-overview-card { align-items:center; background:linear-gradient(135deg,#0d1213,#0a0d0e); border:1px solid #202829; border-radius:10px; display:flex; gap:12px; min-height:76px; padding:14px 17px; }
@@ -1418,7 +1420,8 @@ em { color: #7fede0; font-style: normal; }
 .integration-section-toolbar { align-items:flex-end; display:flex; gap:18px; justify-content:space-between; margin:2px 0 15px; }
 .integration-section-toolbar h2 { color:#e9efec; font-size:16px; letter-spacing:-.04em; margin:0 0 5px; }
 .integration-section-toolbar p { color:#7f8989; font-size:10px; line-height:1.5; margin:0; }
-.integration-search { align-items:center; background:#0c1112; border:1px solid #222c2d; border-radius:8px; color:#7c8988; display:flex; gap:8px; max-width:230px; min-width:180px; padding:9px 11px; }
+.integration-search { align-items:center; background:#0c1112; border:1px solid #222c2d; border-radius:8px; color:#7c8988; display:flex; gap:8px; max-width:230px; min-width:180px; padding:9px 11px; transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.integration-search:focus-within { background:#101718; border-color:rgba(145,203,184,.55); box-shadow:0 0 0 3px rgba(145,203,184,.08); }
 .integration-search input { background:transparent; border:0; color:#e6eeea; font-size:10px; min-width:0; outline:none; width:100%; }
 .integration-search input::placeholder { color:#657170; }
 .integration-card-grid { display:grid; gap:13px; grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -3481,4 +3484,21 @@ em { color: #7fede0; font-style: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing .feature-explore { transition: none; }
+}
+
+/* Subtle motion for Integration section changes and filtered results. */
+.integration-tab-panel { animation: integrationPanelIn .28s cubic-bezier(.2,.7,.2,1) both; }
+.integration-tab-panel .integration-card,
+.integration-tab-panel .integration-activity-row { animation: integrationItemIn .32s cubic-bezier(.2,.7,.2,1) both; }
+.integration-tab-panel .integration-card:nth-child(2),
+.integration-tab-panel .integration-activity-row:nth-child(2) { animation-delay: 35ms; }
+.integration-tab-panel .integration-card:nth-child(3),
+.integration-tab-panel .integration-activity-row:nth-child(3) { animation-delay: 65ms; }
+.integration-tab-panel .integration-card:nth-child(4),
+.integration-tab-panel .integration-activity-row:nth-child(4) { animation-delay: 95ms; }
+@keyframes integrationPanelIn { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+@keyframes integrationItemIn { from { opacity:0; transform:translateY(9px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .integration-tab-panel, .integration-tab-panel .integration-card, .integration-tab-panel .integration-activity-row { animation:none !important; }
+  .integration-tab, .integration-search, .integration-card { transition:none !important; }
 }
