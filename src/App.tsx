@@ -574,6 +574,7 @@ function Dashboard({
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationError, setNotificationError] = useState(false);
   const [notificationBusy, setNotificationBusy] = useState<string | null>(null);
+  const [notificationRefresh, setNotificationRefresh] = useState(0);
   const unreadNotifications = notifications.filter((item) => !item.read_at).length;
 
   useEffect(() => {
@@ -617,7 +618,7 @@ function Dashboard({
       active = false;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [organizationId]);
+  }, [organizationId, notificationRefresh]);
 
   const markNotificationRead = async (id: string) => {
     setNotificationBusy(id);
@@ -783,7 +784,7 @@ function Dashboard({
           </div>
           <div className="notification-list" aria-live="polite">
             {notificationsLoading ? <div className="notification-state"><span className="notification-spinner"/>Carregando notificações...</div>
-              : notificationError ? <div className="notification-state"><strong>Não foi possível carregar</strong><span>Verifique sua conexão e tente novamente.</span><button onClick={() => { setNotificationError(false); setNotifications([]); setOrganizationId((current) => current); }}>Tentar novamente</button></div>
+              : notificationError ? <div className="notification-state"><strong>Não foi possível carregar</strong><span>Verifique sua conexão e tente novamente.</span><button onClick={() => { setNotificationError(false); setNotificationRefresh((current) => current + 1); }}>Tentar novamente</button></div>
               : notifications.length === 0 ? <div className="notification-empty"><Bell size={24}/><strong>Nenhuma notificação</strong><span>Quando houver algo que precise da sua atenção, aparecerá aqui.</span></div>
               : notifications.map((item) => <article className={`notification-item ${item.read_at ? 'is-read' : 'is-unread'}`} key={item.id}>
                 <span className={`notification-item-icon category-${item.category}`}>{item.category === 'integrations' ? <Plug size={15}/> : item.category === 'sentiment' ? <BrainCircuit size={15}/> : item.category === 'workspace' ? <Building2 size={15}/> : <Bell size={15}/>}</span>
