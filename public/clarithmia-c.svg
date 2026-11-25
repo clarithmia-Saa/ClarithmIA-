@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#9da5ac"/><stop offset=".6" stop-color="#f9fbfc"/><stop offset="1" stop-color="#5d666f"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#050606"/><path fill="url(#s)" d="M43.8 18.4a17.9 17.9 0 1 0 0 27.2l5.9 5.8a26.1 26.1 0 1 1 0-38.8l-5.9 5.8Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8f9fa"/>
+      <stop offset=".22" stop-color="#aeb2b5"/>
+      <stop offset=".43" stop-color="#fff"/>
+      <stop offset=".68" stop-color="#e5e7e8"/>
+      <stop offset=".86" stop-color="#858b90"/>
+      <stop offset="1" stop-color="#f4f5f6"/>
+    </linearGradient>
+    <linearGradient id="foldTop" x1=".05" y1=".1" x2=".85" y2=".9">
+      <stop offset="0" stop-color="#73787c" stop-opacity=".88"/>
+      <stop offset=".48" stop-color="#d9dcde" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="foldBottom" x1=".05" y1=".05" x2=".9" y2=".95">
+      <stop offset="0" stop-color="#52575b" stop-opacity=".8"/>
+      <stop offset=".52" stop-color="#c5c9cc" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="0" fill="#000"/>
+  <path fill="url(#metal)" d="M259 49 215 57 189 67 151 90 119 119 100 144 80 184 69 229 68 272 72 301 86 344 109 383 137 413 166 434 200 450 242 460 285 462 330 455 374 439 412 417 441 388 381 330 347 359 327 370 301 379 246 379 206 362 171 328 154 292 150 270 150 246 160 208 175 181 195 158 221 137 237 132 278 127 323 136 352 153 384 183 443 127 402 88 361 65 311 51Z"/>
+  <path fill="url(#foldTop)" d="M80 184C110 148 163 111 215 92c49-18 96-15 138 4l90 31-59 56-32-30c-35-31-76-43-119-34-52 11-105 43-153 93Z"/>
+  <path fill="url(#foldBottom)" d="M150 270c8 44 34 78 72 98 39 21 87 22 127 4l32-42 60 58c-42 42-94 68-149 73-48 5-97-6-136-31 39 8 78 3 111-14-54-7-93-33-117-78Z"/>
+  <path fill="#fff" opacity=".18" d="M80 184c26-42 68-77 111-96 28-13 58-21 87-23-50 13-92 36-125 69-29 29-52 62-73 103Z"/>
+</svg>
