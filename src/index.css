@@ -3432,12 +3432,48 @@ em { color: #7fede0; font-style: normal; }
 }
 .landing-demo-footer p { color: #8498a6; font-size: 11px; line-height: 1.5; margin: 0; max-width: 390px; }
 @media (max-width: 620px) {
-  .landing-demo-backdrop { align-items: flex-end; padding: 10px; }
-  .landing-demo-modal { border-radius: 16px; max-height: 91vh; padding: 25px 19px 20px; }
-  .landing-demo-close { right: 14px; top: 14px; }
-  .landing-demo-content { grid-template-columns: 1fr; margin-top: 20px; }
-  .landing-demo-footer { align-items: stretch; flex-direction: column; }
-  .landing-demo-footer .button { justify-content: center; }
+  .landing-demo-backdrop {
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    padding: 12px;
+  }
+  .landing-demo-modal {
+    border-radius: 16px;
+    max-height: min(76dvh, 620px);
+    max-height: min(76vh, 620px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 22px 17px 17px;
+    scroll-padding-block: 16px;
+    width: 100%;
+  }
+  .landing-demo-close { right: 12px; top: 12px; }
+  .landing-demo-kicker { display: block; max-width: calc(100% - 42px); }
+  .landing-demo-modal h2 {
+    font-size: clamp(22px, 6vw, 27px);
+    margin: 12px 34px 9px 0;
+  }
+  .landing-demo-intro { font-size: 13px; line-height: 1.55; }
+  .landing-demo-content { grid-template-columns: 1fr; gap: 11px; margin-top: 15px; }
+  .landing-demo-steps { gap: 7px; }
+  .landing-demo-step { gap: 10px; padding: 10px 12px; }
+  .landing-demo-step p { font-size: 12px; }
+  .landing-demo-example { gap: 9px; padding: 13px; }
+  .landing-demo-example > strong { font-size: 14px; }
+  .landing-demo-example-row { font-size: 11px; }
+  .landing-demo-footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 11px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+  .landing-demo-footer p { font-size: 10px; }
+  .landing-demo-footer .button { justify-content: center; min-height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing .feature-explore { transition: none; }
