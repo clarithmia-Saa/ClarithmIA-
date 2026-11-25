@@ -71,7 +71,7 @@ export default createHandler({
     const checkResponse = await fetch(supabaseUrl + '/rest/v1/rpc/check_account_deletion', {
       method: 'POST',
       headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ p_user_id: user.id }),
+      body: JSON.stringify({ p_user_id: user.id, p_delete_workspace_ids: deleteWorkspaceIds }),
       signal: AbortSignal.timeout(7000),
     }).catch(() => { throw new AppError(503, 'DELETION_CHECK_UNAVAILABLE', 'Could not verify Workspace ownership. No account data was changed.', { retryable: true }); });
     const check = await readJson(checkResponse);
@@ -99,7 +99,7 @@ export default createHandler({
     const rpcResponse = await fetch(supabaseUrl + '/rest/v1/rpc/prepare_account_deletion', {
       method: 'POST',
       headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ p_user_id: user.id }),
+      body: JSON.stringify({ p_user_id: user.id, p_delete_workspace_ids: deleteWorkspaceIds }),
       signal: AbortSignal.timeout(7000),
     }).catch(() => { throw new AppError(503, 'DELETION_PREPARATION_UNAVAILABLE', 'Could not prepare account deletion. No account was deleted.', { retryable: true }); });
     const preparation = await readJson(rpcResponse);
