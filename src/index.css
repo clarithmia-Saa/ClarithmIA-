@@ -3188,3 +3188,132 @@ em { color: #7fede0; font-style: normal; }
     max-width: calc(100vw - 32px);
   }
 }
+
+
+/* ClarithmIA Landing Page — metallic blue refinement.
+   Preserve the existing composition; unify legacy cyan/white/blue surfaces
+   with the current graphite, steel-blue, silver and aqua product palette. */
+.landing .feature-card {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgba(54, 104, 135, .16), transparent 58%),
+    linear-gradient(145deg, rgba(16, 25, 35, .98), rgba(8, 14, 21, .99));
+  border: 1px solid rgba(142, 164, 180, .19);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(220, 233, 241, .035), 0 16px 38px rgba(0, 0, 0, .16);
+  min-height: 315px;
+  overflow: hidden;
+  transition: border-color .28s ease, background .28s ease, box-shadow .28s ease, transform .28s ease;
+}
+.landing .feature-card::after {
+  background: linear-gradient(115deg, transparent 12%, rgba(191, 211, 222, .055) 48%, transparent 82%);
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity .28s ease;
+}
+.landing .feature-card:hover {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgba(65, 132, 165, .2), transparent 60%),
+    linear-gradient(145deg, #142332, #0a141e);
+  border-color: rgba(151, 190, 207, .42);
+  box-shadow: inset 0 1px 0 rgba(220, 233, 241, .07), 0 20px 44px rgba(0, 0, 0, .24), 0 0 24px rgba(66, 161, 184, .055);
+  transform: translateY(-4px);
+}
+.landing .feature-card:hover::after { opacity: 1; }
+.landing .feature-top { color: #79dccb; position: relative; z-index: 1; }
+.landing .feature-white .feature-top,
+.landing .feature-blue .feature-top { color: #aebcc8; }
+.landing .feature-number { color: #8293a1; }
+.landing .feature-card h3 { color: #e6edf2; }
+.landing .feature-card p { color: #9aa9b5; }
+.landing .feature-card a { color: #c2d2dc; transition: color .2s ease; }
+.landing .feature-card a:hover { color: #79dccb; }
+
+.landing .hero-visual .orbit { border-color: rgba(139, 174, 194, .17); }
+.landing .hero-visual .glow-one { background: #79dccb; opacity: .105; }
+.landing .hero-visual .glow-two { background: #397fb5; opacity: .16; }
+.landing .signal-card,
+.landing .floating-card {
+  background: linear-gradient(145deg, rgba(19, 31, 42, .94), rgba(8, 15, 23, .96));
+  border: 1px solid rgba(159, 184, 199, .26);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(222, 235, 242, .07), 0 22px 62px rgba(0, 0, 0, .38);
+}
+.landing .signal-wave span { background: linear-gradient(180deg, #b5e9e2, #4e91a0); }
+.landing .signal-foot span:first-child { color: #79dccb; }
+.landing .card-sentiment .mini-icon { background: rgba(121, 220, 203, .12); color: #9ce8dc; }
+.landing .card-mention > svg { color: #9bbbd0; }
+
+.landing .logo-strip {
+  border-bottom-color: rgba(142, 164, 180, .13);
+  border-top-color: rgba(142, 164, 180, .13);
+  background: linear-gradient(90deg, rgba(11, 19, 28, .18), rgba(26, 42, 56, .24), rgba(11, 19, 28, .18));
+  color: #8293a1;
+  gap: clamp(18px, 3vw, 37px);
+}
+.landing .logo-strip strong { color: #b0bdc7; }
+
+.landing .method-visual {
+  background:
+    radial-gradient(75% 70% at 50% 50%, rgba(37, 83, 111, .2), transparent 72%),
+    linear-gradient(145deg, #101923, #080f17);
+  border: 1px solid rgba(142, 164, 180, .22);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(220, 233, 241, .045), 0 22px 55px rgba(0, 0, 0, .2);
+}
+.landing .radar-ring { border-color: rgba(143, 184, 199, .2); }
+.landing .radar-line { background: rgba(143, 184, 199, .19); }
+.landing .radar-shape {
+  background: linear-gradient(145deg, rgba(121, 220, 203, .16), rgba(67, 125, 164, .17));
+  border-color: rgba(121, 220, 203, .76);
+  filter: drop-shadow(0 0 12px rgba(121, 220, 203, .12));
+}
+.landing .radar-label { color: #9aabb8; }
+
+.landing .landing-plans {
+  position: relative;
+}
+.landing .landing-plans::before {
+  background: radial-gradient(55% 65% at 50% 40%, rgba(43, 91, 125, .12), transparent 100%);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+.landing .landing-plans-head,
+.landing .landing-plans > *:not(:first-child) { position: relative; }
+.landing .landing-plans-head p { color: #a0afbb; }
+
+.landing .cta-line { background: linear-gradient(90deg, transparent, rgba(157, 184, 199, .72), rgba(121, 220, 203, .42), transparent); }
+.landing .site-footer {
+  border-top-color: rgba(142, 164, 180, .2);
+}
+.landing .footer-bottom { border-top-color: rgba(142, 164, 180, .15); }
+.landing .footer-links a { transition: color .2s ease; }
+.landing .footer-links a:hover { color: #79dccb; }
+
+@media (max-width: 760px) {
+  .landing .feature-card {
+    border-radius: 11px;
+    min-height: 275px;
+    padding: 23px;
+  }
+  .landing .feature-card h3 { margin-top: 58px; }
+  .landing .logo-strip {
+    flex-wrap: wrap;
+    gap: 14px 22px;
+    justify-content: center;
+    padding: 22px 18px;
+  }
+  .landing .logo-strip > span { flex-basis: 100%; text-align: center; }
+  .landing .method-visual { border-radius: 12px; }
+  .landing .site-footer { border-top-color: rgba(142, 164, 180, .2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .feature-card,
+  .landing .feature-card::after,
+  .landing .feature-card a,
+  .landing .footer-links a { transition: none; }
+}
