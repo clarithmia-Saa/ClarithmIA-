@@ -5,6 +5,7 @@ import dashboardHandler from '../server/functions/dashboard.ts';
 import billingSimulationHandler from '../server/functions/billing-simulate.ts';
 import feedbackHandler from '../server/functions/feedback.ts';
 import reportsHandler from '../server/functions/reports.ts';
+import searchHandler from '../server/functions/search.ts';
 import sourcesHandler from '../server/functions/sources.ts';
 import integrationsHandler from '../server/functions/integrations.ts';
 import rotateSecretsHandler from '../server/functions/rotate-integration-secrets.ts';
@@ -53,6 +54,7 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   else if (pathname === '/api/dashboard') handler = dashboardHandler;
   else if (pathname === '/api/feedback') handler = feedbackHandler;
   else if (pathname === '/api/reports') handler = reportsHandler;
+  else if (pathname === '/api/search') handler = searchHandler;
   else if (pathname === '/api/sources') handler = sourcesHandler;
   else if (pathname === '/api/integrations') handler = integrationsHandler;
   else if (pathname === '/api/integrations/rotate-secrets') handler = rotateSecretsHandler;
