@@ -426,29 +426,12 @@ function WorkspaceView({
 
             <div className="ws-field">
               <label htmlFor="ws-timezone">{w.timezone}</label>
-              <div className="ws-select">
-                <select id="ws-timezone" value={form.timezone} onChange={(e) => updateForm('timezone', e.target.value)}>
-                  {WS_TIMEZONES.map((tz) => (
-                    <option key={tz.value} value={tz.value}>{tz.label}</option>
-                  ))}
-                </select>
-                <WsIcon name="chevron" size={16} />
-              </div>
+              <MetalSelect className="ws-metal-select" ariaLabel={w.timezone} value={form.timezone} onChange={(value) => updateForm('timezone', value)} options={WS_TIMEZONES} />
             </div>
 
             <div className="ws-field">
               <label htmlFor="ws-language">{w.language}</label>
-              <div className="ws-select">
-                <select
-                  id="ws-language"
-                  value={form.language}
-                  onChange={(e) => updateForm('language', e.target.value as 'en' | 'pt')}
-                >
-                  <option value="en">English</option>
-                  <option value="pt">Português</option>
-                </select>
-                <WsIcon name="chevron" size={16} />
-              </div>
+              <MetalSelect className="ws-metal-select" ariaLabel={w.language} value={form.language} onChange={(value) => updateForm('language', value as 'en' | 'pt')} options={[{ value: 'en', label: 'English' }, { value: 'pt', label: 'Português' }]} />
             </div>
           </div>
 
@@ -526,18 +509,7 @@ function WorkspaceView({
                 {m.isYou ? (
                   <span className={`ws-badge ${m.role}`}>{w.roles[m.role]}</span>
                 ) : (
-                  <label className={`ws-badge select ${m.role}`}>
-                    <select
-                      value={m.role}
-                      aria-label={`${w.colRole}: ${m.name}`}
-                      onChange={(e) => changeRole(m.id, e.target.value as Role)}
-                    >
-                      {WS_ROLES.map((r) => (
-                        <option key={r} value={r}>{w.roles[r]}</option>
-                      ))}
-                    </select>
-                    <WsIcon name="chevron" size={13} />
-                  </label>
+                  <MetalSelect className={`ws-metal-select ws-role-select ${m.role}`} ariaLabel={`${w.colRole}: ${m.name}`} value={m.role} onChange={(value) => changeRole(m.id, value as Role)} options={WS_ROLES.map((role) => ({ value: role, label: w.roles[role] }))} />
                 )}
               </div>
 
