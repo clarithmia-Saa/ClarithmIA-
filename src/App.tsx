@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import '@/metal-select.css';
 import {
   ArrowRight,
   Plug,
