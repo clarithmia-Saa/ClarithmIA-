@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
-import { PLATFORM_ICONS, platformDesc, platformLabel, type PlatformId } from '@/components/platforms';
+import { PLATFORM_ICONS, platformDesc, platformLabel, INTEGRATION_CATEGORIES, PLATFORM_CATEGORIES, integrationCategoryLabel, type PlatformId } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
 
 type FieldId = keyof Translation['integrations']['fields'];
@@ -120,27 +120,23 @@ export function SourcePickerModal({
           </button>
         </div>
         <div className="im-options">
-          {(t.sources.availableSources as readonly PlatformId[]).map((platform) => {
-            const PlatformIcon = PLATFORM_ICONS[platform];
-            const isConnected = connected.has(platform);
-            return (
-              <button
-                key={platform}
-                type="button"
-                className={`im-option ${isConnected ? 'done' : ''}`}
-                disabled={isConnected}
-                onClick={() => onSelect(platform)}
-              >
-                <span className={`source-platform-icon ${platform}`}><PlatformIcon size={22} /></span>
-                <span className="im-option-text">
-                  <strong>{platformLabel(t, platform)}</strong>
-                  <small>{platformDesc(t, platform)}</small>
-                </span>
-                <span className={`im-option-badge ${isConnected ? 'done' : ''}`}>
-                  {isConnected ? <><Icon name="check" size={12} /> {t.sources.modalConnected}</> : <><Icon name="plus" size={12} /> {t.sources.connect}</>}
-                </span>
-              </button>
-            );
+          {INTEGRATION_CATEGORIES.map((category) => {
+            const categoryPlatforms = (t.sources.availableSources as readonly PlatformId[]).filter((platform) => PLATFORM_CATEGORIES[platform] === category);
+            if (!categoryPlatforms.length) return null;
+            return <section className="im-category" key={category}>
+              <h3>{integrationCategoryLabel(category, t.language)}</h3>
+              {categoryPlatforms.map((platform) => {
+                const PlatformIcon = PLATFORM_ICONS[platform];
+                const isConnected = connected.has(platform);
+                return (
+                  <button key={platform} type="button" className={`im-option ${isConnected ? 'done' : ''}`} disabled={isConnected} onClick={() => onSelect(platform)}>
+                    <span className={`source-platform-icon ${platform}`}><PlatformIcon size={22} /></span>
+                    <span className="im-option-text"><strong>{platformLabel(t, platform)}</strong><small>{platformDesc(t, platform)}</small></span>
+                    <span className={`im-option-badge ${isConnected ? 'done' : ''}`}>{isConnected ? <><Icon name="check" size={12} /> {t.sources.modalConnected}</> : <><Icon name="plus" size={12} /> {t.sources.connect}</>}</span>
+                  </button>
+                );
+              })}
+            </section>;
           })}
         </div>
       </div>
