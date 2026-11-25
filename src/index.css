@@ -3317,3 +3317,128 @@ em { color: #7fede0; font-style: normal; }
   .landing .feature-card a,
   .landing .footer-links a { transition: none; }
 }
+
+
+/* Interactive product previews for the three Landing Page feature cards. */
+.landing .feature-explore {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #c2d2dc;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 8px;
+  padding: 0;
+  position: relative;
+  z-index: 2;
+  transition: color .2s ease, gap .2s ease;
+}
+.landing .feature-explore:hover { color: #79dccb; gap: 12px; }
+.landing-demo-backdrop {
+  align-items: center;
+  background: rgba(2, 8, 14, .78);
+  backdrop-filter: blur(12px);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 1000;
+}
+.landing-demo-modal {
+  background:
+    radial-gradient(90% 65% at 100% 0%, rgba(54, 126, 153, .16), transparent 68%),
+    linear-gradient(145deg, #142332, #09121c 78%);
+  border: 1px solid rgba(158, 187, 202, .3);
+  border-radius: 18px;
+  box-shadow: 0 28px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
+  color: #e7eef2;
+  max-height: min(86vh, 760px);
+  max-width: 760px;
+  overflow-y: auto;
+  padding: clamp(24px, 4vw, 42px);
+  position: relative;
+  width: 100%;
+}
+.landing-demo-close {
+  align-items: center;
+  background: rgba(173, 194, 205, .09);
+  border: 1px solid rgba(173,194,205,.18);
+  border-radius: 50%;
+  color: #c7d4dc;
+  cursor: pointer;
+  display: flex;
+  height: 36px;
+  justify-content: center;
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  width: 36px;
+}
+.landing-demo-kicker, .landing-demo-example-label {
+  color: #79dccb;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+.landing-demo-modal h2 {
+  color: #edf3f6;
+  font-size: clamp(25px, 4vw, 34px);
+  letter-spacing: -.035em;
+  line-height: 1.12;
+  margin: 16px 48px 12px 0;
+}
+.landing-demo-intro { color: #aebdc7; line-height: 1.7; margin: 0; max-width: 650px; }
+.landing-demo-content {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 28px;
+}
+.landing-demo-steps { display: grid; gap: 10px; }
+.landing-demo-step {
+  align-items: flex-start;
+  background: rgba(164, 190, 204, .055);
+  border: 1px solid rgba(164, 190, 204, .12);
+  border-radius: 11px;
+  display: flex;
+  gap: 13px;
+  padding: 14px;
+}
+.landing-demo-step > span { color: #79dccb; font-size: 11px; font-weight: 700; }
+.landing-demo-step p { color: #c0ccd4; font-size: 13px; line-height: 1.5; margin: 0; }
+.landing-demo-example {
+  background: linear-gradient(145deg, rgba(34, 56, 70, .72), rgba(9, 18, 27, .82));
+  border: 1px solid rgba(121, 220, 203, .2);
+  border-radius: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 18px;
+}
+.landing-demo-example > strong { color: #e5edf1; font-size: 15px; }
+.landing-demo-example-row { align-items: center; color: #afbec8; display: flex; font-size: 12px; gap: 9px; }
+.landing-demo-example-row i { background: #79dccb; border-radius: 50%; box-shadow: 0 0 10px rgba(121,220,203,.3); height: 6px; width: 6px; }
+.landing-demo-example > small { border-top: 1px solid rgba(164,190,204,.14); color: #8295a3; font-size: 10px; line-height: 1.5; margin-top: auto; padding-top: 12px; }
+.landing-demo-footer {
+  align-items: center;
+  border-top: 1px solid rgba(164,190,204,.15);
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  margin-top: 26px;
+  padding-top: 20px;
+}
+.landing-demo-footer p { color: #8498a6; font-size: 11px; line-height: 1.5; margin: 0; max-width: 390px; }
+@media (max-width: 620px) {
+  .landing-demo-backdrop { align-items: flex-end; padding: 10px; }
+  .landing-demo-modal { border-radius: 16px; max-height: 91vh; padding: 25px 19px 20px; }
+  .landing-demo-close { right: 14px; top: 14px; }
+  .landing-demo-content { grid-template-columns: 1fr; margin-top: 20px; }
+  .landing-demo-footer { align-items: stretch; flex-direction: column; }
+  .landing-demo-footer .button { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .feature-explore { transition: none; }
+}
