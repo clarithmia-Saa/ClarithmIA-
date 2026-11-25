@@ -118,7 +118,7 @@ function LandingPage({
         <a className="brand-link" href="#top">
           <Brand />
         </a>
-        <nav className={`site-nav ${menuOpen ? 'open' : ''}`}>
+        <nav id="landing-navigation" className={`site-nav ${menuOpen ? 'open' : ''}`} aria-label={language === 'pt' ? 'Navegação principal' : 'Main navigation'}>
           {navItems.map((item) => (
             <a
               href={item.href}
@@ -394,15 +394,7 @@ function LandingPage({
               <span>{t.landing.footerGroups.product}</span>
               <a href="#recursos">{t.landing.footerLinks[0]}</a>
               <a href="#como-funciona">{t.landing.footerLinks[1]}</a>
-              <a
-                href="#preços"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onPricing();
-                }}
-              >
-                {t.landing.footerLinks[2]}
-              </a>
+              <a href="#plans">{t.landing.footerLinks[2]}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.company}</span>
