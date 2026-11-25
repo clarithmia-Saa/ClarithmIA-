@@ -20,6 +20,7 @@ import facebookConnectorHandler from '../server/functions/connectors-facebook.ts
 import youtubeConnectorHandler from '../server/functions/connectors-youtube.ts';
 import webhookIncomingHandler from '../server/functions/webhooks-incoming.ts';
 import webhookVerifyHandler from '../server/functions/webhooks-verify.ts';
+import accountDeletionHandler from '../server/functions/account-deletion.ts';
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 type WebHandler = (request: Request) => Promise<Response>;
@@ -49,7 +50,8 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   const pathname = resolveApiPath(req.url || '/');
   let handler: WebHandler | null = null;
 
-  if (pathname === '/api/organizations') handler = organizationsHandler;
+  if (pathname === '/api/account/delete') handler = accountDeletionHandler;
+  else if (pathname === '/api/organizations') handler = organizationsHandler;
   else if (pathname === '/api/billing/simulate') handler = billingSimulationHandler;
   else if (pathname === '/api/dashboard') handler = dashboardHandler;
   else if (pathname === '/api/feedback') handler = feedbackHandler;
