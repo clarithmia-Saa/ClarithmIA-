@@ -3730,3 +3730,19 @@ select.clarithmia-select option {
     min-width: 156px;
   }
 }
+
+/* Integration taxonomy: shared cold-white / metallic graphite controls. */
+.integration-category-filters,.global-search-category-filters{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 18px}
+.integration-category-filters button,.global-search-category-filters button{background:linear-gradient(145deg,#222d36 0%,#121a22 58%,#080d12 100%);border:1px solid rgba(205,218,226,.24);border-radius:9px;color:#bdc9d0;cursor:pointer;font:inherit;font-size:10px;line-height:1.35;padding:9px 12px;transition:background .16s,border-color .16s,color .16s,box-shadow .16s}
+.integration-category-filters button:hover,.global-search-category-filters button:hover,.integration-category-filters button.active,.global-search-category-filters button.active{background:linear-gradient(110deg,rgba(242,247,250,.2),rgba(123,141,154,.2) 55%,rgba(19,39,53,.8));border-color:rgba(232,239,243,.58);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 12px rgba(0,0,0,.25);color:#f5f8fa}
+.integration-category-section{margin:0 0 25px}
+.integration-category-heading{align-items:center;display:flex;gap:10px;margin:18px 0 12px}
+.integration-category-heading h3{color:#e6edf1;font-size:12px;font-weight:600;letter-spacing:.015em;margin:0}
+.integration-category-heading span{background:linear-gradient(145deg,#26323b,#101820);border:1px solid rgba(211,224,232,.22);border-radius:20px;color:#b9c7cf;font-size:9px;padding:3px 8px}
+.integration-category-section .integration-card-grid{margin-top:0}
+.im-category{margin:0 0 18px}
+.im-category h3{border-bottom:1px solid rgba(205,218,226,.17);color:#e5edf1;font-size:11px;letter-spacing:.025em;margin:4px 0 9px;padding:0 0 8px}
+.im-options{max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain;padding-right:3px}
+.global-search-category-filters{margin:12px 0 5px}
+.global-search-category-filters button{font-size:9px;padding:7px 9px}
+@media(max-width:680px){.integration-category-filters{display:grid;grid-template-columns:1fr 1fr}.integration-category-filters button{min-height:42px;text-align:left}.global-search-category-filters{display:grid;grid-template-columns:1fr 1fr}.global-search-category-filters button{min-height:40px;text-align:left}.integration-category-heading{margin-top:15px}}
