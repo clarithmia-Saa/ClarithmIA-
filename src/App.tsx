@@ -787,7 +787,7 @@ function App() {
         if (!data || data.length === 0) {
           setOnboardingDone(false);
           const workspaceName = `Workspace - ${fullName}`;
-          const workspaceSlug = `${fullName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${user.id.slice(0, 8)}`;
+          const workspaceSlug = `${fullName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${user.id.slice(0, 8)}`;
           await provisionAndEnter(workspaceName, workspaceSlug);
           return;
         }
@@ -838,12 +838,12 @@ function App() {
     setPendingPlan(null);
     if (!account) return setView('signup');
     if (!onboardingDone) return setView('onboarding');
-    openDashboard('insights');
+    openDashboard('main');
   }
 
   function signInFromLanding() {
     setPendingPlan(null);
-    if (account) return openDashboard('insights');
+    if (account) return openDashboard('main');
     setView('signin');
   }
 
