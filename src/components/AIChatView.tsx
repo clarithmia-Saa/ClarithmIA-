@@ -171,7 +171,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         {isEmpty ? (
           <div className="ai-empty-actions">
             <button type="button" className="ai-connect-integration" onClick={onConnectIntegration}>
-              <span className="ai-connect-label">{t.language === 'PT' ? 'Conectar integração' : 'Connect your integration'}</span>
+              <span className="ai-connect-label">{t.language === 'PT' ? 'Conectar integração' : 'Connect Integration'}</span>
               <span className="ai-connect-divider" aria-hidden="true" />
               <span className="ai-connect-logos" aria-hidden="true">
                 <span className="ai-connect-logo youtube"><ChatYouTubeIcon size={19} /></span>
