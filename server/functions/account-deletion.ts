@@ -30,6 +30,12 @@ export default createHandler({
     if (input.confirmation !== 'EXCLUIR') {
       throw badRequest('CONFIRMATION_REQUIRED', 'Type EXCLUIR to confirm permanent account deletion.');
     }
+    const deleteWorkspaceIds = input.deleteWorkspaceIds === undefined ? [] : input.deleteWorkspaceIds;
+    if (!Array.isArray(deleteWorkspaceIds) || deleteWorkspaceIds.length > 50 ||
+        deleteWorkspaceIds.some((id) => typeof id !== 'string' || !id.trim() || id.length > 128) ||
+        new Set(deleteWorkspaceIds).size !== deleteWorkspaceIds.length) {
+      throw badRequest('INVALID_WORKSPACE_SELECTION', 'Workspace deletion selection is invalid.');
+    }
 
     const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
     const anonKey = optionalEnv('SUPABASE_ANON_KEY') ?? optionalEnv('VITE_SUPABASE_ANON_KEY');
