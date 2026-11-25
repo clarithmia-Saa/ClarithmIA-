@@ -87,6 +87,7 @@ export default createHandler({
         throw new AppError(409, 'WORKSPACE_ADMIN_TRANSFER_REQUIRED', 'Transfer administrator responsibility in every listed Workspace before deleting this account.', { retryable: false, details: { organizations: check.organizations } });
       }
       if (check.code === 'DELETION_REQUEST_REQUIRED') throw new AppError(409, 'DELETION_REQUEST_REQUIRED', 'Submit an account deletion request before confirming deletion.', { retryable: false });
+      if (check.code === 'INVALID_WORKSPACE_SELECTION') throw new AppError(409, 'INVALID_WORKSPACE_SELECTION', 'Your Workspace selection is no longer valid. Refresh the page and try again.', { retryable: false });
       throw new AppError(409, 'DELETION_NOT_READY', 'This account is not ready for deletion.', { retryable: false });
     }
 
@@ -120,6 +121,9 @@ export default createHandler({
           details: { organizations: preparation.organizations },
         });
       }
+      if (preparation.code === 'INVALID_WORKSPACE_SELECTION') {
+        throw new AppError(409, 'INVALID_WORKSPACE_SELECTION', 'Your Workspace selection is no longer valid. Refresh the page and try again.', { retryable: false });
+      }
       if (preparation.code === 'DELETION_REQUEST_REQUIRED') {
         throw new AppError(409, 'DELETION_REQUEST_REQUIRED', 'Submit an account deletion request before confirming deletion.', { retryable: false });
       }
@@ -138,6 +142,12 @@ export default createHandler({
     }
 
     log.info('account_deletion.completed', { userId: user.id, alreadyAbsent: deleteResponse.status === 404 });
-    return { body: { deleted: true, signOutRequired: true, preservedOrganizationData: true } };
+    return { body: {
+      deleted: true,
+      signOutRequired: true,
+      deletedWorkspaceCount: typeof preparation.deleted_workspaces === 'number' ? preparation.deleted_workspaces : 0,
+      preservedOrganizationData: deleteWorkspaceIds.length === 0,
+      preservedOtherWorkspaceData: true,
+    } };
   },
 });
