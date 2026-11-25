@@ -63,15 +63,54 @@ function Brand({ compact = false, loading = false }: { compact?: boolean; loadin
 }
 
 function LanguageSwitcher({ language, onChange }: { language: Language; onChange: (language: Language) => void }) {
+  const [open, setOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !switcherRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeEscape);
+    };
+  }, [open]);
+  const choose = (next: Language) => { onChange(next); setOpen(false); };
   return (
-    <label className="language-switcher">
+    <div className="language-switcher" ref={switcherRef}>
       <Globe2 size={14} aria-hidden="true" />
-      <select aria-label="Language" value={language} onChange={(event) => onChange(event.target.value as Language)}>
-        <option value="en">EN</option>
-        <option value="pt">PT</option>
-      </select>
-      <ChevronDown size={12} aria-hidden="true" />
-    </label>
+      <button
+        type="button"
+        className="language-switcher-trigger"
+        aria-label={language === 'pt' ? 'Idioma' : 'Language'}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>{language.toUpperCase()}</span>
+        <ChevronDown size={12} aria-hidden="true" className={open ? 'language-chevron open' : 'language-chevron'} />
+      </button>
+      {open && (
+        <div className="language-switcher-menu" role="listbox" aria-label={language === 'pt' ? 'Selecionar idioma' : 'Choose language'}>
+          {([{ value: 'en' as Language, label: 'English' }, { value: 'pt' as Language, label: 'Português' }]).map((option) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={language === option.value}
+              className={language === option.value ? 'language-switcher-option selected' : 'language-switcher-option'}
+              key={option.value}
+              onClick={() => choose(option.value)}
+            >
+              <span>{option.label}</span>
+              <span className="language-option-code">{option.value.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -131,7 +170,11 @@ function LandingPage({
                   const target = document.getElementById(targetId);
                   if (target) {
                     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+                    const isMobileDocumentScroller = window.matchMedia('(max-width: 760px)').matches;
+                    const scroller = isMobileDocumentScroller ? document.body : document.documentElement;
+                    const currentTop = scroller.scrollTop || window.scrollY;
+                    const destination = Math.max(0, currentTop + target.getBoundingClientRect().top - 88);
+                    scroller.scrollTo({ top: destination, behavior: reduceMotion ? 'auto' : 'smooth' });
                     window.history.replaceState(null, '', item.href);
                   }
                 }
