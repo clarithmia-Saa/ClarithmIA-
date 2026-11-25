@@ -3525,3 +3525,104 @@ html { scroll-behavior: smooth; }
   .site-nav.open { animation: none; }
   .site-nav a, .menu-toggle { transition: none; }
 }
+
+
+/* ClarithmIA language selector — cold-white and metallic graphite dropdown. */
+.language-switcher {
+  align-items: center;
+  color: #cbd4da;
+  display: inline-flex;
+  gap: 7px;
+  position: relative;
+}
+.language-switcher-trigger {
+  align-items: center;
+  background: linear-gradient(145deg,rgba(34,42,49,.96),rgba(9,13,17,.99));
+  border: 1px solid rgba(210,220,227,.34);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1),0 4px 12px rgba(0,0,0,.22);
+  color: #edf2f5;
+  cursor: pointer;
+  display: inline-flex;
+  font-family: 'DM Mono',monospace;
+  font-size: 9px;
+  gap: 8px;
+  letter-spacing: .08em;
+  min-height: 30px;
+  padding: 0 9px;
+  transition: border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.language-switcher-trigger:hover,
+.language-switcher-trigger[aria-expanded="true"] {
+  background: linear-gradient(145deg,#303a42,#111820);
+  border-color: rgba(238,244,247,.66);
+  box-shadow: 0 0 0 2px rgba(220,230,236,.06),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.language-chevron { color: #cbd5dc; transition: transform .18s ease; }
+.language-chevron.open { transform: rotate(180deg); }
+.language-switcher-menu {
+  animation: dash-filter-in .16s ease-out;
+  background: linear-gradient(155deg,#202a33 0%,#111920 48%,#070b10 100%);
+  border: 1px solid rgba(221,230,235,.42);
+  border-radius: 11px;
+  box-shadow: 0 16px 38px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.1);
+  min-width: 148px;
+  padding: 5px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 220;
+}
+.language-switcher-option {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #c4cdd3;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 10px;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 7px 9px;
+  text-align: left;
+  transition: background .16s ease,border-color .16s ease,color .16s ease;
+  width: 100%;
+}
+.language-switcher-option:hover,
+.language-switcher-option.selected {
+  background: linear-gradient(105deg,rgba(224,232,237,.16),rgba(93,111,124,.2) 52%,rgba(23,43,57,.35));
+  border-color: rgba(216,226,232,.22);
+  color: #fff;
+}
+.language-option-code { color: #9eabb4; font-family: 'DM Mono',monospace; font-size: 8px; }
+.language-switcher-trigger:focus-visible,
+.language-switcher-option:focus-visible { outline: 2px solid rgba(232,239,243,.8); outline-offset: 2px; }
+
+/* Native selects retain a consistent ClarithmIA graphite surface where custom
+   listboxes are not practical (workspace timezone and member role). */
+.panel select,
+.ws-select select,
+.ws-badge.select select,
+.dashboard-content select {
+  background: linear-gradient(145deg,#252d34,#0b1015 78%);
+  border: 1px solid rgba(201,212,220,.32);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+  color: #e1e8ec;
+}
+.panel select option,
+.ws-select select option,
+.ws-badge.select select option,
+.dashboard-content select option {
+  background: #111820;
+  color: #e7edf1;
+}
+@media (max-width: 760px) {
+  .language-switcher-menu { min-width: 138px; }
+  .language-switcher-trigger { min-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .language-switcher-trigger,.language-switcher-option,.language-chevron { transition: none; }
+}
