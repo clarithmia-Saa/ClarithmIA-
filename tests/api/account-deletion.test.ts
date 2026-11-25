@@ -48,6 +48,21 @@ describe('Permanent account deletion endpoint', () => {
     assert.equal(mock.calls.length, 2);
   });
 
+  it('does not bypass MFA when password sign-in returns a challenge without a session', async () => {
+    const mock = mockFetch((url) => {
+      if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId, email: 'user@example.test' });
+      if (url.pathname === '/auth/v1/token') return jsonResponse({ user: { id: userId }, mfa: { factor_id: 'factor-1' } });
+      throw new Error('Unexpected destructive request: ' + url.pathname);
+    });
+    restoreFetch = mock.restore;
+    const response = await accountDeletion(new Request('https://app.test/api/account/delete', {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'current-password', confirmation: 'EXCLUIR' }),
+    }));
+    assert.equal(response.status, 401);
+    assert.equal(mock.calls.length, 2);
+  });
+
   it('blocks the last Workspace administrator before revoking sessions or removing memberships', async () => {
     const mock = mockFetch((url) => {
       if (url.pathname === '/auth/v1/user') return jsonResponse({ id: userId, email: 'user@example.test' });
