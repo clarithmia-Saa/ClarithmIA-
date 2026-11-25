@@ -64,6 +64,7 @@ function Brand({ compact = false, loading = false }: { compact?: boolean; loadin
 
 function LanguageSwitcher({ language, onChange }: { language: Language; onChange: (language: Language) => void }) {
   const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0, width: 156 });
   const switcherRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -88,13 +89,29 @@ function LanguageSwitcher({ language, onChange }: { language: Language; onChange
         aria-label={language === 'pt' ? 'Idioma' : 'Language'}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open) {
+            const rect = switcherRef.current?.getBoundingClientRect();
+            if (rect) {
+              const width = Math.max(156, rect.width + 74);
+              const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+              const top = Math.min(rect.bottom + 9, window.innerHeight - 104);
+              setMenuPosition({ top, left, width });
+            }
+          }
+          setOpen((value) => !value);
+        }}
       >
         <span>{language.toUpperCase()}</span>
         <ChevronDown size={12} aria-hidden="true" className={open ? 'language-chevron open' : 'language-chevron'} />
       </button>
       {open && (
-        <div className="language-switcher-menu" role="listbox" aria-label={language === 'pt' ? 'Selecionar idioma' : 'Choose language'}>
+        <div
+          className="language-switcher-menu"
+          style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, width: menuPosition.width }}
+          role="listbox"
+          aria-label={language === 'pt' ? 'Selecionar idioma' : 'Choose language'}
+        >
           {([{ value: 'en' as Language, label: 'English' }, { value: 'pt' as Language, label: 'Português' }]).map((option) => (
             <button
               type="button"
