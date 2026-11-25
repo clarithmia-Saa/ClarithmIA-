@@ -3148,3 +3148,28 @@ em { color: #7fede0; font-style: normal; }
     transform: translateY(-42px);
   }
 }
+
+
+/* Connect Integration CTA label, width and vertical refinement */
+.ai-connect-label {
+  color: #dce2e8;
+}
+.ai-connect-integration {
+  padding-left: 13px;
+  padding-right: 10px;
+}
+.ai-connect-integration .ai-connect-label {
+  letter-spacing: 0.005em;
+}
+.ai-stage.is-empty .ai-empty-actions {
+  transform: translateY(-58px);
+}
+@media (max-width: 760px) {
+  .ai-connect-integration {
+    padding-left: 11px;
+    padding-right: 9px;
+  }
+  .ai-stage.is-empty .ai-empty-actions {
+    transform: translateY(-50px);
+  }
+}
