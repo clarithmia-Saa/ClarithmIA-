@@ -3757,3 +3757,30 @@ select.clarithmia-select option {
 .sc-delete-workspaces label>span{display:flex;flex-direction:column;gap:3px}
 .sc-delete-workspaces strong{color:#e2edf2;font-size:10px}
 .sc-delete-workspaces small{color:#9bafbb;font-size:9px}
+
+
+/* Account deletion dialog: keep form controls stacked and fluid on touch screens. */
+.sc-modal-backdrop{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:16px}
+.sc-confirm-modal{box-sizing:border-box;margin:auto;max-height:calc(100dvh - 32px);max-width:520px;overflow-y:auto;overscroll-behavior:contain;padding:26px;width:min(100%,520px)}
+.sc-confirm-modal>label{box-sizing:border-box;color:#dce8ee;display:flex!important;flex-direction:column!important;align-items:stretch;gap:7px;margin-top:15px;width:100%;font-size:13px;font-weight:600;line-height:1.4}
+.sc-confirm-modal>label input{appearance:none;background:#081522;border:1px solid rgba(185,205,217,.25);border-radius:9px;box-sizing:border-box;color:#edf4f7;display:block;font:inherit;font-size:16px;min-height:44px;outline:none;padding:10px 12px;width:100%;max-width:100%;min-width:0}
+.sc-confirm-modal>label input:focus{border-color:rgba(194,220,235,.7);box-shadow:0 0 0 3px rgba(157,194,215,.12)}
+.sc-confirm-modal>label input:disabled{opacity:.6}
+.sc-confirm-modal>div:last-child{align-items:stretch;display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end;margin-top:22px}
+.sc-confirm-modal>div:last-child button{min-height:42px;max-width:100%;white-space:normal}
+.sc-delete-workspaces{box-sizing:border-box;max-width:100%;width:100%}
+.sc-delete-workspaces label{align-items:center!important;flex-direction:row!important;min-width:0}
+.sc-delete-workspaces label>span{flex:1;min-width:0}
+.sc-delete-workspaces strong{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .sc-modal-backdrop{align-items:flex-start;padding:12px}
+ .sc-confirm-modal{border-radius:17px;margin:auto 0;max-height:calc(100dvh - 24px);padding:21px 18px;width:100%}
+ .sc-confirm-modal h2{font-size:19px;line-height:1.3;padding-right:24px}
+ .sc-confirm-modal p{font-size:12px;line-height:1.65}
+ .sc-confirm-modal>div:last-child{display:grid;grid-template-columns:1fr 1fr}
+ .sc-confirm-modal>div:last-child button{font-size:12px;padding:10px 8px}
+}
+@media(max-width:380px){
+ .sc-confirm-modal{padding:18px 14px}
+ .sc-confirm-modal>div:last-child{grid-template-columns:1fr}
+}
