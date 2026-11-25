@@ -43,6 +43,7 @@ import OnboardingWizard, { type OnboardingResult } from '@/components/Onboarding
 import BillingView, { type PendingPlan } from '@/components/BillingView';
 import PricingPage from '@/components/PricingPage';
 import type { PlatformId } from '@/components/platforms';
+import { getAuthToken } from '@/lib/supabase';
 import MetalSelect from '@/components/MetalSelect';
 import { PlanGrid, type Cycle, type PlanId } from '@/components/PlanGrid';
 import { authRecovery, isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -566,13 +567,32 @@ function Dashboard({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchCategory, setSearchCategory] = useState<'all' | 'customer_service' | 'social_networks' | 'reviews'>('all');
+  const [searchCatalogPlatforms, setSearchCatalogPlatforms] = useState<string[] | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  useEffect(() => {
+    if (!searchOpen) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getAuthToken();
+        const params = new URLSearchParams({ q: searchQuery, category: searchCategory });
+        const response = await fetch(`/api/search?${params.toString()}`, { headers: { authorization: `Bearer ${token}` }, signal: controller.signal });
+        if (!response.ok) throw new Error(`Search API failed: ${response.status}`);
+        const data = await response.json() as { integrations?: Array<{ platform: string }> };
+        if (!controller.signal.aborted) setSearchCatalogPlatforms(Array.isArray(data.integrations) ? data.integrations.map((item) => item.platform) : []);
+      } catch (error) {
+        if (!controller.signal.aborted) { console.error('[ClarithmIA Search] Integration catalogue unavailable', error); setSearchCatalogPlatforms([]); }
+      }
+    })();
+    return () => controller.abort();
+  }, [searchOpen, searchQuery, searchCategory]);
+
   const [integrationSearchTarget, setIntegrationSearchTarget] = useState<PlatformId | null>(null);
   const [integrationPickerRequest, setIntegrationPickerRequest] = useState(false);
   const [returnToChatAfterConnect, setReturnToChatAfterConnect] = useState(false);
   const [attention, setAttention] = useState<Record<string, boolean>>({ insights: true, sources: true, reports: true, workspace: true });
   const clearAttention = (id: string) => setAttention((current) => ({ ...current, [id]: false }));
-  const navigateTo = (id: string) => { setActive(id); clearAttention(id); setSearchOpen(false); setNotificationsOpen(false); setSearchQuery(''); setSearchCategory('all'); };
+  const navigateTo = (id: string) => { setActive(id); clearAttention(id); setSearchOpen(false); setNotificationsOpen(false); setSearchQuery(''); setSearchCategory('all'); setSearchCatalogPlatforms(null); };
   const activeLabels: Record<string, string> = {
     main: t.dashboard.mainDashboard,
     inbox: t.inbox.title,
@@ -632,7 +652,7 @@ function Dashboard({
           </div>
           <div className="dash-header-actions">
             <button className="header-workspace-button" onClick={() => navigateTo('workspace')} aria-label="Workspace" title="Workspace"><Building2 size={19}/><span>Workspace</span>{attention.workspace && <i className="header-attention-dot"/>}</button>
-            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search} onClick={() => { setSearchOpen(true); setNotificationsOpen(false); setSearchCategory('all'); }}>
+            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search} onClick={() => { setSearchOpen(true); setNotificationsOpen(false); setSearchCategory('all'); setSearchCatalogPlatforms(null); }}>
               <Search size={20} />
               <span>{t.dashboard.search}</span>
               <kbd>⌘ K</kbd>
@@ -668,7 +688,7 @@ function Dashboard({
                 {id:'integration-facebook',platform:'facebook' as const,label:'Facebook',desc:'Conectar página do Facebook',terms:'facebook meta social',category:'social_networks' as const,kind:'integration' as const},
                 {id:'integration-linkedin',platform:'linkedin' as const,label:'LinkedIn',desc:'Conectar página do LinkedIn',terms:'linkedin social empresa',category:'social_networks' as const,kind:'integration' as const},
                 {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
-              ].filter((item) => (searchCategory === 'all' ? true : item.kind === 'integration' && item.category === searchCategory) && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { if (item.kind === 'integration') { setIntegrationSearchTarget(item.platform); navigateTo('sources'); } else navigateTo(item.id); }}><span className="global-result-icon">{item.kind === 'integration' ? <PlugSearchIcon/> : <Search size={15}/>}</span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
+              ].filter((item) => (item.kind === 'integration' ? (searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform)) : searchCategory === 'all') && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { if (item.kind === 'integration') { setIntegrationSearchTarget(item.platform); navigateTo('sources'); } else navigateTo(item.id); }}><span className="global-result-icon">{item.kind === 'integration' ? <PlugSearchIcon/> : <Search size={15}/>}</span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
               {searchQuery.trim() && ![
                 'AI Insights insights ia análise sentimento','Sources sources integrações conexões aplicativos','Relatórios relatórios métricas exportações','Workspace workspace equipe membros organização','Configurações configurações conta privacidade idioma notificações','Plano e faturamento billing plano faturamento cobrança',
                 'Instagram instagram meta social','TikTok tiktok vídeos social','X twitter x social','YouTube youtube vídeos canal','Zendesk zendesk suporte atendimento helpdesk','App Store app store apple avaliações','Google Play google play android avaliações','Facebook facebook meta social','LinkedIn linkedin social empresa','Webhook webhook api endpoint'
