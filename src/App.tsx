@@ -767,7 +767,7 @@ function App() {
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [initialWorkspace, setInitialWorkspace] = useState<WorkspaceSettings | undefined>(undefined);
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
-  const [dashboardTab, setDashboardTab] = useState('insights');
+  const [dashboardTab, setDashboardTab] = useState('main');
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [organizationReady, setOrganizationReady] = useState(!isSupabaseConfigured());
   const [organizationError, setOrganizationError] = useState<string | null>(null);
@@ -784,13 +784,21 @@ function App() {
       void (async () => {
         const { data, error } = await supabase.from('organization_members').select('organization_id, role').eq('user_id', user.id);
         if (error) { setOrganizationError('Não foi possível verificar sua organização. Tente novamente.'); return; }
-        if (!data || data.length === 0) { setOnboardingDone(false); setView('onboarding'); setOrganizationReady(true); return; }
+        if (!data || data.length === 0) {
+          setOnboardingDone(false);
+          const workspaceName = `Workspace - ${fullName}`;
+          const workspaceSlug = `${fullName.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${user.id.slice(0, 8)}`;
+          await provisionAndEnter(workspaceName, workspaceSlug);
+          return;
+        }
         if (data.length > 1) { setOrganizationError('Esta conta pertence a mais de uma organização. A seleção de organização precisa ser configurada antes de continuar.'); return; }
         const { data: org, error: orgError } = await supabase.from('organizations').select('name, slug').eq('id', data[0].organization_id).single();
         if (orgError || !org) { setOrganizationError('Não foi possível carregar os dados da organização.'); return; }
         setOrganizationId(data[0].organization_id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: org.name, slug: org.slug });
-        setOnboardingDone(true); setOrganizationReady(true);
+        setOnboardingDone(true);
+        setDashboardTab(user.user_metadata?.clarithmia_first_chat_completed === false ? 'insights' : 'main');
+        setOrganizationReady(true);
         setView((previous) => ['landing', 'signin', 'signup', 'onboarding'].includes(previous) ? 'dashboard' : previous);
       })();
     } else {
@@ -809,6 +817,22 @@ function App() {
     setDashboardTab(tab);
     setView('dashboard');
   }
+
+  // This is a navigation preference only (never an authorization claim).
+  // Persist it on the authenticated user so first-visit routing follows the account
+  // across browsers and devices.
+  useEffect(() => {
+    const user = auth.session?.user;
+    if (!user || view !== 'dashboard' || dashboardTab !== 'insights' ||
+      user.user_metadata?.clarithmia_first_chat_completed !== false) return;
+    let cancelled = false;
+    void supabase.auth.updateUser({
+      data: { ...user.user_metadata, clarithmia_first_chat_completed: true },
+    }).then(({ error }) => {
+      if (error && !cancelled) console.warn('[ClarithmIA] Could not persist first Chat IA visit:', error.message);
+    });
+    return () => { cancelled = true; };
+  }, [auth.session?.user?.id, auth.session?.user?.user_metadata?.clarithmia_first_chat_completed, view, dashboardTab]);
 
   function enterFromLanding() {
     setPendingPlan(null);
@@ -844,13 +868,17 @@ function App() {
 
   function completeSignUp(result: SignUpResult) {
     setAccount(result);
-    setView('onboarding');
+    setOnboardingDone(true);
+    const workspaceSlug = `${result.name.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${Date.now().toString(36)}`;
+    void provisionAndEnter(`Workspace - ${result.name}`, workspaceSlug);
   }
 
-  function completeSignIn(email: string) {
+  async function completeSignIn(email: string) {
     setAccount((prev) => prev ?? { name: email.split('@')[0] ?? email, email });
     setOnboardingDone(true);
-    openDashboard(pendingPlan ? 'billing' : 'insights');
+    const { data } = await supabase.auth.getSession();
+    const firstChatPending = data.session?.user.user_metadata?.clarithmia_first_chat_completed === false;
+    openDashboard(pendingPlan ? 'billing' : firstChatPending ? 'insights' : 'main');
   }
 
   async function provisionAndEnter(name: string, slug: string, preferences?: OnboardingResult) {
