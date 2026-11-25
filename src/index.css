@@ -3173,3 +3173,18 @@ em { color: #7fede0; font-style: normal; }
     transform: translateY(-50px);
   }
 }
+
+
+/* Enforce final Connect Integration label and silver styling */
+.ai-stage .ai-connect-integration > .ai-connect-label {
+  color: #dce2e8;
+}
+.ai-connect-integration {
+  width: fit-content;
+}
+@media (max-width: 760px) {
+  .ai-connect-integration {
+    width: fit-content;
+    max-width: calc(100vw - 32px);
+  }
+}
