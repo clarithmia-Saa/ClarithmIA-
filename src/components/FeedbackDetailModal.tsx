@@ -130,7 +130,6 @@ function FeedbackDetailModal({
 
   const channelLabel = item.channel === 'youtube' ? 'YouTube' : item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
   const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical;
-  const ticketId = fdTicketId(index);
   const originMeta = item.metadata ?? {};
   const originValue = (...keys: string[]) => {
     for (const key of keys) {
