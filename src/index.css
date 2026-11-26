@@ -812,6 +812,8 @@ em { color: #7fede0; font-style: normal; }
 .fd-head-title span { color: #64748b; font-size: 12px; }
 .fd-head-actions { display: flex; gap: 2px; }
 .fd-body { display: flex; flex: 1 1 0%; flex-direction: column; gap: 22px; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; padding: 22px 22px 36px; -webkit-overflow-scrolling: touch; }
+/* Keep each content block at its natural height so the scroll container can reach the true end. */
+.fd-body > * { flex: 0 0 auto; }
 .fd-author { align-items: center; display: flex; gap: 12px; }
 .fd-avatar { align-items: center; background: linear-gradient(135deg, #475569, #1e293b); border: 1px solid rgba(255,255,255,.12); border-radius: 50%; color: #f1f5f9; display: inline-flex; flex-shrink: 0; font-size: 14px; font-weight: 700; height: 44px; justify-content: center; width: 44px; }
 .fd-author-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
