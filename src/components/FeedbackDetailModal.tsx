@@ -191,10 +191,51 @@ function FeedbackDetailModal({
     toastTimer.current = window.setTimeout(() => setToast(null), 2800);
   }
 
-  function createTicket() {
-    if (actions.ticket) return;
-    onChange({ ticket: ticketId });
-    notify(d.toast.ticket.replace('{id}', ticketId));
+  const ticketEligible = item.sentiment === 'critical' || item.sentiment === 'neutral';
+  const [creatingTicket, setCreatingTicket] = useState(false);
+
+  async function createTicket() {
+    if (actions.ticket || !ticketEligible || creatingTicket || !item.id || !/^\\d+$/.test(item.id)) return;
+    setCreatingTicket(true);
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (membershipError || !memberships || memberships.length !== 1) throw new Error(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.');
+      const organizationId = memberships[0].organization_id as string;
+      const { data: existing, error: existingError } = await supabase.from('inbox_tickets').select('id,ticket_number').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).maybeSingle();
+      if (existingError) throw existingError;
+      let ticket = existing;
+      if (!ticket) {
+        const categoryText = (item.category || '').toLowerCase();
+        const category = /question|doubt|dúvida|pergunta/.test(categoryText) ? 'question'
+          : /bug|error|erro|technical|técnic/.test(categoryText) ? 'bug'
+          : item.sentiment === 'critical' ? 'negative_feedback' : 'other';
+        const priority = item.urgency === 'high' || item.urgency === 'critical' ? (item.urgency === 'critical' ? 'urgent' : 'high') : 'medium';
+        const title = (item.subject || item.text || (t.language === 'PT' ? 'Acompanhar feedback' : 'Follow up feedback')).trim().slice(0, 240);
+        const { data: created, error: createError } = await supabase.from('inbox_tickets').insert({
+          organization_id: organizationId,
+          feedback_id: Number(item.id),
+          title: title.length >= 3 ? title : (t.language === 'PT' ? 'Acompanhar feedback' : 'Follow up feedback'),
+          description: item.text || '',
+          category,
+          priority,
+          status: 'open',
+          assigned_team: actions.team ?? null,
+          created_by: auth.user.id,
+          updated_by: auth.user.id,
+        }).select('id,ticket_number').single();
+        if (createError) throw createError;
+        ticket = created;
+      }
+      const reference = 'CL-' + String(ticket.ticket_number).padStart(6, '0');
+      onChange({ ticket: reference });
+      setToast(d.toast.ticket.replace('{id}', reference));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : (t.language === 'PT' ? 'Não foi possível criar o ticket.' : 'Could not create the ticket.'));
+    } finally {
+      setCreatingTicket(false);
+    }
   }
 
   function assign(team: TeamId) {
@@ -350,9 +391,9 @@ function FeedbackDetailModal({
           <section className="fd-section">
             <h3>{d.quickActions}</h3>
             <div className="fd-actions">
-              <button type="button" className={`fd-action primary ${actions.ticket ? 'done' : ''}`} onClick={createTicket} disabled={Boolean(actions.ticket)}>
+              <button type="button" className={`fd-action primary ${actions.ticket ? 'done' : ''}`} onClick={createTicket} disabled={Boolean(actions.ticket) || !ticketEligible || creatingTicket}>
                 <Icon name={actions.ticket ? 'check' : 'ticket'} size={16} />
-                {actions.ticket ? d.status.ticket.replace('{id}', actions.ticket) : d.actions.ticket}
+                {actions.ticket ? d.status.ticket.replace('{id}', actions.ticket) : creatingTicket ? (t.language === 'PT' ? 'Criando…' : 'Creating…') : d.actions.ticket}
               </button>
               <button type="button" className={`fd-action ${actions.team ? 'done' : ''}`} aria-expanded={assignOpen} onClick={() => { setAssignOpen((v) => !v); setReplyOpen(false); }}>
                 <Icon name="userPlus" size={16} />
