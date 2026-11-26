@@ -79,7 +79,7 @@ export default createHandler({
     if (action === 'analyze') {
       if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot trigger AI processing.', { retryable: false });
       const id = typeof input.feedbackId === 'string' ? Number(input.feedbackId) : input.feedbackId;
-      if (!Number.isSafeInteger(id) || Number(id) <= 0) throw badRequest('INVALID_FEEDBACK_ID', 'A valid feedbackId is required.');
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw badRequest('INVALID_FEEDBACK_ID', 'A valid feedbackId is required.');
       const row = await loadFeedback(identity.orgId, Number(id), deadlineAt, log);
       const analysis = await analyzeFeedbackWithAI(normalize(row), deadlineAt);
       const { url, key } = backendConfig();
