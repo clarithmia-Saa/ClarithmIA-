@@ -28,6 +28,17 @@ export type FeedbackItem = {
     topics: string[];
     summary: string;
     reasons: string[];
+    model?: string;
+    schemaVersion?: string;
+    details?: {
+      intent?: { label: string; confidence?: number; evidence?: string[] };
+      emotionalIntensity?: number;
+      rootCause?: { hypothesis: string; contributingFactors?: string[]; evidence?: string[]; needsInvestigation?: boolean };
+      impact?: { experience?: string; retention?: string; reputation?: string; operations?: string; confidence?: number; evidence?: string[] };
+      recommendations?: Array<{ action: string; title: string; rationale: string; evidence?: string[] }>;
+      relatedPatterns?: { matchCount?: number; summary?: string; feedbackIds?: string[] };
+      confidenceNotes?: string[];
+    };
   };
 };
 
