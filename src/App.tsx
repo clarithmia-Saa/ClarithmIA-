@@ -563,7 +563,7 @@ function Dashboard({
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
   const [members, setMembers] = useState<Member[]>([]);
-  const [feedbackActions, setFeedbackActions] = useState<Record<number, FeedbackActionState>>({});
+  const [feedbackActions, setFeedbackActions] = useState<Record<string, FeedbackActionState>>({});
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchCategory, setSearchCategory] = useState<'all' | 'customer_service' | 'social_networks' | 'reviews'>('all');
