@@ -497,14 +497,19 @@ function FeedbackDetailModal({
                     <FdMeter label={t.language === 'PT' ? 'Intensidade' : 'Intensity'} value={analysis.details.emotionalIntensity} />
                   </div>
                 )}
-                {(analysis.details?.rootCause || analysis.reasons.length > 0) && (
+                {analysis.details?.rootCause && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Causa provável' : 'Likely cause'}</h4>
-                    {analysis.details?.rootCause?.hypothesis && <p>{analysis.details.rootCause.hypothesis}</p>}
-                    {analysis.details?.rootCause?.needsInvestigation && <small>{t.language === 'PT' ? 'Hipótese a investigar — não é uma causa confirmada.' : 'Hypothesis to investigate — not a confirmed cause.'}</small>}
-                    {analysis.details?.rootCause?.contributingFactors?.length ? <ul className="fd-steps">{analysis.details.rootCause.contributingFactors.map((x) => <li key={x}>{x}</li>)}</ul> : null}
-                    {analysis.reasons.length > 0 && <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-                    {analysis.details?.rootCause?.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Evidências: ' : 'Evidence: ') + analysis.details.rootCause.evidence.join(' · ')}</p> : null}
+                    <p>{analysis.details.rootCause.hypothesis}</p>
+                    {analysis.details.rootCause.needsInvestigation && <small>{t.language === 'PT' ? 'Hipótese a investigar — não é uma causa confirmada.' : 'Hypothesis to investigate — not a confirmed cause.'}</small>}
+                    {analysis.details.rootCause.contributingFactors?.length ? <ul className="fd-steps">{analysis.details.rootCause.contributingFactors.map((x) => <li key={x}>{x}</li>)}</ul> : null}
+                    {analysis.details.rootCause.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Evidências: ' : 'Evidence: ') + analysis.details.rootCause.evidence.join(' · ')}</p> : null}
+                  </div>
+                )}
+                {analysis.reasons.length > 0 && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Sinais que influenciaram a classificação de urgência' : 'Signals influencing urgency classification'}</h4>
+                    <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                   </div>
                 )}
                 {analysis.details?.impact && (
