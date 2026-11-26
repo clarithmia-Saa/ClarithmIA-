@@ -46,11 +46,11 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
-  it('does not send real workspace data to Gemini unless explicitly enabled', async () => {
+  it('never sends real workspace data to Gemini, even if the legacy opt-in flag is true', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', AI_GEMINI_REAL_DATA_ENABLED: 'false',
+      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', AI_GEMINI_REAL_DATA_ENABLED: 'true',
     });
-    const mock = mockFetch(() => { throw new Error('Gemini must not be called'); });
+    const mock = mockFetch(() => { throw new Error('Gemini must not be called with real workspace data'); });
     restoreFetch = mock.restore;
     await assert.rejects(
       analyzeFeedbackWithAI(feedback, Date.now() + 7000),
@@ -59,22 +59,21 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 0);
   });
 
-  it('falls back from a rate-limited Groq provider to Gemini only when explicitly enabled', async () => {
+  it('does not fall back from rate-limited Groq to Gemini for real workspace data', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq,gemini', GROQ_API_KEY: 'groq-test-key', GEMINI_API_KEY: 'gemini-test-key',
       AI_GEMINI_REAL_DATA_ENABLED: 'true', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
     const mock = mockFetch((url) => {
-      if (url.hostname === 'api.groq.com') return new Response('{}', { status: 429 });
-      if (url.hostname === 'generativelanguage.googleapis.com') {
-        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
-      }
-      throw new Error('Unexpected AI provider');
+      assert.equal(url.hostname, 'api.groq.com');
+      return new Response('{}', { status: 429 });
     });
     restoreFetch = mock.restore;
-    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.equal(result.model, 'gemini/gemini-3.8-flash');
-    assert.equal(mock.calls.length, 2);
+    await assert.rejects(
+      analyzeFeedbackWithAI(feedback, Date.now() + 7000),
+      (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_RATE_LIMITED',
+    );
+    assert.equal(mock.calls.length, 1);
   });
 
   it('reports provider configuration without exposing API keys', () => {
