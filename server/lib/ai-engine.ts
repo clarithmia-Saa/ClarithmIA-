@@ -14,7 +14,7 @@ function providerOrder(realData: boolean): Provider[] {
   const configured = (optionalEnv('AI_PROVIDER_ORDER') ?? 'groq,gemini')
     .split(',').map((value) => value.trim().toLowerCase()).filter((value): value is Provider => value === 'groq' || value === 'gemini');
   return [...new Set(configured)].filter((provider) => {
-    if (provider === 'groq') return Boolean(optionalEnv('GROQ_API_KEY'));
+    if (provider === 'groq') return Boolean(optionalEnv('GROQ_API_KEY')) && (!realData || (optionalEnv('AI_GROQ_REAL_DATA_ENABLED') === 'true' && optionalEnv('AI_GROQ_ZDR_CONFIRMED') === 'true'));
     if (!optionalEnv('GEMINI_API_KEY')) return false;
     // Gemini's free tier uses customer prompts and outputs to improve Google products.
     // Never send real workspace data there unless the workspace owner explicitly enables it.
@@ -25,13 +25,18 @@ function providerOrder(realData: boolean): Provider[] {
 export function getAIProviderStatus() {
   return {
     strategy: optionalEnv('AI_PROVIDER_ORDER') ?? 'groq,gemini',
-    groq: { configured: Boolean(optionalEnv('GROQ_API_KEY')), model: optionalEnv('GROQ_MODEL') ?? GROQ_DEFAULT_MODEL },
+    groq: {
+      configured: Boolean(optionalEnv('GROQ_API_KEY')),
+      model: optionalEnv('GROQ_MODEL') ?? GROQ_DEFAULT_MODEL,
+      realWorkspaceDataEnabled: optionalEnv('AI_GROQ_REAL_DATA_ENABLED') === 'true',
+      zeroDataRetentionConfirmed: optionalEnv('AI_GROQ_ZDR_CONFIRMED') === 'true',
+    },
     gemini: {
       configured: Boolean(optionalEnv('GEMINI_API_KEY')),
       model: optionalEnv('GEMINI_MODEL') ?? GEMINI_DEFAULT_MODEL,
       realWorkspaceDataEnabled: optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true',
     },
-    realDataPolicy: 'Groq first; Gemini is excluded from real workspace data unless explicitly enabled.',
+    realDataPolicy: 'Groq real data requires explicit enablement and operator confirmation that Zero Data Retention is active; Gemini real data requires explicit enablement.'
   };
 }
 
@@ -115,7 +120,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
 
 async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, realData = true): Promise<ProviderResult> {
   const providers = providerOrder(realData);
-  if (providers.length === 0) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'No provider is enabled for this data classification. Configure GROQ_API_KEY; Gemini real-data processing requires explicit approval.', { retryable: false });
+  if (providers.length === 0) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'No provider is enabled for this data classification. Configure GROQ_API_KEY and confirm Groq ZDR for real data; Gemini real-data processing requires separate explicit approval.', { retryable: false });
   let lastError: unknown;
   for (const provider of providers) {
     try { return await callProvider(provider, prompt, jsonMode, deadlineAt); }
