@@ -99,6 +99,10 @@ export function sanitizeIntegrationConfig(value: unknown): Record<string, unknow
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (key === 'ai_reply_enabled' && typeof item === 'boolean') {
+      result.ai_reply_enabled = item;
+      continue;
+    }
     // OAuth metadata and X cursors are non-secret operational state stored beside
     // encrypted credentials. Preserve only explicit allow-listed fields.
     if (key === 'oauth' && item && typeof item === 'object' && !Array.isArray(item)) {
