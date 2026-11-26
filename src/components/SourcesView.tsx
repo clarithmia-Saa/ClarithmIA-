@@ -250,7 +250,6 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
 
   const [activeTab, setActiveTab] = useState<'connected' | 'discover' | 'activity' | 'settings'>('connected');
   const [searchTerm, setSearchTerm] = useState('');
-  const [discoverCategory, setDiscoverCategory] = useState<IntegrationCategory | 'all'>('all');
   const isPt = t.language === 'PT';
   const tabLabels = isPt
     ? { connected: 'Conectadas', discover: 'Descobrir', activity: 'Atividade', settings: 'Configurações' }
@@ -258,7 +257,6 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
   const connectedSources = sources.filter((item) => item.connected);
   const catalogPlatforms = t.sources.availableSources as readonly PlatformId[];
   const filteredPlatforms = catalogPlatforms.filter((platform) => {
-    if (discoverCategory !== 'all' && PLATFORM_CATEGORIES[platform] !== discoverCategory) return false;
     const label = platformLabel(t, platform).toLowerCase();
     const description = platformDesc(t, platform).toLowerCase();
     return label.includes(searchTerm.toLowerCase()) || description.includes(searchTerm.toLowerCase());
@@ -300,7 +298,7 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
 
       <nav className="integration-tabs" aria-label={isPt ? 'Seções de integrações' : 'Integration sections'}>
         {(['connected', 'discover', 'activity', 'settings'] as const).map((tab) => (
-          <button key={tab} type="button" className={`integration-tab ${activeTab === tab ? 'active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); setSearchTerm(''); setDiscoverCategory('all'); }}>
+          <button key={tab} type="button" className={`integration-tab ${activeTab === tab ? 'active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => { setActiveTab(tab); setSearchTerm(''); }}>
             {tab === 'connected' && <Icon name="plug" size={15} />}
             {tab === 'discover' && <Icon name="sparkles" size={15} />}
             {tab === 'activity' && <Icon name="zap" size={15} />}
@@ -391,11 +389,7 @@ function SourcesView({ t, connectPlatform = null, openPickerRequest = false, onP
 
       {activeTab === 'discover' && (
         <>
-        <div className="integration-category-filters" role="group" aria-label={isPt ? 'Filtrar integrações por função' : 'Filter integrations by purpose'}>
-          <button type="button" className={discoverCategory === 'all' ? 'active' : ''} onClick={() => setDiscoverCategory('all')}>{isPt ? 'Todas' : 'All'}</button>
-          {INTEGRATION_CATEGORIES.map((category) => <button type="button" key={category} className={discoverCategory === category ? 'active' : ''} onClick={() => setDiscoverCategory(category)}>{integrationCategoryLabel(category, t.language)}</button>)}
-        </div>
-        {INTEGRATION_CATEGORIES.filter((category) => discoverCategory === 'all' || discoverCategory === category).map((category) => {
+        {INTEGRATION_CATEGORIES.map((category) => {
           const categoryPlatforms = filteredPlatforms.filter((platform) => PLATFORM_CATEGORIES[platform] === category);
           if (!categoryPlatforms.length) return null;
           return <section className="integration-category-section" key={category}>
