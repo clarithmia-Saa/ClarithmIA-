@@ -110,6 +110,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const [thinking, setThinking] = useState(false);
   const [mode, setMode] = useState<ChatMode>('analytical');
   const [modeOpen, setModeOpen] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
@@ -117,7 +118,8 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
 
   useEffect(() => {
     if (messages.length === 0 && !thinking) return;
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const container = messagesRef.current;
+    if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   }, [messages, thinking]);
 
   useEffect(() => {
@@ -206,7 +208,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
             </button>
           </div>
         ) : (
-          <div className="aichat-messages">
+          <div className="aichat-messages" ref={messagesRef}>
             {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} />)}
             {thinking && (
               <div className="aichat-message ai thinking">
