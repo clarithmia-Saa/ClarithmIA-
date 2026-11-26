@@ -3876,12 +3876,6 @@ select.clarithmia-select option {
 
 /* AI chat mobile viewport: account for the real 65px app header and fixed MobileNav. */
 @media (max-width: 760px) {
-  html,
-  body {
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
   body:has(.ai-view) {
     overflow: hidden;
   }
@@ -3972,4 +3966,15 @@ select.clarithmia-select option {
   .aichat-markdown .aichat-block-note { font-size: 14px; line-height: 1.72; }
   .aichat-block-heading,
   .aichat-markdown .aichat-block-heading { font-size: 16px; }
+}
+
+/* Route fallback should never look like a blank/black page while a lazy chunk loads. */
+.dashboard-content[role="status"] {
+  align-items: center;
+  background: #050809;
+  color: #aebbc2;
+  display: flex;
+  justify-content: center;
+  min-height: 240px;
+  text-align: center;
 }
