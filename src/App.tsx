@@ -497,6 +497,9 @@ function Sidebar({
                 {id:'integration-linkedin',platform:'linkedin' as const,label:'LinkedIn',desc:'Conectar página do LinkedIn',terms:'linkedin social empresa',category:'social_networks' as const,kind:'integration' as const},
                 {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
               ];
+  const globalSearchItems = [{id:'customer_service',label:'Integração de atendimento ao cliente'},{id:'social_networks',label:'Integração redes sociais'},{id:'reviews',label:'Integrações de avaliação'}].map((category) => <button type="button" key={category.id} aria-pressed={searchCategory === category.id} className={searchCategory === category.id ? 'active' : ''} onClick={() => setSearchCategory(searchCategory === category.id ? 'all' : category.id as typeof searchCategory)}>{category.label}</button>)}
+              </div>
+              {globalSearchItems;
   const initials = userInitials(account?.name, account?.email);
   const displayName = account?.name || 'User';
   const displayEmail = account?.email || t.dashboard.admin;
@@ -763,12 +766,15 @@ function Dashboard({
             <div className="global-search-input"><Search size={19}/><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Pesquisar páginas, áreas e recursos..." onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)} aria-label="Fechar pesquisa"><X size={17}/></button></div>
             <div className="global-search-results">
               {globalSearchItems.filter((item) => item.kind === 'section' && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => navigateTo(item.id)}><span className="global-result-icon"><Search size={15}/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
+              <div className="global-search-results">
+              {globalSearchItems.filter((item) => item.kind === 'section' && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => navigateTo(item.id)}><span className="global-result-icon"><Search size={15}/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
               <div className="global-search-category-filters" role="group" aria-label="Filtrar integrações por função">
                 {[{id:'customer_service',label:'Integração de atendimento ao cliente'},{id:'social_networks',label:'Integração redes sociais'},{id:'reviews',label:'Integrações de avaliação'}].map((category) => <button type="button" key={category.id} aria-pressed={searchCategory === category.id} className={searchCategory === category.id ? 'active' : ''} onClick={() => setSearchCategory(searchCategory === category.id ? 'all' : category.id as typeof searchCategory)}>{category.label}</button>)}
               </div>
               {globalSearchItems.filter((item) => item.kind === 'integration' && (searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform)) && (searchCategory === 'all' || item.category === searchCategory) && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { setIntegrationSearchTarget(item.platform); navigateTo('sources'); }}><span className="global-result-icon"><PlugSearchIcon/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span><ChevronRight size={16}/></button>)}
               {searchQuery.trim() && !globalSearchItems.some((item) => (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()) && (item.kind === 'section' || (searchCategory === 'all' || item.category === searchCategory)) && (item.kind !== 'integration' || searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform))) && <div className="global-search-empty">Nenhuma área ou integração encontrada. Feedbacks individuais são pesquisados exclusivamente no Inbox.</div>}
             </div>
+            <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
             <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
             <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
           </section>
