@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
+import { supabase } from '@/lib/supabase';
 
 export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
 export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
@@ -214,11 +215,17 @@ function FeedbackDetailModal({
     notify(d.toast.roadmap);
   }
 
-  function sendReply() {
-    if (replyText.trim().length === 0) return;
-    onChange({ replied: true });
+  async function sendReply() {
+    if (replyText.trim().length === 0 || !item.id || !/^\\d+$/.test(item.id)) return;
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { notify(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.'); return; }
+    const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+    if (membershipError || !memberships || memberships.length !== 1) { notify(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.'); return; }
+    const { error } = await supabase.from('inbox_replies').insert({ organization_id: memberships[0].organization_id, feedback_id: Number(item.id), author_id: auth.user.id, reply_type: 'manual', status: 'draft', body: replyText.trim() });
+    if (error) { notify(t.language === 'PT' ? 'Não foi possível salvar o rascunho.' : 'Could not save the draft.'); return; }
     setReplyOpen(false);
-    notify(d.toast.replied.replace('{author}', item.author));
+    setReplyText('');
+    notify(t.language === 'PT' ? 'Rascunho salvo. Nenhuma mensagem foi enviada.' : 'Draft saved. No message was sent.');
   }
 
   function toggleResolved() {
@@ -398,7 +405,7 @@ function FeedbackDetailModal({
                 />
                 <small>{d.replyHint}</small>
                 <button type="button" className="fd-action primary" onClick={sendReply} disabled={replyText.trim().length === 0}>
-                  <Icon name="reply" size={16} /> {d.sendReply}
+                  <Icon name="reply" size={16} /> {t.language === 'PT' ? 'Salvar rascunho' : 'Save draft'}
                 </button>
               </div>
             )}
