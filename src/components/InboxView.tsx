@@ -7,6 +7,7 @@ import FeedbackDetailModal, {
   type FeedbackActionState,
   type FeedbackChannel,
   type FeedbackItem,
+  type FeedbackAnalysisDetails,
   type FeedbackSentiment,
 } from '@/components/FeedbackDetailModal';
 
@@ -125,7 +126,7 @@ function InboxView({
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
       const payload = await response.json() as {
-        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackItem['analysis'] extends infer A ? A extends { details?: infer D } ? D : never : never }>;
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
         pagination?: { nextOffset: number | null }; error?: { message?: string };
       };
       if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
