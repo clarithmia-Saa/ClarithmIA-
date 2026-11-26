@@ -4091,3 +4091,41 @@ select.clarithmia-select option {
     min-height: 0;
   }
 }
+
+
+/* Chat IA: follow the mobile visual viewport when the on-screen keyboard is visible. */
+@media (max-width: 760px) {
+  .dashboard-shell:has(.ai-view) {
+    height: var(--chat-visual-height, 100dvh);
+    max-height: var(--chat-visual-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+    position: fixed;
+    top: var(--chat-visual-offset-top, 0px);
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-main,
+  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view),
+  .dashboard-shell:has(.ai-view) .ai-view,
+  .dashboard-shell:has(.ai-view) .ai-stage {
+    min-height: 0;
+    max-height: 100%;
+  }
+  .dashboard-shell:has(.ai-view) .ai-view {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-view {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .dashboard-shell:has(.ai-view) .aichat-messages {
+    min-height: 0;
+    overscroll-behavior-y: contain;
+    scroll-padding-bottom: 12px;
+  }
+  .dashboard-shell:has(.ai-view) .ai-input {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
