@@ -389,8 +389,8 @@ export function IntegrationAccountsModal({
     pending: pt ? 'Pendente' : 'Pending',
   })[status];
 
-  return (
-    <div className="im-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return createPortal(
+    <div className="im-overlay im-accounts-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="im-dialog" role="dialog" aria-modal="true" aria-labelledby="im-accounts-title">
         <div className="im-head">
           <div>
@@ -437,7 +437,7 @@ export function IntegrationAccountsModal({
                   style={{ marginTop: 8 }}
                 />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="im-account-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <button type="button" className="im-btn ghost" disabled={busyId === account.id} aria-pressed={account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true} onClick={() => void toggleAiReply(account, !(account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true))}>
                   {(account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true)
                     ? (pt ? (account.config?.ai_reply_enabled === undefined ? 'Resposta IA: ativada · padrão Workspace' : 'Resposta IA: ativada') : (account.config?.ai_reply_enabled === undefined ? 'AI replies: on · Workspace default' : 'AI replies: enabled'))
@@ -505,7 +505,8 @@ export function IntegrationAccountsModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
