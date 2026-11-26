@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
 import { PLATFORM_ICONS } from '@/components/platforms';
+import { getAuthToken, supabase } from '@/lib/supabase';
 
 type Role = 'user' | 'ai';
 type BlockKind = 'heading' | 'topic' | 'note' | 'actions';
@@ -140,26 +141,48 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
     send(val);
   }
 
-  function send(prompt: string) {
+  async function send(prompt: string) {
     const intent = resolveIntent(prompt, t);
-
     idRef.current += 1;
     const userMsg: Message = { id: idRef.current, role: 'user', text: prompt };
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setThinking(true);
 
-    window.setTimeout(() => {
+    try {
+      if (intent?.kind === 'nav') {
+        idRef.current += 1;
+        setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', blocks: buildNavResponse(t, intent.target) }]);
+        return;
+      }
+
+      const token = await getAuthToken();
+      if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Não foi possível validar sua sessão.' : 'Could not validate your session.');
+      const { data: memberships, error: membershipError } = await supabase
+        .from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (membershipError || !memberships || memberships.length !== 1) {
+        throw new Error(t.language === 'PT' ? 'Não foi possível identificar seu Workspace.' : 'Could not identify your workspace.');
+      }
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'chat', message: prompt }),
+        cache: 'no-store',
+      });
+      const payload = await response.json() as { answer?: string; error?: { message?: string } };
+      if (!response.ok || typeof payload.answer !== 'string') {
+        throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível obter uma resposta da IA.' : 'The AI could not complete your request.'));
+      }
       idRef.current += 1;
-      let blocks: readonly Block[];
-      if (intent && intent.kind === 'nav') blocks = buildNavResponse(t, intent.target);
-      else if (intent && intent.kind === 'metrics') blocks = buildResponse(t, 'metrics');
-      else if (intent && intent.kind === 'prompt') blocks = buildResponse(t, intent.id);
-      else blocks = t.aichat.responses.fallback as readonly Block[];
-      const aiMsg: Message = { id: idRef.current, role: 'ai', blocks };
-      setMessages((prev) => [...prev, aiMsg]);
+      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: payload.answer }]);
+    } catch (error) {
+      idRef.current += 1;
+      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: error instanceof Error ? error.message : 'AI request failed.' }]);
+    } finally {
       setThinking(false);
-    }, 1000);
+    }
   }
 
   const isEmpty = messages.length === 0;
@@ -282,7 +305,7 @@ function MessageBubble({ message, onNavigate }: { message: Message; onNavigate: 
     <div className="aichat-message ai">
       <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
       <div className="aichat-bubble">
-        {message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
+        {message.text ? <p className="aichat-block-note">{message.text}</p> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
       </div>
     </div>
   );
