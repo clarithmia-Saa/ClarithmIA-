@@ -3978,3 +3978,51 @@ select.clarithmia-select option {
   min-height: 240px;
   text-align: center;
 }
+
+/* Connected-account sheet: render above the app shell and keep every action reachable on phones. */
+@media (max-width: 760px) {
+  .im-accounts-overlay {
+    align-items: flex-end;
+    padding: 0;
+    z-index: 80;
+  }
+  .im-accounts-overlay .im-dialog {
+    box-sizing: border-box;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+  }
+  .im-accounts-overlay .im-option {
+    align-items: start !important;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .im-accounts-overlay .im-option-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .im-accounts-overlay .im-account-actions {
+    display: grid !important;
+    gap: 8px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .im-accounts-overlay .im-account-actions .im-btn {
+    justify-content: center;
+    min-height: 46px;
+    min-width: 0;
+    white-space: normal;
+    width: 100%;
+  }
+  .im-accounts-overlay .im-account-actions .im-btn:first-child {
+    grid-column: 1 / -1;
+  }
+  .im-accounts-overlay .im-actions {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
