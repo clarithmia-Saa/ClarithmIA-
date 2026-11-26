@@ -511,7 +511,7 @@ function FeedbackDetailModal({
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Impacto potencial' : 'Potential impact'}</h4>
                     {(['experience', 'retention', 'reputation', 'operations'] as const).map((key) => analysis.details?.impact?.[key] ? (
-                      <p key={key}><strong>{({ experience: t.language === 'PT' ? 'Experiência' : 'Experience', retention: t.language === 'PT' ? 'Retenção' : 'Retention', reputation: t.language === 'PT' ? 'Reputação' : 'Reputation', operations: t.language === 'PT' ? 'Operação' : 'Operations' })[key]}:</strong> {analysis.details.impact[key]}</p>
+                      <p key={key}><strong>{({ experience: t.language === 'PT' ? 'Experiência' : 'Experience', retention: t.language === 'PT' ? 'Retenção' : 'Retention', reputation: t.language === 'PT' ? 'Reputação' : 'Reputation', operations: t.language === 'PT' ? 'Operação' : 'Operations' })[key]}:</strong> {analysis.details.impact?.[key]}</p>
                     ) : null)}
                     {analysis.details.impact.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Base: ' : 'Basis: ') + analysis.details.impact.evidence.join(' · ')}</p> : null}
                   </div>
