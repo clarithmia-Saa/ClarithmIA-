@@ -42,7 +42,6 @@ export type FeedbackItem = {
     schemaVersion?: string;
     details?: FeedbackAnalysisDetails;
   };
-  };
 };
 
 export type FeedbackActionState = {
