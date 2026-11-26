@@ -1,0 +1,124 @@
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { optionalEnv } from '../lib/env.ts';
+import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
+import { createHandler, readRequestBody } from '../lib/http.ts';
+import { fetchJson } from '../lib/http-client.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, getAIProviderStatus } from '../lib/ai-engine.ts';
+import type { NormalizedFeedback } from '../lib/types.ts';
+
+type FeedbackRow = {
+  id: number; organization_id: string; source: string; channel: string; external_id: string;
+  author_name: string; author_handle: string | null; subject: string | null; text: string;
+  rating: number | null; url: string | null; language: string | null; metadata: Record<string, unknown> | null;
+  created_at: string; received_at: string;
+};
+
+function backendConfig() {
+  const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+  const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url) throw configError('SUPABASE_URL');
+  if (!key) throw configError('SUPABASE_SERVICE_ROLE_KEY');
+  return { url, key };
+}
+
+function feedbackSelect() {
+  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at'].join(',');
+}
+
+function normalize(row: FeedbackRow): NormalizedFeedback {
+  return {
+    id: String(row.id), dedupeKey: row.source + ':' + row.external_id, source: row.source, channel: row.channel,
+    externalId: row.external_id, author: { name: row.author_name, ...(row.author_handle ? { handle: row.author_handle } : {}) },
+    ...(row.subject ? { subject: row.subject } : {}), text: row.text, ...(row.rating !== null ? { rating: Number(row.rating) } : {}),
+    ...(row.url ? { url: row.url } : {}), ...(row.language ? { language: row.language } : {}),
+    createdAt: row.created_at, receivedAt: row.received_at, metadata: row.metadata ?? {},
+  };
+}
+
+async function loadFeedback(orgId: string, id: number, deadlineAt: number, log: Parameters<Parameters<typeof createHandler>[0]['handle']>[0]['log']): Promise<FeedbackRow> {
+  const { url, key } = backendConfig();
+  const query = new URLSearchParams({
+    organization_id: 'eq.' + orgId, id: 'eq.' + id, select: feedbackSelect(), limit: '1',
+  });
+  const result = await fetchJson<FeedbackRow[]>({
+    upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
+    headers: { apikey: key, authorization: 'Bearer ' + key }, deadlineAt, log,
+  });
+  const row = result.data?.[0];
+  if (!row) throw new AppError(404, 'FEEDBACK_NOT_FOUND', 'Feedback was not found in this workspace.', { retryable: false });
+  return row;
+}
+
+export default createHandler({
+  name: 'ai.engine',
+  methods: ['GET', 'POST'],
+  auth: 'none',
+  async handle({ req, deadlineAt, log }) {
+    if (req.method === 'GET') {
+      const identity = await requireSourcesAuth(req);
+      return { body: { providers: getAIProviderStatus(), organizationId: identity.orgId } };
+    }
+
+    const identity = await requireSourcesAuth(req);
+    const raw = await readRequestBody(req, 32_768);
+    let body: unknown;
+    try { body = JSON.parse(raw); } catch { throw badRequest('INVALID_JSON', 'Request body must be valid JSON.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('INVALID_REQUEST', 'Request body must be a JSON object.');
+    const input = body as Record<string, unknown>;
+    const action = input.action;
+
+    if (action === 'analyze') {
+      if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot trigger AI processing.', { retryable: false });
+      const id = typeof input.feedbackId === 'string' ? Number(input.feedbackId) : input.feedbackId;
+      if (!Number.isSafeInteger(id) || Number(id) <= 0) throw badRequest('INVALID_FEEDBACK_ID', 'A valid feedbackId is required.');
+      const row = await loadFeedback(identity.orgId, Number(id), deadlineAt, log);
+      const analysis = await analyzeFeedbackWithAI(normalize(row), deadlineAt);
+      const { url, key } = backendConfig();
+      const query = new URLSearchParams({ id: 'eq.' + row.id, organization_id: 'eq.' + identity.orgId });
+      await fetchJson({
+        upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(), method: 'PATCH',
+        headers: { apikey: key, authorization: 'Bearer ' + key, prefer: 'return=minimal' },
+        body: {
+          sentiment_label: analysis.sentiment.label, sentiment_score: analysis.sentiment.score,
+          category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
+          urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
+          confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
+          analysis_schema_version: analysis.schemaVersion, analysis_details: analysis.details ?? {},
+          synced_at: new Date().toISOString(),
+        },
+        deadlineAt, log,
+      });
+      return { body: { analysis, feedbackId: String(row.id), persisted: true } };
+    }
+
+    if (action === 'chat') {
+      const message = typeof input.message === 'string' ? input.message.trim() : '';
+      if (!message || message.length > 3000) throw badRequest('INVALID_MESSAGE', 'Message must contain 1–3000 characters.');
+      const { url, key } = backendConfig();
+      const query = new URLSearchParams({
+        organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
+        order: 'created_at.desc', limit: '50',
+      });
+      const result = await fetchJson<Array<Record<string, unknown>>>({
+        upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
+        headers: { apikey: key, authorization: 'Bearer ' + key }, deadlineAt, log,
+      });
+      const feedbacks = Array.isArray(result.data) ? result.data : [];
+      const context = {
+        workspaceId: identity.orgId,
+        feedbackCountInContext: feedbacks.length,
+        note: 'This is a recent sample, not necessarily the full workspace history. Do not describe it as exhaustive.',
+        feedbacks: feedbacks.map((item) => ({
+          id: item.id, source: item.source, channel: item.channel, subject: item.subject,
+          text: typeof item.text === 'string' ? item.text.slice(0, 900) : '',
+          rating: item.rating, sentiment: item.sentiment_label, category: item.category,
+          urgency: item.urgency_level, summary: item.summary, createdAt: item.created_at,
+        })),
+      };
+      const response = await answerWorkspaceQuestion(message, context, deadlineAt);
+      return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks' } };
+    }
+
+    throw badRequest('UNKNOWN_AI_ACTION', 'Supported actions are analyze and chat.');
+  },
+});
