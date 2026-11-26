@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
-import { getAuthToken } from '@/lib/supabase';
+import { getAuthToken, supabase } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
   type FeedbackChannel,
@@ -10,7 +10,7 @@ import FeedbackDetailModal, {
   type FeedbackSentiment,
 } from '@/components/FeedbackDetailModal';
 
-type ActionsMap = Record<number, FeedbackActionState>;
+type ActionsMap = Record<string, FeedbackActionState>;
 
 const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
   appstore: 'appWindow',
@@ -113,6 +113,7 @@ function InboxView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
 
   const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -144,6 +145,24 @@ function InboxView({
       if (!append) setFeedbacks([]);
     } finally { setLoading(false); setLoadingMore(false); }
   }, [t.language]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (!active || error || !memberships || memberships.length !== 1) return;
+      const orgId = memberships[0].organization_id as string;
+      setOrganizationId(orgId);
+      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state').select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved').eq('organization_id', orgId);
+      if (!active || stateError || !rows) return;
+      const restored: ActionsMap = {};
+      for (const row of rows) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
+      onActionsChange(() => restored);
+    })();
+    return () => { active = false; };
+  }, [onActionsChange]);
 
   useEffect(() => { void loadFeedbacks(); }, [loadFeedbacks]);
 
@@ -193,8 +212,14 @@ function InboxView({
   const nextEntry = selectedPos >= 0 && selectedPos < filtered.length - 1 ? filtered[selectedPos + 1] : null;
   const selectedItem = selected !== null ? feedbacks[selected] : null;
 
-  function patchActions(index: number, patch: Partial<FeedbackActionState>) {
-    onActionsChange((prev) => ({ ...prev, [index]: { ...(prev[index] ?? {}), ...patch } }));
+  async function patchActions(feedbackId: string, patch: Partial<FeedbackActionState>) {
+    const current = actions[feedbackId] ?? {};
+    const next = { ...current, ...patch };
+    onActionsChange((prev) => ({ ...prev, [feedbackId]: next }));
+    if (!organizationId || !/^\\d+$/.test(feedbackId)) return;
+    const { data: auth } = await supabase.auth.getUser();
+    const { error } = await supabase.from('inbox_feedback_state').upsert({ organization_id: organizationId, feedback_id: Number(feedbackId), assigned_team: next.team ?? null, ticket_reference: next.ticket ?? null, is_escalated: next.escalated === true, is_roadmap: next.roadmap === true, is_resolved: next.resolved === true, resolved_at: next.resolved ? new Date().toISOString() : null, created_by: auth.user?.id ?? null, updated_by: auth.user?.id ?? null, updated_at: new Date().toISOString() }, { onConflict: 'organization_id,feedback_id' });
+    if (error) { console.error('[ClarithmIA Inbox] Could not persist feedback state:', error.message); setLoadError(t.language === 'PT' ? 'Não foi possível salvar a ação do Inbox. Tente novamente.' : 'Could not save the Inbox action. Please try again.'); }
   }
 
   return (
@@ -258,11 +283,11 @@ function InboxView({
       ) : (
         <div className="feedback-list">
           {filtered.map(({ fb, originalIndex }) => {
-            const state = actions[originalIndex] ?? {};
+            const state = actions[String(fb.id)] ?? {};
             return (
               <article
                 className={`feedback-card clickable ${state.resolved ? 'resolved' : ''}`}
-                key={originalIndex}
+                key={fb.id ?? originalIndex}
                 role="button"
                 tabIndex={0}
                 onClick={() => setSelected(originalIndex)}
@@ -311,8 +336,8 @@ function InboxView({
           index={selected}
           position={selectedPos + 1}
           total={filtered.length}
-          actions={actions[selected] ?? {}}
-          onChange={(patch) => patchActions(selected, patch)}
+          actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
+          onChange={(patch) => { if (selectedItem.id) void patchActions(selectedItem.id, patch); }}
           onClose={closeDetail}
           onPrev={prevEntry ? () => setSelected(prevEntry.originalIndex) : null}
           onNext={nextEntry ? () => setSelected(nextEntry.originalIndex) : null}
