@@ -3818,3 +3818,22 @@ select.clarithmia-select option {
 .notification-spinner{width:17px;height:17px;border:2px solid rgba(180,207,222,.2);border-top-color:#d7e6ed;border-radius:50%;animation:notification-spin .8s linear infinite}
 @keyframes notification-spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.notification-list{max-height:calc(68vh - 150px)}.notification-foot{align-items:flex-start}.notification-foot span{font-size:8px}}
+
+
+/* Structured AI Summary: evidence-first, compact and responsive. */
+.fd-analysis-origin { align-items: center; color: #9aa8b5; display: flex; flex-wrap: wrap; font-size: 11px; gap: 7px; margin: -4px 0 14px; }
+.fd-analysis-origin-dot { background: #a8b6c4; border-radius: 50%; height: 6px; width: 6px; }
+.fd-analysis-origin small { border: 1px solid rgba(148,163,184,.22); border-radius: 999px; padding: 2px 7px; }
+.fd-analysis-card { background: rgba(148,163,184,.055); border: 1px solid rgba(148,163,184,.14); border-radius: 12px; padding: 13px; }
+.fd-analysis-card > small, .fd-analysis-card .fd-analysis-evidence { color: #98a6b4; display: block; font-size: 11px; line-height: 1.5; margin: 8px 0 0; }
+.fd-analysis-card p + p { margin-top: 7px; }
+.fd-recommendation { align-items: center; border-top: 1px solid rgba(148,163,184,.12); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 11px 0; }
+.fd-recommendation:first-of-type { border-top: 0; }
+.fd-recommendation > div { flex: 1 1 180px; min-width: 0; }
+.fd-recommendation strong { color: #e2e8f0; font-size: 13px; }
+.fd-recommendation p { font-size: 12px; margin-top: 4px; }
+.fd-recommendation button { background: rgba(203,213,225,.09); border: 1px solid rgba(203,213,225,.2); border-radius: 8px; color: #e2e8f0; cursor: pointer; font: inherit; font-size: 11px; padding: 7px 10px; }
+.fd-recommendation button:disabled { cursor: default; opacity: .5; }
+.fd-analysis-confidence { border-top: 1px solid rgba(148,163,184,.16); color: #9aa8b5; display: flex; flex-direction: column; font-size: 11px; gap: 5px; margin-top: 3px; padding-top: 12px; }
+.fd-analysis-confidence strong { color: #cbd5e1; font-size: 12px; }
+.fd-analysis-confidence small { line-height: 1.45; }
