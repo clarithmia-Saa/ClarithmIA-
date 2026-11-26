@@ -570,6 +570,7 @@ function Dashboard({
   const [searchCategory, setSearchCategory] = useState<'all' | 'customer_service' | 'social_networks' | 'reviews'>('all');
   const [searchCatalogPlatforms, setSearchCatalogPlatforms] = useState<string[] | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [mobileHeaderMenuOpen, setMobileHeaderMenuOpen] = useState(false);
   type NotificationRow = { id: string; category: string; event_type: string; title: string; body: string; metadata: Record<string, unknown>; read_at: string | null; created_at: string };
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -758,6 +759,32 @@ function Dashboard({
           }}
         />
       )}
+      <div className="mobile-utility-menu-wrap">
+        <button
+          type="button"
+          className="mobile-utility-menu-trigger"
+          aria-label={mobileHeaderMenuOpen ? 'Fechar menu de ferramentas' : 'Abrir menu de ferramentas'}
+          aria-expanded={mobileHeaderMenuOpen}
+          onClick={() => setMobileHeaderMenuOpen((open) => !open)}
+        >
+          {mobileHeaderMenuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+        {mobileHeaderMenuOpen && (
+          <>
+            <button className="mobile-utility-menu-backdrop" aria-label="Fechar menu" onClick={() => setMobileHeaderMenuOpen(false)} />
+            <nav className="mobile-utility-drawer" aria-label="Ferramentas rápidas">
+              <div className="mobile-utility-drawer-heading">
+                <span>ACESSO RÁPIDO</span>
+                <button type="button" onClick={() => setMobileHeaderMenuOpen(false)} aria-label="Fechar menu"><X size={18}/></button>
+              </div>
+              <button type="button" onClick={() => { navigateTo('workspace'); setMobileHeaderMenuOpen(false); }}><Building2 size={19}/><span>Workspace</span>{attention.workspace && <i className="header-attention-dot"/>}</button>
+              <button type="button" onClick={() => { setSearchOpen(true); setNotificationsOpen(false); setSearchCategory('all'); setSearchCatalogPlatforms(null); setMobileHeaderMenuOpen(false); }}><Search size={19}/><span>{t.dashboard.search}</span></button>
+              <button type="button" onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); setMobileHeaderMenuOpen(false); }}><Bell size={19}/><span>Notificações</span>{unreadNotifications > 0 && <em>{unreadNotifications > 99 ? '99+' : unreadNotifications}</em>}</button>
+              <button type="button" onClick={() => { navigateTo('settings'); setMobileHeaderMenuOpen(false); }}><Settings size={19}/><span>Configurações</span></button>
+            </nav>
+          </>
+        )}
+      </div>
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="dash-breadcrumb">
