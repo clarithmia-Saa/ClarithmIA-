@@ -121,7 +121,7 @@ export default createHandler({
           id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
           text: redactAIText(item.text),
           rating: item.rating, sentiment: item.sentiment_label, category: item.category,
-          urgency: item.urgency_level, summary: item.summary, createdAt: item.created_at,
+          urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
         })),
       };
       const response = await answerWorkspaceQuestion(message, context, deadlineAt);
