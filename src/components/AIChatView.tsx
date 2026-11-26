@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
 import { PLATFORM_ICONS } from '@/components/platforms';
@@ -291,6 +292,25 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   );
 }
 
+function ChatMarkdown({ text }: { text: string }) {
+  const lines = text.trim().split(/\r?\n/);
+  return <div className="aichat-markdown">{lines.map((line, index) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <div className="aichat-markdown-space" key={index} />;
+    const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
+    const bullet = trimmed.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
+    const content = heading?.[1] ?? bullet?.[1] ?? trimmed;
+    const parts: ReactNode[] = content.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean).map((part, partIndex) => {
+      if (part.startsWith('**') && part.endsWith('**')) return <strong key={partIndex}>{part.slice(2, -2)}</strong>;
+      if (part.startsWith('*') && part.endsWith('*')) return <em key={partIndex}>{part.slice(1, -1)}</em>;
+      return <span key={partIndex}>{part}</span>;
+    });
+    if (heading) return <h3 className="aichat-block-heading" key={index}>{parts}</h3>;
+    if (bullet) return <div className="aichat-markdown-bullet" key={index}>• {parts}</div>;
+    return <p className="aichat-block-note" key={index}>{parts}</p>;
+  })}</div>;
+}
+
 function MessageBubble({ message, onNavigate }: { message: Message; onNavigate: (target: string) => void }) {
   if (message.role === 'user') {
     return (
@@ -304,7 +324,7 @@ function MessageBubble({ message, onNavigate }: { message: Message; onNavigate: 
     <div className="aichat-message ai">
       <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
       <div className="aichat-bubble">
-        {message.text ? <p className="aichat-block-note">{message.text}</p> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
+        {message.text ? <ChatMarkdown text={message.text} /> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
       </div>
     </div>
   );
