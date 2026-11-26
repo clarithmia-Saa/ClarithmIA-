@@ -285,7 +285,6 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
             </div>
           </div>
         </form>
-        {isEmpty && <p className="ai-hint">{t.aichat.hint}</p>}
         <div ref={endRef} className="ai-end" />
       </div>
     </div>
