@@ -479,6 +479,24 @@ function Sidebar({
     { id: 'billing', label: t.billing.title, icon: BillingNavIcon },
   ];
 
+  const globalSearchItems = [
+                {id:'insights',label:'AI Insights',desc:'Análises, tendências e inteligência',terms:'insights ia análise sentimento',kind:'section' as const},
+                {id:'sources',label:'Sources',desc:'Integrações e fontes conectadas',terms:'sources integrações conexões aplicativos',kind:'section' as const},
+                {id:'reports',label:'Relatórios',desc:'Relatórios, métricas e exportações',terms:'relatórios métricas exportações',kind:'section' as const},
+                {id:'workspace',label:'Workspace',desc:'Organização, membros e preferências',terms:'workspace equipe membros organização',kind:'section' as const},
+                {id:'settings',label:'Configurações',desc:'Conta, notificações e privacidade',terms:'configurações conta privacidade idioma notificações',kind:'section' as const},
+                {id:'billing',label:'Plano e faturamento',desc:'Plano, uso e cobrança',terms:'billing plano faturamento cobrança',kind:'section' as const},
+                {id:'integration-instagram',platform:'instagram' as const,label:'Instagram',desc:'Conectar conta do Instagram',terms:'instagram meta social',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-tiktok',platform:'tiktok' as const,label:'TikTok',desc:'Conectar conta do TikTok',terms:'tiktok vídeos social',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-x',platform:'x' as const,label:'X',desc:'Conectar conta do X',terms:'twitter x social',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-youtube',platform:'youtube' as const,label:'YouTube',desc:'Conectar canal do YouTube',terms:'youtube vídeos canal',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-support',platform:'support' as const,label:'Zendesk',desc:'Conectar atendimento Zendesk',terms:'zendesk suporte atendimento helpdesk',category:'customer_service' as const,kind:'integration' as const},
+                {id:'integration-appstore',platform:'appstore' as const,label:'App Store',desc:'Conectar avaliações da App Store',terms:'app store apple avaliações',category:'reviews' as const,kind:'integration' as const},
+                {id:'integration-playstore',platform:'playstore' as const,label:'Google Play',desc:'Conectar avaliações do Google Play',terms:'google play android avaliações',category:'reviews' as const,kind:'integration' as const},
+                {id:'integration-facebook',platform:'facebook' as const,label:'Facebook',desc:'Conectar página do Facebook',terms:'facebook meta social',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-linkedin',platform:'linkedin' as const,label:'LinkedIn',desc:'Conectar página do LinkedIn',terms:'linkedin social empresa',category:'social_networks' as const,kind:'integration' as const},
+                {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
+              ];
   const initials = userInitials(account?.name, account?.email);
   const displayName = account?.name || 'User';
   const displayEmail = account?.email || t.dashboard.admin;
@@ -743,34 +761,15 @@ function Dashboard({
         {searchOpen && <div className="global-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
           <section className="global-search-panel" role="dialog" aria-modal="true" aria-label="Pesquisa global">
             <div className="global-search-input"><Search size={19}/><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Pesquisar páginas, áreas e recursos..." onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)} aria-label="Fechar pesquisa"><X size={17}/></button></div>
-            <div className="global-search-category-filters" role="group" aria-label="Filtrar integrações por função">
-              {[{id:'all',label:'Todas'},{id:'customer_service',label:'Integração de atendimento ao cliente'},{id:'social_networks',label:'Integração redes sociais'},{id:'reviews',label:'Integrações de avaliação'}].map((category) => <button type="button" key={category.id} className={searchCategory === category.id ? 'active' : ''} onClick={() => setSearchCategory(category.id as typeof searchCategory)}>{category.label}</button>)}
-            </div>
-            <p className="global-panel-label">{searchQuery.trim() ? 'RESULTADOS' : 'ACESSO RÁPIDO'}</p>
             <div className="global-search-results">
-              {[
-                {id:'insights',label:'AI Insights',desc:'Análises, tendências e inteligência',terms:'insights ia análise sentimento',kind:'section' as const},
-                {id:'sources',label:'Sources',desc:'Integrações e fontes conectadas',terms:'sources integrações conexões aplicativos',kind:'section' as const},
-                {id:'reports',label:'Relatórios',desc:'Relatórios, métricas e exportações',terms:'relatórios métricas exportações',kind:'section' as const},
-                {id:'workspace',label:'Workspace',desc:'Organização, membros e preferências',terms:'workspace equipe membros organização',kind:'section' as const},
-                {id:'settings',label:'Configurações',desc:'Conta, notificações e privacidade',terms:'configurações conta privacidade idioma notificações',kind:'section' as const},
-                {id:'billing',label:'Plano e faturamento',desc:'Plano, uso e cobrança',terms:'billing plano faturamento cobrança',kind:'section' as const},
-                {id:'integration-instagram',platform:'instagram' as const,label:'Instagram',desc:'Conectar conta do Instagram',terms:'instagram meta social',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-tiktok',platform:'tiktok' as const,label:'TikTok',desc:'Conectar conta do TikTok',terms:'tiktok vídeos social',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-x',platform:'x' as const,label:'X',desc:'Conectar conta do X',terms:'twitter x social',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-youtube',platform:'youtube' as const,label:'YouTube',desc:'Conectar canal do YouTube',terms:'youtube vídeos canal',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-support',platform:'support' as const,label:'Zendesk',desc:'Conectar atendimento Zendesk',terms:'zendesk suporte atendimento helpdesk',category:'customer_service' as const,kind:'integration' as const},
-                {id:'integration-appstore',platform:'appstore' as const,label:'App Store',desc:'Conectar avaliações da App Store',terms:'app store apple avaliações',category:'reviews' as const,kind:'integration' as const},
-                {id:'integration-playstore',platform:'playstore' as const,label:'Google Play',desc:'Conectar avaliações do Google Play',terms:'google play android avaliações',category:'reviews' as const,kind:'integration' as const},
-                {id:'integration-facebook',platform:'facebook' as const,label:'Facebook',desc:'Conectar página do Facebook',terms:'facebook meta social',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-linkedin',platform:'linkedin' as const,label:'LinkedIn',desc:'Conectar página do LinkedIn',terms:'linkedin social empresa',category:'social_networks' as const,kind:'integration' as const},
-                {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
-              ].filter((item) => (item.kind === 'integration' ? (searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform)) : searchCategory === 'all') && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { if (item.kind === 'integration') { setIntegrationSearchTarget(item.platform); navigateTo('sources'); } else navigateTo(item.id); }}><span className="global-result-icon">{item.kind === 'integration' ? <PlugSearchIcon/> : <Search size={15}/>}</span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
-              {searchQuery.trim() && ![
-                'AI Insights insights ia análise sentimento','Sources sources integrações conexões aplicativos','Relatórios relatórios métricas exportações','Workspace workspace equipe membros organização','Configurações configurações conta privacidade idioma notificações','Plano e faturamento billing plano faturamento cobrança',
-                'Instagram instagram meta social','TikTok tiktok vídeos social','X twitter x social','YouTube youtube vídeos canal','Zendesk zendesk suporte atendimento helpdesk','App Store app store apple avaliações','Google Play google play android avaliações','Facebook facebook meta social','LinkedIn linkedin social empresa','Webhook webhook api endpoint'
-              ].some((item) => item.toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase())) && <div className="global-search-empty">Nenhuma área ou integração encontrada. Feedbacks individuais são pesquisados exclusivamente no Inbox.</div>}
+              {globalSearchItems.filter((item) => item.kind === 'section' && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => navigateTo(item.id)}><span className="global-result-icon"><Search size={15}/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
+              <div className="global-search-category-filters" role="group" aria-label="Filtrar integrações por função">
+                {[{id:'customer_service',label:'Integração de atendimento ao cliente'},{id:'social_networks',label:'Integração redes sociais'},{id:'reviews',label:'Integrações de avaliação'}].map((category) => <button type="button" key={category.id} aria-pressed={searchCategory === category.id} className={searchCategory === category.id ? 'active' : ''} onClick={() => setSearchCategory(searchCategory === category.id ? 'all' : category.id as typeof searchCategory)}>{category.label}</button>)}
+              </div>
+              {globalSearchItems.filter((item) => item.kind === 'integration' && (searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform)) && (searchCategory === 'all' || item.category === searchCategory) && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { setIntegrationSearchTarget(item.platform); navigateTo('sources'); }}><span className="global-result-icon"><PlugSearchIcon/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span><ChevronRight size={16}/></button>)}
+              {searchQuery.trim() && !globalSearchItems.some((item) => (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()) && (item.kind === 'section' || (searchCategory === 'all' || item.category === searchCategory)) && (item.kind !== 'integration' || searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform))) && <div className="global-search-empty">Nenhuma área ou integração encontrada. Feedbacks individuais são pesquisados exclusivamente no Inbox.</div>}
             </div>
+            <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
             <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
           </section>
         </div>}
