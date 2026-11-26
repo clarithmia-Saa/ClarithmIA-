@@ -7,6 +7,16 @@ export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
 export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
+export type FeedbackAnalysisDetails = {
+  intent?: { label: string; confidence?: number; evidence?: string[] };
+  emotionalIntensity?: number;
+  rootCause?: { hypothesis: string; contributingFactors?: string[]; evidence?: string[]; needsInvestigation?: boolean };
+  impact?: { experience?: string; retention?: string; reputation?: string; operations?: string; confidence?: number; evidence?: string[] };
+  recommendations?: Array<{ action: string; title: string; rationale: string; evidence?: string[] }>;
+  relatedPatterns?: { matchCount?: number; summary?: string; feedbackIds?: string[] };
+  confidenceNotes?: string[];
+};
+
 export type FeedbackItem = {
   author: string;
   handle: string;
@@ -30,15 +40,8 @@ export type FeedbackItem = {
     reasons: string[];
     model?: string;
     schemaVersion?: string;
-    details?: {
-      intent?: { label: string; confidence?: number; evidence?: string[] };
-      emotionalIntensity?: number;
-      rootCause?: { hypothesis: string; contributingFactors?: string[]; evidence?: string[]; needsInvestigation?: boolean };
-      impact?: { experience?: string; retention?: string; reputation?: string; operations?: string; confidence?: number; evidence?: string[] };
-      recommendations?: Array<{ action: string; title: string; rationale: string; evidence?: string[] }>;
-      relatedPatterns?: { matchCount?: number; summary?: string; feedbackIds?: string[] };
-      confidenceNotes?: string[];
-    };
+    details?: FeedbackAnalysisDetails;
+  };
   };
 };
 
@@ -462,22 +465,81 @@ function FeedbackDetailModal({
             )}
           </section>
 
-          {analysis && (analysis.summary || analysis.topics.length > 0 || analysis.reasons.length > 0) && (
+          {analysis && (analysis.summary || analysis.topics.length > 0 || analysis.reasons.length > 0 || analysis.details) && (
             <section className="fd-section">
               <h3><Icon name="sparkles" size={14} /> {d.analysisTitle}</h3>
+              {analysis.model && (
+                <div className="fd-analysis-origin">
+                  <span className="fd-analysis-origin-dot" />
+                  <span>{analysis.model === 'clarithmia-sim-1'
+                    ? (t.language === 'PT' ? 'Análise preliminar por regras · não é um modelo de IA generativa' : 'Preliminary rule-based analysis · not a generative AI model')
+                    : (t.language === 'PT' ? 'Análise processada' : 'Processed analysis')}</span>
+                  {analysis.schemaVersion && <small>v{analysis.schemaVersion}</small>}
+                </div>
+              )}
               <div className="fd-analysis">
                 {analysis.summary && (
                   <div>
-                    <h4>{d.summary}</h4>
+                    <h4>{t.language === 'PT' ? 'Síntese' : 'Summary'}</h4>
                     <p>{analysis.summary}</p>
                   </div>
                 )}
-                {analysis.reasons.length > 0 && (
+                {analysis.details?.intent && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
+                    <p>{analysis.details.intent.label.replace(/_/g, ' ')}</p>
+                    {analysis.details.intent.evidence?.length ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e) => <li key={e}>{e}</li>)}</ul> : null}
+                  </div>
+                )}
+                {analysis.details?.emotionalIntensity !== undefined && (
                   <div>
-                    <h4>{d.rootCause}</h4>
-                    <ul className="fd-steps">
-                      {analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                    </ul>
+                    <h4>{t.language === 'PT' ? 'Intensidade emocional' : 'Emotional intensity'}</h4>
+                    <FdMeter label={t.language === 'PT' ? 'Intensidade' : 'Intensity'} value={analysis.details.emotionalIntensity} />
+                  </div>
+                )}
+                {(analysis.details?.rootCause || analysis.reasons.length > 0) && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Causa provável' : 'Likely cause'}</h4>
+                    {analysis.details?.rootCause?.hypothesis && <p>{analysis.details.rootCause.hypothesis}</p>}
+                    {analysis.details?.rootCause?.needsInvestigation && <small>{t.language === 'PT' ? 'Hipótese a investigar — não é uma causa confirmada.' : 'Hypothesis to investigate — not a confirmed cause.'}</small>}
+                    {analysis.details?.rootCause?.contributingFactors?.length ? <ul className="fd-steps">{analysis.details.rootCause.contributingFactors.map((x) => <li key={x}>{x}</li>)}</ul> : null}
+                    {analysis.reasons.length > 0 && <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+                    {analysis.details?.rootCause?.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Evidências: ' : 'Evidence: ') + analysis.details.rootCause.evidence.join(' · ')}</p> : null}
+                  </div>
+                )}
+                {analysis.details?.impact && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Impacto potencial' : 'Potential impact'}</h4>
+                    {(['experience', 'retention', 'reputation', 'operations'] as const).map((key) => analysis.details?.impact?.[key] ? (
+                      <p key={key}><strong>{({ experience: t.language === 'PT' ? 'Experiência' : 'Experience', retention: t.language === 'PT' ? 'Retenção' : 'Retention', reputation: t.language === 'PT' ? 'Reputação' : 'Reputation', operations: t.language === 'PT' ? 'Operação' : 'Operations' })[key]}:</strong> {analysis.details.impact[key]}</p>
+                    ) : null)}
+                    {analysis.details.impact.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Base: ' : 'Basis: ') + analysis.details.impact.evidence.join(' · ')}</p> : null}
+                  </div>
+                )}
+                {analysis.details?.recommendations?.length ? (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Próximas ações sugeridas' : 'Suggested next actions'}</h4>
+                    {analysis.details.recommendations.map((recommendation, recommendationIndex) => (
+                      <div className="fd-recommendation" key={recommendationIndex}>
+                        <div><strong>{recommendation.title}</strong><p>{recommendation.rationale}</p></div>
+                        {recommendation.action === 'create_ticket' || recommendation.action === 'investigate' ? (
+                          <button type="button" onClick={createTicket} disabled={Boolean(actions.ticket) || !ticketEligible || creatingTicket}>{t.language === 'PT' ? 'Criar ticket' : 'Create ticket'}</button>
+                        ) : recommendation.action === 'escalate' ? (
+                          <button type="button" onClick={escalate} disabled={Boolean(actions.escalated)}>{t.language === 'PT' ? 'Escalar' : 'Escalate'}</button>
+                        ) : recommendation.action === 'add_to_roadmap' ? (
+                          <button type="button" onClick={addToRoadmap} disabled={Boolean(actions.roadmap)}>{t.language === 'PT' ? 'Adicionar ao roadmap' : 'Add to roadmap'}</button>
+                        ) : recommendation.action === 'draft_reply' ? (
+                          <button type="button" onClick={() => { setReplyOpen(true); setAssignOpen(false); }}>{t.language === 'PT' ? 'Preparar resposta' : 'Prepare reply'}</button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {analysis.details?.relatedPatterns && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Padrões relacionados' : 'Related patterns'}</h4>
+                    {analysis.details.relatedPatterns.matchCount !== undefined && <p>{analysis.details.relatedPatterns.matchCount} {t.language === 'PT' ? 'feedback(s) relacionado(s)' : 'related feedback item(s)'}</p>}
+                    {analysis.details.relatedPatterns.summary && <p>{analysis.details.relatedPatterns.summary}</p>}
                   </div>
                 )}
                 {analysis.topics.length > 0 && (
@@ -488,6 +550,14 @@ function FeedbackDetailModal({
                     </div>
                   </div>
                 )}
+                <div className="fd-analysis-confidence">
+                  <strong>{t.language === 'PT' ? 'Confiabilidade e limites' : 'Confidence and limitations'}</strong>
+                  <span>{t.language === 'PT' ? 'Confiança do classificador atual' : 'Current classifier confidence'}: {analysis.confidence}%</span>
+                  {analysis.details?.confidenceNotes?.map((note, noteIndex) => <small key={noteIndex}>{note}</small>)}
+                  {(!analysis.details || !analysis.details.intent || !analysis.details.rootCause || !analysis.details.impact) && (
+                    <small>{t.language === 'PT' ? 'Intenção, impacto e causa detalhada ainda não são fornecidos pelo analisador atual.' : 'Intent, impact and detailed root cause are not yet provided by the current analyzer.'}</small>
+                  )}
+                </div>
               </div>
             </section>
           )}
