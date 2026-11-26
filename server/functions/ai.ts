@@ -124,7 +124,7 @@ export default createHandler({
           urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
         })),
       };
-      const response = await answerWorkspaceQuestion(message, context, deadlineAt);
+      const response = await answerWorkspaceQuestion(redactAIText(message), context, deadlineAt);
       return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks' } };
     }
 
