@@ -127,6 +127,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
       const offsetTop = viewport?.offsetTop ?? 0;
       shell.style.setProperty('--chat-visual-height', `${Math.max(0, height)}px`);
       shell.style.setProperty('--chat-visual-offset-top', `${Math.max(0, offsetTop)}px`);
+      shell.classList.toggle('chat-keyboard-open', Boolean(viewport && window.innerHeight - viewport.height > 120));
     };
     updateViewport();
     viewport?.addEventListener('resize', updateViewport);
@@ -138,6 +139,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
       window.removeEventListener('resize', updateViewport);
       shell.style.removeProperty('--chat-visual-height');
       shell.style.removeProperty('--chat-visual-offset-top');
+      shell.classList.remove('chat-keyboard-open');
     };
   }, []);
 
