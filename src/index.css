@@ -3874,114 +3874,38 @@ select.clarithmia-select option {
 .aichat-markdown-space { height: 2px; }
 
 
-/* AI chat: fixed application viewport, independently scrollable conversation, refined typography. */
-.dashboard-shell:has(.ai-view) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-.dashboard-shell:has(.ai-view) .dashboard-main {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
-  flex: 1 1 auto;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.dashboard-shell:has(.ai-view) .ai-view {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding-bottom: 24px;
-}
-.dashboard-shell:has(.ai-view) .ai-stage {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.dashboard-shell:has(.ai-view) .aichat-messages {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 4px 18px;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-}
-.dashboard-shell:has(.ai-view) .ai-input {
-  flex: 0 0 auto;
-  position: relative;
-  z-index: 2;
-}
-.aichat-message { min-width: 0; }
-.aichat-bubble {
-  background: linear-gradient(145deg, rgba(20,29,37,.94), rgba(11,17,25,.96));
-  border: 1px solid rgba(151,178,194,.17);
-  border-radius: 22px;
-  box-shadow: 0 8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.035);
-  color: #d8e2e8;
-  font-size: 14px;
-  line-height: 1.72;
-  max-width: min(88%, 760px);
-  overflow-wrap: anywhere;
-  padding: 19px 22px;
-}
-.aichat-bubble.user {
-  background: linear-gradient(135deg, rgba(22,61,67,.88), rgba(24,39,65,.92));
-  border-color: rgba(105,218,205,.28);
-  border-bottom-right-radius: 8px;
-  color: #e3f7f4;
-  font-size: 14px;
-  line-height: 1.65;
-}
-.aichat-bubble:not(.user) {
-  border-bottom-left-radius: 8px;
-}
-.aichat-block-note,
-.aichat-markdown .aichat-block-note {
-  color: #c2cdd5;
-  font-size: 14px;
-  line-height: 1.75;
-}
-.aichat-block-heading,
-.aichat-markdown .aichat-block-heading {
-  color: #e9f5f5;
-  font-size: 17px;
-  font-weight: 750;
-  letter-spacing: -.025em;
-  line-height: 1.4;
-  -webkit-text-fill-color: currentColor;
-}
-.aichat-markdown strong,
-.aichat-bubble strong { color: #f2f7fa; font-weight: 750; }
-.aichat-topic-head strong,
-.aichat-topic-list li,
-.aichat-markdown-bullet { color: #cbd6dc; font-size: 13px; line-height: 1.7; }
-.aichat-block-topic {
-  background: rgba(5,12,18,.38);
-  border-color: rgba(151,178,194,.13);
-  border-left-color: #79d9ca;
-  border-radius: 15px;
-}
-.aichat-avatar { box-shadow: 0 5px 16px rgba(0,0,0,.2); }
-
+/* AI chat mobile viewport: account for the real 65px app header and fixed MobileNav. */
 @media (max-width: 760px) {
+  html,
+  body {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body:has(.ai-view) {
+    overflow: hidden;
+  }
   .dashboard-shell:has(.ai-view) {
+    display: flex;
+    flex-direction: column;
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
   .dashboard-shell:has(.ai-view) .dashboard-main {
+    display: flex;
     flex: 1 1 auto;
-    height: auto;
+    flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
   }
+  .dashboard-shell:has(.ai-view) .dashboard-header {
+    flex: 0 0 65px;
+    height: 65px;
+  }
   .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
+    display: flex;
     flex: 1 1 auto;
     height: auto;
     min-height: 0;
@@ -3989,19 +3913,50 @@ select.clarithmia-select option {
     padding: 0;
   }
   .dashboard-shell:has(.ai-view) .ai-view {
-    height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    height: auto;
     min-height: 0;
+    margin: 0;
     overflow: hidden;
-    padding: 18px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 14px calc(88px + env(safe-area-inset-bottom, 0px));
+    width: 100%;
   }
   .dashboard-shell:has(.ai-view) .ai-stage {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     height: 100%;
     min-height: 0;
-    flex: 1 1 auto;
+    overflow: hidden;
+    width: 100%;
   }
   .dashboard-shell:has(.ai-view) .aichat-messages {
+    flex: 1 1 auto;
     min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 3px 1px 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .dashboard-shell:has(.ai-view) .ai-input {
+    flex: 0 0 auto;
+    margin: 0;
+    position: relative;
+    z-index: 2;
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage.is-empty {
+    justify-content: center;
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage.is-empty .ai-empty-actions {
+    flex: 1 1 auto;
+    align-items: center;
+    margin: 0 auto;
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage .ai-input {
+    margin-bottom: 0;
   }
   .aichat-message { gap: 8px; }
   .aichat-avatar { width: 30px; height: 30px; border-radius: 12px; }
