@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Translation } from '@/i18n';
 import { Icon } from '@/components/icons';
 import { PLATFORM_ICONS, platformDesc, platformLabel, INTEGRATION_CATEGORIES, PLATFORM_CATEGORIES, integrationCategoryLabel, type PlatformId } from '@/components/platforms';
-import { getAuthToken } from '@/lib/supabase';
+import { getAuthToken, supabase } from '@/lib/supabase';
 
 type FieldId = keyof Translation['integrations']['fields'];
 type FieldKind = 'text' | 'secret' | 'textarea';
@@ -177,6 +177,7 @@ export function IntegrationAccountsModal({
   const [error, setError] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [workspaceAiDefault, setWorkspaceAiDefault] = useState(false);
   const [pagePickerId, setPagePickerId] = useState<string | null>(null);
   const [loadingPages, setLoadingPages] = useState(false);
   const [pageSelectionError, setPageSelectionError] = useState<string | null>(null);
@@ -195,6 +196,14 @@ export function IntegrationAccountsModal({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      const { data: auth } = await supabase.auth.getUser();
+      if (auth.user) {
+        const { data: memberships } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+        if (memberships?.length === 1) {
+          const { data: prefs } = await supabase.from('inbox_workspace_settings').select('default_ai_reply_enabled').eq('organization_id', memberships[0].organization_id).maybeSingle();
+          setWorkspaceAiDefault(prefs?.default_ai_reply_enabled === true);
+        }
+      }
       const rows = (Array.isArray(data?.integrations) ? data.integrations : [])
         .filter((row: IntegrationAccount) => row.provider === provider) as IntegrationAccount[];
       setAccounts(rows);
@@ -429,10 +438,10 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <button type="button" className="im-btn ghost" disabled={busyId === account.id} aria-pressed={account.config?.ai_reply_enabled === true} onClick={() => void toggleAiReply(account, account.config?.ai_reply_enabled !== true)}>
-                  {account.config?.ai_reply_enabled === true
-                    ? (pt ? 'Resposta IA: ativada' : 'AI replies: enabled')
-                    : (pt ? 'Resposta IA: desativada' : 'AI replies: disabled')}
+                <button type="button" className="im-btn ghost" disabled={busyId === account.id} aria-pressed={account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true} onClick={() => void toggleAiReply(account, !(account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true))}>
+                  {(account.config?.ai_reply_enabled === undefined ? workspaceAiDefault : account.config.ai_reply_enabled === true)
+                    ? (pt ? (account.config?.ai_reply_enabled === undefined ? 'Resposta IA: ativada · padrão Workspace' : 'Resposta IA: ativada') : (account.config?.ai_reply_enabled === undefined ? 'AI replies: on · Workspace default' : 'AI replies: enabled'))
+                    : (pt ? (account.config?.ai_reply_enabled === undefined ? 'Resposta IA: desativada · padrão Workspace' : 'Resposta IA: desativada') : (account.config?.ai_reply_enabled === undefined ? 'AI replies: off · Workspace default' : 'AI replies: disabled'))}
                 </button>
                 {provider === 'facebook' && account.config?.facebook_page_selection_required === true && (
                   <button type="button" className="im-btn ghost" disabled={busyId === account.id} onClick={() => void openFacebookPagePicker(account)}>
