@@ -344,3 +344,31 @@ A ClarithmIA transforma feedback disperso em inteligência compreensível e aç�
 | 2026-11-25 | Agrupamento de feedbacks semelhantes e métricas de tempo de resolução registrados como diferenciais de produto. | P2 — futuro |
 | 2026-11-25 | Registrar o critério de legitimidade/utilidade antes de priorizar qualquer nova integração. | Procedimento permanente |
 | 2026-11-25 | Registrar Chat IA como onboarding pós-cadastro e Dashboard como destino padrão de usuários recorrentes. | Direção de experiência registrada |
+
+
+---
+
+## 13. AI Summary — contrato de inteligência estruturada
+
+### Direção aprovada — 2026-11-26
+O AI Summary deve responder progressivamente a cinco perguntas: **o que aconteceu, qual a intenção, por que pode ter acontecido, qual impacto potencial e o que a equipe pode fazer agora**.
+
+### Contrato versionado preparado
+- Preservar os campos legados de síntese, sentimento, urgência, tópicos, justificativas e confiança.
+- Reservar payload estruturado opcional e versionado (`analysis_schema_version`, `analysis_details`) para intenção, intensidade emocional, hipótese de causa, fatores contribuintes, evidências, impacto potencial, recomendações, padrões relacionados e notas de confiança.
+- Campos opcionais permanecem ausentes/nulos até que um motor real tenha evidência para preenchê-los. Não inferir impacto financeiro, churn, retenção ou recorrência sem dados.
+- Separar fatos observados, hipóteses e recomendações; causa provável nunca deve ser apresentada como causa confirmada.
+- Recomendações devem carregar justificativa/evidência e, quando houver ação compatível, apontar para ações existentes do Inbox (ticket, escalonamento, roadmap ou rascunho de resposta).
+- Padrões relacionados exigem mecanismo real de similaridade e IDs de feedback autorizados no mesmo Workspace; não contar duplicatas como manifestações independentes.
+- Confiança deve ser contextualizada por tarefa e acompanhada de limitações; a confiança do classificador heurístico atual não equivale à confiança de um LLM.
+
+### Limite técnico explícito
+O pipeline atual `clarithmia-sim-1` é um classificador heurístico determinístico, não um modelo generativo. Ele fornece sinais preliminares (sentimento, categoria, tópicos, urgência, razões e resumo simples). Intenção detalhada, impacto, causa contextual, recomendações inteligentes e agrupamento semântico permanecem dependentes do futuro motor de IA. A interface deve identificar a análise heurística e não preencher essas lacunas com conteúdo demonstrativo.
+
+### Sequência de evolução
+1. Contrato e persistência compatíveis com dados legados.
+2. Motor real com saída estruturada, validação de schema, evidências e tratamento de baixa confiança.
+3. Recomendações conectadas ao fluxo de aprovação/execução do Inbox, com auditoria e permissões por Workspace.
+4. Similaridade entre feedbacks e análise agregada por fonte/período, com isolamento multitenant.
+
+**Estado:** contrato e apresentação inicial em implementação; motor real e recomendações geradas por IA ainda não implementados.
