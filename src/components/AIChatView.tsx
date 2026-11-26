@@ -116,6 +116,31 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const modeRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(0);
 
+  // Mobile virtual keyboards resize the visual viewport differently across Safari/Chrome.
+  // Keep the chat shell tied to the actually visible area while the keyboard opens/closes.
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>('.dashboard-shell:has(.ai-view)');
+    if (!shell) return;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      const offsetTop = viewport?.offsetTop ?? 0;
+      shell.style.setProperty('--chat-visual-height', `${Math.max(0, height)}px`);
+      shell.style.setProperty('--chat-visual-offset-top', `${Math.max(0, offsetTop)}px`);
+    };
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      shell.style.removeProperty('--chat-visual-height');
+      shell.style.removeProperty('--chat-visual-offset-top');
+    };
+  }, []);
+
   useEffect(() => {
     if (messages.length === 0 && !thinking) return;
     const container = messagesRef.current;
