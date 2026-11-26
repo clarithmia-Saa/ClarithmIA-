@@ -27,9 +27,9 @@ function feedbackSelect() {
 
 function redactAIText(value: unknown): string {
   return (typeof value === 'string' ? value : '')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email redacted]')
-    .replace(/https?:\\/\\/\\S+/gi, '[link redacted]')
-    .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone redacted]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
+    .replace(/https?:\/\/\S+/gi, '[link redacted]')
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone redacted]')
     .slice(0, 900);
 }
 
