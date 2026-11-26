@@ -83,3 +83,30 @@ Do not store API keys in Git, source files, client environment variables, issues
 - "Da voz do cliente à decisão inteligente."
 - "Não apenas coletamos feedbacks. Conectamos sinais e revelamos oportunidades."
 - "ClarithmIA: inteligência que transforma escuta em ação."
+
+
+## Architecture decision — provider responsibilities (2026-11-26)
+
+The provider split is explicit and task-based; provider selection must not be an automatic fallback across privacy boundaries.
+
+- **Groq is the operational engine** for AI Chat, on-demand feedback analysis, Inbox suggestions, ticket assistance, research interpretation and Insights. Real workspace content may be sent only when `GROQ_API_KEY` is configured, `AI_GROQ_REAL_DATA_ENABLED=true`, and `AI_GROQ_ZDR_CONFIRMED=true` after Zero Data Retention is actually enabled in the Groq Console.
+- **The ClarithmIA backend owns synchronization**: fetch/receive connector records, validate their structure, normalize, deduplicate deterministically, and persist to Supabase. Neither Groq nor Gemini controls or blocks connector synchronization.
+- **Gemini is complementary and post-sync only**. It is not part of ingestion, is not a fallback when Groq is rate-limited, and must not receive raw feedback, author identifiers, URLs, evidence quotations, or free-text summaries on the unpaid tier. A future post-sync reviewer may receive only a strictly allowlisted, minimized derived payload (for example sentiment/urgency/confidence signals) after persistence. If a task cannot be completed safely from that payload, skip it rather than expanding the data sent.
+- Gemini's post-sync work must be asynchronous/best-effort and must never delay or roll back synchronization or Groq's primary analysis. The durable queue/orchestrator and the actual Gemini reviewer remain implementation work; do not claim automatic Gemini reviews are active until that flow is implemented and tested.
+- The legacy `AI_GEMINI_REAL_DATA_ENABLED` flag must not authorize Gemini as a real-data fallback. Real-data provider routing is fail-closed to Groq only.
+- Keep the single Vercel API entry point. Do not add a separate serverless function for the reviewer; route future work through the existing dispatcher and a bounded background-processing design.
+
+### Provider/task matrix
+
+| Task | Owner | Timing |
+| --- | --- | --- |
+| Connector fetch, normalize, deduplicate and persist | ClarithmIA backend | During sync |
+| Chat IA and primary feedback analysis | Groq | On demand / after persistence |
+| Inbox, ticket and research suggestions | Groq | On demand |
+| Insights and workspace interpretation | Groq | On demand / scheduled |
+| Complementary consistency review | Gemini | After persistence, asynchronous, minimized derived payload only |
+| Semantic duplicate candidate review | Backend deterministic matching first; Gemini only as a later complementary reviewer | After persistence, minimized payload only |
+
+### Explicit rollout constraint
+
+The first implementation of this split must not turn Gemini on for real customer text. Gemini remains disabled for workspace feedback content on the free tier. A post-sync complementary reviewer is a separate capability and requires its own privacy-safe input contract, tests, quota handling and persistence strategy before activation.
