@@ -669,7 +669,27 @@ function Dashboard({
   const [returnToChatAfterConnect, setReturnToChatAfterConnect] = useState(false);
   const [attention, setAttention] = useState<Record<string, boolean>>({ insights: true, sources: true, reports: true, workspace: true });
   const clearAttention = (id: string) => setAttention((current) => ({ ...current, [id]: false }));
-  const navigateTo = (id: string) => { setActive(id); clearAttention(id); setSearchOpen(false); setNotificationsOpen(false); setSearchQuery(''); setSearchCategory('all'); setSearchCatalogPlatforms(null); };
+  const navigateTo = async (id: string) => {
+    // Prepare lazy route chunks before switching the visible page, avoiding a blank Suspense frame.
+    try {
+      if (id === 'inbox') await import('@/components/InboxView');
+      else if (id === 'sources') await import('@/components/SourcesView');
+      else if (id === 'reports') await import('@/components/ReportsView');
+      else if (id === 'insights') await import('@/components/AIChatView');
+      else if (id === 'main') await import('@/components/DashboardAnalytics');
+      else if (id === 'billing') await import('@/components/BillingView');
+    } catch (error) {
+      console.error('[navigation] Failed to prepare route:', id, error);
+      // Let the route ErrorBoundary present the recoverable error instead of trapping navigation.
+    }
+    setActive(id);
+    clearAttention(id);
+    setSearchOpen(false);
+    setNotificationsOpen(false);
+    setSearchQuery('');
+    setSearchCategory('all');
+    setSearchCatalogPlatforms(null);
+  };
   const activeLabels: Record<string, string> = {
     main: t.dashboard.mainDashboard,
     inbox: t.inbox.title,
@@ -719,7 +739,7 @@ function Dashboard({
         t={t}
         active={active}
         menuOpen={menuOpen}
-        onSelect={setActive}
+        onSelect={navigateTo}
         onOpenMenu={() => setMenuOpen(true)}
       />
       {menuOpen && (
@@ -824,7 +844,7 @@ function Dashboard({
         ) : active === 'insights' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="AIChatView" label={activeLabels[active]}>
-              <AIChatView t={t} onNavigate={setActive} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
+              <AIChatView t={t} onNavigate={navigateTo} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
             </ErrorBoundary>
           </div>
         ) : active === 'workspace' ? (
