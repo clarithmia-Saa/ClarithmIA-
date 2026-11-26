@@ -25,6 +25,7 @@ export type WorkspaceSettings = {
   digest: boolean;
   alerts: boolean;
   autoTag: boolean;
+  aiReplyDefault: boolean;
 };
 
 const WS_ROLES: Role[] = ['admin', 'editor', 'viewer'];
@@ -55,6 +56,7 @@ export const WS_DEFAULTS: WorkspaceSettings = {
   digest: true,
   alerts: true,
   autoTag: false,
+  aiReplyDefault: false,
 };
 
 
@@ -223,11 +225,14 @@ function WorkspaceView({
         setTeamLoading(false);
         return;
       }
+      const { data: inboxPrefs, error: inboxPrefsError } = await supabase.from('inbox_workspace_settings').select('default_ai_reply_enabled').eq('organization_id', orgId).maybeSingle();
+      if (inboxPrefsError) setTeamError(inboxPrefsError.message);
       if (org) {
         const nextSettings: WorkspaceSettings = {
           ...saved,
           name: org.name,
           slug: org.slug,
+          aiReplyDefault: inboxPrefs?.default_ai_reply_enabled === true,
           ...(prefs ? {
             timezone: prefs.timezone,
             language: prefs.language,
@@ -308,6 +313,17 @@ function WorkspaceView({
     if (error) {
       setSaving(false);
       showToast(error.message);
+      return;
+    }
+    const { error: inboxPrefsError } = await supabase.from('inbox_workspace_settings').upsert({
+      organization_id: organizationId,
+      default_ai_reply_enabled: next.aiReplyDefault,
+      updated_by: currentUserId,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'organization_id' });
+    if (inboxPrefsError) {
+      setSaving(false);
+      showToast(inboxPrefsError.message);
       return;
     }
     onSettingsSave(next);
@@ -442,6 +458,7 @@ function WorkspaceView({
             <WsToggle checked={form.digest} onChange={(v) => updateForm('digest', v)} label={w.prefDigest} description={w.prefDigestDesc} />
             <WsToggle checked={form.alerts} onChange={(v) => updateForm('alerts', v)} label={w.prefAlerts} description={w.prefAlertsDesc} />
             <WsToggle checked={form.autoTag} onChange={(v) => updateForm('autoTag', v)} label={w.prefAutoTag} description={w.prefAutoTagDesc} />
+            <WsToggle checked={form.aiReplyDefault} onChange={(v) => updateForm('aiReplyDefault', v)} label={t.language === 'PT' ? 'Resposta automática com IA' : 'AI automatic replies'} description={t.language === 'PT' ? 'Padrão para todas as integrações. Ative também cada integração desejada em Sources. Fluxo: ativar aqui → habilitar na integração → configurar as regras de resposta quando a IA estiver disponível. Nenhuma resposta será enviada nesta etapa.' : 'Default for all integrations. Also enable each desired integration in Sources. Flow: enable here → enable the integration → configure reply rules when AI is available. No replies are sent in this phase.'} />
           </div>
 
           <div className="ws-form-actions">
