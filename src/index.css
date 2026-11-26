@@ -4129,3 +4129,108 @@ select.clarithmia-select option {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+
+/* Compact mobile dashboard header: move its four utility actions into a left-sliding menu. */
+.mobile-utility-menu-wrap,
+.mobile-utility-menu-backdrop,
+.mobile-utility-drawer { display: none; }
+
+@media (max-width: 760px) {
+  .dashboard-header { display: none !important; }
+  .mobile-utility-menu-wrap {
+    display: block;
+    position: fixed;
+    right: 14px;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    z-index: 75;
+  }
+  .mobile-utility-menu-trigger {
+    align-items: center;
+    background: rgba(10, 20, 29, .94);
+    border: 1px solid rgba(170, 198, 215, .28);
+    border-radius: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    color: #e6f0f5;
+    display: flex;
+    height: 44px;
+    justify-content: center;
+    width: 46px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-utility-menu-backdrop {
+    background: rgba(0, 0, 0, .38);
+    border: 0;
+    display: block;
+    inset: 0;
+    position: fixed;
+    z-index: 0;
+  }
+  .mobile-utility-drawer {
+    animation: mobile-utility-slide-in .22s cubic-bezier(.2,.75,.25,1) both;
+    background: linear-gradient(155deg, #172837, #09131e 75%);
+    border: 1px solid rgba(171, 202, 220, .24);
+    border-radius: 18px 0 0 18px;
+    box-shadow: -18px 14px 48px rgba(0,0,0,.42);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-width: min(310px, calc(100vw - 26px));
+    padding: 15px;
+    position: fixed;
+    right: 0;
+    top: calc(0px + env(safe-area-inset-top, 0px));
+    width: 278px;
+    z-index: 1;
+  }
+  .mobile-utility-drawer-heading {
+    align-items: center;
+    color: #9db2c0;
+    display: flex;
+    font: 600 9px 'DM Mono', monospace;
+    justify-content: space-between;
+    letter-spacing: .14em;
+    padding: 3px 3px 12px;
+  }
+  .mobile-utility-drawer-heading button {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: #bdcbd4;
+    display: flex;
+    justify-content: center;
+    min-height: 34px;
+    width: 34px;
+  }
+  .mobile-utility-drawer > button {
+    align-items: center;
+    background: rgba(182, 207, 222, .065);
+    border: 1px solid rgba(182, 207, 222, .11);
+    border-radius: 12px;
+    color: #e2edf3;
+    display: flex;
+    gap: 13px;
+    min-height: 52px;
+    padding: 0 13px;
+    position: relative;
+    text-align: left;
+    width: 100%;
+  }
+  .mobile-utility-drawer > button svg { color: #b9d2df; flex: none; }
+  .mobile-utility-drawer > button span { flex: 1; font-size: 12px; font-weight: 600; }
+  .mobile-utility-drawer > button em {
+    background: #d77b82;
+    border-radius: 999px;
+    color: #1a1013;
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 800;
+    min-width: 19px;
+    padding: 3px 6px;
+    text-align: center;
+  }
+}
+@keyframes mobile-utility-slide-in {
+  from { opacity: .5; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
