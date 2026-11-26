@@ -3976,13 +3976,14 @@ select.clarithmia-select option {
     overflow: hidden;
   }
   .dashboard-shell:has(.ai-view) .dashboard-main {
-    height: 100%;
+    flex: 1 1 auto;
+    height: auto;
     min-height: 0;
     overflow: hidden;
   }
   .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
     flex: 1 1 auto;
-    height: 100%;
+    height: auto;
     min-height: 0;
     overflow: hidden;
     padding: 0;
