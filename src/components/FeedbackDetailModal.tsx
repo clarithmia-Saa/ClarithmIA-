@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 import { getAuthToken, supabase } from '@/lib/supabase';
@@ -341,7 +342,7 @@ function FeedbackDetailModal({
   if (actions.replied) statusChips.push({ key: 'rep', icon: 'reply', text: d.status.replied });
   if (actions.resolved) statusChips.push({ key: 'res', icon: 'checkCircle', text: d.status.resolved });
 
-  return (
+  return createPortal(
     <div
       className="fd-overlay"
       onMouseDown={(e) => {
@@ -619,7 +620,8 @@ function FeedbackDetailModal({
           </div>
         )}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
