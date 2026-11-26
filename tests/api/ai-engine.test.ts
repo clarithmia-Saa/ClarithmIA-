@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, getAIProviderStatus } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, getAIProviderStatus } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -73,6 +73,29 @@ describe('central AI provider engine', () => {
       analyzeFeedbackWithAI(feedback, Date.now() + 7000),
       (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_RATE_LIMITED',
     );
+    assert.equal(mock.calls.length, 1);
+  });
+
+
+  it('answers greetings conversationally without requiring workspace evidence', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const system = request.messages.find((message) => message.role === 'system')?.content ?? '';
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(system, /greet people warmly/i);
+      assert.match(system, /general knowledge/i);
+      assert.match(prompt, /For greetings, small talk, thanks/i);
+      assert.match(prompt, /User message: Oi ClarithmIA tudo bem\?/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Olá! Tudo ótimo por aqui. 😊 Como posso ajudar você a entender melhor os feedbacks do seu workspace?' } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Oi ClarithmIA tudo bem?', { feedbackCountInContext: 0 }, Date.now() + 7000);
+    assert.match(result.answer, /Olá!/);
+    assert.equal(result.model, 'groq/openai/gpt-oss-120b');
     assert.equal(mock.calls.length, 1);
   });
 
