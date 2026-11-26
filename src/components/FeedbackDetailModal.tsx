@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
-import { supabase } from '@/lib/supabase';
+import { getAuthToken, supabase } from '@/lib/supabase';
 
 export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
 export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
@@ -132,7 +132,9 @@ function FeedbackDetailModal({
 }) {
   const d = t.feedbackDetail;
   // Display only the analysis actually returned for this feedback; never substitute demo data.
-  const analysis = item.analysis;
+  const [analysisOverride, setAnalysisOverride] = useState<FeedbackItem['analysis']>();
+  const analysis = analysisOverride ?? item.analysis;
+  const [analyzing, setAnalyzing] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState('');
@@ -201,6 +203,43 @@ function FeedbackDetailModal({
     setToast(message);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+  }
+
+  async function runAIAnalysis() {
+    if (!item.id || !/^\\d+$/.test(item.id) || analyzing) return;
+    setAnalyzing(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Não foi possível validar sua sessão.' : 'Could not validate your session.');
+      const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (membershipError || !memberships || memberships.length !== 1) throw new Error(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the workspace.');
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'analyze', feedbackId: item.id }),
+        cache: 'no-store',
+      });
+      const payload = await response.json() as { analysis?: { sentiment?: { score?: number }; urgency?: { score?: number; reasons?: string[] }; confidence?: number; topics?: string[]; summary?: string; model?: string; schemaVersion?: string; details?: FeedbackAnalysisDetails }; error?: { message?: string } };
+      if (!response.ok || !payload.analysis) throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível analisar este feedback.' : 'Could not analyze this feedback.'));
+      setAnalysisOverride({
+        urgency: payload.analysis.urgency?.score ?? 0,
+        sentiment: Math.round(((payload.analysis.sentiment?.score ?? 0) + 1) * 50),
+        confidence: Math.round((payload.analysis.confidence ?? 0) * 100),
+        topics: payload.analysis.topics ?? [],
+        summary: payload.analysis.summary ?? '',
+        reasons: payload.analysis.urgency?.reasons ?? [],
+        model: payload.analysis.model,
+        schemaVersion: payload.analysis.schemaVersion,
+        details: payload.analysis.details,
+      });
+      notify(t.language === 'PT' ? 'Análise de IA atualizada.' : 'AI analysis updated.');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'AI analysis failed.');
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
   const ticketEligible = item.sentiment === 'critical' || item.sentiment === 'neutral';
@@ -382,7 +421,13 @@ function FeedbackDetailModal({
           </section>
 
           <section className="fd-section fd-urgency">
-            <h3>{d.urgencyScore}</h3>
+            <div className="fd-section-head">
+              <h3>{d.urgencyScore}</h3>
+              <button type="button" className="fd-action primary" onClick={runAIAnalysis} disabled={analyzing || !item.id || !/^\\d+$/.test(item.id)}>
+                <Icon name="sparkles" size={15} />
+                {analyzing ? (t.language === 'PT' ? 'Analisando…' : 'Analyzing…') : (t.language === 'PT' ? 'Analisar com IA' : 'Analyze with AI')}
+              </button>
+            </div>
             <div className="fd-urgency-grid">
               <div className={`fd-gauge ${tone}`}>
                 <FdGauge value={score} label={d.urgencyScore} />
