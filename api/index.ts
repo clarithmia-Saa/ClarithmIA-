@@ -21,6 +21,7 @@ import youtubeConnectorHandler from '../server/functions/connectors-youtube.ts';
 import webhookIncomingHandler from '../server/functions/webhooks-incoming.ts';
 import webhookVerifyHandler from '../server/functions/webhooks-verify.ts';
 import accountDeletionHandler from '../server/functions/account-deletion.ts';
+import aiHandler from '../server/functions/ai.ts';
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 type WebHandler = (request: Request) => Promise<Response>;
@@ -51,6 +52,7 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   let handler: WebHandler | null = null;
 
   if (pathname === '/api/account/delete') handler = accountDeletionHandler;
+  else if (pathname === '/api/ai') handler = aiHandler;
   else if (pathname === '/api/organizations') handler = organizationsHandler;
   else if (pathname === '/api/billing/simulate') handler = billingSimulationHandler;
   else if (pathname === '/api/dashboard') handler = dashboardHandler;
