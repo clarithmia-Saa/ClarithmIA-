@@ -15,10 +15,11 @@ function providerOrder(realData: boolean): Provider[] {
     .split(',').map((value) => value.trim().toLowerCase()).filter((value): value is Provider => value === 'groq' || value === 'gemini');
   return [...new Set(configured)].filter((provider) => {
     if (provider === 'groq') return Boolean(optionalEnv('GROQ_API_KEY')) && (!realData || (optionalEnv('AI_GROQ_REAL_DATA_ENABLED') === 'true' && optionalEnv('AI_GROQ_ZDR_CONFIRMED') === 'true'));
-    if (!optionalEnv('GEMINI_API_KEY')) return false;
-    // Gemini's free tier uses customer prompts and outputs to improve Google products.
-    // Never send real workspace data there unless the workspace owner explicitly enables it.
-    return !realData || optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true';
+    // Real workspace data is never routed to Gemini. Its free-tier terms permit
+    // submitted content to be used to improve Google products. Gemini is reserved
+    // for a separate post-sync task using a strictly minimized derived payload.
+    if (realData) return false;
+    return Boolean(optionalEnv('GEMINI_API_KEY'));
   });
 }
 
