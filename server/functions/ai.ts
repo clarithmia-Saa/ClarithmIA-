@@ -1,6 +1,6 @@
 import { requireSourcesAuth } from '../lib/auth.ts';
 import { optionalEnv } from '../lib/env.ts';
-import { AppError, badRequest, configError, unauthorized } from '../lib/errors.ts';
+import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, answerWorkspaceQuestion, getAIProviderStatus } from '../lib/ai-engine.ts';
@@ -59,7 +59,8 @@ export default createHandler({
       return { body: { providers: getAIProviderStatus(), organizationId: identity.orgId } };
     }
 
-    const identity = await requireSourcesAuth(req);
+    // Chat is read-only and may be used by viewers; authorization is enforced per action below.
+    const identity = await requireSourcesAuth(new Request(req.url, { method: 'GET', headers: req.headers }));
     const raw = await readRequestBody(req, 32_768);
     let body: unknown;
     try { body = JSON.parse(raw); } catch { throw badRequest('INVALID_JSON', 'Request body must be valid JSON.'); }
