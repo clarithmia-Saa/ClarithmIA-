@@ -37,7 +37,17 @@ export function getAIProviderStatus() {
       model: optionalEnv('GEMINI_MODEL') ?? GEMINI_DEFAULT_MODEL,
       realWorkspaceDataEnabled: optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true',
     },
-    realDataPolicy: 'Groq real data requires explicit enablement and operator confirmation that Zero Data Retention is active; Gemini real data requires explicit enablement.'
+    taskRouting: {
+      chat_assistant: 'groq',
+      feedback_analysis: 'groq',
+      inbox_suggestions: 'groq',
+      tickets_and_research: 'groq',
+      insights: 'groq',
+      connector_sync: 'clarithmia_backend',
+      post_sync_complementary_review: 'gemini_best_effort_only',
+    },
+    geminiPolicy: 'post_sync_only_minimized_derived_signals_no_raw_feedback',
+    realDataPolicy: 'Real workspace data is routed only to Groq with explicit enablement and confirmed Zero Data Retention. Gemini is reserved for post-sync complementary tasks using minimized derived signals; it is never a fallback for real-data requests.'
   };
 }
 
