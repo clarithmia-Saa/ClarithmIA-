@@ -10,7 +10,6 @@ import {
   INTEGRATION_CATEGORIES,
   PLATFORM_CATEGORIES,
   integrationCategoryLabel,
-  type IntegrationCategory,
   type PlatformId,
   type StatusId,
 } from '@/components/platforms';
