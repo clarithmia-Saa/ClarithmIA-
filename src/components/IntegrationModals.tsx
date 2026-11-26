@@ -328,6 +328,27 @@ export function IntegrationAccountsModal({
     }
   }
 
+  async function toggleAiReply(account: IntegrationAccount, enabled: boolean) {
+    setBusyId(account.id);
+    setError(null);
+    try {
+      const token = await getAuthToken();
+      const response = await fetch(`/api/integrations?id=${encodeURIComponent(account.id)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ config: { ...(account.config ?? {}), ai_reply_enabled: enabled } }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error?.message || `HTTP ${response.status}`);
+      await loadAccounts();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function disconnectAccount(account: IntegrationAccount) {
     const confirmed = window.confirm(pt
       ? `Desconectar a conta "${account.display_name}"? As credenciais locais serão apagadas e o histórico será preservado.`
@@ -408,6 +429,11 @@ export function IntegrationAccountsModal({
                 />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <button type="button" className="im-btn ghost" disabled={busyId === account.id} aria-pressed={account.config?.ai_reply_enabled === true} onClick={() => void toggleAiReply(account, account.config?.ai_reply_enabled !== true)}>
+                  {account.config?.ai_reply_enabled === true
+                    ? (pt ? 'Resposta IA: ativada' : 'AI replies: enabled')
+                    : (pt ? 'Resposta IA: desativada' : 'AI replies: disabled')}
+                </button>
                 {provider === 'facebook' && account.config?.facebook_page_selection_required === true && (
                   <button type="button" className="im-btn ghost" disabled={busyId === account.id} onClick={() => void openFacebookPagePicker(account)}>
                     {pt ? 'Selecionar Páginas' : 'Select Pages'}
