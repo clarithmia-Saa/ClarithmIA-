@@ -25,6 +25,14 @@ function feedbackSelect() {
   return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at'].join(',');
 }
 
+function redactAIText(value: unknown): string {
+  return (typeof value === 'string' ? value : '')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email redacted]')
+    .replace(/https?:\\/\\/\\S+/gi, '[link redacted]')
+    .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone redacted]')
+    .slice(0, 900);
+}
+
 function normalize(row: FeedbackRow): NormalizedFeedback {
   return {
     id: String(row.id), dedupeKey: row.source + ':' + row.external_id, source: row.source, channel: row.channel,
@@ -110,8 +118,8 @@ export default createHandler({
         feedbackCountInContext: feedbacks.length,
         note: 'This is a recent sample, not necessarily the full workspace history. Do not describe it as exhaustive.',
         feedbacks: feedbacks.map((item) => ({
-          id: item.id, source: item.source, channel: item.channel, subject: item.subject,
-          text: typeof item.text === 'string' ? item.text.slice(0, 900) : '',
+          id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
+          text: redactAIText(item.text),
           rating: item.rating, sentiment: item.sentiment_label, category: item.category,
           urgency: item.urgency_level, summary: item.summary, createdAt: item.created_at,
         })),
