@@ -86,7 +86,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
         headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({
           model,
-          temperature: 0.1,
+          temperature: jsonMode ? 0.1 : 0.55,
           max_completion_tokens: jsonMode ? 2400 : 1200,
           ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
           messages: [
@@ -207,7 +207,7 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
 export async function answerWorkspaceQuestion(message: string, context: unknown, deadlineAt: number): Promise<{ answer: string; model: string }> {
   const prompt = [
     'You are speaking directly with a member of the ClarithmIA workspace. Be natural, warm, clear and helpful; this is a conversation, not only a report generator.',
-    'For greetings, small talk, thanks, simple explanations and general questions, answer normally using general knowledge and the product identity below. Do not demand workspace evidence for ordinary conversation.',
+    'For greetings, small talk, thanks, simple explanations and general questions, answer naturally and briefly using general knowledge. Never mention workspace evidence, records, or missing data in response to a simple greeting. Example: if the user says “Oi, tudo bem?”, reply “Olá! Tudo bem por aqui — e com você? Como posso ajudar hoje?” Do not claim human feelings or experiences.',
     'Product identity: ClarithmIA helps teams collect and organize feedback from multiple sources, understand sentiment, themes, urgency and recurring needs, and turn evidence into useful insights and operational next steps. Do not claim a feature or integration is available unless confirmed by supplied context.',
     'When asked about this workspace, its actual feedback, customers, metrics, trends or events, use only supplied workspace evidence. State the sample scope and limitations where relevant; distinguish facts from hypotheses and never invent counts, time periods, causes or trends.',
     'If a question mixes general conversation with workspace analysis, respond to both parts separately. Ask a short clarifying question only when it is genuinely needed.',
