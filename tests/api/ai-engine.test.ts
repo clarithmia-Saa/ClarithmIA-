@@ -27,7 +27,7 @@ describe('central AI provider engine', () => {
   it('uses Groq for real workspace data and redacts contact data before sending', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq,gemini', GROQ_API_KEY: 'groq-test-key', GEMINI_API_KEY: 'gemini-test-key',
-      AI_GEMINI_REAL_DATA_ENABLED: 'false', GROQ_MODEL: 'openai/gpt-oss-120b',
+      AI_GEMINI_REAL_DATA_ENABLED: 'false', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true', GROQ_MODEL: 'openai/gpt-oss-120b',
     });
     const mock = mockFetch((url, init) => {
       assert.equal(url.hostname, 'api.groq.com');
@@ -62,7 +62,7 @@ describe('central AI provider engine', () => {
   it('falls back from a rate-limited Groq provider to Gemini only when explicitly enabled', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq,gemini', GROQ_API_KEY: 'groq-test-key', GEMINI_API_KEY: 'gemini-test-key',
-      AI_GEMINI_REAL_DATA_ENABLED: 'true',
+      AI_GEMINI_REAL_DATA_ENABLED: 'true', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
     const mock = mockFetch((url) => {
       if (url.hostname === 'api.groq.com') return new Response('{}', { status: 429 });
