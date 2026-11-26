@@ -4026,3 +4026,68 @@ select.clarithmia-select option {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+/* Viewport-owned feedback detail sheet: independent from route containers and mobile nav. */
+.fd-overlay {
+  box-sizing: border-box;
+  inset: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: fixed;
+  z-index: 100;
+}
+.fd-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.fd-head {
+  flex: 0 0 auto;
+}
+.fd-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 760px) {
+  .fd-overlay {
+    align-items: flex-end;
+    display: flex;
+    height: 100dvh;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+    width: 100%;
+  }
+  .fd-panel {
+    height: calc(100dvh - env(safe-area-inset-top, 0px));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px));
+    min-height: 0;
+    width: 100%;
+  }
+  .fd-body {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Keep the chat composer inside its own viewport; the message history is the only scrolling region. */
+@media (max-width: 760px) {
+  .dashboard-shell:has(.ai-view) {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-main {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
+    min-height: 0;
+  }
+  .dashboard-shell:has(.ai-view) .ai-view {
+    min-height: 0;
+  }
+}
