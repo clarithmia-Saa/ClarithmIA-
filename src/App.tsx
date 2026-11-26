@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import '@/metal-select.css';
 import {
   ArrowRight,
@@ -25,11 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import { getTranslation, type Language, type Translation } from '@/i18n';
-import InboxView from '@/components/InboxView';
-import SourcesView from '@/components/SourcesView';
-import ReportsView from '@/components/ReportsView';
-import AIChatView from '@/components/AIChatView';
-import DashboardAnalytics from '@/components/DashboardAnalytics';
+const InboxView = lazy(() => import('@/components/InboxView'));
+const SourcesView = lazy(() => import('@/components/SourcesView'));
+const ReportsView = lazy(() => import('@/components/ReportsView'));
+const AIChatView = lazy(() => import('@/components/AIChatView'));
+const DashboardAnalytics = lazy(() => import('@/components/DashboardAnalytics'));
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WorkspaceView, { WS_DEFAULTS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
 import SettingsCenter from '@/components/SettingsCenter';
@@ -40,7 +40,8 @@ import LegalPage from '@/components/LegalPage';
 import ResetPassword from '@/components/ResetPassword';
 import SignUp, { type SignUpResult } from '@/components/SignUp';
 import OnboardingWizard, { type OnboardingResult } from '@/components/OnboardingWizard';
-import BillingView, { type PendingPlan } from '@/components/BillingView';
+import type { PendingPlan } from '@/components/BillingView';
+const BillingView = lazy(() => import('@/components/BillingView'));
 import PricingPage from '@/components/PricingPage';
 import type { PlatformId } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
@@ -801,6 +802,7 @@ function Dashboard({
           </div>
           <div className="notification-foot"><span>As notificações são pessoais e respeitam suas preferências.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
         </div>}
+        <Suspense fallback={<div className="dashboard-content" role="status" aria-live="polite">{language === 'pt' ? 'Carregando área…' : 'Loading section…'}</div>}>
         {active === 'inbox' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="InboxView" label={activeLabels[active]}>
@@ -857,7 +859,8 @@ function Dashboard({
           </div>
         ) : (
           <DashboardAnalytics key={active} language={language} onNavigate={setActive} />
-        )}    </main>
+        )}
+        </Suspense>    </main>
     </div>
   );
 }
