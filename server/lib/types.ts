@@ -30,8 +30,45 @@ export interface NormalizedFeedback {
   metadata: Record<string, unknown>;
 }
 
+export interface AiAnalysisDetails {
+  intent?: {
+    label: 'complaint' | 'question' | 'praise' | 'feature_request' | 'cancellation' | 'other';
+    confidence?: number;
+    evidence?: string[];
+  };
+  emotionalIntensity?: number;
+  rootCause?: {
+    hypothesis: string;
+    contributingFactors?: string[];
+    evidence?: string[];
+    needsInvestigation?: boolean;
+  };
+  impact?: {
+    experience?: string;
+    retention?: string;
+    reputation?: string;
+    operations?: string;
+    confidence?: number;
+    evidence?: string[];
+  };
+  recommendations?: Array<{
+    action: 'create_ticket' | 'assign_team' | 'escalate' | 'add_to_roadmap' | 'draft_reply' | 'investigate' | 'monitor';
+    title: string;
+    rationale: string;
+    evidence?: string[];
+  }>;
+  relatedPatterns?: {
+    matchCount?: number;
+    summary?: string;
+    feedbackIds?: string[];
+  };
+  confidenceNotes?: string[];
+}
+
 export interface AiAnalysis {
   model: string;
+  schemaVersion?: string;
+  details?: AiAnalysisDetails;
   sentiment: { label: Sentiment; score: number };
   category: string;
   topics: string[];
