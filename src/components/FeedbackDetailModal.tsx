@@ -206,7 +206,7 @@ function FeedbackDetailModal({
   }
 
   async function runAIAnalysis() {
-    if (!item.id || !/^\\d+$/.test(item.id) || analyzing) return;
+    if (!item.id || !/^\d+$/.test(item.id) || analyzing) return;
     setAnalyzing(true);
     try {
       const token = await getAuthToken();
