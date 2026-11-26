@@ -6,9 +6,9 @@ Working branch: `test/vercel-multitenant`
 ## Product and architecture decisions
 
 - One central engine serves Inbox, feedback details, AI Chat, Insights/Reports, Search and future modules.
-- Providers are adapters behind a single server-side engine; current order is Groq then Gemini.
+- Providers are adapters behind a single server-side engine; task ownership is explicit (Groq operational, Gemini post-sync complementary only).
 - Groq GPT-OSS 120B is the initial real-data provider candidate; it is metered, not an unlimited free API.
-- Gemini Flash remains available for synthetic/anonymized evaluation. Real workspace data is blocked unless `AI_GEMINI_REAL_DATA_ENABLED=true`.
+- Gemini is not a real-data fallback. It is reserved for a future post-sync complementary reviewer that receives only allowlisted derived signals; the unpaid Gemini tier must never receive raw customer feedback.
 - All model credentials stay in Vercel server environment variables. Never expose provider keys to the browser.
 - Groq real-data processing is fail-closed until both `AI_GROQ_REAL_DATA_ENABLED=true` and `AI_GROQ_ZDR_CONFIRMED=true`; the latter must only be set after enabling Zero Data Retention in Groq Console.
 - Real feedback processing requires an authenticated workspace membership and the workspace ID is resolved by the backend, not trusted from user input.
@@ -49,7 +49,7 @@ Do not store API keys in Git, source files, client environment variables, issues
 2. The first Chat context is a bounded sample of the latest 50 feedback rows, not the entire workspace history. The assistant must disclose this scope and not invent global metrics.
 3. Multi-workspace accounts currently need an explicit workspace selector in the product. The current chat and feedback detail integration deliberately fail closed unless exactly one membership exists.
 4. There is no unlimited free API suitable for unrestricted private B2B feedback processing. Gemini's free tier is free but its terms say prompts and outputs may be used to improve Google products; Groq GPT-OSS 120B is metered. Keep private real data on a provider with approved data-processing terms and ZDR. Verify model IDs, pricing and rate limits before production rollout.
-5. Provider fallback for real data only uses Gemini after explicit environment approval. This is an operator-level safety gate; a future workspace-level consent and retention policy is required before allowing customer choice.
+5. Gemini is never used as a fallback for real workspace data, even if the legacy `AI_GEMINI_REAL_DATA_ENABLED` flag is true. It is reserved for post-sync complementary review with a minimized derived-data contract.
 6. The current feedback analysis endpoint runs on demand. Bulk/queued processing, deduplication/cache, usage budgets, retention controls, deletion propagation and cross-feedback clustering remain future work.
 7. The existing connector ingestion path still has a deterministic heuristic analysis stage. Do not describe all newly ingested feedback as LLM-analyzed until a bounded asynchronous ingestion design is implemented and load-tested.
 
@@ -110,3 +110,10 @@ The provider split is explicit and task-based; provider selection must not be an
 ### Explicit rollout constraint
 
 The first implementation of this split must not turn Gemini on for real customer text. Gemini remains disabled for workspace feedback content on the free tier. A post-sync complementary reviewer is a separate capability and requires its own privacy-safe input contract, tests, quota handling and persistence strategy before activation.
+
+
+## Implementation status of the provider split
+
+- Implemented now: explicit task-routing metadata; Groq-only routing for real workspace data; tests that forbid Gemini fallback for real data, including when the legacy Gemini opt-in flag is true.
+- Not yet active: automatic Groq analysis for every newly synchronized record, the asynchronous Gemini post-sync reviewer, and its durable queue. Connector code still invokes the deterministic `analyzeBatch` stage before persistence in some paths. These must be separated into ingest/persist first and AI enrichment afterward before claiming the final workflow is operational.
+- Deployment is not considered validated until the Preview build for the resulting commit reaches `READY` and tests pass.
