@@ -248,3 +248,99 @@ A experiência está organizada em quatro áreas: Connected, Discover, Activity 
 **Ideia comercial/frase:** “Cada conexão revela uma perspectiva. Todas juntas revelam o que realmente importa.”
 
 **Informativo de produto:** catálogo Discover não equivale a coleta operacional disponível; autorização concluída não garante feedback coletado. A interface deve diferenciar conexão, permissões, sincronização e feedback efetivamente persistido.
+
+
+---
+
+## 10. Inbox — Inteligência conectada à execução
+
+### Direção de produto
+O Inbox deve evoluir de uma caixa de entrada para um centro de execução: compreender feedbacks, conectar manifestações relacionadas, recomendar ações e acompanhar o resultado. A IA deve reduzir trabalho operacional sem retirar o controle da equipe.
+
+### P1 — Tickets internos vinculados a feedbacks
+- Criar tickets próprios da ClarithmIA para reclamações, problemas, dúvidas que exijam investigação e feedbacks negativos que demandem acompanhamento.
+- Um ticket deve conter título, descrição, categoria, prioridade, status, equipe/responsável, origem, timestamps, comentários privados e histórico.
+- Manter o ciclo de vida do ticket independente do status do feedback: resolver/arquivar o feedback não encerra automaticamente o trabalho interno.
+- Evitar tickets duplicados para o mesmo problema/feedback e permitir relacionar vários feedbacks a um problema/ticket quando a modelagem estiver pronta.
+- Elogios e feedbacks positivos simples não devem gerar tickets por padrão; permitir exceções configuráveis.
+- Integrações externas de tickets (Jira, Linear etc.) ficam como adaptadores futuros, sem tornar a ClarithmIA dependente delas.
+
+### P1 — IA como coordenadora de processos do Inbox
+- Conectar análise de sentimento, intenção, urgência, tema, contexto histórico e identificação de feedbacks semelhantes.
+- Recomendar ações coerentes: criar ticket, sugerir prioridade, atribuir equipe, escalar, adicionar ao roadmap, preparar resposta ou apenas registrar.
+- Apresentar justificativa e evidências da recomendação; permitir aceitar, editar ou rejeitar antes de qualquer mutação.
+- Registrar sugestões, decisões humanas, execução e resultado para auditoria e melhoria de qualidade.
+- A autonomia deve ser configurável por Workspace: somente analisar; recomendar; executar ações internas aprovadas por regras; responder automaticamente apenas quando houver autorização explícita e suporte técnico seguro.
+- Nunca enviar respostas externas enquanto a configuração global do Workspace, a configuração da integração e a capacidade do provedor não permitirem.
+- Não simular IA: recomendações só devem ser apresentadas como geradas por IA quando houver motor real e contexto de dados autorizado.
+
+### P2 — Agrupamento de feedbacks e problemas recorrentes
+- Identificar feedbacks semanticamente semelhantes e agrupá-los por causa provável, produto/área, canal e período.
+- Permitir que um ticket represente um problema recorrente com múltiplos feedbacks relacionados.
+- Mostrar volume afetado, evolução, sentimento, urgência e fontes, sem contar duplicatas como manifestações independentes.
+- Permitir revisão humana de agrupamentos e desmembramento quando a similaridade não representar a mesma causa.
+
+### P2 — Métricas de operação e resolução
+- Medir tempo até primeira ação, tempo até atribuição, tempo de resolução do ticket e reaberturas.
+- Exibir gargalos por equipe, categoria, prioridade, origem e período.
+- Distinguir feedback marcado como resolvido de ticket efetivamente concluído.
+- Só calcular métricas com timestamps e estados persistidos e auditáveis.
+
+### P2 — Colaboração e contexto no detalhe do feedback
+- Comentários internos privados, histórico cronológico unificado, rascunhos de resposta e contexto do ticket no mesmo fluxo.
+- Navegar entre feedbacks relacionados e tickets sem perder filtros e contexto do Inbox.
+- Deixar explícito o que é interno e o que será enviado externamente.
+
+### P3 — Aprendizado operacional com revisão humana
+- Usar decisões confirmadas (classificação corrigida, equipe escolhida, ticket aceito/rejeitado e resolução) como sinais de avaliação de qualidade.
+- Disponibilizar métricas de precisão/aceitação das sugestões por tipo e Workspace.
+- Não usar dados de uma organização para treinar ou expor informações a outra organização.
+
+---
+
+## 11. Onboarding e ativação de integrações
+
+### P2 — Chat IA como guia de primeira configuração
+- Após cadastro, direcionar novos usuários para uma experiência guiada no Chat IA, explicando como conectar a primeira fonte e o que será possível analisar.
+- Após autenticação de usuários recorrentes, abrir o Dashboard como página padrão.
+- O guia deve distinguir conexão autorizada, sincronização concluída e feedback efetivamente coletado; não prometer insights antes de haver dados suficientes.
+
+### P1 — Critério de legitimidade e utilidade de cada integração
+- Antes de adicionar uma integração, responder obrigatoriamente: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”**
+- Documentar quais objetos/dados são coletados, sua origem, contexto, permissões, cobertura, limites e frequência.
+- Avaliar volume potencial, representatividade, qualidade, duplicidade e legitimidade de uso antes de priorizar o conector.
+- Não promover uma fonte como integração de feedback se ela só fornece métricas de vaidade ou dados sem contexto suficiente para produzir inteligência acionável.
+
+---
+
+## 12. Posicionamento e mensagens comerciais
+
+### Proposta central
+A ClarithmIA transforma feedback disperso em inteligência compreensível e ações acompanháveis. O diferencial não é apenas coletar opiniões: é conectar fontes, entender padrões, orientar equipes e acompanhar a resolução.
+
+### Frases registradas
+- “Não basta ouvir seus usuários. É preciso transformar o que eles dizem em decisões e ações.”
+- “Sua equipe não precisa responder a tudo manualmente. A ClarithmIA entende o contexto e ajuda a transformar cada interação em uma oportunidade.”
+- “Cada conexão revela uma perspectiva. Todas juntas revelam o que realmente importa.”
+- “Do feedback à decisão. Da decisão à ação.”
+- “Uma reclamação pode ser isolada. Um padrão recorrente pode revelar o próximo grande problema a resolver.”
+
+### Oportunidades comerciais / diferenciação
+- Inbox como centro de relacionamento inteligente, conectando feedback, análise, ticket, colaboração e resposta.
+- Inteligência coletiva: um problema recorrente pode consolidar centenas de manifestações em uma visão operacional.
+- Autonomia de IA configurável: o cliente escolhe quanto delega, preservando aprovação humana para ações sensíveis.
+- Indicadores de resolução e gargalos como extensão de gestão de experiência, não apenas análise de sentimento.
+- Avaliar futuramente pacotes de colaboração, automações, retenção histórica e analytics avançado conforme custos e uso real; não fixar preços ou limites sem evidências.
+
+---
+
+## Registros de decisões e revisões — adições
+
+| Data | Decisão / registro | Estado |
+|---|---|---|
+| 2026-11-25 | Inbox deve funcionar como centro de execução conectado à IA; tickets internos são destinados principalmente a reclamações, problemas e dúvidas que exigem acompanhamento. | Direção de produto registrada |
+| 2026-11-25 | Tickets internos devem ter ciclo de vida independente do feedback; integrações externas de tickets ficam para etapa futura. | Diretriz recomendada; validar detalhes antes de implementação externa |
+| 2026-11-25 | IA deve conectar análise, recomendações, tickets, atribuição, roadmap e rascunhos; autonomia configurável e envio externo condicionado a permissões e suporte real. | Roadmap P1/P2; execução automática não autorizada |
+| 2026-11-25 | Agrupamento de feedbacks semelhantes e métricas de tempo de resolução registrados como diferenciais de produto. | P2 — futuro |
+| 2026-11-25 | Registrar o critério de legitimidade/utilidade antes de priorizar qualquer nova integração. | Procedimento permanente |
+| 2026-11-25 | Registrar Chat IA como onboarding pós-cadastro e Dashboard como destino padrão de usuários recorrentes. | Direção de experiência registrada |
