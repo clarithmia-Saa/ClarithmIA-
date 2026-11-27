@@ -487,7 +487,7 @@ function MessageBubble({ message, onNavigate, onDownload, downloadingArtifact, t
       <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
       <div className="aichat-bubble">
         {message.text ? <ChatMarkdown text={message.text} /> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
-        {message.artifact && <div className="aichat-artifact-card"><div className="aichat-artifact-icon"><Icon name="fileText" size={19} /></div><div className="aichat-artifact-copy"><strong>{message.artifact.title}</strong><span>{message.artifact.format.toUpperCase()} · {message.artifact.summary || 'ClarithmIA'}</span></div><button type="button" onClick={() => void onDownload(message.artifact!)} disabled={downloadingArtifact === message.artifact.id}>{downloadingArtifact === message.artifact.id ? <Icon name="loader" size={16} /> : <Icon name="download" size={16} />}{t.language === 'PT' ? 'Baixar' : 'Download'}</button></div>}
+        {message.artifact && <div className="aichat-artifact-card"><div className="aichat-artifact-icon"><Icon name="fileText" size={19} /></div><div className="aichat-artifact-copy"><strong>{message.artifact.title}</strong><span>{message.artifact.format.toUpperCase()} · {message.artifact.summary || 'ClarithmIA'}</span></div><button type="button" onClick={() => void onDownload(message.artifact!)} disabled={downloadingArtifact === message.artifact.id}>{downloadingArtifact === message.artifact.id ? <Icon name="refresh" size={16} /> : <Icon name="arrowRight" size={16} />}{t.language === 'PT' ? 'Baixar' : 'Download'}</button></div>}
       </div>
     </div>
   );
