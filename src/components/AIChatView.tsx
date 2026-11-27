@@ -318,7 +318,11 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
     try {
       const token = await getAuthToken();
       if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('AUTH_REQUIRED');
+      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id }, cache: 'no-store' });
       if (!response.ok) throw new Error(t.language === 'PT' ? 'Não foi possível baixar o arquivo.' : 'Could not download the file.');
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
