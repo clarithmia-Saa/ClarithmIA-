@@ -249,8 +249,7 @@ export default createHandler({
       body: JSON.stringify({ is_archived: true, updated_at: new Date().toISOString() }),
     });
     if (!patchResponse.ok) await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
-    const deleteResponse = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + row.storage_path.split('/').map(encodeURIComponent).join('/'), { method: 'DELETE' });
-    if (!deleteResponse.ok) await upstreamJson<unknown>(deleteResponse, 'Supabase artifact deletion');
+    // Archiving is a soft hide; keep private bytes for audit/history and retention policy.
     return { body: { archived: true, id } };
   },
 });
