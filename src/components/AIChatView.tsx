@@ -298,28 +298,33 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível obter uma resposta da IA.' : 'The AI could not complete your request.'));
       }
       let artifact: ChatArtifact | undefined;
+      let artifactSaveWarning = '';
       if (formatForRequest && payload.artifact) {
         const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
           body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', document: payload.artifact.document, snapshot: { evidenceScope: 'latest_50_feedbacks' } }), cache: 'no-store',
         });
         const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
-        if (!artifactResponse.ok || !artifactPayload.artifact?.id) throw new Error(artifactPayload.error?.message || (t.language === 'PT' ? 'A resposta foi gerada, mas não foi possível salvar o arquivo na biblioteca.' : 'The answer was generated, but the file could not be saved to the library.'));
-        artifact = artifactPayload.artifact;
+        if (!artifactResponse.ok || !artifactPayload.artifact?.id) {
+          artifactSaveWarning = artifactPayload.error?.message || (t.language === 'PT' ? 'A resposta foi gerada, mas não foi possível salvar o arquivo na biblioteca.' : 'The answer was generated, but the file could not be saved to the library.');
+        } else {
+          artifact = artifactPayload.artifact;
+        }
       }
       idRef.current += 1;
       const answerId = idRef.current;
+      const completeAnswer = artifactSaveWarning ? payload.answer + '\\n\\n**' + (t.language === 'PT' ? 'Arquivo não salvo' : 'File not saved') + ':** ' + artifactSaveWarning : payload.answer;
       setMessages((prev) => [...prev, { id: answerId, role: 'ai', text: '', ...(artifact ? { artifact } : {}) }]);
       await new Promise<void>((resolve) => {
         let cursor = 0;
         const chunkSize = 5;
         const timer = window.setInterval(() => {
-          cursor = Math.min(payload.answer!.length, cursor + chunkSize);
-          const visibleText = payload.answer!.slice(0, cursor);
+          cursor = Math.min(completeAnswer.length, cursor + chunkSize);
+          const visibleText = completeAnswer.slice(0, cursor);
           setMessages((prev) => prev.map((item) => item.id === answerId ? { ...item, text: visibleText } : item));
-          if (cursor >= payload.answer!.length) {
+          if (cursor >= completeAnswer.length) {
             window.clearInterval(timer);
-            if (autoCopy && navigator.clipboard?.writeText) void navigator.clipboard.writeText(payload.answer!).catch(() => undefined);
+            if (autoCopy && navigator.clipboard?.writeText) void navigator.clipboard.writeText(completeAnswer).catch(() => undefined);
             resolve();
           }
         }, 18);
