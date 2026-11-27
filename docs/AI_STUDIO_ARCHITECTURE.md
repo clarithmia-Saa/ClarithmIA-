@@ -1,6 +1,6 @@
 # AI Studio — arquitetura de produção de materiais
 
-Status: Etapas 1 e 2 concluídas; Etapa 3 em implementação na branch. Renderers determinísticos CSV, XLSX e PDF implementados; integração de UI permanece pendente e a validação final do Preview está em andamento.
+Status: Etapas 1–3 concluídas. Etapa 4 integrada na branch: Chat IA solicita saída estruturada ao Groq, renderiza CSV/XLSX/PDF pelo serviço único, salva no bucket privado e exibe download autenticado. Reports inclui biblioteca de arquivos com download e arquivamento. Build/Preview ainda precisam ser validados.
 Branch: `test/vercel-multitenant`
 
 ## Decisão de produto
@@ -81,3 +81,13 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Não criar uploads de arquivos externos nesta funcionalidade.
 - Sem alterações de Production; branch de trabalho é `test/vercel-multitenant`.
 - Antes de declarar pronto, testar build/typecheck, API, isolamento multi-tenant, download e arquivos abertos em leitores comuns. A API aceita JSON estruturado em POST /api/ai/artifacts?format=csv|xlsx|pdf e também preserva o upload binário autenticado legado.
+
+
+## Implementação Etapa 4 — branch Preview
+
+- Chat IA envia `requestedFormat` somente quando o usuário seleciona CSV, XLSX ou PDF.
+- Groq retorna em uma única resposta o texto conversacional e uma estrutura tabular validada (1–6 colunas, 1–42 linhas), sem nomes, contatos, URLs, texto bruto, citações ou identificadores de feedback.
+- A API `/api/ai/artifacts` renderiza o documento e persiste no bucket privado; Chat IA apresenta o cartão de download na própria mensagem.
+- Reports lista até 50 artefatos ativos do workspace, permite download autenticado e arquivamento lógico.
+- A criação de arquivos é bloqueada para membros com papel viewer; o chat comum continua disponível conforme as permissões existentes.
+- Formatos ainda sem renderizador (PPTX, DOCX, PNG e HTML) não aparecem no seletor. PDF nesta versão permanece limitado a 42 linhas e 6 colunas; não há paginação automática nem gráficos incorporados.
