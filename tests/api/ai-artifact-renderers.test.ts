@@ -1,37 +1,58 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { renderCsv } from "../../server/lib/ai-artifact-renderers.ts";
+import { renderCsv, renderPdf, renderXlsx } from "../../server/lib/ai-artifact-renderers.ts";
 
-describe("AI Studio CSV renderer", () => {
-  it("renders UTF-8 BOM, semicolon-delimited escaped cells and stable line endings", () => {
-    const bytes = renderCsv({
-      columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }],
-      rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar' }],
-    });
-    const csv = new TextDecoder().decode(bytes);
-    assert.ok(csv.startsWith("\\uFEFF"));
-    assert.equal(csv, '\\uFEFFNome;Observação\\r\\nAna;"Disse ""ótimo""; revisar"\\r\\n');
+const document = {
+  title: "Relatório ClarithmIA",
+  columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }],
+  rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar' }, { name: "=1+1", note: "texto" }],
+};
+
+describe("AI Studio deterministic renderers", () => {
+  it("renders UTF-8 CSV with a real BOM, semicolon delimiters and CRLF", () => {
+    const csv = new TextDecoder().decode(renderCsv(document));
+    assert.ok(csv.startsWith("\uFEFF"));
+    assert.equal(csv, '\uFEFFNome;Observação\r\nAna;"Disse ""ótimo""; revisar"\r\n\'=1+1;texto\r\n');
   });
 
-  it("neutralizes spreadsheet formula injection in string cells", () => {
+  it("neutralizes formula-like values while preserving numeric cells", () => {
     const csv = new TextDecoder().decode(renderCsv({
       columns: [{ key: "value", label: "Valor" }],
       rows: [{ value: "=HYPERLINK(\"https://evil.test\")" }, { value: "-1+2" }, { value: 12 }],
     }));
     assert.match(csv, /'=HYPERLINK/);
-    assert.match(csv, /'-1\\+2/);
-    assert.match(csv, /\\r\\n12\\r\\n/);
+    assert.match(csv, /'-1\+2/);
+    assert.match(csv, /\r\n12\r\n/);
   });
 
-  it("rejects invalid and duplicate column keys", () => {
+  it("rejects invalid and duplicate column keys and excessive rows", () => {
     assert.throws(() => renderCsv({ columns: [{ key: "x", label: "X" }, { key: "x", label: "Again" }], rows: [] }));
     assert.throws(() => renderCsv({ columns: [{ key: "bad key", label: "Bad" }], rows: [] }));
+    assert.throws(() => renderCsv({ columns: [{ key: "id", label: "ID" }], rows: Array.from({ length: 10001 }, (_, id) => ({ id })) }));
   });
 
-  it("rejects excessive row counts", () => {
-    assert.throws(() => renderCsv({
+  it("creates a ZIP-based XLSX package with workbook and worksheet parts", () => {
+    const bytes = renderXlsx(document);
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 2)), "PK");
+    const raw = new TextDecoder().decode(bytes);
+    assert.ok(raw.includes("xl/workbook.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(raw.includes("inlineStr"));
+    assert.ok(raw.includes("&amp;") === false);
+  });
+
+  it("creates a valid PDF header and cross-reference trailer", () => {
+    const pdf = new TextDecoder().decode(renderPdf(document));
+    assert.ok(pdf.startsWith("%PDF-1.4"));
+    assert.ok(pdf.includes("/Type /Catalog"));
+    assert.ok(pdf.includes("startxref"));
+    assert.ok(pdf.endsWith("%%EOF"));
+  });
+
+  it("refuses oversized PDF tables instead of silently dropping data", () => {
+    assert.throws(() => renderPdf({
       columns: [{ key: "id", label: "ID" }],
-      rows: Array.from({ length: 10001 }, (_, id) => ({ id })),
-    }));
+      rows: Array.from({ length: 43 }, (_, id) => ({ id })),
+    }), /42 rows/);
   });
 });
