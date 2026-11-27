@@ -485,7 +485,7 @@ em { color: #7fede0; font-style: normal; }
 }
 @media (max-width: 760px) {
   .bl-view {
-    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 58px - 102px - env(safe-area-inset-bottom, 0px));
   }
 }
 .bl-summary { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); padding: 26px 28px; }
@@ -1943,7 +1943,7 @@ em { color: #7fede0; font-style: normal; }
   .ai-view {
     box-sizing: border-box;
     margin: 0;
-    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 58px - 102px - env(safe-area-inset-bottom, 0px));
     padding: 24px 16px calc(22px + env(safe-area-inset-bottom, 0px));
     width: 100%;
   }
@@ -1971,7 +1971,7 @@ em { color: #7fede0; font-style: normal; }
     box-sizing: border-box;
     margin: 0;
     max-width: none;
-    min-height: calc(100dvh - 58px - 76px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 58px - 102px - env(safe-area-inset-bottom, 0px));
     padding: 28px 16px calc(104px + env(safe-area-inset-bottom, 0px));
     width: 100%;
   }
@@ -4097,13 +4097,13 @@ select.clarithmia-select option {
 @media (max-width: 760px) {
   .dashboard-shell:has(.ai-view) {
     /* Resting state: Chat ends immediately above the persistent bottom drawer. */
-    height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
-    max-height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
+    height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
     min-height: 0;
     overflow: hidden;
     position: fixed;
     top: var(--chat-visual-offset-top, 0px);
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(102px + env(safe-area-inset-bottom, 0px));
     left: 0;
     right: 0;
     width: 100%;
@@ -4272,5 +4272,33 @@ select.clarithmia-select option {
   .dashboard-shell.chat-keyboard-open:has(.ai-view) .dashboard-content,
   .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-view {
     background-color: #030b14;
+  }
+}
+
+
+/* Keep the Chat IA backdrop continuous all the way to the mobile drawer.
+   The drawer's real height includes its items, vertical padding and device safe area. */
+@media (max-width: 760px) {
+  .dashboard-shell:has(.ai-view),
+  .dashboard-shell:has(.ai-view) .dashboard-main,
+  .dashboard-shell:has(.ai-view) .dashboard-content,
+  .dashboard-shell:has(.ai-view) .ai-view,
+  .dashboard-shell:has(.ai-view) .ai-stage {
+    background-color: #030b14;
+    background-image:
+      radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.22) 0%, rgba(14,116,144,.10) 45%, transparent 100%),
+      radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.22) 0%, transparent 100%),
+      radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.15) 0%, transparent 100%),
+      linear-gradient(180deg, #000 0%, #020711 45%, #030b14 100%);
+  }
+  .dashboard-shell:has(.ai-view) {
+    bottom: calc(102px + env(safe-area-inset-bottom, 0px));
+    height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
+  }
+  .dashboard-shell.chat-keyboard-open:has(.ai-view) {
+    bottom: auto;
+    height: var(--chat-visual-height, 100dvh);
+    max-height: var(--chat-visual-height, 100dvh);
   }
 }
