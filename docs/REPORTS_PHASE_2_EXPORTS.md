@@ -27,3 +27,10 @@ A exportação usa somente o snapshot Reports já carregado e autorizado pela se
 ## Validação
 
 Testes cobrem BOM/CRLF reais, diretiva de delimitador, parsing com aspas, linhas retangulares, delimitadores dentro de campos, valores nulos, ausência de dados e formula injection. CI e Preview devem passar no SHA da correção antes da validação final no Excel móvel.
+
+
+## Shared AI Studio library decision (2026-11-27)
+
+Reports remains the analytics/report library and download destination. Chat IA's `+` is a second entry point to the same AI Studio renderer. Exports from either module create tenant-scoped artifacts that appear in the shared Reports library; exporting another format from the same snapshot does not rerun analysis. Historical artifacts are preserved.
+
+The `ai_artifacts` metadata table and private `ai-artifacts` Storage bucket were created and verified on the test and primary Supabase projects. See `docs/AI_STUDIO_ARCHITECTURE.md`. Existing CSV/PDF behavior remains the baseline and must not regress.
