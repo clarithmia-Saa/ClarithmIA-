@@ -273,8 +273,23 @@ export async function answerWorkspaceQuestionWithArtifact(
     source: asString(item.source || item.channel, 'Nao informada', 60),
     date: asString(item.createdAt, 'Nao informada', 40),
   }));
-  const hasValidColumns = Array.isArray(raw.columns) && raw.columns.length >= 1 && raw.columns.length <= 6;
-  const normalizedColumns = hasValidColumns ? raw.columns : fallbackColumns;
+  const candidateColumns = Array.isArray(raw.columns) ? raw.columns : [];
+  const candidateKeys = candidateColumns.map((column) => column && typeof column === 'object' && !Array.isArray(column)
+    ? (column as Record<string, unknown>).key : null);
+  const hasValidColumns = candidateColumns.length >= 1 && candidateColumns.length <= 6 &&
+    candidateColumns.every((column, index) => column && typeof column === 'object' && !Array.isArray(column) &&
+      typeof candidateKeys[index] === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(candidateKeys[index] as string)) &&
+    new Set(candidateKeys).size === candidateKeys.length;
+  const candidateRows = Array.isArray(raw.rows) ? raw.rows : [];
+  const hasValidRows = candidateRows.length >= 1 && candidateRows.length <= 42 &&
+    candidateRows.every((row) => row && typeof row === 'object' && !Array.isArray(row));
+  const useFallback = !hasValidColumns || !hasValidRows;
+  if (fallbackRows.length === 0) fallbackRows.push({
+    category: 'Amostra sem registros detalhados',
+    summary: 'Os dados disponiveis nao contem resumos individuais suficientes para detalhar feedbacks.',
+    sentiment: 'Indisponivel', urgency: 'Indisponivel', source: 'Workspace', date: 'Indisponivel',
+  });
+  const normalizedColumns = useFallback ? fallbackColumns : candidateColumns;
   const columns = normalizedColumns.map((column, index) => {
     if (!column || typeof column !== 'object' || Array.isArray(column)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column.', { retryable: true });
     const item = column as Record<string, unknown>;
@@ -285,9 +300,7 @@ export async function answerWorkspaceQuestionWithArtifact(
   if (new Set(columns.map((column) => column.key)).size !== columns.length) {
     throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned duplicate artifact column keys.', { retryable: true });
   }
-  const rawRows = hasValidColumns && Array.isArray(raw.rows) && raw.rows.length >= 1 && raw.rows.length <= 42
-    ? raw.rows
-    : fallbackRows;
+  const rawRows = useFallback ? fallbackRows : candidateRows;
   const rows = rawRows.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row.', { retryable: true });
     const row = entry as Record<string, unknown>;
