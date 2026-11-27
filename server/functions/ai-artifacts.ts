@@ -159,9 +159,7 @@ export default createHandler({
           throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its size integrity check.', { retryable: false });
         }
         if (row.content_sha256) {
-          const bodyBytes = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(bodyBytes).set(bytes);
-      const digest = await crypto.subtle.digest('SHA-256', bodyBytes);
+          const digest = await crypto.subtle.digest('SHA-256', bytes);
           const actualSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
           if (actualSha256 !== row.content_sha256.toLowerCase()) {
             throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its SHA-256 integrity check.', { retryable: false });
@@ -269,7 +267,9 @@ export default createHandler({
       }
       const id = crypto.randomUUID();
       const storagePath = identity.orgId + '/' + id + '.' + spec.extension;
-      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const bodyBytes = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(bodyBytes).set(bytes);
+      const digest = await crypto.subtle.digest('SHA-256', bodyBytes);
       const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
       const { url: supabaseUrl, key } = config();
 
