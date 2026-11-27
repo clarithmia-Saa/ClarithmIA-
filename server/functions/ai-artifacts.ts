@@ -159,7 +159,9 @@ export default createHandler({
           throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its size integrity check.', { retryable: false });
         }
         if (row.content_sha256) {
-          const digest = await crypto.subtle.digest('SHA-256', bytes);
+          const bodyBytes = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(bodyBytes).set(bytes);
+      const digest = await crypto.subtle.digest('SHA-256', bodyBytes);
           const actualSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
           if (actualSha256 !== row.content_sha256.toLowerCase()) {
             throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its SHA-256 integrity check.', { retryable: false });
@@ -274,7 +276,7 @@ export default createHandler({
       const uploadResponse = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + storagePath.split('/').map(encodeURIComponent).join('/'), {
         method: 'POST',
         headers: { 'content-type': spec.mime, 'x-upsert': 'false' },
-        body: bytes,
+        body: bodyBytes,
       });
       await upstreamJson<unknown>(uploadResponse, 'Supabase Storage upload');
 
