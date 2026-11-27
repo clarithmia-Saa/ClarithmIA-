@@ -299,7 +299,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
 
   return (
     <div className="ai-view">
-      <div className="ai-brand-title" aria-label="ClarithmIA">ClarithmIA</div>
+      <div className={`ai-brand-title ${isEmpty ? "is-visible" : "is-hidden"}`} aria-label="ClarithmIA">ClarithmIA</div>
       <div className={`ai-stage ${isEmpty ? 'is-empty' : ''}`}>
         {isEmpty ? (
           <div className="ai-empty-actions">
