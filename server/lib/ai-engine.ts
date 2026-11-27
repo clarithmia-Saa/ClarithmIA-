@@ -222,3 +222,67 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
   const result = await generate(prompt, false, deadlineAt, true);
   return { answer: result.text.slice(0, 10000), model: result.provider + '/' + result.model };
 }
+
+
+export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf';
+export type ChatArtifactDocument = {
+  title: string;
+  columns: Array<{ key: string; label: string }>;
+  rows: Array<Record<string, string | number | boolean | null>>;
+};
+
+export async function answerWorkspaceQuestionWithArtifact(
+  message: string,
+  context: unknown,
+  deadlineAt: number,
+  format: ChatArtifactFormat,
+): Promise<{ answer: string; model: string; document: ChatArtifactDocument; summary: string }> {
+  const prompt = [
+    'You are ClarithmIA. Answer the user and prepare a compact, evidence-based export in one JSON object.',
+    'Return ONLY JSON with keys: answer (string), title (string), summary (string), columns (array of {key,label}), rows (array of objects).',
+    'Use only supplied workspace evidence. Clearly state that the evidence is a recent sample, not necessarily the full history. Never invent counts, dates, metrics, causes or trends.',
+    'The export is for format ' + format.toUpperCase() + '. Use 1 to 6 columns and 1 to 42 rows. Every row must use the exact column keys. Prefer aggregate counts, categories, sentiment and urgency. If evidence is insufficient, create one row that explicitly states the limitation.',
+    'Privacy: do not include author names, handles, email addresses, phone numbers, URLs, raw feedback text, direct quotations or identifiers. Use only aggregate or minimized derived information.',
+    'Keep cell values concise (maximum 180 characters). Use stable ASCII-like keys matching ^[a-z][a-z0-9_]{0,39}$. Use numbers for numeric values and strings for labels.',
+    'User message: ' + message.slice(0, 3000),
+    'Workspace evidence (JSON): ' + JSON.stringify(context).slice(0, 24000),
+  ].join('\\n\\n');
+  const result = await generate(prompt, true, deadlineAt, true);
+  const raw = parseJson(result.text);
+  const answer = asString(raw.answer, 'Preparei o arquivo com base nas evidências disponíveis.', 10000);
+  const title = asString(raw.title, 'ClarithmIA — relatório do Chat', 140);
+  const summary = asString(raw.summary, 'Exportação baseada na amostra recente disponível.', 500);
+  if (!Array.isArray(raw.columns) || raw.columns.length < 1 || raw.columns.length > 6) {
+    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column structure.', { retryable: true });
+  }
+  const columns = raw.columns.map((column, index) => {
+    if (!column || typeof column !== 'object' || Array.isArray(column)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column.', { retryable: true });
+    const item = column as Record<string, unknown>;
+    const key = typeof item.key === 'string' ? item.key : '';
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key) || columnsKeyExists(columnsPlaceholder(), key)) {
+      // Duplicate keys are checked again below; this branch only validates syntax.
+    }
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column key.', { retryable: true });
+    return { key, label: asString(item.label, 'Column ' + (index + 1), 80) };
+  });
+  if (new Set(columns.map((column) => column.key)).size !== columns.length) {
+    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned duplicate artifact column keys.', { retryable: true });
+  }
+  if (!Array.isArray(raw.rows) || raw.rows.length < 1 || raw.rows.length > 42) {
+    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row structure.', { retryable: true });
+  }
+  const rows = raw.rows.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row.', { retryable: true });
+    const row = entry as Record<string, unknown>;
+    const output: Record<string, string | number | boolean | null> = {};
+    for (const column of columns) {
+      const value = row[column.key];
+      if (typeof value === 'number' && Number.isFinite(value)) output[column.key] = value;
+      else if (typeof value === 'boolean' || value === null) output[column.key] = value;
+      else if (typeof value === 'string') output[column.key] = value.slice(0, 180);
+      else output[column.key] = '';
+    }
+    return output;
+  });
+  return { answer, model: result.provider + '/' + result.model, summary, document: { title, columns, rows } };
+}
