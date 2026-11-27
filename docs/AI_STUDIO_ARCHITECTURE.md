@@ -91,3 +91,14 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Reports lista até 50 artefatos ativos do workspace, permite download autenticado e arquivamento lógico.
 - A criação de arquivos é bloqueada para membros com papel viewer; o chat comum continua disponível conforme as permissões existentes.
 - Formatos ainda sem renderizador (PPTX, DOCX, PNG e HTML) não aparecem no seletor. PDF nesta versão permanece limitado a 42 linhas e 6 colunas; não há paginação automática nem gráficos incorporados.
+
+
+## Evolução de experiência e qualidade — 27/11/2026
+
+- Respostas com arquivo solicitado devem manter uma análise conversacional completa como entrega primária; o arquivo é complementar.
+- O prompt de exportação exige interpretação dos temas de feedback, impacto/urgência e ações recomendadas, sem inventar evidências nem expor autores, contatos, texto bruto ou citações.
+- PDF recebeu hierarquia visual ClarithmIA, cabeçalho, faixas de tabela e rodapé. Limite atual continua explícito: até 42 linhas e 6 colunas, uma página; não há paginação automática nesta versão.
+- Chat IA apresenta o texto gradualmente na interface (efeito de escrita por blocos após a resposta do provedor; não é streaming token-a-token do Groq).
+- Respostas oferecem cópia manual e cópia automática habilitada por padrão, com controle para desativar.
+- Avatar do usuário usa iniciais do workspace; avatar ClarithmIA usa acabamento circular metálico em cinza e branco frio.
+- Balões, tipografia e espaçamento foram refinados para leitura conversacional, mantendo a paleta e identidade ClarithmIA.
