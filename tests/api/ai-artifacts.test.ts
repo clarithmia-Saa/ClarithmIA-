@@ -49,7 +49,7 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
     return jsonResponse({ message: 'unexpected request' }, 404);
   });
   restoreFetch = mock.restore;
-  return { calls, getMetadata: () => metadata, corruptStoredBytes: () => { storedBytes = new TextEncoder().encode('%PDF-1.7 corrupted bytes'); } };
+  return { calls, getMetadata: () => metadata, corruptStoredBytes: (length: number) => { storedBytes = new Uint8Array(length).fill(0x41); } };
 }
 
 function request(method: string, path = '', body?: BodyInit, extra: Record<string, string> = {}, org = ORG_A) {
@@ -90,7 +90,7 @@ describe('AI Studio artifact service', () => {
     const upload = await artifacts(request('POST', '?format=pdf&title=Integrity&source=chat', bytes, { 'content-type': 'application/pdf' }));
     assert.equal(upload.status, 201);
     const body = await upload.json() as any;
-    backend.corruptStoredBytes();
+    backend.corruptStoredBytes(bytes.length);
     const download = await artifacts(request('GET', '?id=' + body.artifact.id));
     assert.equal(download.status, 502);
     const error = await download.json() as any;
