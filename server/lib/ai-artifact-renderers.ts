@@ -157,23 +157,46 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 
 function pdfText(value: unknown): string {
   const raw = value == null ? "" : typeof value === "string" ? value : String(value);
-  // Built-in Helvetica uses WinAnsi; replace unsupported glyphs instead of emitting invalid PDF bytes.
-  return raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "?")
-    .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 180);
+  return raw.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^\\x20-\\x7e]/g, "?")
+    .replace(/\\\\/g, "\\\\\\\\").replace(/\\(/g, "\\\\(").replace(/\\)/g, "\\\\)").slice(0, 180);
 }
 
-/** A compact, deterministic one-page PDF table. Large documents are rejected rather than silently truncated. */
+/** ClarithmIA branded, evidence-oriented report page. Explicitly rejects overflow. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document);
   if (document.rows.length > 42 || document.columns.length > 6) {
     throw new RangeError("PDF export supports up to 42 rows and 6 columns per page in this release.");
   }
-  const title = pdfText(document.title || "ClarithmIA Report");
-  const lines: string[] = ["BT", "/F1 16 Tf", "48 790 Td", `(${title}) Tj`, "/F1 8 Tf"];
-  const widths = document.columns.map(() => 500 / document.columns.length);
+  const title = pdfText(document.title || "ClarithmIA | Relatorio de inteligencia");
+  const lines: string[] = [
+    "BT",
+    "0.10 0.17 0.22 rg",
+    "48 790 499 28 re f",
+    "1 1 1 rg",
+    "/F1 15 Tf",
+    "1 0 0 1 62 800 Tm",
+    "(" + title + ") Tj",
+    "0.15 0.22 0.27 rg",
+    "/F1 8 Tf",
+    "1 0 0 1 48 768 Tm",
+    "(CLARITHMIA  |  RELATORIO DE INTELIGENCIA DE FEEDBACK) Tj",
+    "0.35 0.42 0.47 rg",
+    "/F1 7 Tf",
+    "1 0 0 1 48 754 Tm",
+    "(" + pdfText("Amostra recente; consulte a resposta conversacional para interpretacao e limitacoes.") + ") Tj",
+    "0.08 0.13 0.17 rg",
+    "/F1 7 Tf"
+  ];
+  const usableWidth = 499;
+  const widths = document.columns.map(() => usableWidth / document.columns.length);
   const drawRow = (values: unknown[], rowIndex: number) => {
-    let x = 48;
-    const y = 750 - rowIndex * 15;
+    const y = 735 - rowIndex * 14;
+    if (rowIndex === 0) {
+      lines.push("0.84 0.90 0.92 rg", `48 ${y - 4} 499 14 re f`, "0.12 0.20 0.24 rg", "/F1 7 Tf");
+    } else {
+      lines.push(rowIndex % 2 === 0 ? "0.95 0.97 0.98 rg" : "1 1 1 rg", `48 ${y - 4} 499 14 re f`, "0.14 0.19 0.23 rg", "/F1 7 Tf");
+    }
+    let x = 51;
     values.forEach((value, index) => {
       lines.push(`1 0 0 1 ${x} ${y} Tm (${pdfText(value)}) Tj`);
       x += widths[index] ?? 0;
@@ -183,25 +206,25 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   for (const [index, row] of document.rows.entries()) {
     drawRow(document.columns.map((column) => row?.[column.key]), index + 1);
   }
-  lines.push("ET");
-  const stream = lines.join("\n");
+  lines.push("0.45 0.54 0.60 RG", "48 52 m 547 52 l S", "0.35 0.42 0.47 rg", "/F1 7 Tf", "1 0 0 1 48 38 Tm (ClarithmIA | Inteligencia util, baseada em evidencias.) Tj", "1 0 0 1 500 38 Tm (1 / 1) Tj", "ET");
+  const stream = lines.join("\\n");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-    `<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`,
+    `<< /Length ${new TextEncoder().encode(stream).length} >>\\nstream\\n${stream}\\nendstream`,
   ];
-  let pdf = "%PDF-1.4\n";
+  let pdf = "%PDF-1.4\\n";
   const offsets = [0];
   for (let index = 0; index < objects.length; index++) {
     offsets.push(new TextEncoder().encode(pdf).length);
-    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+    pdf += `${index + 1} 0 obj\\n${objects[index]}\\nendobj\\n`;
   }
   const xrefOffset = new TextEncoder().encode(pdf).length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, "0") + " 00000 n \n";
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
+  for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, "0") + " 00000 n \\n";
+  pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`;
   return new TextEncoder().encode(pdf);
 }
 
