@@ -266,7 +266,7 @@ em { color: #7fede0; font-style: normal; }
 @media (prefers-reduced-motion: no-preference) { .hero-content { animation: rise .8s ease both; } .hero-visual { animation: float-in 1s .15s ease both; } @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } } @keyframes float-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }}
 
 /* ===== AI Insights — minimal chat ===== */
-.ai-view { align-self: stretch; background: radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.34) 0%, rgba(14,116,144,.18) 45%, transparent 100%), radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.30) 0%, transparent 100%), radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.22) 0%, transparent 100%), linear-gradient(180deg, #000 0%, #020711 45%, #030b14 100%); display: flex; flex: 1; flex-direction: column; margin: -36px; min-width: 0; padding: 36px 24px; position: relative; }
+.ai-view { align-self: stretch; background: none; display: flex; flex: 1; flex-direction: column; margin: 0; min-width: 0; padding: 0; position: relative; }
 .ai-stage { display: flex; flex: 1; flex-direction: column; gap: 16px; justify-content: flex-end; margin: 0 auto; max-width: 620px; min-width: 0; width: 100%; }
 .ai-stage.is-empty { gap: 0; justify-content: center; padding-bottom: 0; }
 .ai-greeting { color: #f1f5f9; font-size: clamp(26px, 7.4vw, 36px); font-weight: 600; letter-spacing: -.035em; line-height: 1.15; margin: 0 auto 32px; max-width: 100%; text-align: center; text-shadow: 0 2px 32px rgba(148,163,184,.28); text-wrap: balance; width: 100%; }
@@ -3874,279 +3874,6 @@ select.clarithmia-select option {
 .aichat-markdown-space { height: 2px; }
 
 
-/* AI chat mobile viewport: account for the real 65px app header and fixed MobileNav. */
-@media (max-width: 760px) {
-  body:has(.ai-view) {
-    overflow: hidden;
-  }
-  .dashboard-shell:has(.ai-view) {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-main {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-header {
-    flex: 0 0 65px;
-    height: 65px;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
-    display: flex;
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-  }
-  .dashboard-shell:has(.ai-view) .ai-view {
-    box-sizing: border-box;
-    display: flex;
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
-    margin: 0;
-    overflow: hidden;
-    padding: 16px 14px calc(88px + env(safe-area-inset-bottom, 0px));
-    width: 100%;
-  }
-  .dashboard-shell:has(.ai-view) .ai-stage {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    width: 100%;
-  }
-  .dashboard-shell:has(.ai-view) .aichat-messages {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 3px 1px 14px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .dashboard-shell:has(.ai-view) .ai-input {
-    flex: 0 0 auto;
-    margin: 0;
-    position: relative;
-    z-index: 2;
-  }
-  .dashboard-shell:has(.ai-view) .ai-stage.is-empty {
-    justify-content: center;
-  }
-  .dashboard-shell:has(.ai-view) .ai-stage.is-empty .ai-empty-actions {
-    flex: 1 1 auto;
-    align-items: center;
-    margin: 0 auto;
-  }
-  .dashboard-shell:has(.ai-view) .ai-stage .ai-input {
-    margin-bottom: 0;
-  }
-  .aichat-message { gap: 8px; }
-  .aichat-avatar { width: 30px; height: 30px; border-radius: 12px; }
-  .aichat-bubble {
-    max-width: calc(100% - 38px);
-    border-radius: 19px;
-    font-size: 14px;
-    line-height: 1.72;
-    padding: 16px 17px;
-  }
-  .aichat-bubble.user { font-size: 14px; }
-  .aichat-block-note,
-  .aichat-markdown .aichat-block-note { font-size: 14px; line-height: 1.72; }
-  .aichat-block-heading,
-  .aichat-markdown .aichat-block-heading { font-size: 16px; }
-}
-
-/* Route fallback should never look like a blank/black page while a lazy chunk loads. */
-.dashboard-content[role="status"] {
-  align-items: center;
-  background: #050809;
-  color: #aebbc2;
-  display: flex;
-  justify-content: center;
-  min-height: 240px;
-  text-align: center;
-}
-
-/* Connected-account sheet: render above the app shell and keep every action reachable on phones. */
-@media (max-width: 760px) {
-  .im-accounts-overlay {
-    align-items: flex-end;
-    padding: 0;
-    z-index: 80;
-  }
-  .im-accounts-overlay .im-dialog {
-    box-sizing: border-box;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px);
-    max-width: 100%;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-    width: 100%;
-  }
-  .im-accounts-overlay .im-option {
-    align-items: start !important;
-    display: grid;
-    gap: 12px;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-  .im-accounts-overlay .im-option-text {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .im-accounts-overlay .im-account-actions {
-    display: grid !important;
-    gap: 8px !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-  .im-accounts-overlay .im-account-actions .im-btn {
-    justify-content: center;
-    min-height: 46px;
-    min-width: 0;
-    white-space: normal;
-    width: 100%;
-  }
-  .im-accounts-overlay .im-account-actions .im-btn:first-child {
-    grid-column: 1 / -1;
-  }
-  .im-accounts-overlay .im-actions {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-}
-
-/* Viewport-owned feedback detail sheet: independent from route containers and mobile nav. */
-.fd-overlay {
-  box-sizing: border-box;
-  inset: 0;
-  min-height: 0;
-  overflow: hidden;
-  position: fixed;
-  z-index: 100;
-}
-.fd-panel {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-.fd-head {
-  flex: 0 0 auto;
-}
-.fd-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-@media (max-width: 760px) {
-  .fd-overlay {
-    align-items: flex-end;
-    display: flex;
-    height: 100dvh;
-    padding: env(safe-area-inset-top, 0px) 0 0;
-    width: 100%;
-  }
-  .fd-panel {
-    height: calc(100dvh - env(safe-area-inset-top, 0px));
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px));
-    min-height: 0;
-    width: 100%;
-  }
-  .fd-body {
-    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  }
-}
-/* Keep the chat composer inside its own viewport; the message history is the only scrolling region. */
-@media (max-width: 760px) {
-  .dashboard-shell:has(.ai-view) {
-    height: 100dvh;
-    max-height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-main {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
-    min-height: 0;
-  }
-  .dashboard-shell:has(.ai-view) .ai-view {
-    min-height: 0;
-  }
-}
-
-
-/* Chat IA: follow the mobile visual viewport when the on-screen keyboard is visible. */
-@media (max-width: 760px) {
-  .dashboard-shell:has(.ai-view) {
-    /* Resting state: Chat ends immediately above the persistent bottom drawer. */
-    height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
-    max-height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
-    min-height: 0;
-    overflow: hidden;
-    position: fixed;
-    top: var(--chat-visual-offset-top, 0px);
-    bottom: calc(102px + env(safe-area-inset-bottom, 0px));
-    left: 0;
-    right: 0;
-    width: 100%;
-  }
-  /* When typing, let the resized visual viewport end at the keyboard edge.
-     Hide the app drawer so the native keyboard occupies its space instead of
-     leaving a black strip or floating the drawer over the composer. */
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) {
-    height: var(--chat-visual-height, 100dvh);
-    max-height: var(--chat-visual-height, 100dvh);
-    bottom: auto;
-  }
-  body:has(.dashboard-shell.chat-keyboard-open .ai-view) .mn-bar {
-    display: none !important;
-  }
-  .dashboard-shell:has(.ai-view) .dashboard-main,
-  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view),
-  .dashboard-shell:has(.ai-view) .ai-view,
-  .dashboard-shell:has(.ai-view) .ai-stage {
-    min-height: 0;
-    max-height: 100%;
-  }
-  .dashboard-shell:has(.ai-view) .ai-view {
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-view {
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-input {
-    padding-bottom: 8px;
-  }
-  .dashboard-shell:has(.ai-view) .aichat-messages {
-    min-height: 0;
-    overscroll-behavior-y: contain;
-    scroll-padding-bottom: 12px;
-  }
-  .dashboard-shell:has(.ai-view) .ai-input {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-}
-
-
 /* Compact mobile dashboard header: move its four utility actions into a left-sliding menu. */
 .mobile-utility-menu-wrap,
 .mobile-utility-menu-backdrop,
@@ -4252,30 +3979,6 @@ select.clarithmia-select option {
 }
 
 
-/* Seamless Chat backdrop: prevent the page's black base from showing at the
-   visual-viewport edge while Android's keyboard animates/resizes the viewport. */
-@media (max-width: 760px) {
-  body:has(.dashboard-shell.chat-keyboard-open .ai-view),
-  html:has(.dashboard-shell.chat-keyboard-open .ai-view) {
-    background-color: #030b14;
-  }
-  body:has(.dashboard-shell.chat-keyboard-open .ai-view) {
-    background-image:
-      radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.30) 0%, rgba(14,116,144,.16) 45%, transparent 100%),
-      radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.26) 0%, transparent 100%),
-      radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.18) 0%, transparent 100%),
-      linear-gradient(180deg, #000 0%, #020711 45%, #030b14 100%);
-    background-attachment: fixed;
-  }
-  .dashboard-shell.chat-keyboard-open:has(.ai-view),
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) .dashboard-main,
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) .dashboard-content,
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-view {
-    background-color: #030b14;
-  }
-}
-
-
 /* Keep the Chat IA backdrop continuous all the way to the mobile drawer.
    The drawer's real height includes its items, vertical padding and device safe area. */
 @media (max-width: 760px) {
@@ -4300,5 +4003,141 @@ select.clarithmia-select option {
     bottom: auto;
     height: var(--chat-visual-height, 100dvh);
     max-height: var(--chat-visual-height, 100dvh);
+  }
+}
+
+
+/* Chat IA — single layout system. The app surface is neutral; no decorative
+   chat-specific wallpaper, negative margins, or viewport-height compensation. */
+.ai-view {
+  align-self: stretch;
+  background: none !important;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  width: 100%;
+}
+.ai-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: flex-end;
+  margin: 0 auto;
+  max-height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 20px 0;
+  width: min(100%, 760px);
+}
+.ai-stage.is-empty { justify-content: center; }
+.ai-stage .ai-input { flex: 0 0 auto; margin: auto 0 0; }
+.aichat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 2px 14px;
+  -webkit-overflow-scrolling: touch;
+}
+.ai-input { width: 100%; }
+.dashboard-content:has(> .ai-view) {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+@media (max-width: 760px) {
+  body:has(.ai-view) { overflow: hidden; }
+  .dashboard-shell:has(.ai-view) {
+    --chat-mobile-nav-height: 78px;
+    background: #0b1118;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    inset: 0;
+    min-height: 0;
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+  }
+  .dashboard-shell:has(.ai-view) > .dashboard-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    width: 100%;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-header { display: none !important; }
+  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .dashboard-shell:has(.ai-view) .ai-view {
+    background: none !important;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage {
+    gap: 12px;
+    height: 100%;
+    padding: 14px 0 12px;
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage.is-empty .ai-empty-actions {
+    align-items: center;
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: center;
+    margin: 0 auto;
+    min-height: 0;
+    transform: none !important;
+  }
+  .dashboard-shell:has(.ai-view) .aichat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 1px 12px;
+  }
+  .dashboard-shell:has(.ai-view) .ai-input {
+    flex: 0 0 auto;
+    margin: 0;
+    max-width: 100%;
+    position: relative;
+    z-index: 2;
+  }
+  .dashboard-shell:has(.ai-view) .mn-bar {
+    bottom: 0;
+    z-index: 40;
+  }
+  .dashboard-shell.chat-keyboard-open:has(.ai-view) {
+    height: var(--chat-viewport-height, 100dvh);
+    max-height: var(--chat-viewport-height, 100dvh);
+    top: var(--chat-viewport-top, 0px);
+  }
+  body:has(.dashboard-shell.chat-keyboard-open .ai-view) .mn-bar {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .dashboard-shell:has(.ai-view) .ai-view,
+  .dashboard-shell:has(.ai-view) .dashboard-content,
+  .dashboard-shell:has(.ai-view) .dashboard-main {
+    background-color: #0b1118;
   }
 }
