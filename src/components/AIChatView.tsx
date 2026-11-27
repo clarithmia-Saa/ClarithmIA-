@@ -130,7 +130,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         const { data: auth } = await supabase.auth.getUser();
         if (!auth.user) return;
         const { data: memberships } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-        if (!memberships?.length) return;
+        if (!memberships || memberships.length !== 1) return;
         const orgId = memberships[0].organization_id;
         const { data: workspace } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
         const initials = String(workspace?.name || '').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
