@@ -155,6 +155,13 @@ export default createHandler({
         if (bytes.byteLength !== Number(row.file_size_bytes)) {
           throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its size integrity check.', { retryable: false });
         }
+        if (row.content_sha256) {
+          const digest = await crypto.subtle.digest('SHA-256', bytes);
+          const actualSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+          if (actualSha256 !== row.content_sha256.toLowerCase()) {
+            throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its SHA-256 integrity check.', { retryable: false });
+          }
+        }
         const filename = row.title.replace(/[\r\n"]/g, '_') + '.' + FORMATS[row.format].extension;
         return new Response(bytes, {
           status: 200,
