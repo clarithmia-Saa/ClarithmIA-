@@ -4116,3 +4116,31 @@ select.clarithmia-select option {
   border-color: rgba(255,255,255,.55);
 }
 .ai-send:disabled { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.1); color: rgba(255,255,255,.48); opacity: 1; }
+
+
+/* Chat IA compact metallic wordmark aligned with the mobile menu control */
+.ai-brand-title {
+  align-items: center;
+  align-self: flex-start;
+  background: linear-gradient(110deg, #89949d 0%, #e7ebee 38%, #ffffff 54%, #aeb8c0 78%, #f3f5f6 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.065em;
+  line-height: 1;
+  margin: 0 0 12px;
+  min-height: 32px;
+  padding: 2px 0;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 1px 14px rgba(221,230,236,.08);
+}
+@media (min-width: 761px) {
+  .ai-brand-title { font-size: 23px; margin-bottom: 14px; }
+}
+@media (max-width: 760px) {
+  .ai-brand-title { font-size: 20px; margin-bottom: 10px; min-height: 30px; }
+}
