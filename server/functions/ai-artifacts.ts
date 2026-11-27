@@ -1,0 +1,255 @@
+import { requireSourcesAuth } from '../lib/auth.ts';
+import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
+import { optionalEnv } from '../lib/env.ts';
+import { createHandler } from '../lib/http.ts';
+
+const BUCKET = 'ai-artifacts';
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const FORMATS = {
+  pdf: { mime: 'application/pdf', extension: 'pdf' },
+  xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', extension: 'xlsx' },
+  pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', extension: 'pptx' },
+  docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', extension: 'docx' },
+  csv: { mime: 'text/csv', extension: 'csv' },
+  png: { mime: 'image/png', extension: 'png' },
+  html: { mime: 'text/html', extension: 'html' },
+} as const;
+
+type ArtifactFormat = keyof typeof FORMATS;
+type ArtifactRow = {
+  id: string; organization_id: string; created_by: string | null; title: string; summary: string | null;
+  format: ArtifactFormat; mime_type: string; storage_path: string; file_size_bytes: number;
+  content_sha256: string | null; source_module: 'chat' | 'reports'; conversation_id: string | null;
+  report_snapshot: Record<string, unknown>; metadata: Record<string, unknown>;
+  is_archived: boolean; created_at: string; updated_at: string;
+};
+
+function config() {
+  const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
+  const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url) throw new AppError(500, 'CONFIG_MISSING', 'Server configuration is incomplete: SUPABASE_URL.', { retryable: false });
+  if (!key) throw new AppError(500, 'CONFIG_MISSING', 'Server configuration is incomplete: SUPABASE_SERVICE_ROLE_KEY.', { retryable: false });
+  return { url, key };
+}
+
+function safeTitle(value: string): string {
+  const title = value.trim().replace(/[\\/\\:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 160);
+  if (!title) throw badRequest('INVALID_ARTIFACT_TITLE', 'A non-empty artifact title is required.');
+  return title;
+}
+
+function isFormat(value: string): value is ArtifactFormat {
+  return Object.prototype.hasOwnProperty.call(FORMATS, value);
+}
+
+async function upstreamJson<T>(response: Response, upstream: string): Promise<T> {
+  const raw = await response.text();
+  let parsed: unknown = null;
+  try { parsed = raw ? JSON.parse(raw) : null; } catch { /* handled below */ }
+  if (!response.ok) {
+    const item = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
+    const message = typeof item.message === 'string' ? item.message : typeof item.error === 'string' ? item.error : '';
+    throw new AppError(response.status >= 500 ? 502 : response.status, 'ARTIFACT_STORAGE_ERROR',
+      message ? upstream + ': ' + message.slice(0, 240) : upstream + ' rejected the request.',
+      { retryable: response.status >= 500, details: { upstreamStatus: response.status } });
+  }
+  if (parsed === null) throw new AppError(502, 'ARTIFACT_STORAGE_INVALID_RESPONSE', upstream + ' returned an invalid response.', { retryable: true });
+  return parsed as T;
+}
+
+async function supabaseFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const { url, key } = config();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    return await fetch(url + path, {
+      ...init,
+      headers: {
+        apikey: key,
+        authorization: 'Bearer ' + key,
+        ...(init.headers ?? {}),
+      },
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new AppError(504, 'ARTIFACT_STORAGE_TIMEOUT', 'Artifact storage timed out.', { retryable: true });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function requireUserSession(req: Request) {
+  return requireSourcesAuth(req).then((identity) => {
+    if (identity.source !== 'supabase_token' || !identity.userId) {
+      throw unauthorized('A Supabase user session is required for the artifact library.');
+    }
+    return identity;
+  });
+}
+
+async function readMetadata(orgId: string, id: string): Promise<ArtifactRow> {
+  const query = new URLSearchParams({
+    select: '*',
+    id: 'eq.' + id,
+    organization_id: 'eq.' + orgId,
+    is_archived: 'eq.false',
+    limit: '1',
+  });
+  const response = await supabaseFetch('/rest/v1/ai_artifacts?' + query.toString());
+  const rows = await upstreamJson<ArtifactRow[]>(response, 'Supabase artifact metadata');
+  const row = rows[0];
+  if (!row) throw new AppError(404, 'ARTIFACT_NOT_FOUND', 'The requested file was not found in this workspace.', { retryable: false });
+  return row;
+}
+
+export default createHandler({
+  name: 'ai.artifacts',
+  methods: ['GET', 'POST', 'PATCH'],
+  auth: 'none',
+  async handle({ req, url }) {
+    const identity = await requireUserSession(req);
+
+    if (req.method === 'GET') {
+      const id = url.searchParams.get('id');
+      if (id) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+          throw badRequest('INVALID_ARTIFACT_ID', 'The artifact ID is invalid.');
+        }
+        const row = await readMetadata(identity.orgId, id);
+        const objectPath = row.storage_path.split('/').map(encodeURIComponent).join('/');
+        const response = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath);
+        if (!response.ok) {
+          throw new AppError(response.status === 404 ? 404 : 502, 'ARTIFACT_FILE_UNAVAILABLE',
+            response.status === 404 ? 'The stored file is no longer available.' : 'The stored file could not be retrieved.',
+            { retryable: response.status >= 500 });
+        }
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength !== Number(row.file_size_bytes)) {
+          throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its size integrity check.', { retryable: false });
+        }
+        const filename = row.title.replace(/[\r\n"]/g, '_') + '.' + FORMATS[row.format].extension;
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'content-type': row.mime_type,
+            'content-length': String(bytes.byteLength),
+            'content-disposition': 'attachment; filename="' + filename + '"',
+            'cache-control': 'private, no-store',
+            'x-content-type-options': 'nosniff',
+            'x-artifact-id': row.id,
+            'x-artifact-sha256': row.content_sha256 ?? '',
+          },
+        });
+      }
+
+      const limitRaw = Number(url.searchParams.get('limit') ?? 50);
+      const limit = Number.isInteger(limitRaw) ? Math.min(100, Math.max(1, limitRaw)) : 50;
+      const query = new URLSearchParams({
+        select: 'id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,metadata,created_at,updated_at',
+        organization_id: 'eq.' + identity.orgId,
+        is_archived: 'eq.false',
+        order: 'created_at.desc',
+        limit: String(limit),
+      });
+      const format = url.searchParams.get('format');
+      if (format) {
+        if (!isFormat(format)) throw badRequest('INVALID_ARTIFACT_FORMAT', 'The requested format is not supported.');
+        query.set('format', 'eq.' + format);
+      }
+      const response = await supabaseFetch('/rest/v1/ai_artifacts?' + query.toString());
+      const artifacts = await upstreamJson<Array<Record<string, unknown>>>(response, 'Supabase artifact library');
+      return { body: { artifacts, count: artifacts.length } };
+    }
+
+    if (req.method === 'POST') {
+      if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot create or upload files.', { retryable: false });
+      const format = url.searchParams.get('format') ?? '';
+      if (!isFormat(format)) throw badRequest('INVALID_ARTIFACT_FORMAT', 'A supported format is required.');
+      const spec = FORMATS[format];
+      const contentType = req.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+      if (contentType !== spec.mime) throw new AppError(415, 'ARTIFACT_MIME_MISMATCH', 'The Content-Type does not match the selected file format.', { retryable: false });
+      const declaredLength = Number(req.headers.get('content-length'));
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_FILE_BYTES) {
+        throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Artifact files cannot exceed 8 MiB.', { retryable: false });
+      }
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_FILE_BYTES) {
+        throw new AppError(bytes.byteLength > MAX_FILE_BYTES ? 413 : 400, 'INVALID_ARTIFACT_SIZE',
+          bytes.byteLength > MAX_FILE_BYTES ? 'Artifact files cannot exceed 8 MiB.' : 'The artifact file is empty.',
+          { retryable: false });
+      }
+      if (format === 'pdf' && (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-')) {
+        throw badRequest('INVALID_ARTIFACT_CONTENT', 'The uploaded content is not a valid PDF file.');
+      }
+      if (format === 'png' && !(bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)) {
+        throw badRequest('INVALID_ARTIFACT_CONTENT', 'The uploaded content is not a valid PNG file.');
+      }
+
+      const title = safeTitle(url.searchParams.get('title') ?? '');
+      const summary = (url.searchParams.get('summary') ?? '').trim().slice(0, 1000) || null;
+      const sourceModule = url.searchParams.get('source') ?? '';
+      if (sourceModule !== 'chat' && sourceModule !== 'reports') throw badRequest('INVALID_ARTIFACT_SOURCE', 'Source must be chat or reports.');
+      const conversationId = url.searchParams.get('conversationId')?.trim().slice(0, 120) || null;
+      const snapshotRaw = url.searchParams.get('snapshot');
+      let snapshot: Record<string, unknown> = {};
+      if (snapshotRaw) {
+        if (snapshotRaw.length > 12_000) throw badRequest('INVALID_ARTIFACT_SNAPSHOT', 'Artifact snapshot metadata is too large.');
+        try {
+          const parsed: unknown = JSON.parse(snapshotRaw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not-object');
+          snapshot = parsed as Record<string, unknown>;
+        } catch { throw badRequest('INVALID_ARTIFACT_SNAPSHOT', 'Artifact snapshot must be a JSON object.'); }
+      }
+      const id = crypto.randomUUID();
+      const storagePath = identity.orgId + '/' + id + '.' + spec.extension;
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const { url: supabaseUrl, key } = config();
+
+      const uploadResponse = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + storagePath.split('/').map(encodeURIComponent).join('/'), {
+        method: 'POST',
+        headers: { 'content-type': spec.mime, 'x-upsert': 'false' },
+        body: bytes,
+      });
+      await upstreamJson<unknown>(uploadResponse, 'Supabase Storage upload');
+
+      const row = {
+        id, organization_id: identity.orgId, created_by: identity.userId, title, summary,
+        format, mime_type: spec.mime, storage_path: storagePath, file_size_bytes: bytes.byteLength,
+        content_sha256: sha256, source_module: sourceModule, conversation_id: conversationId,
+        report_snapshot: snapshot, metadata: {},
+      };
+      const insertResponse = await supabaseFetch('/rest/v1/ai_artifacts?select=id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,created_at,updated_at', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+        body: JSON.stringify(row),
+      });
+      let inserted: Array<Record<string, unknown>>;
+      try {
+        inserted = await upstreamJson<Array<Record<string, unknown>>>(insertResponse, 'Supabase artifact metadata');
+      } catch (error) {
+        // Compensate the object upload if metadata persistence fails.
+        await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + storagePath.split('/').map(encodeURIComponent).join('/'), { method: 'DELETE' }).catch(() => undefined);
+        throw error;
+      }
+      return { status: 201, body: { artifact: inserted[0] ?? { id, title, format, file_size_bytes: bytes.byteLength, content_sha256: sha256 } } };
+    }
+
+    if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot archive files.', { retryable: false });
+    const id = url.searchParams.get('id') ?? '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw badRequest('INVALID_ARTIFACT_ID', 'A valid artifact ID is required.');
+    }
+    const row = await readMetadata(identity.orgId, id);
+    const patchQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId });
+    const patchResponse = await supabaseFetch('/rest/v1/ai_artifacts?' + patchQuery.toString(), {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
+      body: JSON.stringify({ is_archived: true, updated_at: new Date().toISOString() }),
+    });
+    await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
+    await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + row.storage_path.split('/').map(encodeURIComponent).join('/'), { method: 'DELETE' });
+    return { body: { archived: true, id } };
+  },
+});
