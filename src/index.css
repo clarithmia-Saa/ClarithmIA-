@@ -4096,12 +4096,15 @@ select.clarithmia-select option {
 /* Chat IA: follow the mobile visual viewport when the on-screen keyboard is visible. */
 @media (max-width: 760px) {
   .dashboard-shell:has(.ai-view) {
-    height: var(--chat-visual-height, 100dvh);
-    max-height: var(--chat-visual-height, 100dvh);
+    /* The app's bottom drawer (.mn-bar) is fixed and must remain visible.
+       Constrain the Chat IA shell to the area immediately above that drawer. */
+    height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
     min-height: 0;
     overflow: hidden;
     position: fixed;
     top: var(--chat-visual-offset-top, 0px);
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     left: 0;
     right: 0;
     width: 100%;
