@@ -129,6 +129,7 @@ export default createHandler({
         throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
       }
       if (requestedFormat) {
+        if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
         const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message), context, deadlineAt, requestedFormat);
         return { body: {
           answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks',
