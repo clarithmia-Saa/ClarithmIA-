@@ -169,18 +169,20 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     throw new RangeError("PDF export supports up to 42 rows and 6 columns per page in this release.");
   }
   const title = pdfText(document.title || "ClarithmIA Report");
-  const lines: string[] = ["BT", "/F1 16 Tf", "48 790 Td", `(${title}) Tj`, "/F1 8 Tf", "0 -28 Td"];
+  const lines: string[] = ["BT", "/F1 16 Tf", "48 790 Td", `(${title}) Tj`, "/F1 8 Tf"];
   const widths = document.columns.map(() => 500 / document.columns.length);
-  const drawRow = (values: unknown[]) => {
-    let x = 0;
+  const drawRow = (values: unknown[], rowIndex: number) => {
+    let x = 48;
+    const y = 750 - rowIndex * 15;
     values.forEach((value, index) => {
-      lines.push(`1 0 0 1 ${x} 0 Tm (${pdfText(value)}) Tj`);
+      lines.push(`1 0 0 1 ${x} ${y} Tm (${pdfText(value)}) Tj`);
       x += widths[index];
     });
-    lines.push("0 -15 Td");
   };
-  drawRow(document.columns.map((column) => column.label));
-  for (const row of document.rows) drawRow(document.columns.map((column) => row?.[column.key]));
+  drawRow(document.columns.map((column) => column.label), 0);
+  for (const [index, row] of document.rows.entries()) {
+    drawRow(document.columns.map((column) => row?.[column.key]), index + 1);
+  }
   lines.push("ET");
   const stream = lines.join("\n");
   const objects = [
