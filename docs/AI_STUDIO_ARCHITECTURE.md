@@ -1,6 +1,6 @@
 # AI Studio — arquitetura de produção de materiais
 
-Status: fundação de persistência criada e sincronizada nos bancos de teste e principal; integração de UI e geração de formatos em implementação.
+Status: Etapa 1 (serviço central autenticado de armazenamento e biblioteca) implementada na branch; aguardando validação de build/Preview. Renderizadores e integração de UI continuam nas próximas etapas.
 Branch: `test/vercel-multitenant`
 
 ## Decisão de produto
