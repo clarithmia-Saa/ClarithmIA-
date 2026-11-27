@@ -49,7 +49,7 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
     return jsonResponse({ message: 'unexpected request' }, 404);
   });
   restoreFetch = mock.restore;
-  return { calls, getMetadata: () => metadata, corruptStoredBytes: (length: number) => { storedBytes = new Uint8Array(length).fill(0x41); } };
+  return { calls, getMetadata: () => metadata, getStoredBytes: () => storedBytes, corruptStoredBytes: (length: number) => { storedBytes = new Uint8Array(length).fill(0x41); } };
 }
 
 function request(method: string, path = '', body?: BodyInit, extra: Record<string, string> = {}, org = ORG_A) {
@@ -82,6 +82,33 @@ describe('AI Studio artifact service', () => {
     assert.equal(download.headers.get('content-type'), 'application/pdf');
     assert.equal(download.headers.get('x-artifact-sha256'), backend.getMetadata()?.content_sha256);
     assert.equal(new TextDecoder().decode(await download.arrayBuffer()), '%PDF-1.7 test artifact');
+  });
+
+  it('renders and stores XLSX and PDF from structured JSON input', async () => {
+    const backend = mockBackend();
+    const document = {
+      title: 'Resumo semanal',
+      columns: [{ key: 'channel', label: 'Canal' }, { key: 'count', label: 'Quantidade' }],
+      rows: [{ channel: 'Instagram', count: 12 }],
+    };
+    const xlsx = await artifacts(new Request('https://app.test/api/ai/artifacts?format=xlsx', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + TOKEN, 'x-organization-id': ORG_A, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Resumo XLSX', source: 'reports', document }),
+    }));
+    assert.equal(xlsx.status, 201);
+    assert.equal(backend.getMetadata()?.format, 'xlsx');
+    assert.equal(backend.getStoredBytes()[0], 0x50);
+    assert.equal(backend.getStoredBytes()[1], 0x4b);
+
+    const pdf = await artifacts(new Request('https://app.test/api/ai/artifacts?format=pdf', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + TOKEN, 'x-organization-id': ORG_A, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Resumo PDF', source: 'reports', document }),
+    }));
+    assert.equal(pdf.status, 201);
+    assert.equal(backend.getMetadata()?.format, 'pdf');
+    assert.equal(new TextDecoder().decode(backend.getStoredBytes().slice(0, 5)), '%PDF-');
   });
 
   it('rejects a stored file whose SHA-256 no longer matches its metadata', async () => {
