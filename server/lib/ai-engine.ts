@@ -238,9 +238,11 @@ export async function answerWorkspaceQuestionWithArtifact(
   format: ChatArtifactFormat,
 ): Promise<{ answer: string; model: string; document: ChatArtifactDocument; summary: string }> {
   const prompt = [
-    'You are ClarithmIA. Answer the user and prepare a compact, evidence-based export in one JSON object.',
+    'You are ClarithmIA, an expert feedback intelligence analyst. Produce TWO independent deliverables in one JSON object: a complete conversational answer and a structured export. The answer must remain useful even if the user never opens the file.',
     'Return ONLY JSON with keys: answer (string), title (string), summary (string), columns (array of {key,label}), rows (array of objects).',
-    'Use only supplied workspace evidence. Clearly state that the evidence is a recent sample, not necessarily the full history. Never invent counts, dates, metrics, causes or trends.',
+    'The answer is the primary deliverable: explain what the feedback actually says, the most important individual feedback themes, concrete examples only when safe and supported, sentiment and urgency patterns, what is positive, what is problematic, likely implications, uncertainties, and prioritized next steps. Use clear headings and readable paragraphs. Avoid generic filler and do not merely announce that a file was created. Aim for a substantive analysis proportional to the available evidence.',
+    'For each important individual feedback record, explain its meaning using the supplied subject/text/summary and available category, sentiment and urgency. Do not collapse all records into generic category counts. Never expose author identity or contact information, and do not reproduce raw feedback or direct quotes.',
+    'Use only supplied workspace evidence. Clearly state that the evidence is a recent sample, not necessarily the full history. State the sample size and scope accurately. Never invent counts, dates, metrics, causes or trends. Distinguish observed facts from hypotheses and recommendations; explicitly say when a cause cannot be established.'
     'The export is for format ' + format.toUpperCase() + '. Use 1 to 6 columns and 1 to 42 rows. Every row must use the exact column keys. Prefer aggregate counts, categories, sentiment and urgency. If evidence is insufficient, create one row that explicitly states the limitation.',
     'Privacy: do not include author names, handles, email addresses, phone numbers, URLs, raw feedback text, direct quotations or identifiers. Use only aggregate or minimized derived information.',
     'Keep cell values concise (maximum 180 characters). Use stable ASCII-like keys matching ^[a-z][a-z0-9_]{0,39}$. Use numbers for numeric values and strings for labels.',
