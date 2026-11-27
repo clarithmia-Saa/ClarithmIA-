@@ -57,6 +57,7 @@ function ReportsView({ t }: { t: Translation }) {
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
+  const [artifactWorkspaceId, setArtifactWorkspaceId] = useState<string | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -86,6 +87,7 @@ function ReportsView({ t }: { t: Translation }) {
       if (!auth.user) return;
       const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
       if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      setArtifactWorkspaceId(memberships[0].organization_id);
       const response = await fetch('/api/ai/artifacts?limit=50', { headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id }, cache: 'no-store' });
       const payload = await response.json() as { artifacts?: ArtifactItem[]; error?: { message?: string } };
       if (!response.ok) throw new Error(payload.error?.message || 'ARTIFACT_LIBRARY_FAILED');
@@ -103,7 +105,7 @@ function ReportsView({ t }: { t: Translation }) {
     try {
       const token = await getAuthToken();
       if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { headers: { authorization: 'Bearer ' + token, ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) }, cache: 'no-store' });
       if (!response.ok) throw new Error('ARTIFACT_DOWNLOAD_FAILED');
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
@@ -119,7 +121,7 @@ function ReportsView({ t }: { t: Translation }) {
     try {
       const token = await getAuthToken();
       if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { method: 'PATCH', headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { method: 'PATCH', headers: { authorization: 'Bearer ' + token, ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) }, cache: 'no-store' });
       if (!response.ok) throw new Error('ARTIFACT_ARCHIVE_FAILED');
       setArtifacts((current) => current.filter((entry) => entry.id !== item.id));
     } catch (error) {
