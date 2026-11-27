@@ -254,10 +254,28 @@ export async function answerWorkspaceQuestionWithArtifact(
   const answer = asString(raw.answer, 'Preparei o arquivo com base nas evidências disponíveis.', 10000);
   const title = asString(raw.title, 'ClarithmIA — relatório do Chat', 140);
   const summary = asString(raw.summary, 'Exportação baseada na amostra recente disponível.', 500);
-  if (!Array.isArray(raw.columns) || raw.columns.length < 1 || raw.columns.length > 6) {
-    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column structure.', { retryable: true });
-  }
-  const columns = raw.columns.map((column, index) => {
+  // The conversational answer is the primary deliverable. A malformed export
+  // must never discard it; normalize the table into a safe deterministic schema.
+  const evidence = context && typeof context === 'object' ? context as { feedbacks?: Array<Record<string, unknown>> } : {};
+  const fallbackColumns = [
+    { key: 'category', label: 'Categoria' },
+    { key: 'summary', label: 'Resumo do feedback' },
+    { key: 'sentiment', label: 'Sentimento' },
+    { key: 'urgency', label: 'Urgencia' },
+    { key: 'source', label: 'Origem' },
+    { key: 'date', label: 'Data' },
+  ];
+  const fallbackRows = (Array.isArray(evidence.feedbacks) ? evidence.feedbacks : []).slice(0, 42).map((item) => ({
+    category: asString(item.category, 'Nao classificado', 80),
+    summary: asString(item.summary || item.subject, 'Sem resumo individual disponivel', 180),
+    sentiment: asString(item.sentiment, 'Nao classificado', 40),
+    urgency: asString(item.urgency, 'Nao classificada', 40),
+    source: asString(item.source || item.channel, 'Nao informada', 60),
+    date: asString(item.createdAt, 'Nao informada', 40),
+  }));
+  const hasValidColumns = Array.isArray(raw.columns) && raw.columns.length >= 1 && raw.columns.length <= 6;
+  const normalizedColumns = hasValidColumns ? raw.columns : fallbackColumns;
+  const columns = normalizedColumns.map((column, index) => {
     if (!column || typeof column !== 'object' || Array.isArray(column)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column.', { retryable: true });
     const item = column as Record<string, unknown>;
     const key = typeof item.key === 'string' ? item.key : '';
@@ -267,10 +285,10 @@ export async function answerWorkspaceQuestionWithArtifact(
   if (new Set(columns.map((column) => column.key)).size !== columns.length) {
     throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned duplicate artifact column keys.', { retryable: true });
   }
-  if (!Array.isArray(raw.rows) || raw.rows.length < 1 || raw.rows.length > 42) {
-    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row structure.', { retryable: true });
-  }
-  const rows = raw.rows.map((entry) => {
+  const rawRows = hasValidColumns && Array.isArray(raw.rows) && raw.rows.length >= 1 && raw.rows.length <= 42
+    ? raw.rows
+    : fallbackRows;
+  const rows = rawRows.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row.', { retryable: true });
     const row = entry as Record<string, unknown>;
     const output: Record<string, string | number | boolean | null> = {};
