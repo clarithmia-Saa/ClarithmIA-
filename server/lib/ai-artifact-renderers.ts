@@ -193,8 +193,8 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const pages: string[][] = [];
   let commands: string[] = [];
   let y = 0;
-  const startPage = (pageNumber: number) => {
-    commands = ["BT", "0.10 0.17 0.22 rg", left + " 790 499 30 re f",
+  const startPage = () => {
+    commands = ["0.10 0.17 0.22 rg", left + " 790 499 30 re f", "BT",
       "1 1 1 rg", "/F1 15 Tf", "1 0 0 1 60 800 Tm (" + pdfText(document.title || "ClarithmIA - Relatorio de feedback") + ") Tj",
       "0.15 0.22 0.27 rg", "/F1 8 Tf", "1 0 0 1 48 770 Tm (CLARITHMIA | INTELIGENCIA DE FEEDBACK) Tj",
       "0.38 0.45 0.50 rg", "/F1 7 Tf", "1 0 0 1 48 756 Tm (" +
@@ -202,7 +202,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       "0.08 0.13 0.17 rg"];
     y = 735;
     const headerHeight = 24;
-    commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f",
+    commands.push("ET", "0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f", "BT",
       "0.10 0.18 0.22 rg", "/F1 8 Tf");
     document.columns.forEach((column, index) => {
       commands.push("1 0 0 1 " + (left + index * colWidth + 4) + " " + (y - 5) + " Tm (" + pdfText(column.label) + ") Tj");
@@ -210,17 +210,17 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     y -= headerHeight;
     pages.push(commands);
   };
-  startPage(1);
+  startPage();
   document.rows.forEach((row, rowIndex) => {
     const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.1)));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
     const rowHeight = Math.max(24, lineCount * 10 + 10);
     if (y - rowHeight < 72) {
       commands.push("ET");
-      startPage(pages.length + 1);
+      startPage();
     }
     const background = rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg";
-    commands.push(background, left + " " + (y - rowHeight + 5) + " " + tableWidth + " " + rowHeight + " re f",
+    commands.push("ET", background, left + " " + (y - rowHeight + 5) + " " + tableWidth + " " + rowHeight + " re f", "BT",
       "0.14 0.19 0.23 rg", "/F1 7 Tf");
     cells.forEach((cellLines, columnIndex) => {
       cellLines.forEach((line, lineIndex) => {
@@ -230,7 +230,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     y -= rowHeight;
   });
   pages.forEach((page, index) => {
-    page.push("0.45 0.54 0.60 RG", "48 52 m 547 52 l S", "0.35 0.42 0.47 rg", "/F1 7 Tf",
+    page.push("ET", "0.45 0.54 0.60 RG", "48 52 m 547 52 l S", "BT", "0.35 0.42 0.47 rg", "/F1 7 Tf",
       "1 0 0 1 48 38 Tm (ClarithmIA | Relatorio baseado nas evidencias disponiveis) Tj",
       "1 0 0 1 500 38 Tm (" + (index + 1) + " / " + pages.length + ") Tj", "ET");
   });
