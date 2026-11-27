@@ -4096,8 +4096,7 @@ select.clarithmia-select option {
 /* Chat IA: follow the mobile visual viewport when the on-screen keyboard is visible. */
 @media (max-width: 760px) {
   .dashboard-shell:has(.ai-view) {
-    /* The app's bottom drawer (.mn-bar) is fixed and must remain visible.
-       Constrain the Chat IA shell to the area immediately above that drawer. */
+    /* Resting state: Chat ends immediately above the persistent bottom drawer. */
     height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
     max-height: calc(var(--chat-visual-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px));
     min-height: 0;
@@ -4108,6 +4107,17 @@ select.clarithmia-select option {
     left: 0;
     right: 0;
     width: 100%;
+  }
+  /* When typing, let the resized visual viewport end at the keyboard edge.
+     Hide the app drawer so the native keyboard occupies its space instead of
+     leaving a black strip or floating the drawer over the composer. */
+  .dashboard-shell.chat-keyboard-open:has(.ai-view) {
+    height: var(--chat-visual-height, 100dvh);
+    max-height: var(--chat-visual-height, 100dvh);
+    bottom: auto;
+  }
+  body:has(.dashboard-shell.chat-keyboard-open .ai-view) .mn-bar {
+    display: none !important;
   }
   .dashboard-shell:has(.ai-view) .dashboard-main,
   .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view),
@@ -4121,6 +4131,9 @@ select.clarithmia-select option {
   }
   .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-view {
     padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .dashboard-shell.chat-keyboard-open:has(.ai-view) .ai-input {
     padding-bottom: 8px;
   }
   .dashboard-shell:has(.ai-view) .aichat-messages {
