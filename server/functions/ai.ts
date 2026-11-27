@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, getAIProviderStatus } from '../lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
 type FeedbackRow = {
@@ -124,6 +124,17 @@ export default createHandler({
           urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
         })),
       };
+      const requestedFormat = input.requestedFormat;
+      if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
+        throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
+      }
+      if (requestedFormat) {
+        const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message), context, deadlineAt, requestedFormat);
+        return { body: {
+          answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks',
+          artifact: { format: requestedFormat, title: response.document.title, summary: response.summary, document: response.document },
+        } };
+      }
       const response = await answerWorkspaceQuestion(redactAIText(message), context, deadlineAt);
       return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks' } };
     }
