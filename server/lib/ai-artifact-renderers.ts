@@ -158,7 +158,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 function pdfText(value: unknown): string {
   const raw = value == null ? "" : typeof value === "string" ? value : String(value);
   return raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "?")
-    .replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").slice(0, 1200);
+    .split("\\\\").join("\\\\\\\\").split("(").join("\\\\(").split(")").join("\\\\)").slice(0, 1200);
 }
 
 function wrapPdfText(value: unknown, maxChars: number): string[] {
