@@ -49,10 +49,14 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.endsWith("%%EOF"));
   });
 
-  it("refuses oversized PDF tables instead of silently dropping data", () => {
-    assert.throws(() => renderPdf({
-      columns: [{ key: "id", label: "ID" }],
-      rows: Array.from({ length: 43 }, (_, id) => ({ id })),
-    }), /42 rows/);
+  it("paginates long PDF reports instead of dropping details", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatorio detalhado",
+      columns: [{ key: "id", label: "ID" }, { key: "detail", label: "Detalhes do feedback" }],
+      rows: Array.from({ length: 43 }, (_, id) => ({ id, detail: "Analise detalhada do feedback " + id + " com contexto, impacto e recomendacao para acompanhamento." })),
+    }));
+    assert.ok(pdf.includes("/Count 2"));
+    assert.ok(pdf.includes("2 / 2"));
+    assert.ok(pdf.includes("recomendacao"));
   });
 });
