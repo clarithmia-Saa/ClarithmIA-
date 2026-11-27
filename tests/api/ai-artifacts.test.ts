@@ -97,6 +97,23 @@ describe('AI Studio artifact service', () => {
     assert.equal(error.error.code, 'ARTIFACT_INTEGRITY_MISMATCH');
   });
 
+  it('removes camelCase identity and contact fields from artifact snapshots', async () => {
+    const backend = mockBackend();
+    const snapshot = {
+      authorName: 'Jane Example',
+      userId: USER_ID,
+      externalId: 'source-123',
+      displayName: 'Jane',
+      emailAddress: 'jane@example.com',
+      sentiment: 'positive',
+      safe_metric: 12,
+    };
+    const response = await artifacts(request('POST', '?format=pdf&title=Snapshot&source=reports&snapshot=' + encodeURIComponent(JSON.stringify(snapshot)),
+      new TextEncoder().encode('%PDF-1.7 snapshot'), { 'content-type': 'application/pdf' }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(backend.getMetadata()?.report_snapshot, { sentiment: 'positive', safe_metric: 12 });
+  });
+
   it('rejects cross-tenant access before touching Storage or artifact rows', async () => {
     const backend = mockBackend('admin', ORG_A);
     const response = await artifacts(request('GET', '', undefined, {}, ORG_B));
