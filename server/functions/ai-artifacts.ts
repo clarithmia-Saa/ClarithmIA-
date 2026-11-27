@@ -39,7 +39,7 @@ function safeTitle(value: string): string {
 }
 
 function sanitizeSnapshot(value: Record<string, unknown>): Record<string, unknown> {
-  const sensitiveKey = /(?:^|_)(?:email|phone|author|handle|contact|raw|comment|text|user|external_id|url|name)(?:_|$)/i;
+  const sensitiveKeyTokens = new Set(['email', 'phone', 'author', 'handle', 'contact', 'raw', 'comment', 'text', 'user', 'username', 'external', 'externalid', 'url', 'name']);
   let nodes = 0;
   const visit = (item: unknown, depth: number): unknown => {
     nodes += 1;
@@ -55,7 +55,9 @@ function sanitizeSnapshot(value: Record<string, unknown>): Record<string, unknow
     if (typeof item === 'object') {
       const output: Record<string, unknown> = {};
       for (const [key, entry] of Object.entries(item as Record<string, unknown>).slice(0, 100)) {
-        if (sensitiveKey.test(key)) continue;
+        const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+        const keyTokens = normalizedKey.split(/[^a-z0-9]+/).filter(Boolean);
+        if (keyTokens.some((token) => sensitiveKeyTokens.has(token))) continue;
         output[key.slice(0, 80)] = visit(entry, depth + 1);
       }
       return output;
