@@ -1,6 +1,6 @@
 # AI Studio — arquitetura de produção de materiais
 
-Status: Etapas 1 e início da 3 em andamento na branch. Fundação e serviço central implementados; renderer CSV determinístico adicionado com testes. XLSX/PDF e integração de UI permanecem pendentes.
+Status: Etapas 1 e 2 concluídas; Etapa 3 em implementação na branch. Renderers determinísticos CSV, XLSX e PDF implementados; integração de UI permanece pendente e a validação final do Preview está em andamento.
 Branch: `test/vercel-multitenant`
 
 ## Decisão de produto
@@ -48,6 +48,8 @@ Regras:
 - Amostra parcial precisa ser identificada claramente.
 - Métricas indisponíveis (por exemplo NPS sem escala verificada) permanecem indisponíveis.
 - CSV deve manter proteção contra formula injection e compatibilidade Excel PT-BR.
+- XLSX deve armazenar texto como inline strings (nunca fórmulas executáveis) e gerar pacote Office Open XML válido.
+- PDF deve identificar limites de paginação explicitamente; não pode truncar silenciosamente conteúdo.
 - Exportações do mesmo relatório reutilizam o mesmo snapshot; exportar outro formato não cria uma nova análise.
 - Cada regeneração com dados diferentes cria novo artefato e preserva o anterior.
 
@@ -66,7 +68,7 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 
 1. Fundação tenant-safe de tabela e bucket privado — concluída e verificada em ambos os projetos.
 2. Serviço backend único: autenticação, membership, upload privado, metadados, listagem, download, arquivamento, limites, hash e testes cross-tenant.
-3. Renderers determinísticos: CSV inicial implementado (BOM UTF-8, delimitador ;, escaping e proteção contra formula injection); próximos: XLSX e PDF, depois PPTX/DOCX/PNG/HTML.
+3. Renderers determinísticos: CSV, XLSX e PDF implementados no backend. CSV usa BOM UTF-8, delimitador ;, escaping e proteção contra formula injection; XLSX usa pacote OOXML com inline strings; PDF tem limite explícito de 42 linhas e 6 colunas nesta primeira versão. Próximos: aprimorar paginação/gráficos e adicionar PPTX/DOCX/PNG/HTML.
 4. Integração do seletor do botão +, chip de formato e cartão de arquivo na mensagem.
 5. Biblioteca Reports, histórico/versões e exportação pelo mesmo serviço.
 6. Testes de build, segurança, integridade dos arquivos e preview Vercel.
@@ -78,4 +80,4 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Não enviar feedback real para Gemini Free. AI Studio não chama Gemini.
 - Não criar uploads de arquivos externos nesta funcionalidade.
 - Sem alterações de Production; branch de trabalho é `test/vercel-multitenant`.
-- Antes de declarar pronto, testar build/typecheck, API, isolamento multi-tenant, download e arquivos abertos em leitores comuns.
+- Antes de declarar pronto, testar build/typecheck, API, isolamento multi-tenant, download e arquivos abertos em leitores comuns. A API aceita JSON estruturado em POST /api/ai/artifacts?format=csv|xlsx|pdf e também preserva o upload binário autenticado legado.
