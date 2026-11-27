@@ -1,6 +1,6 @@
 # AI Studio — arquitetura de produção de materiais
 
-Status: Etapa 1 (serviço central autenticado de armazenamento e biblioteca) implementada na branch; aguardando validação de build/Preview. Renderizadores e integração de UI continuam nas próximas etapas.
+Status: Etapas 1 e início da 3 em andamento na branch. Fundação e serviço central implementados; renderer CSV determinístico adicionado com testes. XLSX/PDF e integração de UI permanecem pendentes.
 Branch: `test/vercel-multitenant`
 
 ## Decisão de produto
@@ -66,7 +66,7 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 
 1. Fundação tenant-safe de tabela e bucket privado — concluída e verificada em ambos os projetos.
 2. Serviço backend único: autenticação, membership, upload privado, metadados, listagem, download, arquivamento, limites, hash e testes cross-tenant.
-3. Renderers determinísticos: primeiro CSV/XLSX/PDF; em seguida PPTX/DOCX/PNG/HTML.
+3. Renderers determinísticos: CSV inicial implementado (BOM UTF-8, delimitador ;, escaping e proteção contra formula injection); próximos: XLSX e PDF, depois PPTX/DOCX/PNG/HTML.
 4. Integração do seletor do botão +, chip de formato e cartão de arquivo na mensagem.
 5. Biblioteca Reports, histórico/versões e exportação pelo mesmo serviço.
 6. Testes de build, segurança, integridade dos arquivos e preview Vercel.
