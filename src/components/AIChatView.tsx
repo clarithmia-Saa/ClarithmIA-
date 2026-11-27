@@ -117,6 +117,8 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const [formatOpen, setFormatOpen] = useState(false);
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(null);
   const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
+  const [workspaceInitials, setWorkspaceInitials] = useState('WS');
+  const [autoCopy, setAutoCopy] = useState(true);
   const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -282,6 +284,9 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
       if (membershipError || !memberships || memberships.length !== 1) {
         throw new Error(t.language === 'PT' ? 'Não foi possível identificar seu Workspace.' : 'Could not identify your workspace.');
       }
+      const { data: workspace } = await supabase.from('organizations').select('name').eq('id', memberships[0].organization_id).maybeSingle();
+      const initials = String(workspace?.name || 'Workspace').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
+      setWorkspaceInitials(initials || 'WS');
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
@@ -303,7 +308,22 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         artifact = artifactPayload.artifact;
       }
       idRef.current += 1;
-      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: payload.answer, ...(artifact ? { artifact } : {}) }]);
+      const answerId = idRef.current;
+      setMessages((prev) => [...prev, { id: answerId, role: 'ai', text: '', ...(artifact ? { artifact } : {}) }]);
+      await new Promise<void>((resolve) => {
+        let cursor = 0;
+        const chunkSize = 5;
+        const timer = window.setInterval(() => {
+          cursor = Math.min(payload.answer!.length, cursor + chunkSize);
+          const visibleText = payload.answer!.slice(0, cursor);
+          setMessages((prev) => prev.map((item) => item.id === answerId ? { ...item, text: visibleText } : item));
+          if (cursor >= payload.answer!.length) {
+            window.clearInterval(timer);
+            if (autoCopy && navigator.clipboard?.writeText) void navigator.clipboard.writeText(payload.answer!).catch(() => undefined);
+            resolve();
+          }
+        }, 18);
+      });
     } catch (error) {
       idRef.current += 1;
       setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: error instanceof Error ? error.message : 'AI request failed.' }]);
@@ -357,10 +377,10 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
           </div>
         ) : (
           <div className="aichat-messages" ref={messagesRef}>
-            {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} onDownload={downloadArtifact} downloadingArtifact={downloadingArtifact} t={t} />)}
+            {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} onDownload={downloadArtifact} downloadingArtifact={downloadingArtifact} workspaceInitials={workspaceInitials} t={t} />)}
             {thinking && (
               <div className="aichat-message ai thinking">
-                <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
+                <div className="aichat-avatar clarithmia-mark" aria-label="ClarithmIA"><Icon name="sparkles" size={16} /></div>
                 <div className="aichat-bubble">
                   <span className="aichat-typing"><i /><i /><i /></span>
                 </div>
@@ -407,6 +427,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
               </div>}
             </div>
             {requestedFormat && <button type="button" className="ai-format-chip" onClick={() => setRequestedFormat(null)} aria-label={t.language === 'PT' ? 'Remover formato' : 'Remove format'}>{requestedFormat.toUpperCase()} <Icon name="x" size={12} /></button>}
+            {!isEmpty && <button type="button" className={'ai-autocopy-toggle ' + (autoCopy ? 'active' : '')} onClick={() => setAutoCopy((value) => !value)} aria-pressed={autoCopy} title={t.language === 'PT' ? 'Copiar respostas automaticamente' : 'Automatically copy answers'}><Icon name="copy" size={13} /> {autoCopy ? (t.language === 'PT' ? 'Cópia automática' : 'Auto-copy') : (t.language === 'PT' ? 'Cópia manual' : 'Manual copy')}</button>}
             <div className="ai-footer-right">
               <div className="ai-mode" ref={modeRef}>
                 <button
@@ -473,11 +494,11 @@ function ChatMarkdown({ text }: { text: string }) {
   })}</div>;
 }
 
-function MessageBubble({ message, onNavigate, onDownload, downloadingArtifact, t }: { message: Message; onNavigate: (target: string) => void; onDownload: (artifact: ChatArtifact) => void; downloadingArtifact: string | null; t: Translation }) {
+function MessageBubble({ message, onNavigate, onDownload, downloadingArtifact, workspaceInitials, t }: { message: Message; onNavigate: (target: string) => void; onDownload: (artifact: ChatArtifact) => void; downloadingArtifact: string | null; workspaceInitials: string; t: Translation }) {
   if (message.role === 'user') {
     return (
       <div className="aichat-message user">
-        <div className="aichat-avatar user">MC</div>
+        <div className="aichat-avatar user">{workspaceInitials}</div>
         <div className="aichat-bubble user">{message.text}</div>
       </div>
     );
@@ -487,6 +508,7 @@ function MessageBubble({ message, onNavigate, onDownload, downloadingArtifact, t
       <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
       <div className="aichat-bubble">
         {message.text ? <ChatMarkdown text={message.text} /> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
+        {message.text && <div className="aichat-message-tools"><button type="button" onClick={() => void navigator.clipboard?.writeText(message.text || '')} title={t.language === 'PT' ? 'Copiar resposta' : 'Copy response'}><Icon name="copy" size={13} /> {t.language === 'PT' ? 'Copiar' : 'Copy'}</button></div>}
         {message.artifact && <div className="aichat-artifact-card"><div className="aichat-artifact-icon"><Icon name="fileText" size={19} /></div><div className="aichat-artifact-copy"><strong>{message.artifact.title}</strong><span>{message.artifact.format.toUpperCase()} · {message.artifact.summary || 'ClarithmIA'}</span></div><button type="button" onClick={() => void onDownload(message.artifact!)} disabled={downloadingArtifact === message.artifact.id}>{downloadingArtifact === message.artifact.id ? <Icon name="refresh" size={16} /> : <Icon name="arrowRight" size={16} />}{t.language === 'PT' ? 'Baixar' : 'Download'}</button></div>}
       </div>
     </div>
