@@ -248,8 +248,9 @@ export default createHandler({
       headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
       body: JSON.stringify({ is_archived: true, updated_at: new Date().toISOString() }),
     });
-    await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
-    await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + row.storage_path.split('/').map(encodeURIComponent).join('/'), { method: 'DELETE' });
+    if (!patchResponse.ok) await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
+    const deleteResponse = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + row.storage_path.split('/').map(encodeURIComponent).join('/'), { method: 'DELETE' });
+    if (!deleteResponse.ok) await upstreamJson<unknown>(deleteResponse, 'Supabase artifact deletion');
     return { body: { archived: true, id } };
   },
 });
