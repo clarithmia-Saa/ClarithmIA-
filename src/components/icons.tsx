@@ -200,7 +200,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" />
     </>
   ),
-  arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,\n  arrowUp: <path d="M12 19V5M5 12l7-7 7 7" />,
+  arrowRight: <path d="M5 12h14M12 5l7 7-7 7" />,
+  arrowUp: <path d="M12 19V5M5 12l7-7 7 7" />,
   logOut: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   copy: (
     <>
