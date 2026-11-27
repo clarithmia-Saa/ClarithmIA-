@@ -118,12 +118,27 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(null);
   const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
   const [workspaceInitials, setWorkspaceInitials] = useState('WS');
-  const [autoCopy, setAutoCopy] = useState(true);
   const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(0);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const { data: auth } = await supabase.auth.getUser();
+        if (!auth.user) return;
+        const { data: memberships } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+        if (!memberships?.length) return;
+        const orgId = memberships[0].organization_id;
+        const { data: workspace } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
+        const initials = String(workspace?.name || '').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
+        if (active && initials) setWorkspaceInitials(initials);
+      } catch { /* Keep neutral workspace initials if profile lookup is unavailable. */ }
+    })();
+    return () => { active = false; };
+  }, []);
 
   // Rotating visual prompt ideas: type, pause, erase, then advance.
   useEffect(() => {
@@ -324,7 +339,6 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
           setMessages((prev) => prev.map((item) => item.id === answerId ? { ...item, text: visibleText } : item));
           if (cursor >= completeAnswer.length) {
             window.clearInterval(timer);
-            if (autoCopy && navigator.clipboard?.writeText) void navigator.clipboard.writeText(completeAnswer).catch(() => undefined);
             resolve();
           }
         }, 18);
@@ -432,7 +446,6 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
               </div>}
             </div>
             {requestedFormat && <button type="button" className="ai-format-chip" onClick={() => setRequestedFormat(null)} aria-label={t.language === 'PT' ? 'Remover formato' : 'Remove format'}>{requestedFormat.toUpperCase()} <Icon name="x" size={12} /></button>}
-            {!isEmpty && <button type="button" className={'ai-autocopy-toggle ' + (autoCopy ? 'active' : '')} onClick={() => setAutoCopy((value) => !value)} aria-pressed={autoCopy} title={t.language === 'PT' ? 'Copiar respostas automaticamente' : 'Automatically copy answers'}><Icon name="copy" size={13} /> {autoCopy ? (t.language === 'PT' ? 'Cópia automática' : 'Auto-copy') : (t.language === 'PT' ? 'Cópia manual' : 'Manual copy')}</button>}
             <div className="ai-footer-right">
               <div className="ai-mode" ref={modeRef}>
                 <button
@@ -510,7 +523,7 @@ function MessageBubble({ message, onNavigate, onDownload, downloadingArtifact, w
   }
   return (
     <div className="aichat-message ai">
-      <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
+      <div className="aichat-avatar clarithmia-mark" aria-label="ClarithmIA"><Icon name="sparkles" size={16} /></div>
       <div className="aichat-bubble">
         {message.text ? <ChatMarkdown text={message.text} /> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
         {message.text && <div className="aichat-message-tools"><button type="button" onClick={() => void navigator.clipboard?.writeText(message.text || '')} title={t.language === 'PT' ? 'Copiar resposta' : 'Copy response'}><Icon name="copy" size={13} /> {t.language === 'PT' ? 'Copiar' : 'Copy'}</button></div>}
