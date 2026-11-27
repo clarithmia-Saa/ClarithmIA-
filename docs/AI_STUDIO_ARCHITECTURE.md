@@ -102,3 +102,12 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Respostas oferecem cópia manual e cópia automática habilitada por padrão, com controle para desativar.
 - Avatar do usuário usa iniciais do workspace; avatar ClarithmIA usa acabamento circular metálico em cinza e branco frio.
 - Balões, tipografia e espaçamento foram refinados para leitura conversacional, mantendo a paleta e identidade ClarithmIA.
+
+
+## Correcoes de confiabilidade e PDF — 27/11/2026
+
+- Corrigido separador ausente no prompt estruturado de exportacao, que podia interromper o build TypeScript.
+- A resposta conversacional permanece como entrega principal. Quando o JSON tabular do modelo vier ausente ou invalido, o backend normaliza a estrutura de exportacao a partir dos feedbacks da amostra, sem descartar a resposta.
+- O PDF agora suporta quebra de texto nas celulas e multipaginas, repete o cabecalho e numera paginas; removido o limite rigido de uma pagina/42 linhas.
+- O avatar do workspace so e atualizado quando ha exatamente uma membership, alinhado com a validacao de workspace usada ao enviar mensagens; corrigida a separacao das iniciais por espacos.
+- A interface mantem somente o botao manual de copiar na resposta. Nao ha copia automatica no codigo atual; o botao "Copia automatica" visivel no screenshot corresponde a um deployment anterior ainda servido no Preview.
