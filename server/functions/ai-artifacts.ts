@@ -38,6 +38,33 @@ function safeTitle(value: string): string {
   return title;
 }
 
+function sanitizeSnapshot(value: Record<string, unknown>): Record<string, unknown> {
+  const sensitiveKey = /(?:^|_)(?:email|phone|author|handle|contact|raw|comment|text|user|external_id|url|name)(?:_|$)/i;
+  let nodes = 0;
+  const visit = (item: unknown, depth: number): unknown => {
+    nodes += 1;
+    if (nodes > 2500 || depth > 6) throw badRequest('INVALID_ARTIFACT_SNAPSHOT', 'Artifact snapshot is too complex.');
+    if (item === null || typeof item === 'boolean' || typeof item === 'number') return item;
+    if (typeof item === 'string') {
+      return item.slice(0, 500)
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email redacted]')
+        .replace(/https?:\\/\\/\\S+/gi, '[link redacted]')
+        .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone redacted]');
+    }
+    if (Array.isArray(item)) return item.slice(0, 500).map((entry) => visit(entry, depth + 1));
+    if (typeof item === 'object') {
+      const output: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(item as Record<string, unknown>).slice(0, 100)) {
+        if (sensitiveKey.test(key)) continue;
+        output[key.slice(0, 80)] = visit(entry, depth + 1);
+      }
+      return output;
+    }
+    return null;
+  };
+  return visit(value, 0) as Record<string, unknown>;
+}
+
 function isFormat(value: string): value is ArtifactFormat {
   return Object.prototype.hasOwnProperty.call(FORMATS, value);
 }
@@ -198,7 +225,8 @@ export default createHandler({
         try {
           const parsed: unknown = JSON.parse(snapshotRaw);
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not-object');
-          snapshot = parsed as Record<string, unknown>;
+          snapshot = sanitizeSnapshot(parsed as Record<string, unknown>);
+          if (JSON.stringify(snapshot).length > 12_000) throw new Error('snapshot-too-large');
         } catch { throw badRequest('INVALID_ARTIFACT_SNAPSHOT', 'Artifact snapshot must be a JSON object.'); }
       }
       const id = crypto.randomUUID();
