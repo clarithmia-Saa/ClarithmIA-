@@ -117,3 +117,16 @@ The first implementation of this split must not turn Gemini on for real customer
 - Implemented now: explicit task-routing metadata; Groq-only routing for real workspace data; tests that forbid Gemini fallback for real data, including when the legacy Gemini opt-in flag is true.
 - Not yet active: automatic Groq analysis for every newly synchronized record, the asynchronous Gemini post-sync reviewer, and its durable queue. Connector code still invokes the deterministic `analyzeBatch` stage before persistence in some paths. These must be separated into ingest/persist first and AI enrichment afterward before claiming the final workflow is operational.
 - Deployment is not considered validated until the Preview build for the resulting commit reaches `READY` and tests pass.
+
+
+## Architecture decision — AI Studio (2026-11-27)
+
+AI Studio is a ClarithmIA-owned document/rendering service, not an AI provider and not a standalone required navigation module. Groq remains the central intelligence provider. Gemini is not used by AI Studio and is never a dependency for file generation.
+
+- Chat IA's `+` chooses the desired output format and sends that intent with the prompt.
+- Reports can request exports from its already-authorized analytical snapshot.
+- Both callers use the same deterministic renderer, artifact persistence and download service.
+- Generated artifacts are stored in a private Supabase Storage bucket; metadata, tenant, source module, snapshot and version history are stored in `public.ai_artifacts`.
+- The same artifact is visible from the Chat IA response and Reports library; no duplicated report engines.
+- Renderers must not invent data, and unavailable metrics remain explicitly unavailable.
+- See `docs/AI_STUDIO_ARCHITECTURE.md` for contracts, security requirements and rollout phases.
