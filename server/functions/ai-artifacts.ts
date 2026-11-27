@@ -2,6 +2,7 @@ import { requireSourcesAuth } from '../lib/auth.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { createHandler } from '../lib/http.ts';
+import { renderArtifact, type ArtifactDocument } from '../lib/ai-artifact-renderers.ts';
 
 const BUCKET = 'ai-artifacts';
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -204,12 +205,37 @@ export default createHandler({
       if (!isFormat(format)) throw badRequest('INVALID_ARTIFACT_FORMAT', 'A supported format is required.');
       const spec = FORMATS[format];
       const contentType = req.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-      if (contentType !== spec.mime) throw new AppError(415, 'ARTIFACT_MIME_MISMATCH', 'The Content-Type does not match the selected file format.', { retryable: false });
-      const declaredLength = Number(req.headers.get('content-length'));
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_FILE_BYTES) {
-        throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Artifact files cannot exceed 8 MiB.', { retryable: false });
+      const isRenderRequest = contentType === 'application/json';
+      let renderInput: Record<string, unknown> = {};
+      let bytes: Uint8Array;
+      if (isRenderRequest) {
+        if (format !== 'csv' && format !== 'xlsx' && format !== 'pdf') {
+          throw badRequest('UNSUPPORTED_RENDER_FORMAT', 'This format does not have a renderer yet.');
+        }
+        const raw = await req.text();
+        if (raw.length > 1_000_000) throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Render input cannot exceed 1 MiB.', { retryable: false });
+        try {
+          const parsed: unknown = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not-object');
+          renderInput = parsed as Record<string, unknown>;
+        } catch { throw badRequest('INVALID_RENDER_INPUT', 'Render input must be a JSON object.'); }
+        const document = renderInput.document;
+        if (!document || typeof document !== 'object' || Array.isArray(document)) {
+          throw badRequest('INVALID_RENDER_DOCUMENT', 'A structured document is required.');
+        }
+        try {
+          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', document as ArtifactDocument);
+        } catch (error) {
+          throw badRequest('INVALID_RENDER_DOCUMENT', error instanceof Error ? error.message : 'Document could not be rendered.');
+        }
+      } else {
+        if (contentType !== spec.mime) throw new AppError(415, 'ARTIFACT_MIME_MISMATCH', 'The Content-Type does not match the selected file format.', { retryable: false });
+        const declaredLength = Number(req.headers.get('content-length'));
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_FILE_BYTES) {
+          throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Artifact files cannot exceed 8 MiB.', { retryable: false });
+        }
+        bytes = new Uint8Array(await req.arrayBuffer());
       }
-      const bytes = new Uint8Array(await req.arrayBuffer());
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_FILE_BYTES) {
         throw new AppError(bytes.byteLength > MAX_FILE_BYTES ? 413 : 400, 'INVALID_ARTIFACT_SIZE',
           bytes.byteLength > MAX_FILE_BYTES ? 'Artifact files cannot exceed 8 MiB.' : 'The artifact file is empty.',
@@ -222,12 +248,13 @@ export default createHandler({
         throw badRequest('INVALID_ARTIFACT_CONTENT', 'The uploaded content is not a valid PNG file.');
       }
 
-      const title = safeTitle(url.searchParams.get('title') ?? '');
-      const summary = (url.searchParams.get('summary') ?? '').trim().slice(0, 1000) || null;
-      const sourceModule = url.searchParams.get('source') ?? '';
+      const title = safeTitle((isRenderRequest && typeof renderInput.title === 'string' ? renderInput.title : url.searchParams.get('title')) ?? '');
+      const summary = (isRenderRequest && typeof renderInput.summary === 'string' ? renderInput.summary : url.searchParams.get('summary') ?? '').trim().slice(0, 1000) || null;
+      const sourceModule = (isRenderRequest && typeof renderInput.source === 'string' ? renderInput.source : url.searchParams.get('source')) ?? '';
       if (sourceModule !== 'chat' && sourceModule !== 'reports') throw badRequest('INVALID_ARTIFACT_SOURCE', 'Source must be chat or reports.');
-      const conversationId = url.searchParams.get('conversationId')?.trim().slice(0, 120) || null;
-      const snapshotRaw = url.searchParams.get('snapshot');
+      const conversationId = (isRenderRequest && typeof renderInput.conversationId === 'string' ? renderInput.conversationId : url.searchParams.get('conversationId'))?.trim().slice(0, 120) || null;
+      const snapshotRaw = isRenderRequest && renderInput.snapshot && typeof renderInput.snapshot === 'object'
+        ? JSON.stringify(renderInput.snapshot) : url.searchParams.get('snapshot');
       let snapshot: Record<string, unknown> = {};
       if (snapshotRaw) {
         if (snapshotRaw.length > 12_000) throw badRequest('INVALID_ARTIFACT_SNAPSHOT', 'Artifact snapshot metadata is too large.');
