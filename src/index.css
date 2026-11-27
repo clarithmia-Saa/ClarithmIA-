@@ -3979,165 +3979,70 @@ select.clarithmia-select option {
 }
 
 
-/* Keep the Chat IA backdrop continuous all the way to the mobile drawer.
-   The drawer's real height includes its items, vertical padding and device safe area. */
-@media (max-width: 760px) {
-  .dashboard-shell:has(.ai-view),
-  .dashboard-shell:has(.ai-view) .dashboard-main,
-  .dashboard-shell:has(.ai-view) .dashboard-content,
-  .dashboard-shell:has(.ai-view) .ai-view,
-  .dashboard-shell:has(.ai-view) .ai-stage {
-    background-color: #030b14;
-    background-image:
-      radial-gradient(60% 46% at 50% 100%, rgba(34,211,238,.22) 0%, rgba(14,116,144,.10) 45%, transparent 100%),
-      radial-gradient(70% 40% at 10% 72%, rgba(37,99,235,.22) 0%, transparent 100%),
-      radial-gradient(60% 38% at 92% 58%, rgba(79,70,229,.15) 0%, transparent 100%),
-      linear-gradient(180deg, #000 0%, #020711 45%, #030b14 100%);
-  }
-  .dashboard-shell:has(.ai-view) {
-    bottom: calc(102px + env(safe-area-inset-bottom, 0px));
-    height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
-    max-height: calc(var(--chat-visual-height, 100dvh) - 102px - env(safe-area-inset-bottom, 0px));
-  }
-  .dashboard-shell.chat-keyboard-open:has(.ai-view) {
-    bottom: auto;
-    height: var(--chat-visual-height, 100dvh);
-    max-height: var(--chat-visual-height, 100dvh);
-  }
-}
-
-
-/* Chat IA — single layout system. The app surface is neutral; no decorative
-   chat-specific wallpaper, negative margins, or viewport-height compensation. */
+/* Chat IA — single layout system. Neutral surface, no wallpaper gradients,
+   negative margins, duplicate viewport rules, or fixed-height guesses. */
 .ai-view {
-  align-self: stretch;
-  background: none !important;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  margin: 0;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0;
-  position: relative;
-  width: 100%;
+  align-self: stretch; background: none !important; display: flex; flex: 1 1 auto;
+  flex-direction: column; margin: 0; min-height: 0; min-width: 0; overflow: hidden;
+  padding: 0; position: relative; width: 100%;
 }
 .ai-stage {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 16px;
-  justify-content: flex-end;
-  margin: 0 auto;
-  max-height: 100%;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  padding: 20px 0;
-  width: min(100%, 760px);
+  display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px;
+  justify-content: flex-end; margin: 0 auto; max-height: 100%; min-height: 0;
+  min-width: 0; overflow: hidden; padding: 20px 0; width: min(100%, 760px);
 }
 .ai-stage.is-empty { justify-content: center; }
 .ai-stage .ai-input { flex: 0 0 auto; margin: auto 0 0; }
 .aichat-messages {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 2px 14px;
-  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; padding: 4px 2px 14px; -webkit-overflow-scrolling: touch;
 }
 .ai-input { width: 100%; }
 .dashboard-content:has(> .ai-view) {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0;
+  display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; padding: 0;
 }
 @media (max-width: 760px) {
   body:has(.ai-view) { overflow: hidden; }
   .dashboard-shell:has(.ai-view) {
-    --chat-mobile-nav-height: 78px;
-    background: #0b1118;
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    inset: 0;
-    min-height: 0;
-    overflow: hidden;
-    position: fixed;
-    width: 100%;
+    --chat-mobile-nav-height: 78px; background: #0b1118; display: flex;
+    flex-direction: column; height: 100dvh; inset: 0; min-height: 0;
+    overflow: hidden; position: fixed; width: 100%;
   }
   .dashboard-shell:has(.ai-view) > .dashboard-main {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    width: 100%;
+    display: flex; flex: 1 1 auto; flex-direction: column; height: 100%;
+    min-height: 0; overflow: hidden; width: 100%;
   }
   .dashboard-shell:has(.ai-view) .dashboard-header { display: none !important; }
   .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
+    flex: 1 1 auto; height: auto; min-height: 0; overflow: hidden; padding: 0;
   }
   .dashboard-shell:has(.ai-view) .ai-view {
-    background: none !important;
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
+    background: none !important; height: 100%; min-height: 0; overflow: hidden;
     padding: 0 14px calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .dashboard-shell:has(.ai-view) .ai-stage {
-    gap: 12px;
-    height: 100%;
-    padding: 14px 0 12px;
+    gap: 12px; height: 100%; padding: 14px 0 12px;
   }
   .dashboard-shell:has(.ai-view) .ai-stage.is-empty .ai-empty-actions {
-    align-items: center;
-    display: flex;
-    flex: 1 1 auto;
-    justify-content: center;
-    margin: 0 auto;
-    min-height: 0;
-    transform: none !important;
+    align-items: center; display: flex; flex: 1 1 auto; justify-content: center;
+    margin: 0 auto; min-height: 0; transform: none !important;
   }
   .dashboard-shell:has(.ai-view) .aichat-messages {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 4px 1px 12px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 1px 12px;
   }
   .dashboard-shell:has(.ai-view) .ai-input {
-    flex: 0 0 auto;
-    margin: 0;
-    max-width: 100%;
-    position: relative;
-    z-index: 2;
+    flex: 0 0 auto; margin: 0; max-width: 100%; position: relative; z-index: 2;
   }
-  .dashboard-shell:has(.ai-view) .mn-bar {
-    bottom: 0;
-    z-index: 40;
-  }
+  .dashboard-shell:has(.ai-view) .mn-bar { bottom: 0; z-index: 40; }
   .dashboard-shell.chat-keyboard-open:has(.ai-view) {
     height: var(--chat-viewport-height, 100dvh);
     max-height: var(--chat-viewport-height, 100dvh);
     top: var(--chat-viewport-top, 0px);
   }
   body:has(.dashboard-shell.chat-keyboard-open .ai-view) .mn-bar {
-    visibility: hidden;
-    pointer-events: none;
+    visibility: hidden; pointer-events: none;
   }
   .dashboard-shell:has(.ai-view) .ai-view,
   .dashboard-shell:has(.ai-view) .dashboard-content,
-  .dashboard-shell:has(.ai-view) .dashboard-main {
-    background-color: #0b1118;
-  }
+  .dashboard-shell:has(.ai-view) .dashboard-main { background-color: #0b1118; }
 }
