@@ -246,7 +246,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Keep cell values concise (maximum 180 characters). Use stable ASCII-like keys matching ^[a-z][a-z0-9_]{0,39}$. Use numbers for numeric values and strings for labels.',
     'User message: ' + message.slice(0, 3000),
     'Workspace evidence (JSON): ' + JSON.stringify(context).slice(0, 24000),
-  ].join('\\n\\n');
+  ].join('\n\n');
   const result = await generate(prompt, true, deadlineAt, true);
   const raw = parseJson(result.text);
   const answer = asString(raw.answer, 'Preparei o arquivo com base nas evidências disponíveis.', 10000);
