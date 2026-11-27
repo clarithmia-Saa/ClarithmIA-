@@ -15,8 +15,10 @@ import {
 import type { Translation } from '@/i18n';
 import { fetchReports, type ReportsData } from '@/lib/reports';
 import { downloadReportsCsv, openReportsPdf } from '@/lib/reports-export';
+import { getAuthToken, supabase } from '@/lib/supabase';
 
 type RangeId = '7d' | '30d' | 'quarter';
+type ArtifactItem = { id: string; title: string; summary: string | null; format: 'csv' | 'xlsx' | 'pdf'; file_size_bytes: number; created_at: string };
 
 function getPeriod(range: RangeId): { from: Date; to: Date } {
   const to = new Date();
@@ -52,6 +54,9 @@ function ReportsView({ t }: { t: Translation }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
+  const [artifactError, setArtifactError] = useState<string | null>(null);
+  const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
@@ -72,6 +77,55 @@ function ReportsView({ t }: { t: Translation }) {
     void loadReports(controller.signal);
     return () => controller.abort();
   }, [loadReports]);
+
+  const loadArtifacts = useCallback(async () => {
+    try {
+      const token = await getAuthToken();
+      if (!token) return;
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      const response = await fetch('/api/ai/artifacts?limit=50', { headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id }, cache: 'no-store' });
+      const payload = await response.json() as { artifacts?: ArtifactItem[]; error?: { message?: string } };
+      if (!response.ok) throw new Error(payload.error?.message || 'ARTIFACT_LIBRARY_FAILED');
+      setArtifacts(Array.isArray(payload.artifacts) ? payload.artifacts : []);
+      setArtifactError(null);
+    } catch (error) {
+      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_LIBRARY_FAILED');
+    }
+  }, []);
+
+  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);
+
+  async function downloadLibraryArtifact(item: ArtifactItem) {
+    setArtifactBusy(item.id);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('AUTH_REQUIRED');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      if (!response.ok) throw new Error('ARTIFACT_DOWNLOAD_FAILED');
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = item.title + '.' + item.format; anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_DOWNLOAD_FAILED');
+    } finally { setArtifactBusy(null); }
+  }
+
+  async function archiveLibraryArtifact(item: ArtifactItem) {
+    setArtifactBusy(item.id);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('AUTH_REQUIRED');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { method: 'PATCH', headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      if (!response.ok) throw new Error('ARTIFACT_ARCHIVE_FAILED');
+      setArtifacts((current) => current.filter((entry) => entry.id !== item.id));
+    } catch (error) {
+      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_ARCHIVE_FAILED');
+    } finally { setArtifactBusy(null); }
+  }
 
   const exportFilename = useMemo(() => {
     if (!reports) return 'clarithmia-reports';
@@ -332,6 +386,19 @@ function ReportsView({ t }: { t: Translation }) {
           )}
         </section>
       </div>
+
+      <section className="panel reports-artifact-library">
+        <div className="reports-artifact-heading">
+          <div><span className="panel-kicker"><FileText size={13} /> {pt ? 'AI STUDIO' : 'AI STUDIO'}</span><h2>{pt ? 'Arquivos gerados' : 'Generated files'}</h2><p>{pt ? 'Materiais criados pelo Chat IA ficam disponíveis nesta biblioteca.' : 'Files created by Chat AI are available in this library.'}</p></div>
+          <button type="button" className="reports-library-refresh" onClick={() => void loadArtifacts()}><RefreshCw size={14} /> {pt ? 'Atualizar' : 'Refresh'}</button>
+        </div>
+        {artifactError && <p className="reports-artifact-error" role="alert">{pt ? 'Não foi possível concluir a operação da biblioteca.' : 'The library operation could not be completed.'}</p>}
+        {artifacts.length ? <div className="reports-artifact-list">{artifacts.map((item) => <div className="reports-artifact-item" key={item.id}>
+          <div className="reports-artifact-type">{item.format.toUpperCase()}</div><div className="reports-artifact-meta"><strong>{item.title}</strong><span>{item.summary || (pt ? 'Arquivo gerado pela IA' : 'AI-generated file')} · {new Date(item.created_at).toLocaleDateString(pt ? 'pt-BR' : 'en-US')}</span></div>
+          <button type="button" onClick={() => void downloadLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Baixar arquivo' : 'Download file'}><Download size={15} /></button>
+          <button type="button" onClick={() => void archiveLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Arquivar arquivo' : 'Archive file'}><RefreshCw size={14} /></button>
+        </div>)}</div> : <div className="reports-artifact-empty">{pt ? 'Nenhum arquivo gerado ainda. Escolha PDF, Excel ou CSV no botão + do Chat IA.' : 'No generated files yet. Choose PDF, Excel or CSV from the Chat AI + button.'}</div>}
+      </section>
 
       <section className="panel reports-export-panel">
         <div className="reports-export-info">
