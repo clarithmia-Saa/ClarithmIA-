@@ -1,0 +1,81 @@
+# AI Studio — arquitetura de produção de materiais
+
+Status: fundação de persistência criada e sincronizada nos bancos de teste e principal; integração de UI e geração de formatos em implementação.
+Branch: `test/vercel-multitenant`
+
+## Decisão de produto
+
+AI Studio é um serviço interno, não uma página independente obrigatória e não um provedor de IA. Groq continua sendo o motor de inteligência central. Gemini não participa da produção de arquivos nem é dependência do AI Studio.
+
+- Chat IA: interface conversacional; o botão `+` escolhe o formato da próxima entrega.
+- Reports: visão analítica e ponto de entrada para exportar relatórios existentes.
+- AI Studio: transforma conteúdo estruturado em artefatos, aplica identidade visual, renderiza formatos e cria versões.
+- Biblioteca: catálogo compartilhado dos materiais gerados, acessível a partir de Reports e de links no Chat IA.
+
+## Fluxo único
+
+1. O chamador fornece conteúdo estruturado e autorizado (snapshot de Reports ou resultado de Chat IA).
+2. AI Studio valida o contrato, escopo e dados disponíveis.
+3. Um renderer determinístico cria o arquivo sem nova chamada de IA.
+4. O arquivo é gravado em bucket privado, e os metadados/snapshot ficam em `public.ai_artifacts`.
+5. Chat IA apresenta resumo e cartão de download; Reports lista o mesmo artefato e suas versões.
+6. Nova análise cria uma nova versão/artefato; não sobrescreve silenciosamente um material histórico.
+
+## Fundação de dados
+
+Migration `20261127100000_ai_artifacts_library.sql`:
+- tabela `public.ai_artifacts` com organization_id, formato, MIME, caminho, hash, tamanho, origem, conversation_id, snapshot e metadados.
+- RLS habilitado e acesso SQL direto revogado de anon/authenticated. Operações devem passar por rotas autenticadas no backend, que verificam membership e tenant.
+- bucket `ai-artifacts` privado, limite de 15 MiB e allowlist de MIME types.
+- caminho de objeto deve sempre começar com o ID da organização.
+- não colocar dados de autor/contato no snapshot.
+
+A migration foi aplicada e a tabela verificada nos projetos Supabase de teste e principal. Os bytes dos arquivos não são públicos; downloads devem usar autorização do backend e URL assinada de curta duração ou streaming autenticado.
+
+## Contratos e formatos
+
+Formatos planejados:
+- PDF: relatório paginado, com tabelas, gráficos e identidade ClarithmIA.
+- XLSX: planilhas editáveis, abas e gráficos nativos quando adequados.
+- PPTX: apresentações editáveis, slides, gráficos e narrativa executiva.
+- DOCX: documentos editáveis.
+- CSV: dados tabulares e interoperáveis.
+- PNG: gráficos/infográficos renderizados.
+- HTML: relatório visual interativo/printável.
+
+Regras:
+- Gráficos e métricas devem vir de dados reais do snapshot; não inventar valores.
+- Amostra parcial precisa ser identificada claramente.
+- Métricas indisponíveis (por exemplo NPS sem escala verificada) permanecem indisponíveis.
+- CSV deve manter proteção contra formula injection e compatibilidade Excel PT-BR.
+- Exportações do mesmo relatório reutilizam o mesmo snapshot; exportar outro formato não cria uma nova análise.
+- Cada regeneração com dados diferentes cria novo artefato e preserva o anterior.
+
+## Integrações
+
+### Chat IA
+O botão `+` abre o seletor de formato (não upload de arquivo externo). A seleção é um estado explícito da próxima solicitação e aparece como chip removível. O envio inclui `requestedFormat`; a resposta textual continua no chat e o artefato aparece anexado à mensagem. O arquivo também é registrado na biblioteca Reports.
+
+### Reports
+Os controles atuais CSV/PDF são preservados. Exportações futuras devem chamar o mesmo serviço AI Studio e salvar o artefato na biblioteca, sem duplicar renderizadores. Reports também permite exportar o snapshot analítico sem começar uma conversa.
+
+### Biblioteca
+Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, preview quando suportado e download autenticado. Permissões sempre limitadas ao workspace.
+
+## Fases de implementação
+
+1. Fundação tenant-safe de tabela e bucket privado — concluída e verificada em ambos os projetos.
+2. Serviço backend único: autenticação, membership, upload privado, metadados, listagem, download, arquivamento, limites, hash e testes cross-tenant.
+3. Renderers determinísticos: primeiro CSV/XLSX/PDF; em seguida PPTX/DOCX/PNG/HTML.
+4. Integração do seletor do botão +, chip de formato e cartão de arquivo na mensagem.
+5. Biblioteca Reports, histórico/versões e exportação pelo mesmo serviço.
+6. Testes de build, segurança, integridade dos arquivos e preview Vercel.
+
+## Restrições operacionais
+
+- Manter todas as rotas dentro de `api/index.ts` para preservar uma única função serverless (não ultrapassar o teto de 12).
+- Nunca expor service role, tokens de storage ou URLs públicas permanentes.
+- Não enviar feedback real para Gemini Free. AI Studio não chama Gemini.
+- Não criar uploads de arquivos externos nesta funcionalidade.
+- Sem alterações de Production; branch de trabalho é `test/vercel-multitenant`.
+- Antes de declarar pronto, testar build/typecheck, API, isolamento multi-tenant, download e arquivos abertos em leitores comuns.
