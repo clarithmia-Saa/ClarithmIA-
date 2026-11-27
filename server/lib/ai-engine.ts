@@ -259,9 +259,6 @@ export async function answerWorkspaceQuestionWithArtifact(
     if (!column || typeof column !== 'object' || Array.isArray(column)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column.', { retryable: true });
     const item = column as Record<string, unknown>;
     const key = typeof item.key === 'string' ? item.key : '';
-    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key) || columnsKeyExists(columnsPlaceholder(), key)) {
-      // Duplicate keys are checked again below; this branch only validates syntax.
-    }
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column key.', { retryable: true });
     return { key, label: asString(item.label, 'Column ' + (index + 1), 80) };
   });
