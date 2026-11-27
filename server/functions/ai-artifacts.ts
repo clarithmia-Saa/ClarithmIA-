@@ -47,9 +47,9 @@ function sanitizeSnapshot(value: Record<string, unknown>): Record<string, unknow
     if (item === null || typeof item === 'boolean' || typeof item === 'number') return item;
     if (typeof item === 'string') {
       return item.slice(0, 500)
-        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email redacted]')
-        .replace(/https?:\\/\\/\\S+/gi, '[link redacted]')
-        .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone redacted]');
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
+        .replace(/https?:\/\/\S+/gi, '[link redacted]')
+        .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone redacted]');
     }
     if (Array.isArray(item)) return item.slice(0, 500).map((entry) => visit(entry, depth + 1));
     if (typeof item === 'object') {
