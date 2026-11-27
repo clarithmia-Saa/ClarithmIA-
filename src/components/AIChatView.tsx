@@ -18,11 +18,13 @@ type Block = {
   actions?: readonly ActionItem[];
 };
 
+type ChatArtifact = { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null };
 type Message = {
   id: number;
   role: Role;
   blocks?: readonly Block[];
   text?: string;
+  artifact?: ChatArtifact;
 };
 
 type PromptId = 'criticalBugs' | 'xRequests' | 'priorityReport';
@@ -112,6 +114,9 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const [thinking, setThinking] = useState(false);
   const [mode, setMode] = useState<ChatMode>('analytical');
   const [modeOpen, setModeOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(null);
+  const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -251,7 +256,10 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   }
 
   async function send(prompt: string) {
-    const intent = resolveIntent(prompt, t);
+    const intent = requestedFormat ? null : resolveIntent(prompt, t);
+    const formatForRequest = requestedFormat;
+    setRequestedFormat(null);
+    setFormatOpen(false);
     idRef.current += 1;
     const userMsg: Message = { id: idRef.current, role: 'user', text: prompt };
     setMessages((prev) => [...prev, userMsg]);
@@ -277,21 +285,50 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'chat', message: prompt }),
+        body: JSON.stringify({ action: 'chat', message: prompt, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
         cache: 'no-store',
       });
-      const payload = await response.json() as { answer?: string; error?: { message?: string } };
+      const payload = await response.json() as { answer?: string; artifact?: { format: 'csv' | 'xlsx' | 'pdf'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
       if (!response.ok || typeof payload.answer !== 'string') {
         throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível obter uma resposta da IA.' : 'The AI could not complete your request.'));
       }
+      let artifact: ChatArtifact | undefined;
+      if (formatForRequest && payload.artifact) {
+        const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
+          method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
+          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', document: payload.artifact.document, snapshot: { evidenceScope: 'latest_50_feedbacks' } }), cache: 'no-store',
+        });
+        const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
+        if (!artifactResponse.ok || !artifactPayload.artifact?.id) throw new Error(artifactPayload.error?.message || (t.language === 'PT' ? 'A resposta foi gerada, mas não foi possível salvar o arquivo na biblioteca.' : 'The answer was generated, but the file could not be saved to the library.'));
+        artifact = artifactPayload.artifact;
+      }
       idRef.current += 1;
-      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: payload.answer }]);
+      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: payload.answer, ...(artifact ? { artifact } : {}) }]);
     } catch (error) {
       idRef.current += 1;
       setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: error instanceof Error ? error.message : 'AI request failed.' }]);
     } finally {
       setThinking(false);
     }
+  }
+
+  async function downloadArtifact(artifact: ChatArtifact) {
+    if (downloadingArtifact) return;
+    setDownloadingArtifact(artifact.id);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token }, cache: 'no-store' });
+      if (!response.ok) throw new Error(t.language === 'PT' ? 'Não foi possível baixar o arquivo.' : 'Could not download the file.');
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl; anchor.download = artifact.title + '.' + artifact.format; anchor.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      idRef.current += 1;
+      setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: error instanceof Error ? error.message : 'Download failed.' }]);
+    } finally { setDownloadingArtifact(null); }
   }
 
   const isEmpty = messages.length === 0;
@@ -353,9 +390,19 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
             onBlur={() => setInputFocused(false)}
           />
           <div className="ai-footer">
-            <button type="button" className="ai-icon-btn" aria-label={t.aichat.attach}>
-              <Icon name="plus" size={20} />
-            </button>
+            <div className="ai-format-picker">
+              <button type="button" className={"ai-icon-btn " + (requestedFormat ? 'is-selected' : '')} aria-label={t.language === 'PT' ? 'Escolher formato de arquivo' : 'Choose file format'} aria-expanded={formatOpen} onClick={() => setFormatOpen((value) => !value)} disabled={thinking}>
+                <Icon name="plus" size={20} />
+              </button>
+              {formatOpen && <div className="ai-format-menu" role="menu">
+                <div className="ai-format-menu-title">{t.language === 'PT' ? 'Gerar arquivo' : 'Generate a file'}</div>
+                {([{ id: 'pdf', label: 'PDF', detail: t.language === 'PT' ? 'Documento para leitura' : 'Reading document' }, { id: 'xlsx', label: 'Excel', detail: t.language === 'PT' ? 'Planilha editável' : 'Editable spreadsheet' }, { id: 'csv', label: 'CSV', detail: t.language === 'PT' ? 'Dados tabulares' : 'Tabular data' }] as const).map((option) => <button key={option.id} type="button" role="menuitemradio" aria-checked={requestedFormat === option.id} className={requestedFormat === option.id ? 'active' : ''} onClick={() => { setRequestedFormat(option.id); setFormatOpen(false); }}>
+                  <span className="ai-format-type">{option.label}</span><span className="ai-format-detail">{option.detail}</span>{requestedFormat === option.id && <Icon name="check" size={15} />}
+                </button>)}
+                <p>{t.language === 'PT' ? 'A IA responde no chat e salva o arquivo em Reports.' : 'The AI replies in chat and saves the file to Reports.'}</p>
+              </div>}
+            </div>
+            {requestedFormat && <button type="button" className="ai-format-chip" onClick={() => setRequestedFormat(null)} aria-label={t.language === 'PT' ? 'Remover formato' : 'Remove format'}>{requestedFormat.toUpperCase()} <Icon name="x" size={12} /></button>}
             <div className="ai-footer-right">
               <div className="ai-mode" ref={modeRef}>
                 <button
@@ -436,6 +483,7 @@ function MessageBubble({ message, onNavigate }: { message: Message; onNavigate: 
       <div className="aichat-avatar"><Icon name="sparkles" size={15} /></div>
       <div className="aichat-bubble">
         {message.text ? <ChatMarkdown text={message.text} /> : message.blocks?.map((block, i) => <BlockView key={i} block={block} onNavigate={onNavigate} />)}
+        {message.artifact && <div className="aichat-artifact-card"><div className="aichat-artifact-icon"><Icon name="fileText" size={19} /></div><div className="aichat-artifact-copy"><strong>{message.artifact.title}</strong><span>{message.artifact.format.toUpperCase()} · {message.artifact.summary || 'ClarithmIA'}</span></div><button type="button" onClick={() => void downloadArtifact(message.artifact!)} disabled={downloadingArtifact === message.artifact.id}>{downloadingArtifact === message.artifact.id ? <Icon name="loader" size={16} /> : <Icon name="download" size={16} />}{t.language === 'PT' ? 'Baixar' : 'Download'}</button></div>}
       </div>
     </div>
   );
