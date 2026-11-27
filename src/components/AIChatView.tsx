@@ -116,29 +116,45 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const modeRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(0);
 
-  // Mobile virtual keyboards resize the visual viewport differently across Safari/Chrome.
-  // Keep the chat shell tied to the actually visible area while the keyboard opens/closes.
+  // One layout owner for the mobile chat: measure the bottom navigation and
+  // follow the visual viewport while the native keyboard is open.
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>('.dashboard-shell:has(.ai-view)');
+    const nav = document.querySelector<HTMLElement>('.mn-bar');
     if (!shell) return;
+
     const viewport = window.visualViewport;
-    const updateViewport = () => {
-      const height = viewport?.height ?? window.innerHeight;
-      const offsetTop = viewport?.offsetTop ?? 0;
-      shell.style.setProperty('--chat-visual-height', `${Math.max(0, height)}px`);
-      shell.style.setProperty('--chat-visual-offset-top', `${Math.max(0, offsetTop)}px`);
-      shell.classList.toggle('chat-keyboard-open', Boolean(viewport && window.innerHeight - viewport.height > 120));
+    const update = () => {
+      const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
+      shell.classList.toggle('chat-keyboard-open', keyboardOpen);
+      if (keyboardOpen && viewport) {
+        shell.style.setProperty('--chat-viewport-height', `${Math.max(0, viewport.height)}px`);
+        shell.style.setProperty('--chat-viewport-top', `${Math.max(0, viewport.offsetTop)}px`);
+      } else {
+        shell.style.removeProperty('--chat-viewport-height');
+        shell.style.removeProperty('--chat-viewport-top');
+      }
     };
-    updateViewport();
-    viewport?.addEventListener('resize', updateViewport);
-    viewport?.addEventListener('scroll', updateViewport);
-    window.addEventListener('resize', updateViewport);
+    const measureNav = () => {
+      if (nav) shell.style.setProperty('--chat-mobile-nav-height', `${Math.ceil(nav.getBoundingClientRect().height)}px`);
+    };
+
+    update();
+    measureNav();
+    const navObserver = nav && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureNav) : null;
+    if (nav) navObserver?.observe(nav);
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+
     return () => {
-      viewport?.removeEventListener('resize', updateViewport);
-      viewport?.removeEventListener('scroll', updateViewport);
-      window.removeEventListener('resize', updateViewport);
-      shell.style.removeProperty('--chat-visual-height');
-      shell.style.removeProperty('--chat-visual-offset-top');
+      navObserver?.disconnect();
+      viewport?.removeEventListener('resize', update);
+      viewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      shell.style.removeProperty('--chat-viewport-height');
+      shell.style.removeProperty('--chat-viewport-top');
+      shell.style.removeProperty('--chat-mobile-nav-height');
       shell.classList.remove('chat-keyboard-open');
     };
   }, []);
