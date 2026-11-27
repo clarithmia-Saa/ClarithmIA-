@@ -299,6 +299,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
 
   return (
     <div className="ai-view">
+      <div className="ai-brand-title" aria-label="ClarithmIA">ClarithmIA</div>
       <div className={`ai-stage ${isEmpty ? 'is-empty' : ''}`}>
         {isEmpty ? (
           <div className="ai-empty-actions">
@@ -346,7 +347,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
                 submit();
               }
             }}
-            placeholder={animatedPlaceholder || t.aichat.placeholder}
+            placeholder={messages.length > 0 || inputFocused ? '' : animatedPlaceholder}
             aria-label={t.aichat.placeholder}
             onFocus={() => setInputFocused(true)}
             onBlur={() => setInputFocused(false)}
