@@ -4048,3 +4048,38 @@ select.clarithmia-select option {
   .dashboard-shell:has(.ai-view) .dashboard-content,
   .dashboard-shell:has(.ai-view) .dashboard-main { background-color: #0b1118; }
 }
+
+
+/* ClarithmIA Chat IA — initial metallic blue gradient with a smooth conversation fade */
+.ai-view {
+  isolation: isolate;
+  position: relative;
+  background: #07111a !important;
+  transition: background-color 1.35s ease;
+}
+.ai-view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 34% 18% at 0% 100%, rgba(166, 178, 190, .24) 0%, rgba(111, 127, 141, .10) 38%, transparent 78%),
+    radial-gradient(ellipse 34% 18% at 100% 100%, rgba(166, 178, 190, .22) 0%, rgba(111, 127, 141, .09) 38%, transparent 78%),
+    linear-gradient(180deg, #111820 0%, #0a131d 25%, #071421 55%, #061b2d 82%, #08243a 100%);
+  transition: opacity 1.35s cubic-bezier(.22,.61,.36,1);
+}
+.ai-view:has(.ai-stage.is-empty)::before {
+  opacity: 1;
+}
+.ai-view > * {
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-view,
+  .ai-view::before {
+    transition: none;
+  }
+}
