@@ -176,7 +176,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const y = 750 - rowIndex * 15;
     values.forEach((value, index) => {
       lines.push(`1 0 0 1 ${x} ${y} Tm (${pdfText(value)}) Tj`);
-      x += widths[index];
+      x += widths[index] ?? 0;
     });
   };
   drawRow(document.columns.map((column) => column.label), 0);
