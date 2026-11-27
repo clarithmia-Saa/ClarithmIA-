@@ -107,6 +107,8 @@ const ChatPlayStoreIcon = PLATFORM_ICONS.playstore;
 function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [animatedPlaceholder, setAnimatedPlaceholder] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [mode, setMode] = useState<ChatMode>('analytical');
   const [modeOpen, setModeOpen] = useState(false);
@@ -115,6 +117,67 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const taRef = useRef<HTMLTextAreaElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
   const idRef = useRef(0);
+
+  // Rotating visual prompt ideas: type, pause, erase, then advance.
+  useEffect(() => {
+    if (messages.length > 0 || thinking || input.length > 0 || inputFocused) {
+      setAnimatedPlaceholder('');
+      return;
+    }
+
+    const prompts = t.language === 'PT'
+      ? [
+          'Quais feedbacks merecem atenção primeiro?',
+          'Encontre padrões nos comentários recentes...',
+          'Resuma os principais problemas dos usuários.',
+          'O que os clientes estão pedindo?',
+          'Quais melhorias podem gerar mais impacto?',
+        ]
+      : [
+          'Which feedback deserves attention first?',
+          'Find patterns in recent comments...',
+          'Summarize the main user pain points.',
+          'What are customers asking for?',
+          'Which improvements could have the biggest impact?',
+        ];
+
+    let promptIndex = 0;
+    let characterIndex = 0;
+    let deleting = false;
+    let timeout: ReturnType<typeof setTimeout>;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+      const current = prompts[promptIndex];
+      if (!deleting) {
+        characterIndex += 1;
+        setAnimatedPlaceholder(current.slice(0, characterIndex));
+        if (characterIndex >= current.length) {
+          deleting = true;
+          timeout = setTimeout(tick, 1550);
+          return;
+        }
+        timeout = setTimeout(tick, 48);
+      } else {
+        characterIndex = Math.max(0, characterIndex - 1);
+        setAnimatedPlaceholder(current.slice(0, characterIndex));
+        if (characterIndex === 0) {
+          deleting = false;
+          promptIndex = (promptIndex + 1) % prompts.length;
+          timeout = setTimeout(tick, 380);
+          return;
+        }
+        timeout = setTimeout(tick, 24);
+      }
+    };
+
+    timeout = setTimeout(tick, 650);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [messages.length, thinking, input, inputFocused, t.language]);
 
   // One layout owner for the mobile chat: measure the bottom navigation and
   // follow the visual viewport while the native keyboard is open.
@@ -283,8 +346,10 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
                 submit();
               }
             }}
-            placeholder={t.aichat.placeholder}
+            placeholder={animatedPlaceholder || t.aichat.placeholder}
             aria-label={t.aichat.placeholder}
+            onFocus={() => setInputFocused(true)}
+            onBlur={() => setInputFocused(false)}
           />
           <div className="ai-footer">
             <button type="button" className="ai-icon-btn" aria-label={t.aichat.attach}>
