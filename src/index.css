@@ -4208,3 +4208,49 @@ select.clarithmia-select option {
 .reports-artifact-empty { padding: 22px 16px; border: 1px dashed rgba(141,231,210,.16); border-radius: 10px; color: #87979d; font-size: 11px; line-height: 1.6; text-align: center; }
 .reports-artifact-error { margin: 0; color: #e7a6a3; font-size: 10px; }
 @media (max-width: 600px) { .reports-artifact-heading { align-items: flex-start; } .reports-artifact-item { gap: 8px; padding: 9px; } .reports-artifact-type { flex-basis: 36px; height: 34px; } }
+
+
+/* ClarithmIA conversation refinement */
+.aichat-messages { gap: 24px; }
+.aichat-message { gap: 13px; }
+.aichat-avatar { border-radius: 50%; }
+.aichat-avatar.clarithmia-mark {
+  background: linear-gradient(145deg,#f8fafb 0%,#c9d0d6 24%,#737e88 48%,#edf1f4 70%,#aab4bd 100%);
+  border: 1px solid rgba(245,249,252,.76);
+  box-shadow: 0 2px 12px rgba(225,235,242,.13), inset 0 1px 2px rgba(255,255,255,.9);
+  color: #26313b;
+}
+.aichat-bubble {
+  max-width: min(88%, 720px);
+  border-radius: 22px;
+  padding: 19px 21px;
+  background: rgba(17,25,34,.78);
+  border-color: rgba(166,184,198,.15);
+  box-shadow: 0 8px 26px rgba(0,0,0,.12);
+}
+.aichat-bubble.user {
+  border-radius: 22px 22px 7px 22px;
+  font-size: 14px;
+  line-height: 1.65;
+  background: linear-gradient(145deg,rgba(126,229,211,.14),rgba(86,151,153,.09));
+  border-color: rgba(153,220,213,.2);
+  color: #e3f2f0;
+}
+.aichat-bubble:not(.user) { border-radius: 7px 22px 22px 22px; }
+.aichat-markdown { color: #dce5eb; font-size: 14px; line-height: 1.8; letter-spacing: .002em; }
+.aichat-block-heading { font-size: 17px; margin: 4px 0 12px; }
+.aichat-block-note { color: #c1ccd4; font-size: 14px; line-height: 1.8; margin-bottom: 14px; }
+.aichat-markdown-bullet { color: #cbd6de; font-size: 14px; line-height: 1.75; padding-left: 5px; }
+.aichat-markdown-space { height: 8px; }
+.aichat-message-tools { display:flex; justify-content:flex-end; margin-top:12px; }
+.aichat-message-tools button, .ai-autocopy-toggle {
+  display:inline-flex; align-items:center; gap:6px; border:1px solid rgba(191,207,219,.13);
+  border-radius:999px; background:rgba(211,224,233,.045); color:#9eafb9;
+  padding:6px 10px; font-size:10px; cursor:pointer;
+}
+.aichat-message-tools button:hover, .ai-autocopy-toggle.active { color:#dce6ec; border-color:rgba(219,231,239,.28); background:rgba(221,233,240,.08); }
+.ai-autocopy-toggle { margin-right:auto; }
+@media (max-width:760px) {
+ .aichat-bubble { max-width:calc(100% - 44px); padding:16px; }
+ .aichat-markdown,.aichat-block-note,.aichat-markdown-bullet { font-size:13px; }
+}
