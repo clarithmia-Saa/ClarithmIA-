@@ -27,7 +27,7 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
       const requestedOrg = url.searchParams.get('organization_id')?.replace(/^eq\./, '');
       return jsonResponse(requestedOrg === allowedOrg ? [{ organization_id: allowedOrg, role }] : []);
     }
-    if (url.pathname === '/storage/v1/object/ai-artifacts/' + ORG_A + '/' + (metadata?.id as string) + '.pdf') {
+    if (url.pathname.startsWith('/storage/v1/object/ai-artifacts/' + ORG_A + '/')) {
       if (method === 'POST') { storedBytes = new Uint8Array(init.body as ArrayBuffer); return jsonResponse({ Key: 'uploaded' }); }
       if (method === 'GET') return new Response(storedBytes, { status: 200, headers: { 'content-type': 'application/pdf' } });
       if (method === 'DELETE') return jsonResponse({});
