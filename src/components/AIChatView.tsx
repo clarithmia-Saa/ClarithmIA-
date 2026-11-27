@@ -391,7 +391,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
                 )}
               </div>
               <button type="submit" className="ai-send" disabled={!input.trim() || thinking} aria-label={t.aichat.send}>
-                <Icon name="send" size={16} />
+                <Icon name="arrowUp" size={19} />
               </button>
             </div>
           </div>
