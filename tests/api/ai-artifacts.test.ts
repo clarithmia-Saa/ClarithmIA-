@@ -76,6 +76,12 @@ describe('AI Studio artifact service', () => {
     assert.ok(backend.calls.some((call) => call.url.includes('/storage/v1/object/ai-artifacts/') && call.method === 'POST'));
     assert.ok(backend.calls.some((call) => call.url.includes('/rest/v1/ai_artifacts') && call.method === 'POST'));
     assert.ok(backend.calls.every((call) => call.headers.authorization !== 'Bearer public-anon-key'));
+
+    const download = await artifacts(request('GET', '?id=' + body.artifact.id));
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('content-type'), 'application/pdf');
+    assert.equal(download.headers.get('x-artifact-sha256'), backend.getMetadata()?.content_sha256);
+    assert.equal(new TextDecoder().decode(await download.arrayBuffer()), '%PDF-1.7 test artifact');
   });
 
   it('rejects cross-tenant access before touching Storage or artifact rows', async () => {
