@@ -342,7 +342,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
         body: JSON.stringify({ action: 'chat', message: prompt, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
         cache: 'no-store',
       });
-      const payload = await response.json() as { answer?: string; artifact?: { format: 'csv' | 'xlsx' | 'pdf'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
+      const payload = await response.json() as { answer?: string; evidenceScope?: string; evidenceCount?: number; evidenceMeta?: { totalFeedbackCount?: number | null; sampleIsComplete?: boolean; sampleDateRange?: { oldest: string; newest: string } | null }; artifact?: { format: 'csv' | 'xlsx' | 'pdf'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
       if (!response.ok || typeof payload.answer !== 'string') {
         throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível obter uma resposta da IA.' : 'The AI could not complete your request.'));
       }
@@ -351,7 +351,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (formatForRequest && payload.artifact) {
         const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
-          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: 'latest_50_feedbacks' } }), cache: 'no-store',
+          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
         });
         const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
         if (!artifactResponse.ok || !artifactPayload.artifact?.id) {
