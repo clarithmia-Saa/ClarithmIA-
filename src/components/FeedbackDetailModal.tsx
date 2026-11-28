@@ -377,6 +377,7 @@ function FeedbackDetailModal({
             </div>
           </div>
           <div className="fd-chips">
+            {item.id && <span className="fd-chip" title={t.language === 'PT' ? 'Identificador do feedback' : 'Feedback identifier'}>ID {item.id}</span>}
             <span className="fd-chip">{channelLabel}</span>
             <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
             <span className="fd-chip">{item.category}</span>
