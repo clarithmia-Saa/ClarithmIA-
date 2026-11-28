@@ -306,6 +306,7 @@ function InboxView({
                   <div className="feedback-body">
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
+                      {fb.id && <span className="feedback-id" title={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}>ID {fb.id}</span>}
                       <span className="feedback-handle">{fb.handle}</span>
                       <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {(fb.source ? channelLabels[fb.source] : undefined) ?? channelLabels[fb.channel] ?? fb.source}</span>
                       <span className="feedback-time">{fb.time}</span>
