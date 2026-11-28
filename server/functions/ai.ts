@@ -25,6 +25,19 @@ function feedbackSelect() {
   return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at'].join(',');
 }
 
+function requestedFeedbackId(message: string): number | null {
+  const match = message.match(/\bfeedback\s*(?:id|#)\s*[:#-]?\s*(\d+)\b|\bid\s*[:#-]\s*(\d+)\b/i);
+  const value = match?.[1] ?? match?.[2];
+  if (!value) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function suppliedOriginalText(message: string): string | null {
+  const match = message.match(/(?:texto\s+original|original\s+text)\s*:\s*[“"]([^”"]{1,4000})[”"]/i);
+  return match?.[1]?.trim() || null;
+}
+
 function redactAIText(value: unknown): string {
   return (typeof value === 'string' ? value : '')
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
@@ -109,7 +122,25 @@ export default createHandler({
       }
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
-      if (isWorkspaceFeedbackIntent(message)) {
+      const targetFeedbackId = requestedFeedbackId(message);
+      if (targetFeedbackId !== null) {
+        try {
+          const row = await loadFeedback(identity.orgId, targetFeedbackId, deadlineAt, log);
+          feedbacks.push({
+            id: row.id, source: row.source, channel: row.channel, subject: redactAIText(row.subject),
+            text: redactAIText(row.text), rating: row.rating, createdAt: row.created_at,
+            recordVerified: true,
+          });
+        } catch (error) {
+          if (!(error instanceof AppError) || error.code !== 'FEEDBACK_NOT_FOUND') throw error;
+          const originalText = suppliedOriginalText(message);
+          if (!originalText) throw error;
+          feedbacks.push({
+            id: targetFeedbackId, text: redactAIText(originalText),
+            recordVerified: false, evidenceOrigin: 'user_supplied_text',
+          });
+        }
+      } else if (isWorkspaceFeedbackIntent(message)) {
         const { url, key } = backendConfig();
         const query = new URLSearchParams({
           organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
@@ -124,7 +155,10 @@ export default createHandler({
       const context = {
         workspaceId: identity.orgId,
         feedbackCountInContext: feedbacks.length,
-        note: 'This is a recent sample, not necessarily the full workspace history. Do not describe it as exhaustive.',
+        scope: targetFeedbackId !== null ? 'single_requested_feedback' : 'recent_sample',
+        note: targetFeedbackId !== null
+          ? 'Only the specifically requested feedback record is supplied. If recordVerified is false, the text came from the user and was not verified in the workspace. Do not infer any other record, ID range, history or pattern.'
+          : 'This is a recent sample, not necessarily the full workspace history. Do not describe it as exhaustive.',
         feedbacks: feedbacks.map((item) => ({
           id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
           text: redactAIText(item.text),
