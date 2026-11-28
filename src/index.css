@@ -4254,3 +4254,5 @@ select.clarithmia-select option {
  .aichat-bubble { max-width:calc(100% - 44px); padding:16px; }
  .aichat-markdown,.aichat-block-note,.aichat-markdown-bullet { font-size:13px; }
 }
+
+.aichat-session-toolbar{align-items:center;display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 4px;color:#7f909b;font-size:10px}.aichat-session-toolbar button{border:1px solid rgba(191,207,219,.16);border-radius:999px;background:rgba(211,224,233,.05);color:#c7d3dc;padding:6px 10px;font:inherit;cursor:pointer}.aichat-session-toolbar button:hover{background:rgba(211,224,233,.1);border-color:rgba(191,207,219,.3)}
