@@ -109,6 +109,15 @@ async function supabaseFetch(path: string, init: RequestInit = {}): Promise<Resp
   }
 }
 
+function contentDispositionFilename(title: string, extension: string): string {
+  const filename = title.replace(/[\\r\\n"]/g, "_") + "." + extension;
+  const fallback = filename.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^\\x20-\\x7e]/g, "_").replace(/[\\\\"]/g, "_");
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) =>
+    "%" + char.charCodeAt(0).toString(16).toUpperCase());
+  return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
+}
+
 function requireUserSession(req: Request) {
   return requireSourcesAuth(req).then((identity) => {
     if (identity.source !== 'supabase_token' || !identity.userId) {
@@ -165,13 +174,12 @@ export default createHandler({
             throw new AppError(502, 'ARTIFACT_INTEGRITY_MISMATCH', 'The stored file failed its SHA-256 integrity check.', { retryable: false });
           }
         }
-        const filename = row.title.replace(/[\r\n"]/g, '_') + '.' + FORMATS[row.format].extension;
         return new Response(bytes, {
           status: 200,
           headers: {
             'content-type': row.mime_type,
             'content-length': String(bytes.byteLength),
-            'content-disposition': 'attachment; filename="' + filename + '"',
+            'content-disposition': contentDispositionFilename(row.title, FORMATS[row.format].extension),
             'cache-control': 'private, no-store',
             'x-content-type-options': 'nosniff',
             'x-artifact-id': row.id,
