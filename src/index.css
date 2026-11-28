@@ -4256,3 +4256,67 @@ select.clarithmia-select option {
 }
 
 .aichat-session-toolbar{align-items:center;display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 4px;color:#7f909b;font-size:10px}.aichat-session-toolbar button{border:1px solid rgba(191,207,219,.16);border-radius:999px;background:rgba(211,224,233,.05);color:#c7d3dc;padding:6px 10px;font:inherit;cursor:pointer}.aichat-session-toolbar button:hover{background:rgba(211,224,233,.1);border-color:rgba(191,207,219,.3)}
+
+
+/* Desktop Chat IA: constrain the app to the viewport and let only the
+   conversation history scroll. Mobile keeps its dedicated viewport rules. */
+@media (min-width: 761px) {
+  .dashboard-shell:has(.ai-view) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) > .sidebar {
+    height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .dashboard-shell:has(.ai-view) > .dashboard-main {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-header {
+    flex: 0 0 65px;
+  }
+  .dashboard-shell:has(.ai-view) .dashboard-content:has(> .ai-view) {
+    flex: 1 1 0%;
+    height: auto;
+    margin: 0;
+    max-height: none;
+    max-width: none;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    width: 100%;
+  }
+  .dashboard-shell:has(.ai-view) .ai-view {
+    flex: 1 1 0%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) .ai-stage {
+    flex: 1 1 0%;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .dashboard-shell:has(.ai-view) .aichat-messages {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .dashboard-shell:has(.ai-view) .ai-input {
+    flex: 0 0 auto;
+    margin-top: auto;
+  }
+}
