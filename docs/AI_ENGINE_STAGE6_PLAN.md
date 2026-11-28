@@ -28,6 +28,7 @@ Aumentar a utilidade real das respostas do ClarithmIA: compreender evidências d
 - Testar com exemplos positivos, negativos, mistos e com evidência insuficiente.
 
 ### 6.2 — Contexto e raciocínio do Chat IA
+Status: implementação inicial concluída na branch de Preview; validação de build e testes em andamento.
 - Melhorar a seleção e delimitação dos dados usados em perguntas sobre o workspace.
 - Não tratar a amostra recente de até 50 feedbacks como histórico completo.
 - Responder sobre registros individuais e padrões com explicações específicas, sem reduzir tudo a contagens genéricas.
@@ -79,3 +80,12 @@ Aumentar a utilidade real das respostas do ClarithmIA: compreender evidências d
 ## Frase de produto
 
 “Não basta saber o que as pessoas disseram. É preciso entender o que isso significa e o que fazer a seguir.”
+
+
+## Implementação 6.2 — primeira entrega
+
+- Consultas por ID recuperam exatamente o registro dentro da organização autenticada e preservam a proveniência (registro verificado ou texto informado pelo usuário).
+- Consultas gerais do workspace continuam limitadas aos 50 registros mais recentes, mas agora solicitam a contagem exata do workspace via Content-Range quando disponível e informam separadamente total, amostra, completude e intervalo temporal.
+- A resposta da API identifica o escopo real: registro individual verificado, texto fornecido pelo usuário, amostra recente ou ausência de dados carregados.
+- O contexto mantém os marcadores de proveniência até o prompt; arquivos e snapshots recebem o escopo correto em vez de presumir sempre “últimos 50”.
+- Conversas gerais continuam sem consulta ao banco de feedbacks.
