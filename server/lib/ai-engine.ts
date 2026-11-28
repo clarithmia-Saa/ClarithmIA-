@@ -223,7 +223,7 @@ function normalizeAnalysisDetails(value: unknown): AiAnalysisDetails | undefined
       ...(optionalText(relatedRaw.summary, 500) ? { summary: optionalText(relatedRaw.summary, 500) } : {}),
       feedbackIds: asStringArray(relatedRaw.feedbackIds, 20),
     } } : {}),
-    confidenceNotes: asStringArray(raw.confidenceNotes, 6),
+    ...(asStringArray(raw.confidenceNotes, 6).length ? { confidenceNotes: asStringArray(raw.confidenceNotes, 6) } : {}),
   };
   return Object.values(details).some((entry) => entry !== undefined) ? details : undefined;
 }
