@@ -205,8 +205,8 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
 }
 
 export function isWorkspaceFeedbackIntent(message: string): boolean {
-  const text = message.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-  return /\\b(feedbacks?|comentarios?|comments?|avaliacoes?|reviews?|resenhas?|opinioes?|sentimento|sentimentos|sentiment|urgencia|urgency|reclamacoes?|complaints?|elogios?|sugestoes?|sugestoes|pedidos? de usuarios|user requests|clientes?|customers?|usuarios?|users?|audiencia|audience|insights?|padroes|trends?|tendencias|metricas|metrics|dados do workspace|workspace|inbox|fontes conectadas|connected sources)\\b/.test(text);
+  const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /\b(feedbacks?|comentarios?|comments?|avaliacoes?|reviews?|resenhas?|opinioes?|sentimento|sentimentos|sentiment|urgencia|urgency|reclamacoes?|complaints?|elogios?|sugestoes?|pedidos? de usuarios|user requests|clientes?|customers?|usuarios?|users?|audiencia|audience|insights?|padroes|trends?|tendencias|metricas|metrics|dados do workspace|workspace|inbox|fontes conectadas|connected sources)\b/.test(text);
 }
 
 export async function answerWorkspaceQuestion(message: string, context: unknown, deadlineAt: number): Promise<{ answer: string; model: string }> {
