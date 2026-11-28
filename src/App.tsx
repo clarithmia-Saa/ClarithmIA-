@@ -993,7 +993,9 @@ function App() {
         setOrganizationId(data[0].organization_id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: org.name, slug: org.slug });
         setOnboardingDone(true);
-        setDashboardTab(user.user_metadata?.clarithmia_first_chat_completed === false ? 'insights' : 'main');
+        let restoredTab: string | null = null;
+        try { restoredTab = sessionStorage.getItem('clarithmia:dashboard-tab'); } catch { /* Session storage may be unavailable. */ }
+        setDashboardTab(restoredTab || (user.user_metadata?.clarithmia_first_chat_completed === false ? 'insights' : 'main'));
         setOrganizationReady(true);
         setView((previous) => ['landing', 'signin', 'signup', 'onboarding'].includes(previous) ? 'dashboard' : previous);
       })();
