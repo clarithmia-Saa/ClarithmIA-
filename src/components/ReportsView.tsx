@@ -17,7 +17,7 @@ import { fetchReports, type ReportsData } from '@/lib/reports';
 import { getAuthToken, supabase } from '@/lib/supabase';
 
 type RangeId = '7d' | '30d' | 'quarter';
-type ArtifactItem = { id: string; title: string; summary: string | null; format: 'csv' | 'xlsx' | 'pdf'; file_size_bytes: number; created_at: string };
+type ArtifactItem = { id: string; title: string; summary: string | null; format: string; file_size_bytes: number; created_at: string };
 
 function getPeriod(range: RangeId): { from: Date; to: Date } {
   const to = new Date();
@@ -56,7 +56,7 @@ function ReportsView({ t }: { t: Translation }) {
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
-  const [artifactSyncing, setArtifactSyncing] = useState(false);
+  const [artifactSyncing, setArtifactSyncing] = useState(false);\n  const [activeArtifactFormat, setActiveArtifactFormat] = useState('all');
   const [artifactWorkspaceId, setArtifactWorkspaceId] = useState<string | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
@@ -101,7 +101,22 @@ function ReportsView({ t }: { t: Translation }) {
     }
   }, []);
 
-  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);
+  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);\n\n  const artifactFormats = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of artifacts) {
+      const format = item.format.toLowerCase();
+      counts.set(format, (counts.get(format) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [artifacts]);
+
+  const visibleArtifacts = useMemo(() => artifacts
+    .filter((item) => activeArtifactFormat === 'all' || item.format.toLowerCase() === activeArtifactFormat)
+    .slice()
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+  [artifacts, activeArtifactFormat]);
+
+
 
   async function downloadLibraryArtifact(item: ArtifactItem) {
     setArtifactBusy(item.id);
@@ -474,12 +489,24 @@ function ReportsView({ t }: { t: Translation }) {
           <button type="button" className="reports-library-refresh" onClick={() => void loadArtifacts()} disabled={artifactSyncing} aria-busy={artifactSyncing}><RefreshCw size={14} /> {artifactSyncing ? (pt ? 'Sincronizando…' : 'Syncing…') : (pt ? 'Sincronizar biblioteca' : 'Sync library')}</button>
         </div>
         {artifactError && <p className="reports-artifact-error" role="alert">{pt ? 'Não foi possível concluir a operação da biblioteca.' : 'The library operation could not be completed.'}</p>}
-        {artifacts.length ? <div className="reports-artifact-list">{artifacts.map((item) => <div className="reports-artifact-item" key={item.id}>
+        {artifacts.length ? <>
+          <div className="reports-artifact-tabs" role="tablist" aria-label={pt ? 'Filtrar arquivos por tipo' : 'Filter files by type'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '18px 0 14px' }}>
+            {[{ key: 'all', label: pt ? 'Recentes' : 'Recent', count: artifacts.length }, ...artifactFormats.map(([format, count]) => ({ key: format, label: format.toUpperCase(), count }))].map((tab) => <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeArtifactFormat === tab.key}
+              onClick={() => setActiveArtifactFormat(tab.key)}
+              style={{ border: activeArtifactFormat === tab.key ? '1px solid var(--accent, #8b8bff)' : '1px solid var(--border, rgba(255,255,255,.12))', background: activeArtifactFormat === tab.key ? 'var(--surface-elevated, rgba(255,255,255,.10))' : 'transparent', color: 'inherit', borderRadius: 999, padding: '7px 12px', fontSize: 12, fontWeight: activeArtifactFormat === tab.key ? 650 : 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7 }}
+            >{tab.label}<span style={{ opacity: .65, fontVariantNumeric: 'tabular-nums' }}>{tab.count}</span></button>)}
+          </div>
+          <div className="reports-artifact-list">{visibleArtifacts.length ? visibleArtifacts.map((item) => <div className="reports-artifact-item" key={item.id}>
           <div className="reports-artifact-type">{item.format.toUpperCase()}</div><div className="reports-artifact-meta"><strong>{item.title}</strong><span>{item.summary || (pt ? 'Arquivo gerado pela IA' : 'AI-generated file')} · {new Date(item.created_at).toLocaleDateString(pt ? 'pt-BR' : 'en-US')}</span></div>
           <button type="button" onClick={() => void downloadLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Baixar arquivo' : 'Download file'}><Download size={15} /></button>
           <button type="button" onClick={() => void archiveLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Arquivar arquivo' : 'Archive file'} title={pt ? 'Arquivar por até 60 dias' : 'Archive for up to 60 days'}><RefreshCw size={14} /></button>
           <button type="button" onClick={() => void deleteLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Excluir definitivamente' : 'Delete permanently'} title={pt ? 'Excluir definitivamente' : 'Delete permanently'}><span aria-hidden="true">×</span></button>
-        </div>)}</div> : <div className="reports-artifact-empty">{pt ? 'Nenhum arquivo gerado ainda. Escolha PDF, Excel ou CSV no botão + do Chat IA.' : 'No generated files yet. Choose PDF, Excel or CSV from the Chat AI + button.'}</div>}
+        </div>) : <div className="reports-artifact-empty">{pt ? 'Nenhum arquivo deste tipo. Selecione outra aba para ver os demais arquivos.' : 'No files of this type. Select another tab to see other files.'}</div>}</div>
+        </> : <div className="reports-artifact-empty">{pt ? 'Nenhum arquivo gerado ainda. Escolha PDF, Excel ou CSV no botão + do Chat IA.' : 'No generated files yet. Choose PDF, Excel or CSV from the Chat AI + button.'}</div>}
       </section>
 
       <section className="panel reports-export-panel">
