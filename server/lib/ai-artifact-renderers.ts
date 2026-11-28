@@ -57,8 +57,8 @@ export function renderCsv(document: CsvDocument): Uint8Array {
   validateDocument(document, 'csv');
   const delimiter = document.delimiter ?? ';';
   const lines = [
-    document.columns.map((column) => escapeCell(column.label)).join(delimiter),
-    ...document.rows.map((row) => document.columns.map((column) => escapeCell(row?.[column.key])).join(delimiter)),
+    document.columns.map((column) => escapeCell(column.label, delimiter)).join(delimiter),
+    ...document.rows.map((row) => document.columns.map((column) => escapeCell(row?.[column.key], delimiter)).join(delimiter)),
   ];
   return new TextEncoder().encode((document.includeBom === false ? '' : '\uFEFF') + lines.join("\r\n") + "\r\n");
 }
