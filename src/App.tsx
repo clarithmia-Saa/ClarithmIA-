@@ -541,6 +541,7 @@ function Dashboard({
   initialWorkspace,
   initialTab,
   organizationId,
+  userId,
   requestedPlan,
   language,
   onLanguageChange,
@@ -552,6 +553,7 @@ function Dashboard({
   initialWorkspace?: WorkspaceSettings;
   initialTab?: string;
   organizationId: string | null;
+  userId: string | null;
   requestedPlan: PendingPlan | null;
   language: Language;
   onLanguageChange: (language: Language) => void;
@@ -877,7 +879,7 @@ function Dashboard({
         ) : active === 'insights' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="AIChatView" label={activeLabels[active]}>
-              <AIChatView t={t} onNavigate={navigateTo} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
+              <AIChatView t={t} storageKey={userId && organizationId ? 'clarithmia:chat:v1:' + userId + ':' + organizationId : null} organizationId={organizationId} onNavigate={navigateTo} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
             </ErrorBoundary>
           </div>
         ) : active === 'workspace' ? (
@@ -1265,6 +1267,7 @@ function App() {
         initialWorkspace={initialWorkspace}
         initialTab={dashboardTab}
         organizationId={organizationId}
+        userId={auth.session?.user?.id ?? null}
         requestedPlan={pendingPlan}
         language={language}
         onLanguageChange={setLanguage}
