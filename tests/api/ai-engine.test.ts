@@ -33,6 +33,9 @@ describe('central AI provider engine', () => {
       assert.equal(url.hostname, 'api.groq.com');
       const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
       const serialized = JSON.stringify(request.messages);
+      assert.match(serialized, /Single-record isolation/);
+      assert.match(serialized, /does not prove lag caused a loss/);
+      assert.match(serialized, /overall confidence describes the reliability/);
       assert.ok(!serialized.includes('person@example.com'));
       assert.ok(!serialized.includes('+1 555 123 4567'));
       assert.ok(!serialized.includes('private.example'));
@@ -131,6 +134,20 @@ describe('central AI provider engine', () => {
     assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
     assert.equal(result.details?.recommendations?.length, 1);
     assert.equal(result.details?.confidenceNotes, undefined);
+  });
+
+  it('derives urgency level from the numeric score instead of trusting a contradictory label', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const contradictory = { ...validAnalysis, urgency: { score: 20, level: 'high', reasons: ['No time-sensitive risk stated'] } };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(contradictory) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.urgency.score, 20);
+    assert.equal(result.urgency.level, 'low');
+    assert.equal(result.urgency.inboxLevel, 'low');
   });
 
   it('reports provider configuration without exposing API keys', () => {
