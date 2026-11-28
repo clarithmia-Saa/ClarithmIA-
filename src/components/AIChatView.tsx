@@ -428,7 +428,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
           </div>
         ) : (
           <div className="aichat-messages" ref={messagesRef}>
-            {messages.length > 0 && <div className="aichat-session-toolbar"><span>{t.language === 'PT' ? 'Conversa preservada nesta sessão' : 'Conversation saved for this session'}</span><button type="button" onClick={resetConversation}>{t.language === 'PT' ? 'Nova conversa' : 'New chat'}</button></div>}
+            {messages.length > 0 && <div className="aichat-session-toolbar"><span>{t.language === 'PT' ? 'Conversa preservada nesta sessão' : 'Conversation saved for this session'}</span></div>}
             {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} onDownload={downloadArtifact} downloadingArtifact={downloadingArtifact} workspaceInitials={workspaceInitials} t={t} />)}
             {thinking && (
               <div className="aichat-message ai thinking">
@@ -480,6 +480,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
             </div>
             {requestedFormat && <button type="button" className="ai-format-chip" onClick={() => setRequestedFormat(null)} aria-label={t.language === 'PT' ? 'Remover formato' : 'Remove format'}>{requestedFormat.toUpperCase()} <Icon name="x" size={12} /></button>}
             <div className="ai-footer-right">
+              {messages.length > 0 && <button type="button" className="aichat-new-chat-btn" onClick={resetConversation}>{t.language === 'PT' ? 'Nova conversa' : 'New chat'}</button>}
               <div className="ai-mode" ref={modeRef}>
                 <button
                   type="button"
