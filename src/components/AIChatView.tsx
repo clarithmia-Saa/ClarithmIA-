@@ -112,8 +112,9 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
     try {
       const saved = sessionStorage.getItem(storageKey);
       if (!saved) return null;
-      const parsed = JSON.parse(saved) as { messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null };
+      const parsed = JSON.parse(saved) as { conversationId?: string; messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null };
       return {
+        conversationId: typeof parsed.conversationId === 'string' && parsed.conversationId.length <= 120 ? parsed.conversationId : crypto.randomUUID(),
         messages: Array.isArray(parsed.messages) ? parsed.messages.filter((item) => item && typeof item.id === 'number' && (item.role === 'user' || item.role === 'ai')) : [],
         input: typeof parsed.input === 'string' ? parsed.input : '',
         mode: parsed.mode === 'analytical' || parsed.mode === 'build' ? parsed.mode : 'analytical',
@@ -121,6 +122,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       };
     } catch { return null; }
   });
+  const [conversationId, setConversationId] = useState<string>(restoredChat?.conversationId ?? crypto.randomUUID());
   const [messages, setMessages] = useState<Message[]>(restoredChat?.messages ?? []);
   const [input, setInput] = useState(restoredChat?.input ?? '');
   const [animatedPlaceholder, setAnimatedPlaceholder] = useState('');
@@ -155,12 +157,13 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
     if (!storageKey || !chatRestored) return;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify({
-        messages, input, mode, requestedFormat, savedAt: Date.now(),
+        conversationId, messages, input, mode, requestedFormat, savedAt: Date.now(),
       }));
     } catch { /* Session storage can be unavailable or full; keep the live chat usable. */ }
-  }, [storageKey, chatRestored, messages, input, mode, requestedFormat]);
+  }, [storageKey, chatRestored, conversationId, messages, input, mode, requestedFormat]);
 
   function resetConversation() {
+    setConversationId(crypto.randomUUID());
     setMessages([]);
     setInput('');
     setRequestedFormat(null);
@@ -348,7 +351,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (formatForRequest && payload.artifact) {
         const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
-          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', document: payload.artifact.document, snapshot: { evidenceScope: 'latest_50_feedbacks' } }), cache: 'no-store',
+          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: 'latest_50_feedbacks' } }), cache: 'no-store',
         });
         const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
         if (!artifactResponse.ok || !artifactPayload.artifact?.id) {
