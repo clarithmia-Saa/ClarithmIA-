@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus } from '../lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
 type FeedbackRow = {
@@ -103,16 +103,24 @@ export default createHandler({
     if (action === 'chat') {
       const message = typeof input.message === 'string' ? input.message.trim() : '';
       if (!message || message.length > 3000) throw badRequest('INVALID_MESSAGE', 'Message must contain 1–3000 characters.');
-      const { url, key } = backendConfig();
-      const query = new URLSearchParams({
-        organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
-        order: 'created_at.desc', limit: '50',
-      });
-      const result = await fetchJson<Array<Record<string, unknown>>>({
-        upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
-        headers: { apikey: key, authorization: 'Bearer ' + key }, deadlineAt, log,
-      });
-      const feedbacks = Array.isArray(result.data) ? result.data : [];
+      const requestedFormat = input.requestedFormat;
+      if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
+        throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
+      }
+      // General conversations should not be biased by, or needlessly load, workspace feedback.
+      const feedbacks: Array<Record<string, unknown>> = [];
+      if (isWorkspaceFeedbackIntent(message)) {
+        const { url, key } = backendConfig();
+        const query = new URLSearchParams({
+          organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
+          order: 'created_at.desc', limit: '50',
+        });
+        const result = await fetchJson<Array<Record<string, unknown>>>({
+          upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
+          headers: { apikey: key, authorization: 'Bearer ' + key }, deadlineAt, log,
+        });
+        feedbacks.push(...(Array.isArray(result.data) ? result.data : []));
+      }
       const context = {
         workspaceId: identity.orgId,
         feedbackCountInContext: feedbacks.length,
@@ -124,10 +132,6 @@ export default createHandler({
           urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
         })),
       };
-      const requestedFormat = input.requestedFormat;
-      if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
-        throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
-      }
       if (requestedFormat) {
         if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
         const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message), context, deadlineAt, requestedFormat);
