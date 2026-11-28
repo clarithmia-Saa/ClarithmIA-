@@ -560,7 +560,13 @@ function Dashboard({
   onSignOut: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [active, setActive] = useState(initialTab ?? 'insights');
+  const [active, setActive] = useState(() => {
+    try { return sessionStorage.getItem('clarithmia:dashboard-tab') || initialTab || 'insights'; }
+    catch { return initialTab || 'insights'; }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem('clarithmia:dashboard-tab', active); } catch { /* Storage may be unavailable in private browsing. */ }
+  }, [active]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
   const [members, setMembers] = useState<Member[]>([]);
