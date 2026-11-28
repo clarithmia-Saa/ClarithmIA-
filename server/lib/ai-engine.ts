@@ -187,6 +187,7 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
     ? intentRaw.label as typeof intentLabels[number] : undefined;
   const rootRaw = record(raw.rootCause);
   const impactRaw = record(raw.impact);
+  const impactEvidence = evidenceFromRecord(impactRaw.evidence, safe);
   const recommendations = Array.isArray(raw.recommendations) ? raw.recommendations.slice(0, 8).flatMap((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
     const item = record(entry);
@@ -211,12 +212,12 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
       needsInvestigation: rootRaw.needsInvestigation !== false,
     } } : {}),
     ...(Object.keys(impactRaw).length ? { impact: {
-      ...(safeAnalysisText(impactRaw.experience, '', 400) ? { experience: safeAnalysisText(impactRaw.experience, '', 400) } : {}),
-      ...(safeAnalysisText(impactRaw.retention, '', 400) ? { retention: safeAnalysisText(impactRaw.retention, '', 400) } : {}),
-      ...(safeAnalysisText(impactRaw.reputation, '', 400) ? { reputation: safeAnalysisText(impactRaw.reputation, '', 400) } : {}),
-      ...(safeAnalysisText(impactRaw.operations, '', 400) ? { operations: safeAnalysisText(impactRaw.operations, '', 400) } : {}),
+      ...(impactEvidence.length && safeAnalysisText(impactRaw.experience, '', 400) ? { experience: safeAnalysisText(impactRaw.experience, '', 400) } : {}),
+      ...(impactEvidence.length && safeAnalysisText(impactRaw.retention, '', 400) ? { retention: safeAnalysisText(impactRaw.retention, '', 400) } : {}),
+      ...(impactEvidence.length && safeAnalysisText(impactRaw.reputation, '', 400) ? { reputation: safeAnalysisText(impactRaw.reputation, '', 400) } : {}),
+      ...(impactEvidence.length && safeAnalysisText(impactRaw.operations, '', 400) ? { operations: safeAnalysisText(impactRaw.operations, '', 400) } : {}),
       ...(typeof impactRaw.confidence === 'number' ? { confidence: clamp(impactRaw.confidence, 0, 1, 0.5) } : {}),
-      evidence: evidenceFromRecord(impactRaw.evidence, safe),
+      evidence: impactEvidence,
     } } : {}),
     ...(recommendations?.length ? { recommendations } : {}),
     
