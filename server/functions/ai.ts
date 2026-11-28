@@ -26,7 +26,7 @@ function feedbackSelect() {
 }
 
 function requestedFeedbackId(message: string): number | null {
-  const match = message.match(/\bfeedback\s*(?:id|#)\s*[:#-]?\s*(\d+)\b|\bid\s*[:#-]\s*(\d+)\b/i);
+  const match = message.match(/\bfeedback\s*(?:id|#)\s*[:#-]?\s*(\d+)\b|\bid\s*[:#-]?\s*(\d+)\b/i);
   const value = match?.[1] ?? match?.[2];
   if (!value) return null;
   const id = Number(value);
@@ -122,6 +122,8 @@ export default createHandler({
       }
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
+      let totalFeedbackCount: number | null = null;
+      const workspaceQuery = isWorkspaceFeedbackIntent(message);
       const targetFeedbackId = requestedFeedbackId(message);
       if (targetFeedbackId !== null) {
         try {
@@ -140,7 +142,7 @@ export default createHandler({
             recordVerified: false, evidenceOrigin: 'user_supplied_text',
           });
         }
-      } else if (isWorkspaceFeedbackIntent(message)) {
+      } else if (workspaceQuery) {
         const { url, key } = backendConfig();
         const query = new URLSearchParams({
           organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
@@ -148,34 +150,57 @@ export default createHandler({
         });
         const result = await fetchJson<Array<Record<string, unknown>>>({
           upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
-          headers: { apikey: key, authorization: 'Bearer ' + key }, deadlineAt, log,
+          headers: { apikey: key, authorization: 'Bearer ' + key, prefer: 'count=exact' }, deadlineAt, log,
         });
         feedbacks.push(...(Array.isArray(result.data) ? result.data : []));
+        const contentRange = result.headers.get('content-range');
+        const totalMatch = contentRange?.match(/\/(\d+|\*)$/);
+        totalFeedbackCount = totalMatch?.[1] && totalMatch[1] !== '*' ? Number(totalMatch[1]) : null;
       }
+      const sampleDates = feedbacks
+        .map((item) => typeof item.created_at === 'string' ? item.created_at : null)
+        .filter((value): value is string => Boolean(value))
+        .sort();
+      const verifiedSingleRecord = targetFeedbackId !== null && feedbacks[0]?.recordVerified === true;
+      const userSuppliedSingleRecord = targetFeedbackId !== null && feedbacks[0]?.recordVerified === false;
+      const scope = verifiedSingleRecord ? 'single_verified_record'
+        : userSuppliedSingleRecord ? 'single_user_supplied_text'
+        : workspaceQuery ? 'recent_sample' : 'none';
       const context = {
         workspaceId: identity.orgId,
+        scope,
         feedbackCountInContext: feedbacks.length,
-        scope: targetFeedbackId !== null ? 'single_requested_feedback' : 'recent_sample',
-        note: targetFeedbackId !== null
-          ? 'Only the specifically requested feedback record is supplied. If recordVerified is false, the text came from the user and was not verified in the workspace. Do not infer any other record, ID range, history or pattern.'
-          : 'This is a recent sample, not necessarily the full workspace history. Do not describe it as exhaustive.',
+        totalFeedbackCount: workspaceQuery ? totalFeedbackCount : null,
+        sampleIsComplete: workspaceQuery && totalFeedbackCount !== null ? totalFeedbackCount <= feedbacks.length : false,
+        sampleLimit: workspaceQuery ? 50 : null,
+        sampleDateRange: sampleDates.length ? { oldest: sampleDates[0], newest: sampleDates[sampleDates.length - 1] } : null,
+        note: verifiedSingleRecord
+          ? 'Exactly one record was retrieved from this organization by ID and is verified. No other records or history are included.'
+          : userSuppliedSingleRecord
+            ? 'The ID was not found in this organization. The accompanying text was supplied by the user and is not a verified workspace record.'
+            : workspaceQuery
+              ? 'The supplied records are the 50 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
+              : 'No workspace feedback was loaded; answer general questions without implying workspace evidence.',
         feedbacks: feedbacks.map((item) => ({
           id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
           text: redactAIText(item.text),
           rating: item.rating, sentiment: item.sentiment_label, category: item.category,
           urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
+          ...(typeof item.recordVerified === 'boolean' ? { recordVerified: item.recordVerified } : {}),
+          ...(typeof item.evidenceOrigin === 'string' ? { evidenceOrigin: item.evidenceOrigin } : {}),
         })),
       };
       if (requestedFormat) {
         if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
         const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message), context, deadlineAt, requestedFormat);
         return { body: {
-          answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks',
+          answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: scope,
+          evidenceMeta: { totalFeedbackCount: context.totalFeedbackCount, sampleIsComplete: context.sampleIsComplete, sampleDateRange: context.sampleDateRange },
           artifact: { format: requestedFormat, title: response.document.title, summary: response.summary, document: response.document },
         } };
       }
       const response = await answerWorkspaceQuestion(redactAIText(message), context, deadlineAt);
-      return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: 'latest_50_feedbacks' } };
+      return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: scope, evidenceMeta: { totalFeedbackCount: context.totalFeedbackCount, sampleIsComplete: context.sampleIsComplete, sampleDateRange: context.sampleDateRange } } };
     }
 
     throw badRequest('UNKNOWN_AI_ACTION', 'Supported actions are analyze and chat.');
