@@ -237,7 +237,7 @@ function normalizedEvidenceText(value: string): string {
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|\\bids?\\s*(?:de\\s*)?\\d+\\s*(?:a|ate|to|-)\\s*\\d+\\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(value);
+  return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|\bids?\s*(?:de\s*)?\d+\s*(?:a|ate|to|-)\s*\d+\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(value);
 }
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
@@ -332,9 +332,10 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     'Relevant workspace evidence (JSON; may be empty when the question is general): ' + JSON.stringify(context).slice(0, 24000),  ].join('\n\n');
   const result = await generate(prompt, false, deadlineAt, true);
   const scopedContext = context && typeof context === 'object' ? context as { scope?: string; feedbacks?: Array<{ id?: string | number; recordVerified?: boolean }> } : {};
-  if (scopedContext.scope === 'single_requested_feedback' && hasCrossRecordClaim(result.text)) {
-    const target = scopedContext.feedbacks?.[0];
-    const id = target?.id ? String(target.id) : 'solicitado';
+  const target = scopedContext.feedbacks?.[0];
+  const id = target?.id ? String(target.id) : 'solicitado';
+  const answerWithoutRequestedId = result.text.replace(new RegExp('\\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\\b', 'gi'), '');
+  if (scopedContext.scope === 'single_requested_feedback' && hasCrossRecordClaim(answerWithoutRequestedId)) {
     const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
     return {
       answer: 'Para preservar a confiabilidade, não vou apresentar afirmações sobre outros registros ou histórico que não fazem parte desta análise. Posso considerar exclusivamente o feedback ID ' + id + ', usando o ' + origin + '.',
