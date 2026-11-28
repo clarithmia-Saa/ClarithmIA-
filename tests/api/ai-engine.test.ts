@@ -237,6 +237,57 @@ describe('central AI provider engine', () => {
     assert.ok(result.details?.confidenceNotes?.some((note) => /limited context/i.test(note)));
   });
 
+  it('uses authoritative workspace scope metadata and blocks cross-record claims for a verified single record', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /scope=single_verified_record/);
+      assert.match(prompt, /exactly one record was retrieved/i);
+      assert.match(prompt, /recordVerified/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'O feedback ID 2001 é positivo. Outros feedbacks do workspace mostram a mesma tendência.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Analise o feedback ID 2001', {
+      scope: 'single_verified_record',
+      feedbackCountInContext: 1,
+      note: 'Exactly one record was retrieved from this organization by ID and is verified.',
+      feedbacks: [{ id: 2001, text: 'Corrida incrível!', recordVerified: true }],
+    }, Date.now() + 7000);
+    assert.match(result.answer, /não vou apresentar afirmações sobre outros registros/i);
+    assert.match(result.answer, /registro recuperado no workspace/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('does not describe a recent sample as the full workspace history', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /scope=recent_sample/);
+      assert.match(prompt, /totalFeedbackCount/);
+      assert.match(prompt, /newest sample/i);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 50 feedbacks mais recentes. O workspace possui 240 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Analise os feedbacks do workspace', {
+      scope: 'recent_sample',
+      feedbackCountInContext: 50,
+      totalFeedbackCount: 240,
+      sampleIsComplete: false,
+      note: 'The supplied records are the 50 most recent feedbacks.',
+      feedbacks: Array.from({ length: 50 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })),
+    }, Date.now() + 7000);
+    assert.match(result.answer, /50 feedbacks mais recentes/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('reports provider configuration without exposing API keys', () => {
     restoreEnv = setEnv({ GROQ_API_KEY: 'secret-groq-key', GEMINI_API_KEY: 'secret-gemini-key' });
     const status = getAIProviderStatus();
