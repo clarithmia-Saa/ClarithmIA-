@@ -150,6 +150,55 @@ describe('central AI provider engine', () => {
     assert.equal(result.urgency.inboxLevel, 'low');
   });
 
+
+  it('strips cross-record claims and unsupported evidence from individual analysis', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const fabricated = {
+      ...validAnalysis,
+      summary: 'This is identical to feedback ID 8 in workspace history.',
+      details: {
+        intent: { label: 'complaint', confidence: 0.9, evidence: ['waited three days', 'feedback ID 1040'] },
+        rootCause: { hypothesis: 'Other feedbacks show a recurring outage.', contributingFactors: ['The last 19 feedbacks mention this'], evidence: ['workspace history'] },
+        impact: { experience: 'This reduced retention across the audience.', retention: 'Users are likely to churn.', confidence: 0.9, evidence: ['not present in this record'] },
+        recommendations: [{ action: 'monitor', title: 'Review feedback ID 1040', rationale: 'The workspace history shows recurrence.', evidence: ['feedback ID 1040'] }],
+        relatedPatterns: { matchCount: 12, summary: 'Repeated issue', feedbackIds: ['1040'] },
+      },
+      urgency: { score: 20, level: 'high', reasons: ['The last 19 feedbacks show recurrence'] },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(fabricated) }, finish_reason: 'stop' }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.doesNotMatch(result.summary, /feedback ID 8|workspace history/i);
+    assert.deepEqual(result.details?.intent?.evidence, ['waited three days']);
+    assert.equal(result.details?.rootCause?.hypothesis, '');
+    assert.deepEqual(result.details?.rootCause?.contributingFactors, []);
+    assert.equal(result.details?.impact?.experience, undefined);
+    assert.equal(result.details?.impact?.retention, undefined);
+    assert.equal(result.details?.relatedPatterns, undefined);
+    assert.equal(result.details?.recommendations?.length, undefined);
+    assert.deepEqual(result.urgency.reasons, []);
+    assert.equal(result.urgency.level, 'low');
+  });
+
+  it('rejects a structured response truncated by the provider token limit', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch(() => new Response(JSON.stringify({
+      choices: [{ message: { content: '{"sentiment":' }, finish_reason: 'length' }],
+    }), { status: 200 }));
+    restoreFetch = mock.restore;
+    await assert.rejects(
+      analyzeFeedbackWithAI(feedback, Date.now() + 7000),
+      (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_OUTPUT_TRUNCATED',
+    );
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('reports provider configuration without exposing API keys', () => {
     restoreEnv = setEnv({ GROQ_API_KEY: 'secret-groq-key', GEMINI_API_KEY: 'secret-gemini-key' });
     const status = getAIProviderStatus();
