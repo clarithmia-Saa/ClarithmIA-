@@ -351,6 +351,7 @@ export type ChatArtifactDocument = {
   title: string;
   columns: Array<{ key: string; label: string }>;
   rows: Array<Record<string, string | number | boolean | null>>;
+  summary: string;
 };
 
 export async function answerWorkspaceQuestionWithArtifact(
@@ -365,7 +366,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     'The answer is the primary deliverable: explain what the feedback actually says, the most important individual feedback themes, concrete examples only when safe and supported, sentiment and urgency patterns, what is positive, what is problematic, likely implications, uncertainties, and prioritized next steps. Use clear headings and readable paragraphs. Avoid generic filler and do not merely announce that a file was created. Aim for a substantive analysis proportional to the available evidence.',
     'For each important individual feedback record, explain its meaning using the supplied subject/text/summary and available category, sentiment and urgency. Do not collapse all records into generic category counts. Never expose author identity or contact information, and do not reproduce raw feedback or direct quotes.',
     'Use only supplied workspace evidence and its scope metadata. For recent_sample, state the number analyzed and distinguish it from totalFeedbackCount; say the data is limited to the newest sample unless sampleIsComplete is true. For single_verified_record or single_user_supplied_text, do not describe it as a recent sample or make workspace-wide claims. For scope=none, do not claim workspace evidence. Never invent counts, dates, metrics, causes or trends. Distinguish observed facts from hypotheses and recommendations; explicitly say when a cause cannot be established.',
-    'The export is for format ' + format.toUpperCase() + '. Use 1 to 6 columns and 1 to 42 rows. Every row must use the exact column keys. Build a genuinely useful analytical report table: include feedback theme/category, what users are communicating (paraphrased, never raw text), interpretation, impact/urgency, and recommended action when supported. Prefer detail about individual feedback themes over a bare count-only table; use aggregate counts only when the supplied evidence supports them. If evidence is insufficient, create one row that explicitly states the limitation.',
+    'The export is for format ' + format.toUpperCase() + '. Use 1 to 10 columns and 1 to 120 rows. Every row must use the exact column keys. Build a genuinely useful analytical report table: include feedback theme/category, what users are communicating (paraphrased, never raw text), interpretation, impact/urgency, and recommended action when supported. Prefer detail about individual feedback themes over a bare count-only table; use aggregate counts only when the supplied evidence supports them. If evidence is insufficient, create one row that explicitly states the limitation.',
     'Privacy: do not include author names, handles, email addresses, phone numbers, URLs, raw feedback text, direct quotations or identifiers. Use only aggregate or minimized derived information.',
     'Keep cell values concise (maximum 180 characters). Use stable ASCII-like keys matching ^[a-z][a-z0-9_]{0,39}$. Use numbers for numeric values and strings for labels.',
     'User message: ' + message.slice(0, 3000),
@@ -398,12 +399,12 @@ export async function answerWorkspaceQuestionWithArtifact(
   const candidateColumns = Array.isArray(raw.columns) ? raw.columns : [];
   const candidateKeys = candidateColumns.map((column) => column && typeof column === 'object' && !Array.isArray(column)
     ? (column as Record<string, unknown>).key : null);
-  const hasValidColumns = candidateColumns.length >= 1 && candidateColumns.length <= 6 &&
+  const hasValidColumns = candidateColumns.length >= 1 && candidateColumns.length <= 10 &&
     candidateColumns.every((column, index) => column && typeof column === 'object' && !Array.isArray(column) &&
       typeof candidateKeys[index] === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(candidateKeys[index] as string)) &&
     new Set(candidateKeys).size === candidateKeys.length;
   const candidateRows = Array.isArray(raw.rows) ? raw.rows : [];
-  const hasValidRows = candidateRows.length >= 1 && candidateRows.length <= 42 &&
+  const hasValidRows = candidateRows.length >= 1 && candidateRows.length <= 120 &&
     candidateRows.every((row) => row && typeof row === 'object' && !Array.isArray(row));
   const useFallback = !hasValidColumns || !hasValidRows;
   if (fallbackRows.length === 0) fallbackRows.push({
@@ -436,5 +437,5 @@ export async function answerWorkspaceQuestionWithArtifact(
     }
     return output;
   });
-  return { answer, model: result.provider + '/' + result.model, summary, document: { title, columns, rows } };
+  return { answer, model: result.provider + '/' + result.model, summary, document: { title, summary, columns, rows } };
 }
