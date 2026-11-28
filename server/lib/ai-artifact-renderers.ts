@@ -1,23 +1,27 @@
 export type CsvColumn = { key: string; label: string };
-export type CsvDocument = { columns: CsvColumn[]; rows: Array<Record<string, unknown>> };
+export type CsvDocument = { columns: CsvColumn[]; rows: Array<Record<string, unknown>>; delimiter?: ',' | ';' | '\\t'; includeBom?: boolean };
 export type ArtifactDocument = {
   title?: string;
   columns: CsvColumn[];
   rows: Array<Record<string, unknown>>;
+  summary?: string;
+  generatedAt?: string;
 };
 
-const MAX_COLUMNS = 100;
-const MAX_ROWS = 10_000;
+const MAX_COLUMNS = 250;
+const MAX_ROWS = 50_000;
 const MAX_CELL_LENGTH = 32_000;
 
-function validateDocument(document: ArtifactDocument): void {
+function validateDocument(document: ArtifactDocument, format: 'csv' | 'xlsx' | 'pdf' = 'xlsx'): void {
   if (!document || !Array.isArray(document.columns) || !Array.isArray(document.rows)) {
     throw new TypeError("Document must contain columns and rows arrays.");
   }
-  if (document.columns.length === 0 || document.columns.length > MAX_COLUMNS) {
-    throw new RangeError("Document must contain between 1 and 100 columns.");
+  const columnLimit = format === 'pdf' ? 10 : format === 'xlsx' ? 250 : MAX_COLUMNS;
+  const rowLimit = format === 'xlsx' ? 50_000 : format === 'csv' ? 50_000 : 20_000;
+  if (document.columns.length === 0 || document.columns.length > columnLimit) {
+    throw new RangeError(`Document must contain between 1 and ${columnLimit} columns for ${format.toUpperCase()}.`);
   }
-  if (document.rows.length > MAX_ROWS) throw new RangeError("Document cannot contain more than 10000 rows.");
+  if (document.rows.length > rowLimit) throw new RangeError(`Document cannot contain more than ${rowLimit} rows for ${format.toUpperCase()}.`);
   const keys = new Set<string>();
   for (const column of document.columns) {
     if (!column || typeof column.key !== "string" || !/^[A-Za-z0-9_.-]{1,100}$/.test(column.key)) {
@@ -50,12 +54,13 @@ function escapeCell(value: unknown): string {
 
 /** UTF-8 CSV with BOM, semicolon delimiter and spreadsheet formula-injection protection. */
 export function renderCsv(document: CsvDocument): Uint8Array {
-  validateDocument(document);
+  validateDocument(document, 'csv');
+  const delimiter = document.delimiter ?? ';';
   const lines = [
-    document.columns.map((column) => escapeCell(column.label)).join(";"),
-    ...document.rows.map((row) => document.columns.map((column) => escapeCell(row?.[column.key])).join(";")),
+    document.columns.map((column) => escapeCell(column.label)).join(delimiter),
+    ...document.rows.map((row) => document.columns.map((column) => escapeCell(row?.[column.key])).join(delimiter)),
   ];
-  return new TextEncoder().encode("\uFEFF" + lines.join("\r\n") + "\r\n");
+  return new TextEncoder().encode((document.includeBom === false ? '' : '\uFEFF') + lines.join("\r\n") + "\r\n");
 }
 
 function xmlEscape(value: string): string {
@@ -75,13 +80,13 @@ function excelColumn(index: number): string {
   return result;
 }
 
-function excelCell(value: unknown, reference: string): string {
-  if (typeof value === "number" && Number.isFinite(value)) return `<c r="${reference}"><v>${value}</v></c>`;
-  if (typeof value === "boolean") return `<c r="${reference}" t="b"><v>${value ? 1 : 0}</v></c>`;
+function excelCell(value: unknown, reference: string, style = 0): string {
+  const styleAttr = style ? ' s="' + style + '"' : '';
+  if (typeof value === "number" && Number.isFinite(value)) return `<c r="${reference}"${styleAttr}><v>${value}</v></c>`;
+  if (typeof value === "boolean") return `<c r="${reference}" t="b"${styleAttr}><v>${value ? 1 : 0}</v></c>`;
   const text = value instanceof Date ? (Number.isNaN(value.getTime()) ? "" : value.toISOString())
     : value == null ? "" : typeof value === "string" ? value.slice(0, MAX_CELL_LENGTH) : JSON.stringify(value).slice(0, MAX_CELL_LENGTH);
-  // Inline strings avoid shared-string tables and preserve literal text without formula execution.
-  return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(text)}</t></is></c>`;
+  return `<c r="${reference}" t="inlineStr"${styleAttr}><is><t xml:space="preserve">${xmlEscape(text)}</t></is></c>`;
 }
 
 function crc32(bytes: Uint8Array): number {
@@ -133,25 +138,43 @@ function zipStored(files: Array<{ name: string; content: string }>): Uint8Array 
   return output;
 }
 
-/** Minimal standards-compliant XLSX workbook using inline strings and a stored ZIP container. */
+/** Multi-sheet XLSX workbook with a styled overview, filterable data and frozen headers. */
 export function renderXlsx(document: ArtifactDocument): Uint8Array {
-  validateDocument(document);
-  const rows = [document.columns.map((column) => column.label), ...document.rows.map((row) => document.columns.map((column) => row?.[column.key]))];
-  const sheetRows = rows.map((row, rowIndex) => {
-    const cells = row.map((value, columnIndex) => excelCell(value, excelColumn(columnIndex) + (rowIndex + 1))).join("");
-    return `<row r="${rowIndex + 1}">${cells}</row>`;
-  }).join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows}</sheetData></worksheet>`;
-  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Relatório" sheetId="1" r:id="rId1"/></sheets></workbook>`;
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`;
+  validateDocument(document, 'xlsx');
+  const encoder = new TextEncoder();
+  const makeSheet = (rows: unknown[][], widths: number[], header = false, autoFilter = false) => {
+    const sheetRows = rows.map((row, rowIndex) => {
+      const cells = row.map((value, columnIndex) => excelCell(value, excelColumn(columnIndex) + (rowIndex + 1), header && rowIndex === 0 ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : 0))).join("");
+      return `<row r="${rowIndex + 1}">${cells}</row>`;
+    }).join("");
+    const cols = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${Math.min(60, Math.max(12, width))}" customWidth="1"/>`).join("");
+    const filter = autoFilter ? `<autoFilter ref="A1:${excelColumn(widths.length - 1)}${rows.length}"/>` : "";
+    const freeze = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetFormatPr defaultRowHeight="18"/>${freeze}<cols>${cols}</cols><sheetData>${sheetRows}</sheetData>${filter}</worksheet>`;
+  };
+  const headers = document.columns.map((column) => column.label);
+  const dataRows = document.rows.map((row) => document.columns.map((column) => row?.[column.key] ?? ""));
+  const dataSheet = makeSheet([headers, ...dataRows], document.columns.map((column) => Math.max(column.label.length, ...document.rows.slice(0, 300).map((row) => String(row?.[column.key] ?? "").length).slice(0, 300))), true, true);
+  const overviewRows = [
+    ["CLARITHMIA | RELATÓRIO DE INTELIGÊNCIA", ""],
+    ["Relatório", document.title || "Análise de feedbacks"],
+    ["Resumo executivo", document.summary || "Consulte a aba Dados para explorar os registros exportados."],
+    ["Registros exportados", document.rows.length],
+    ["Colunas", document.columns.length],
+    ["Gerado em", document.generatedAt || new Date().toISOString()],
+    ["Como usar", "A aba Dados contém os registros. Os cabeçalhos possuem filtros e permanecem fixos durante a rolagem."],
+  ];
+  const overviewSheet = makeSheet(overviewRows, [28, 90]);
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Visão geral" sheetId="1" r:id="rId1"/><sheet name="Dados" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029"/></workbook>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos Display"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173B46"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
   const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
-  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`;
+  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   return zipStored([
-    { name: "[Content_Types].xml", content: contentTypes },
-    { name: "_rels/.rels", content: rootRels },
-    { name: "xl/workbook.xml", content: workbook },
-    { name: "xl/_rels/workbook.xml.rels", content: workbookRels },
-    { name: "xl/worksheets/sheet1.xml", content: sheet },
+    { name: "[Content_Types].xml", content: contentTypes }, { name: "_rels/.rels", content: rootRels },
+    { name: "xl/workbook.xml", content: workbook }, { name: "xl/_rels/workbook.xml.rels", content: workbookRels },
+    { name: "xl/styles.xml", content: styles }, { name: "xl/worksheets/sheet1.xml", content: overviewSheet },
+    { name: "xl/worksheets/sheet2.xml", content: dataSheet },
   ]);
 }
 
@@ -184,21 +207,21 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
 
 /** Multi-page ClarithmIA report with wrapped analytical cells and repeating page headers. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
-  validateDocument(document);
-  if (document.columns.length > 6) throw new RangeError("PDF export supports up to 6 columns.");
-  const pageWidth = 595;
+  validateDocument(document, 'pdf');
+  const landscape = document.columns.length > 5;
+  const pageWidth = landscape ? 842 : 595;
   const left = 48;
-  const tableWidth = 499;
+  const tableWidth = landscape ? 746 : 499;
   const colWidth = tableWidth / document.columns.length;
   const pages: string[][] = [];
   let commands: string[] = [];
   let y = 0;
   const startPage = () => {
-    commands = ["0.10 0.17 0.22 rg", left + " 790 499 30 re f", "BT",
+    commands = ["0.10 0.17 0.22 rg", left + " 790 " + tableWidth + " 30 re f", "BT",
       "1 1 1 rg", "/F1 15 Tf", "1 0 0 1 60 800 Tm (" + pdfText(document.title || "ClarithmIA - Relatorio de feedback") + ") Tj",
       "0.15 0.22 0.27 rg", "/F1 8 Tf", "1 0 0 1 48 770 Tm (CLARITHMIA | INTELIGENCIA DE FEEDBACK) Tj",
       "0.38 0.45 0.50 rg", "/F1 7 Tf", "1 0 0 1 48 756 Tm (" +
-        pdfText("Amostra recente | " + document.rows.length + " registros apresentados") + ") Tj",
+        pdfText((document.summary || "Relatório baseado nas evidências disponíveis") + " | " + document.rows.length + " registros") + ") Tj",
       "0.08 0.13 0.17 rg"];
     y = 735;
     const headerHeight = 24;
