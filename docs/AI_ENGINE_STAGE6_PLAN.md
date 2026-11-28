@@ -1,0 +1,81 @@
+# Etapa 6 — Qualidade e inteligência das respostas do Motor IA
+
+Status: autorizada em 2026-11-28. Execução na branch `test/vercel-multitenant`.
+Production permanece fora do escopo.
+
+## Objetivo
+
+Aumentar a utilidade real das respostas do ClarithmIA: compreender evidências disponíveis, explicar feedbacks individuais e padrões, separar fatos de hipóteses, recomendar próximos passos e gerar arquivos coerentes com a análise.
+
+## Regras que não mudam
+
+- Groq continua como motor operacional central para dados reais, condicionado a `GROQ_API_KEY`, `AI_GROQ_REAL_DATA_ENABLED=true` e confirmação efetiva de ZDR em `AI_GROQ_ZDR_CONFIRMED=true`.
+- Gemini não é fallback de dados reais nem recebe texto bruto de feedback. Seu uso complementar pós-sync continua fora do rollout desta etapa até existir contrato minimizado, fila e testes próprios.
+- Não inventar métricas, causas, tendências ou capacidades; declarar amostras e limites.
+- Preservar isolamento por organização, permissões e redação de dados pessoais.
+- Não executar ações externas/destrutivas sem confirmação humana.
+- Manter o dispatcher Vercel atual e o limite de 12 Functions; evitar novas funções serverless.
+- Trabalhar somente na branch de Preview; não alterar Production.
+- Preferir soluções que não adicionem custo fixo ou dependências pagas desnecessárias.
+
+## Entregas em sequência
+
+### 6.1 — Qualidade da análise individual
+- Revisar o contrato estruturado de análise e sua apresentação em Detalhes do feedback.
+- Tornar explícitos: intenção, evidências, hipótese de causa, impacto potencial, confiança e recomendações.
+- Garantir que hipóteses não sejam apresentadas como causas confirmadas e que campos ausentes não pareçam análises concluídas.
+- Validar coerência entre escala numérica, percentuais, rótulos e indicadores visuais.
+- Testar com exemplos positivos, negativos, mistos e com evidência insuficiente.
+
+### 6.2 — Contexto e raciocínio do Chat IA
+- Melhorar a seleção e delimitação dos dados usados em perguntas sobre o workspace.
+- Não tratar a amostra recente de até 50 feedbacks como histórico completo.
+- Responder sobre registros individuais e padrões com explicações específicas, sem reduzir tudo a contagens genéricas.
+- Distinguir fatos observados, hipóteses, recomendações e lacunas de informação.
+- Manter conversas gerais sem carregar feedbacks desnecessariamente.
+
+### 6.3 — Relatórios e arquivos
+- Melhorar a profundidade e a organização dos PDFs, com evidências resumidas, interpretações, prioridades, limitações e recomendações.
+- Preservar e evoluir o Excel, garantindo que tabelas e gráficos representem dados reais.
+- Fazer o texto da resposta e o arquivo serem consistentes entre si.
+- Evoluir formatos adicionais somente com renderizadores determinísticos testáveis; não prometer formatos que ainda não estejam implementados.
+
+### 6.4 — Confiabilidade e eficiência
+- Testar erros de provedor, limites de tempo, respostas estruturadas inválidas e falta de evidência.
+- Evitar chamadas redundantes e controlar tamanho de contexto e custo de tokens.
+- Verificar permissões, isolamento multi-tenant e ausência de dados pessoais nos prompts/exports.
+- Executar typecheck, testes relevantes e build; depois validar Preview READY e testes funcionais.
+
+## Critérios de conclusão
+
+1. Análises individuais explicam o feedback sem extrapolar as evidências.
+2. Chat IA responde perguntas sobre o workspace com escopo e limitações claros.
+3. Resposta conversacional e arquivo solicitado são úteis e consistentes.
+4. PDF e XLSX não inventam dados nem omitem limitações.
+5. Testes e Preview passam, com o limite de Functions respeitado.
+6. Production permanece inalterada.
+
+## Diagnóstico inicial registrado
+
+- O motor já possui um schema rico para intenção, intensidade emocional, hipótese de causa, impacto, recomendações e notas de confiança; a UI de Detalhes já apresenta boa parte desses campos. Portanto, a primeira entrega deve corrigir inconsistências reais de qualidade/representação, não duplicar recursos existentes.
+- O Chat carrega uma amostra limitada aos 50 feedbacks mais recentes quando identifica intenção explícita de consulta ao workspace. O prompt já exige declarar que a amostra não é necessariamente todo o histórico; a etapa 6.2 deve preservar e melhorar essa transparência, sem alegar análise global.
+- A geração com arquivo já solicita resposta conversacional independente e tabela estruturada; a etapa 6.3 deve validar e aprofundar a qualidade, não recriar o AI Studio ou a biblioteca Reports.
+- A análise individual é sob demanda; análise automática de todos os feedbacks e fila Gemini pós-sync continuam fora do escopo imediato e não serão ativadas implicitamente.
+
+## Ideias comerciais anotadas
+
+- Relatórios por área (Produto, Suporte, Engenharia e Liderança), mantendo evidências e limites de amostra.
+- Recomendações priorizadas por impacto e urgência com aprovação humana.
+- Comparação de períodos e canais quando houver volume e dados suficientes.
+- Indicador de confiança e cobertura dos dados como diferencial de transparência.
+
+## Ideias em espera
+
+- Fila de enriquecimento assíncrono para novos feedbacks.
+- Clustering entre fontes e busca semântica no workspace.
+- Revisor complementar Gemini pós-sync com payload minimizado e fila durável.
+- Digest executivo semanal e benchmark anonimizado multilíngue.
+
+## Frase de produto
+
+“Não basta saber o que as pessoas disseram. É preciso entender o que isso significa e o que fazer a seguir.”
