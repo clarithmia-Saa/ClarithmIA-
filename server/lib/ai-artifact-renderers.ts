@@ -179,11 +179,18 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 }
 
 function pdfText(value: unknown): string {
-  const raw = value == null ? "" : typeof value === "string" ? value : String(value);
-  return raw.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "?")
-    .split(String.fromCharCode(92)).join(" ").split("(").join(" ").split(")").join(" ").slice(0, 1200);
+  const raw = (value == null ? "" : typeof value === "string" ? value : String(value)).slice(0, 1200);
+  const cp1252: Record<string, number> = { '€': 128, '‚': 130, 'ƒ': 131, '„': 132, '…': 133, '†': 134, '‡': 135, 'ˆ': 136, '‰': 137, 'Š': 138, '‹': 139, 'Œ': 140, 'Ž': 142, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '–': 150, '—': 151, '˜': 152, '™': 153, 'š': 154, '›': 155, 'œ': 156, 'ž': 158, 'Ÿ': 159 };
+  let output = '';
+  for (const character of raw) {
+    const code = cp1252[character] ?? character.codePointAt(0)!;
+    if (code < 32 || code > 255 || (code > 127 && code < 160)) { output += '?'; continue; }
+    if (code === 40 || code === 41 || code === 92) output += '\\' + String.fromCharCode(code);
+    else if (code > 126) output += '\\' + code.toString(8).padStart(3, '0');
+    else output += String.fromCharCode(code);
+  }
+  return output;
 }
-
 function wrapPdfText(value: unknown, maxChars: number): string[] {
   const text = pdfText(value).trim();
   if (!text) return [""];
