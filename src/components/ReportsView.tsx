@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import type { Translation } from '@/i18n';
 import { fetchReports, type ReportsData } from '@/lib/reports';
-import { downloadReportsCsv, openReportsPdf } from '@/lib/reports-export';
 import { getAuthToken, supabase } from '@/lib/supabase';
 
 type RangeId = '7d' | '30d' | 'quarter';
@@ -135,28 +134,81 @@ function ReportsView({ t }: { t: Translation }) {
     return `clarithmia-reports-${new Date(reports.period.to).toISOString().slice(0, 10)}`;
   }, [reports]);
 
-  const handleExportCsv = () => {
+  async function createReportsArtifact(format: 'csv' | 'pdf') {
     if (!reports || loading || exporting) return;
-    setExporting('csv');
+    setExporting(format);
     setExportStatus(null);
     try {
-      downloadReportsCsv(reports, exportFilename, pt ? 'pt-BR' : 'en-US');
-      setExportStatus(pt ? 'CSV exportado com sucesso.' : 'CSV exported successfully.');
-    } catch {
-      setExportStatus(pt ? 'Não foi possível gerar o CSV. Tente novamente.' : 'Could not generate the CSV. Please try again.');
+      const token = await getAuthToken();
+      if (!token) throw new Error('AUTH_REQUIRED');
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('AUTH_REQUIRED');
+      const { data: memberships, error: membershipError } = await supabase.from('organization_members')
+        .select('organization_id').eq('user_id', auth.user.id);
+      if (membershipError || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      const organizationId = memberships[0].organization_id;
+      setArtifactWorkspaceId(organizationId);
+
+      const columns = [
+        { key: 'section', label: pt ? 'Seção' : 'Section' },
+        { key: 'indicator', label: pt ? 'Indicador' : 'Indicator' },
+        { key: 'count', label: pt ? 'Quantidade' : 'Count' },
+        { key: 'percent', label: pt ? 'Percentual' : 'Percentage' },
+        { key: 'details', label: pt ? 'Detalhes' : 'Details' },
+      ];
+      const rows: Array<Record<string, unknown>> = [];
+      const add = (section: string, indicator: string, count: unknown = '', percent: unknown = '', details: unknown = '') => {
+        rows.push({ section, indicator, count, percent, details });
+      };
+      const pct = (value: number | null) => value === null ? '' : new Intl.NumberFormat(pt ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(value) + '%';
+      add(pt ? 'Período' : 'Period', pt ? 'Intervalo' : 'Range', '', '', reports.period.from + ' — ' + reports.period.to);
+      add(pt ? 'Período' : 'Period', pt ? 'Fuso horário' : 'Time zone', '', '', reports.period.timezone);
+      add(pt ? 'Filtros' : 'Filters', pt ? 'Origem' : 'Source', '', '', reports.filters.source ?? (pt ? 'Todos' : 'All'));
+      add(pt ? 'Filtros' : 'Filters', pt ? 'Canal' : 'Channel', '', '', reports.filters.channel ?? (pt ? 'Todos' : 'All'));
+      add(pt ? 'Filtros' : 'Filters', pt ? 'Sentimento' : 'Sentiment', '', '', reports.filters.sentiment ?? (pt ? 'Todos' : 'All'));
+      add(pt ? 'Filtros' : 'Filters', pt ? 'Categoria' : 'Category', '', '', reports.filters.category ?? (pt ? 'Todas' : 'All'));
+      add(pt ? 'Indicadores' : 'Metrics', pt ? 'Total de feedbacks' : 'Total feedback', reports.kpis.total_feedback);
+      add(pt ? 'Indicadores' : 'Metrics', pt ? 'Alta urgência' : 'High urgency', reports.kpis.high_urgency_count);
+      add(pt ? 'Indicadores' : 'Metrics', pt ? 'Críticos' : 'Critical', reports.kpis.critical_count);
+      for (const [key, label] of [['positive', pt ? 'Positivo' : 'Positive'], ['neutral', pt ? 'Neutro' : 'Neutral'], ['negative', pt ? 'Negativo' : 'Negative']] as const) {
+        const item = reports.sentiment_distribution[key];
+        add(pt ? 'Sentimento' : 'Sentiment', label, item?.count ?? 0, pct(item?.percent ?? null));
+      }
+      for (const item of reports.channel_distribution) add(pt ? 'Canais' : 'Channels', item.channel, item.count, pct(item.percent));
+      for (const item of reports.urgency_distribution) add(pt ? 'Urgência' : 'Urgency', item.level, item.count, pct(item.percent));
+      for (const item of reports.trend) add(pt ? 'Tendência diária' : 'Daily trend', item.date, item.total, '', (pt ? 'Positivo' : 'Positive') + ': ' + item.positive + '; ' + (pt ? 'Neutro' : 'Neutral') + ': ' + item.neutral + '; ' + (pt ? 'Negativo' : 'Negative') + ': ' + item.negative);
+
+      const title = (pt ? 'Relatório ClarithmIA ' : 'ClarithmIA Report ') + new Date(reports.period.to).toISOString().slice(0, 10);
+      const summary = (pt ? 'Relatório de ' : 'Report for ') + reports.period.from + ' — ' + reports.period.to + ' · ' + reports.kpis.total_feedback + (pt ? ' feedbacks' : ' feedback records');
+      const createResponse = await fetch('/api/ai/artifacts?format=' + format, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': organizationId, 'content-type': 'application/json' },
+        body: JSON.stringify({ title, summary, source: 'reports', document: { title, columns, rows }, snapshot: { periodFrom: reports.period.from, periodTo: reports.period.to, timezone: reports.period.timezone, totalFeedback: reports.kpis.total_feedback, formatVersion: 1 } }),
+        cache: 'no-store',
+      });
+      const created = await createResponse.json() as { artifact?: { id: string; title?: string }; error?: { message?: string } };
+      if (!createResponse.ok || !created.artifact?.id) throw new Error(created.error?.message || 'ARTIFACT_CREATE_FAILED');
+
+      const downloadResponse = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(created.artifact.id), {
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': organizationId }, cache: 'no-store',
+      });
+      if (!downloadResponse.ok) throw new Error('ARTIFACT_DOWNLOAD_FAILED');
+      const objectUrl = URL.createObjectURL(await downloadResponse.blob());
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl; anchor.download = title + '.' + format;
+      anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      await loadArtifacts();
+      setExportStatus(pt ? 'Arquivo gerado e salvo na biblioteca compartilhada.' : 'File generated and saved to the shared library.');
+    } catch (error) {
+      setExportStatus(error instanceof Error ? error.message : (pt ? 'Não foi possível gerar o arquivo.' : 'Could not generate the file.'));
     } finally {
       setExporting(null);
     }
-  };
+  }
 
-  const handleExportPdf = () => {
-    if (!reports || loading || exporting) return;
-    setExportStatus(null);
-    const opened = openReportsPdf(reports, exportFilename, pt ? 'pt-BR' : 'en-US');
-    setExportStatus(opened
-      ? (pt ? 'Documento preparado. Use “Salvar como PDF” na janela de impressão.' : 'Document prepared. Choose “Save as PDF” in the print dialog.')
-      : (pt ? 'A janela de impressão foi bloqueada. Permita pop-ups e tente novamente.' : 'The print window was blocked. Allow pop-ups and try again.'));
-  };
+  const handleExportCsv = () => { void createReportsArtifact('csv'); };
+  const handleExportPdf = () => { void createReportsArtifact('pdf'); };
 
   const rangeOptions = [
     { id: '7d' as RangeId, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
