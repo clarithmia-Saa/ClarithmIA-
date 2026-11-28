@@ -129,6 +129,28 @@ function ReportsView({ t }: { t: Translation }) {
     } finally { setArtifactBusy(null); }
   }
 
+  async function deleteLibraryArtifact(item: ArtifactItem) {
+    const confirmed = window.confirm(pt
+      ? `Excluir definitivamente "${item.title}"? O arquivo e seus dados armazenados serão removidos e não poderão ser recuperados.`
+      : `Permanently delete "${item.title}"? The file and its stored data will be removed and cannot be recovered.`);
+    if (!confirmed) return;
+    setArtifactBusy(item.id);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('AUTH_REQUIRED');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), {
+        method: 'DELETE',
+        headers: { authorization: 'Bearer ' + token, ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) },
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('ARTIFACT_DELETE_FAILED');
+      setArtifacts((current) => current.filter((entry) => entry.id !== item.id));
+      setArtifactError(null);
+    } catch (error) {
+      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_DELETE_FAILED');
+    } finally { setArtifactBusy(null); }
+  }
+
   const exportFilename = useMemo(() => {
     if (!reports) return 'clarithmia-reports';
     return `clarithmia-reports-${new Date(reports.period.to).toISOString().slice(0, 10)}`;
@@ -451,7 +473,8 @@ function ReportsView({ t }: { t: Translation }) {
         {artifacts.length ? <div className="reports-artifact-list">{artifacts.map((item) => <div className="reports-artifact-item" key={item.id}>
           <div className="reports-artifact-type">{item.format.toUpperCase()}</div><div className="reports-artifact-meta"><strong>{item.title}</strong><span>{item.summary || (pt ? 'Arquivo gerado pela IA' : 'AI-generated file')} · {new Date(item.created_at).toLocaleDateString(pt ? 'pt-BR' : 'en-US')}</span></div>
           <button type="button" onClick={() => void downloadLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Baixar arquivo' : 'Download file'}><Download size={15} /></button>
-          <button type="button" onClick={() => void archiveLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Arquivar arquivo' : 'Archive file'}><RefreshCw size={14} /></button>
+          <button type="button" onClick={() => void archiveLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Arquivar arquivo' : 'Archive file'} title={pt ? 'Arquivar por até 60 dias' : 'Archive for up to 60 days'}><RefreshCw size={14} /></button>
+          <button type="button" onClick={() => void deleteLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Excluir definitivamente' : 'Delete permanently'} title={pt ? 'Excluir definitivamente' : 'Delete permanently'}><span aria-hidden="true">×</span></button>
         </div>)}</div> : <div className="reports-artifact-empty">{pt ? 'Nenhum arquivo gerado ainda. Escolha PDF, Excel ou CSV no botão + do Chat IA.' : 'No generated files yet. Choose PDF, Excel or CSV from the Chat AI + button.'}</div>}
       </section>
 
