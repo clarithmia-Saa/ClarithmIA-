@@ -156,7 +156,6 @@ export default createHandler({
       select: 'id,storage_path',
       organization_id: 'eq.' + identity.orgId,
       is_archived: 'eq.true',
-      source_module: 'eq.reports',
       archived_at: 'lt.' + cutoff,
       order: 'archived_at.asc',
       limit: '5',
@@ -174,7 +173,6 @@ export default createHandler({
           id: 'eq.' + expired.id,
           organization_id: 'eq.' + identity.orgId,
           is_archived: 'eq.true',
-          source_module: 'eq.reports',
           archived_at: 'lt.' + cutoff,
         });
         const metadataDelete = await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
