@@ -106,20 +106,33 @@ const ChatYouTubeIcon = PLATFORM_ICONS.youtube;
 const ChatZendeskIcon = PLATFORM_ICONS.support;
 const ChatPlayStoreIcon = PLATFORM_ICONS.playstore;
 
-function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
+function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegration }: { t: Translation; storageKey: string | null; organizationId: string | null; onNavigate: (target: string) => void; onConnectIntegration: () => void }) {
+  const [restoredChat] = useState(() => {
+    if (!storageKey) return null;
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as { messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null };
+      return {
+        messages: Array.isArray(parsed.messages) ? parsed.messages.filter((item) => item && typeof item.id === 'number' && (item.role === 'user' || item.role === 'ai')) : [],
+        input: typeof parsed.input === 'string' ? parsed.input : '',
+        mode: parsed.mode === 'analytical' || parsed.mode === 'build' ? parsed.mode : 'analytical',
+        requestedFormat: parsed.requestedFormat === null || parsed.requestedFormat === 'csv' || parsed.requestedFormat === 'xlsx' || parsed.requestedFormat === 'pdf' ? parsed.requestedFormat : null,
+      };
+    } catch { return null; }
+  });
+  const [messages, setMessages] = useState<Message[]>(restoredChat?.messages ?? []);
+  const [input, setInput] = useState(restoredChat?.input ?? '');
   const [animatedPlaceholder, setAnimatedPlaceholder] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
   const [thinking, setThinking] = useState(false);
-  const [mode, setMode] = useState<ChatMode>('analytical');
+  const [mode, setMode] = useState<ChatMode>(restoredChat?.mode ?? 'analytical');
   const [modeOpen, setModeOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
-  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(null);
+  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(restoredChat?.requestedFormat ?? null);
   const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
   const [workspaceInitials, setWorkspaceInitials] = useState('WS');
-  const [chatStorageKey, setChatStorageKey] = useState<string | null>(null);
-  const [chatRestored, setChatRestored] = useState(false);
+  const [chatRestored] = useState(true);
   const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -127,47 +140,25 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const idRef = useRef(0);
   useEffect(() => {
     let active = true;
-    void (async () => {
-      try {
-        const { data: auth } = await supabase.auth.getUser();
-        if (!auth.user) return;
-        const { data: memberships } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-        if (!memberships || memberships.length !== 1) return;
-        const orgId = memberships[0].organization_id;
-        const storageKey = 'clarithmia:chat:v1:' + auth.user.id + ':' + orgId;
-        if (active) {
-          setChatStorageKey(storageKey);
-          try {
-            const saved = sessionStorage.getItem(storageKey);
-            if (saved) {
-              const parsed = JSON.parse(saved) as { messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null; savedAt?: number };
-              if (Array.isArray(parsed.messages)) {
-                setMessages(parsed.messages.filter((item) => item && typeof item.id === 'number' && (item.role === 'user' || item.role === 'ai')));
-                idRef.current = Math.max(0, ...parsed.messages.map((item) => Number(item?.id) || 0));
-              }
-              if (typeof parsed.input === 'string') setInput(parsed.input);
-              if (parsed.mode === 'analytical' || parsed.mode === 'build') setMode(parsed.mode);
-              if (parsed.requestedFormat === null || parsed.requestedFormat === 'csv' || parsed.requestedFormat === 'xlsx' || parsed.requestedFormat === 'pdf') setRequestedFormat(parsed.requestedFormat);
-            }
-          } catch { /* Ignore malformed or unavailable session cache. */ }
-          setChatRestored(true);
-        }
-        const { data: workspace } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
-        const initials = String(workspace?.name || '').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
+    if (!storageKey) return;
+    idRef.current = Math.max(0, ...((restoredChat?.messages ?? []).map((item) => Number(item?.id) || 0)));
+    if (organizationId) {
+      void supabase.from('organizations').select('name').eq('id', organizationId).maybeSingle().then(({ data }) => {
+        const initials = String(data?.name || '').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
         if (active && initials) setWorkspaceInitials(initials);
-      } catch { /* Keep neutral workspace initials if profile lookup is unavailable. */ }
-    })();
+      });
+    }
     return () => { active = false; };
-  }, []);
+  }, [storageKey, organizationId]);
 
   useEffect(() => {
-    if (!chatStorageKey || !chatRestored) return;
+    if (!storageKey || !chatRestored) return;
     try {
-      sessionStorage.setItem(chatStorageKey, JSON.stringify({
+      sessionStorage.setItem(storageKey, JSON.stringify({
         messages, input, mode, requestedFormat, savedAt: Date.now(),
       }));
     } catch { /* Session storage can be unavailable or full; keep the live chat usable. */ }
-  }, [chatStorageKey, chatRestored, messages, input, mode, requestedFormat]);
+  }, [storageKey, chatRestored, messages, input, mode, requestedFormat]);
 
   function resetConversation() {
     setMessages([]);
@@ -175,8 +166,8 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
     setRequestedFormat(null);
     setThinking(false);
     idRef.current = 0;
-    if (chatStorageKey) {
-      try { sessionStorage.removeItem(chatStorageKey); } catch { /* Ignore unavailable storage. */ }
+    if (storageKey) {
+      try { sessionStorage.removeItem(storageKey); } catch { /* Ignore unavailable storage. */ }
     }
   }
 
