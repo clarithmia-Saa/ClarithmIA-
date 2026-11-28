@@ -56,7 +56,8 @@ function ReportsView({ t }: { t: Translation }) {
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
-  const [artifactSyncing, setArtifactSyncing] = useState(false);\n  const [activeArtifactFormat, setActiveArtifactFormat] = useState('all');
+  const [artifactSyncing, setArtifactSyncing] = useState(false);
+  const [activeArtifactFormat, setActiveArtifactFormat] = useState('all');
   const [artifactWorkspaceId, setArtifactWorkspaceId] = useState<string | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
@@ -101,7 +102,9 @@ function ReportsView({ t }: { t: Translation }) {
     }
   }, []);
 
-  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);\n\n  const artifactFormats = useMemo(() => {
+  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);
+
+  const artifactFormats = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of artifacts) {
       const format = item.format.toLowerCase();
