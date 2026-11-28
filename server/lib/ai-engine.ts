@@ -237,7 +237,7 @@ function normalizedEvidenceText(value: string): string {
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(value);
+  return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|\\bids?\\s*(?:de\\s*)?\\d+\\s*(?:a|ate|to|-)\\s*\\d+\\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(value);
 }
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
@@ -266,7 +266,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const details = normalizeAnalysisDetails(raw.details, safe);
   const normalizedText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
   const hasContext = Boolean(safe.subject || safe.rating !== null || safe.language);
-  const confidenceCeiling = normalizedText.length <= 24 ? 0.65 : !hasContext ? 0.78 : 0.88;
+  const confidenceCeiling = normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
   const calibratedConfidence = Math.min(clamp(raw.confidence, 0, 1, 0.5), confidenceCeiling);
   const confidenceNotes = [
     ...(details?.confidenceNotes ?? []),
@@ -331,6 +331,16 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     'User message: ' + message.slice(0, 3000),
     'Relevant workspace evidence (JSON; may be empty when the question is general): ' + JSON.stringify(context).slice(0, 24000),  ].join('\n\n');
   const result = await generate(prompt, false, deadlineAt, true);
+  const scopedContext = context && typeof context === 'object' ? context as { scope?: string; feedbacks?: Array<{ id?: string | number; recordVerified?: boolean }> } : {};
+  if (scopedContext.scope === 'single_requested_feedback' && hasCrossRecordClaim(result.text)) {
+    const target = scopedContext.feedbacks?.[0];
+    const id = target?.id ? String(target.id) : 'solicitado';
+    const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
+    return {
+      answer: 'Para preservar a confiabilidade, não vou apresentar afirmações sobre outros registros ou histórico que não fazem parte desta análise. Posso considerar exclusivamente o feedback ID ' + id + ', usando o ' + origin + '.',
+      model: result.provider + '/' + result.model,
+    };
+  }
   return { answer: result.text.slice(0, 10000), model: result.provider + '/' + result.model };
 }
 
