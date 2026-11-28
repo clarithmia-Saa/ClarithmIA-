@@ -228,11 +228,11 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
 
 
 function normalizedEvidenceText(value: string): string {
-  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  return /\\b(?:feedback\\s*)?ids?\\s*[:#-]?\\s*\\d+\\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \\d+ feedbacks?|last \\d+ feedbacks?|previous \\d+ feedbacks?|other feedbacks?/i.test(value);
+  return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(value);
 }
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
