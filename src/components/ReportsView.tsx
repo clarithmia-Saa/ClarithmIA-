@@ -56,6 +56,7 @@ function ReportsView({ t }: { t: Translation }) {
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
+  const [artifactSyncing, setArtifactSyncing] = useState(false);
   const [artifactWorkspaceId, setArtifactWorkspaceId] = useState<string | null>(null);
 
   const loadReports = useCallback(async (signal: AbortSignal) => {
@@ -79,11 +80,12 @@ function ReportsView({ t }: { t: Translation }) {
   }, [loadReports]);
 
   const loadArtifacts = useCallback(async () => {
+    setArtifactSyncing(true);
     try {
       const token = await getAuthToken();
-      if (!token) return;
+      if (!token) throw new Error('AUTH_REQUIRED');
       const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return;
+      if (!auth.user) throw new Error('AUTH_REQUIRED');
       const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
       if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
       setArtifactWorkspaceId(memberships[0].organization_id);
@@ -94,6 +96,8 @@ function ReportsView({ t }: { t: Translation }) {
       setArtifactError(null);
     } catch (error) {
       setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_LIBRARY_FAILED');
+    } finally {
+      setArtifactSyncing(false);
     }
   }, []);
 
@@ -467,7 +471,7 @@ function ReportsView({ t }: { t: Translation }) {
       <section className="panel reports-artifact-library">
         <div className="reports-artifact-heading">
           <div><span className="panel-kicker"><FileText size={13} /> {pt ? 'AI STUDIO' : 'AI STUDIO'}</span><h2>{pt ? 'Arquivos gerados' : 'Generated files'}</h2><p>{pt ? 'Materiais criados pelo Chat IA ficam disponíveis nesta biblioteca.' : 'Files created by Chat AI are available in this library.'}</p></div>
-          <button type="button" className="reports-library-refresh" onClick={() => void loadArtifacts()}><RefreshCw size={14} /> {pt ? 'Atualizar' : 'Refresh'}</button>
+          <button type="button" className="reports-library-refresh" onClick={() => void loadArtifacts()} disabled={artifactSyncing} aria-busy={artifactSyncing}><RefreshCw size={14} /> {artifactSyncing ? (pt ? 'Sincronizando…' : 'Syncing…') : (pt ? 'Sincronizar biblioteca' : 'Sync library')}</button>
         </div>
         {artifactError && <p className="reports-artifact-error" role="alert">{pt ? 'Não foi possível concluir a operação da biblioteca.' : 'The library operation could not be completed.'}</p>}
         {artifacts.length ? <div className="reports-artifact-list">{artifacts.map((item) => <div className="reports-artifact-item" key={item.id}>
