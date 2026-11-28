@@ -36,10 +36,14 @@ Status: implementação inicial concluída na branch de Preview; validação de 
 - Manter conversas gerais sem carregar feedbacks desnecessariamente.
 
 ### 6.3 — Relatórios e arquivos
-- Melhorar a profundidade e a organização dos PDFs, com evidências resumidas, interpretações, prioridades, limitações e recomendações.
-- Preservar e evoluir o Excel, garantindo que tabelas e gráficos representem dados reais.
+Status: modernização inicial dos Engines implementada na branch de Preview; validação de build e testes pendentes.
+- PDF: paginação, layout paisagem para tabelas mais largas, resumo no cabeçalho e preservação de caracteres compatíveis com WinAnsi.
+- XLSX: workbook com abas Visão geral e Dados, estilos, filtros automáticos, cabeçalho congelado e largura de colunas adaptada.
+- CSV: delimitadores configuráveis (vírgula, ponto e vírgula ou tabulação), BOM UTF-8 opcional, escaping consistente e proteção contra injeção de fórmulas.
+- Limites separados por formato: PDF até 10 colunas/20.000 linhas; XLSX até 250 colunas/50.000 linhas; CSV até 250 colunas/50.000 linhas. Payload, memória e tamanho final continuam limitados pelo serviço de artefatos.
+- Contrato estruturado de IA ampliado para até 10 colunas e 120 linhas, com resumo executivo anexado ao documento.
+- Próximas melhorias ainda necessárias: gráficos reais em PDF/XLSX, relatório PDF narrativo com seções independentes, e CSVs múltiplos/ZIP para datasets separados.
 - Fazer o texto da resposta e o arquivo serem consistentes entre si.
-- Evoluir formatos adicionais somente com renderizadores determinísticos testáveis; não prometer formatos que ainda não estejam implementados.
 
 ### 6.4 — Confiabilidade e eficiência
 - Testar erros de provedor, limites de tempo, respostas estruturadas inválidas e falta de evidência.
@@ -89,3 +93,13 @@ Status: implementação inicial concluída na branch de Preview; validação de 
 - A resposta da API identifica o escopo real: registro individual verificado, texto fornecido pelo usuário, amostra recente ou ausência de dados carregados.
 - O contexto mantém os marcadores de proveniência até o prompt; arquivos e snapshots recebem o escopo correto em vez de presumir sempre “últimos 50”.
 - Conversas gerais continuam sem consulta ao banco de feedbacks.
+
+
+## Implementação 6.3 — Engines (primeira entrega)
+
+- Renderizadores separados por formato com limites próprios, mantendo validação de colunas e chaves.
+- XLSX passa a gerar duas abas (Visão geral e Dados), estilos, filtros e primeira linha congelada.
+- CSV aceita delimitador configurável e BOM opcional; células são escapadas conforme o delimitador e fórmulas potencialmente executáveis são neutralizadas.
+- PDF suporta até 10 colunas, alterna para paisagem quando há mais de cinco colunas, mantém paginação e codifica caracteres Windows-1252/WinAnsi compatíveis em vez de remover todos os acentos.
+- Metadados de título, resumo e data de geração são encaminhados ao renderizador.
+- Testes de renderer atualizados para cobrir multi-sheet XLSX, CSV com vírgula e acentos no PDF.
