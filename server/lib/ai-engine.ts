@@ -335,7 +335,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
   const target = scopedContext.feedbacks?.[0];
   const id = target?.id ? String(target.id) : 'solicitado';
   const answerWithoutRequestedId = result.text.replace(new RegExp('\\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\\b', 'gi'), '');
-  if (scopedContext.scope === 'single_requested_feedback' && hasCrossRecordClaim(answerWithoutRequestedId)) {
+  if ((scopedContext.scope === 'single_requested_feedback' || scopedContext.scope === 'single_verified_record' || scopedContext.scope === 'single_user_supplied_text') && hasCrossRecordClaim(answerWithoutRequestedId)) {
     const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
     return {
       answer: 'Para preservar a confiabilidade, não vou apresentar afirmações sobre outros registros ou histórico que não fazem parte desta análise. Posso considerar exclusivamente o feedback ID ' + id + ', usando o ' + origin + '.',
