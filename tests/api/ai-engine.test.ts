@@ -99,6 +99,41 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('normalizes malformed nested analysis fields before returning them to the UI', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const malformed = {
+      ...validAnalysis,
+      details: {
+        intent: { label: 'unexpected', confidence: 9, evidence: ['supported evidence', 42] },
+        emotionalIntensity: 140,
+        rootCause: { hypothesis: { unexpected: true }, needsInvestigation: 'false', contributingFactors: ['factor', null] },
+        impact: { confidence: -2, experience: 42 },
+        recommendations: [
+          { action: 'delete_workspace', title: 'Investigate safely', rationale: 'The evidence requires a human review.', evidence: ['signal'] },
+          null,
+          { action: 'monitor', title: '', rationale: 'Missing title should be rejected.' },
+        ],
+        confidenceNotes: [],
+      },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(malformed) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.details?.intent?.label, 'other');
+    assert.equal(result.details?.intent?.confidence, 1);
+    assert.deepEqual(result.details?.intent?.evidence, ['supported evidence']);
+    assert.equal(result.details?.emotionalIntensity, 100);
+    assert.equal(result.details?.rootCause?.hypothesis, '');
+    assert.equal(result.details?.rootCause?.needsInvestigation, true);
+    assert.equal(result.details?.impact?.confidence, 0);
+    assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
+    assert.equal(result.details?.recommendations?.length, 1);
+    assert.equal(result.details?.confidenceNotes, undefined);
+  });
+
   it('reports provider configuration without exposing API keys', () => {
     restoreEnv = setEnv({ GROQ_API_KEY: 'secret-groq-key', GEMINI_API_KEY: 'secret-gemini-key' });
     const status = getAIProviderStatus();
