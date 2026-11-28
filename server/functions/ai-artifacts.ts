@@ -353,7 +353,7 @@ export default createHandler({
       throw badRequest('INVALID_ARTIFACT_ID', 'A valid artifact ID is required.');
     }
 
-    const row = await readMetadata(identity.orgId, id);
+    const row = await readMetadata(identity.orgId, id, true);
     if (req.method === 'DELETE') {
       const objectPath = row.storage_path.split('/').map(encodeURIComponent).join('/');
       const storageDelete = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath, { method: 'DELETE' });
