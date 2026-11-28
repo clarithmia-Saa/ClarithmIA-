@@ -157,20 +157,34 @@ export default createHandler({
       organization_id: 'eq.' + identity.orgId,
       is_archived: 'eq.true',
       source_module: 'eq.reports',
-      archived_at: 'not.is.null',
+      archived_at: 'lt.' + cutoff,
       order: 'archived_at.asc',
-      limit: '20',
+      limit: '5',
     });
-    expiredQuery.set('archived_at', 'lt.' + cutoff);
     const expiredResponse = await supabaseFetch('/rest/v1/ai_artifacts?' + expiredQuery.toString());
     const expiredRows = await upstreamJson<Array<{ id: string; storage_path: string }>>(expiredResponse, 'Supabase artifact retention');
-    for (const expired of expiredRows) {
-      const objectPath = expired.storage_path.split('/').map(encodeURIComponent).join('/');
-      const removed = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath, { method: 'DELETE' });
-      if (!removed.ok && removed.status !== 404) continue;
-      const deleteQuery = new URLSearchParams({ id: 'eq.' + expired.id, organization_id: 'eq.' + identity.orgId, is_archived: 'eq.true' });
-      await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
-    }
+    // Process a small bounded batch concurrently so retention cannot consume the
+    // whole serverless execution window. Keep metadata if object removal fails.
+    await Promise.all(expiredRows.map(async (expired) => {
+      try {
+        const objectPath = expired.storage_path.split('/').map(encodeURIComponent).join('/');
+        const removed = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath, { method: 'DELETE' });
+        if (!removed.ok && removed.status !== 404) return;
+        const deleteQuery = new URLSearchParams({
+          id: 'eq.' + expired.id,
+          organization_id: 'eq.' + identity.orgId,
+          is_archived: 'eq.true',
+          source_module: 'eq.reports',
+          archived_at: 'lt.' + cutoff,
+        });
+        const metadataDelete = await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
+        if (!metadataDelete.ok) {
+          await upstreamJson<unknown>(metadataDelete, 'Supabase expired artifact metadata deletion');
+        }
+      } catch {
+        // Leave the row in place; a later library request safely retries it.
+      }
+    }));
 
     if (req.method === 'GET') {
       const id = url.searchParams.get('id');
