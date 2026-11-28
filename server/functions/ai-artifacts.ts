@@ -22,7 +22,7 @@ type ArtifactRow = {
   format: ArtifactFormat; mime_type: string; storage_path: string; file_size_bytes: number;
   content_sha256: string | null; source_module: 'chat' | 'reports'; conversation_id: string | null;
   report_snapshot: Record<string, unknown>; metadata: Record<string, unknown>;
-  is_archived: boolean; created_at: string; updated_at: string;
+  is_archived: boolean; archived_at: string | null; created_at: string; updated_at: string;
 };
 
 function config() {
@@ -144,10 +144,32 @@ async function readMetadata(orgId: string, id: string): Promise<ArtifactRow> {
 
 export default createHandler({
   name: 'ai.artifacts',
-  methods: ['GET', 'POST', 'PATCH'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   auth: 'none',
   async handle({ req, url }) {
+
     const identity = await requireUserSession(req);
+
+    // Tenant-scoped lazy retention sweep; no scheduled function required.
+    const cutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+    const expiredQuery = new URLSearchParams({
+      select: 'id,storage_path',
+      organization_id: 'eq.' + identity.orgId,
+      is_archived: 'eq.true',
+      archived_at: 'not.is.null',
+      order: 'archived_at.asc',
+      limit: '20',
+    });
+    expiredQuery.set('archived_at', 'lt.' + cutoff);
+    const expiredResponse = await supabaseFetch('/rest/v1/ai_artifacts?' + expiredQuery.toString());
+    const expiredRows = await upstreamJson<Array<{ id: string; storage_path: string }>>(expiredResponse, 'Supabase artifact retention');
+    for (const expired of expiredRows) {
+      const objectPath = expired.storage_path.split('/').map(encodeURIComponent).join('/');
+      const removed = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath, { method: 'DELETE' });
+      if (!removed.ok && removed.status !== 404) continue;
+      const deleteQuery = new URLSearchParams({ id: 'eq.' + expired.id, organization_id: 'eq.' + identity.orgId, is_archived: 'eq.true' });
+      await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
+    }
 
     if (req.method === 'GET') {
       const id = url.searchParams.get('id');
@@ -310,20 +332,32 @@ export default createHandler({
       return { status: 201, body: { artifact: inserted[0] ?? { id, title, format, file_size_bytes: bytes.byteLength, content_sha256: sha256 } } };
     }
 
-    if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot archive files.', { retryable: false });
+    if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role cannot modify files.', { retryable: false });
     const id = url.searchParams.get('id') ?? '';
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       throw badRequest('INVALID_ARTIFACT_ID', 'A valid artifact ID is required.');
     }
+
     const row = await readMetadata(identity.orgId, id);
+    if (req.method === 'DELETE') {
+      const objectPath = row.storage_path.split('/').map(encodeURIComponent).join('/');
+      const storageDelete = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath, { method: 'DELETE' });
+      if (!storageDelete.ok && storageDelete.status !== 404) {
+        await upstreamJson<unknown>(storageDelete, 'Supabase artifact deletion');
+      }
+      const deleteQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId, is_archived: 'eq.false' });
+      const metadataDelete = await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
+      if (!metadataDelete.ok) await upstreamJson<unknown>(metadataDelete, 'Supabase artifact metadata deletion');
+      return { body: { deleted: true, id } };
+    }
     const patchQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId });
     const patchResponse = await supabaseFetch('/rest/v1/ai_artifacts?' + patchQuery.toString(), {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
-      body: JSON.stringify({ is_archived: true, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ is_archived: true, archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
     });
     if (!patchResponse.ok) await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
-    // Archiving is a soft hide; keep private bytes for audit/history and retention policy.
+    // Archive keeps the private object for 60 days; the retention sweep purges it.
     return { body: { archived: true, id } };
   },
 });
