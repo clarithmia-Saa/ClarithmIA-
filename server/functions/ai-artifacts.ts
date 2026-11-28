@@ -267,7 +267,7 @@ export default createHandler({
           throw badRequest('INVALID_RENDER_DOCUMENT', 'A structured document is required.');
         }
         try {
-          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', document as ArtifactDocument);
+          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', { ...(document as ArtifactDocument), title: typeof renderInput.title === 'string' ? renderInput.title : (document as ArtifactDocument).title, summary: typeof renderInput.summary === 'string' ? renderInput.summary : (document as ArtifactDocument).summary, generatedAt: new Date().toISOString() });
         } catch (error) {
           throw badRequest('INVALID_RENDER_DOCUMENT', error instanceof Error ? error.message : 'Document could not be rendered.');
         }
