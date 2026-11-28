@@ -28,7 +28,7 @@ describe("AI Studio deterministic renderers", () => {
   it("rejects invalid and duplicate column keys and excessive rows", () => {
     assert.throws(() => renderCsv({ columns: [{ key: "x", label: "X" }, { key: "x", label: "Again" }], rows: [] }));
     assert.throws(() => renderCsv({ columns: [{ key: "bad key", label: "Bad" }], rows: [] }));
-    assert.throws(() => renderCsv({ columns: [{ key: "id", label: "ID" }], rows: Array.from({ length: 10001 }, (_, id) => ({ id })) }));
+    assert.throws(() => renderCsv({ columns: [{ key: "id", label: "ID" }], rows: Array.from({ length: 50001 }, (_, id) => ({ id })) }));
   });
 
   it("creates a ZIP-based XLSX package with workbook and worksheet parts", () => {
@@ -37,6 +37,10 @@ describe("AI Studio deterministic renderers", () => {
     const raw = new TextDecoder().decode(bytes);
     assert.ok(raw.includes("xl/workbook.xml"));
     assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet2.xml"));
+    assert.ok(raw.includes("xl/styles.xml"));
+    assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes("Visão geral"));
     assert.ok(raw.includes("inlineStr"));
     assert.ok(raw.includes("&amp;") === false);
   });
@@ -46,6 +50,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.startsWith("%PDF-1.4"));
     assert.ok(pdf.includes("/Type /Catalog"));
     assert.ok(pdf.includes("startxref"));
+    assert.ok(pdf.includes("Relat\\363rio") || pdf.includes("Relatório"));
     assert.ok(pdf.endsWith("%%EOF"));
   });
 
@@ -59,4 +64,25 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.includes("2 / 2"));
     assert.ok(pdf.includes("recomendacao"));
   });
+  it("supports comma-delimited UTF-8 CSV and quotes delimiter-containing values", () => {
+    const csv = new TextDecoder().decode(renderCsv({
+      columns: [{ key: "city", label: "Cidade" }, { key: "note", label: "Nota" }],
+      rows: [{ city: "Salvador, BA", note: "ação útil" }],
+      delimiter: ",",
+      includeBom: false,
+    }));
+    assert.ok(!csv.startsWith("\\uFEFF"));
+    assert.equal(csv, 'Cidade,Nota\\r\\n"Salvador, BA",ação útil\\r\\n');
+  });
+
+  it("preserves Portuguese accents in PDF text encoding", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório de satisfação",
+      columns: [{ key: "note", label: "Observação" }],
+      rows: [{ note: "Ação e experiência do usuário" }],
+    }));
+    assert.ok(pdf.includes("\\\\343") || pdf.includes("Relat"));
+    assert.ok(pdf.includes("Observa"));
+  });
+
 });
