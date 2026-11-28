@@ -118,6 +118,8 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(null);
   const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
   const [workspaceInitials, setWorkspaceInitials] = useState('WS');
+  const [chatStorageKey, setChatStorageKey] = useState<string | null>(null);
+  const [chatRestored, setChatRestored] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -132,6 +134,24 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
         const { data: memberships } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
         if (!memberships || memberships.length !== 1) return;
         const orgId = memberships[0].organization_id;
+        const storageKey = 'clarithmia:chat:v1:' + auth.user.id + ':' + orgId;
+        if (active) {
+          setChatStorageKey(storageKey);
+          try {
+            const saved = sessionStorage.getItem(storageKey);
+            if (saved) {
+              const parsed = JSON.parse(saved) as { messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null; savedAt?: number };
+              if (Array.isArray(parsed.messages)) {
+                setMessages(parsed.messages.filter((item) => item && typeof item.id === 'number' && (item.role === 'user' || item.role === 'ai')));
+                idRef.current = Math.max(0, ...parsed.messages.map((item) => Number(item?.id) || 0));
+              }
+              if (typeof parsed.input === 'string') setInput(parsed.input);
+              if (parsed.mode === 'analytical' || parsed.mode === 'build') setMode(parsed.mode);
+              if (parsed.requestedFormat === null || parsed.requestedFormat === 'csv' || parsed.requestedFormat === 'xlsx' || parsed.requestedFormat === 'pdf') setRequestedFormat(parsed.requestedFormat);
+            }
+          } catch { /* Ignore malformed or unavailable session cache. */ }
+          setChatRestored(true);
+        }
         const { data: workspace } = await supabase.from('organizations').select('name').eq('id', orgId).maybeSingle();
         const initials = String(workspace?.name || '').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
         if (active && initials) setWorkspaceInitials(initials);
@@ -139,6 +159,26 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
     })();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!chatStorageKey || !chatRestored) return;
+    try {
+      sessionStorage.setItem(chatStorageKey, JSON.stringify({
+        messages, input, mode, requestedFormat, savedAt: Date.now(),
+      }));
+    } catch { /* Session storage can be unavailable or full; keep the live chat usable. */ }
+  }, [chatStorageKey, chatRestored, messages, input, mode, requestedFormat]);
+
+  function resetConversation() {
+    setMessages([]);
+    setInput('');
+    setRequestedFormat(null);
+    setThinking(false);
+    idRef.current = 0;
+    if (chatStorageKey) {
+      try { sessionStorage.removeItem(chatStorageKey); } catch { /* Ignore unavailable storage. */ }
+    }
+  }
 
   // Rotating visual prompt ideas: type, pause, erase, then advance.
   useEffect(() => {
@@ -397,6 +437,7 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
           </div>
         ) : (
           <div className="aichat-messages" ref={messagesRef}>
+            {messages.length > 0 && <div className="aichat-session-toolbar"><span>{t.language === 'PT' ? 'Conversa preservada nesta sessão' : 'Conversation saved for this session'}</span><button type="button" onClick={resetConversation}>{t.language === 'PT' ? 'Nova conversa' : 'New chat'}</button></div>}
             {messages.map((msg) => <MessageBubble key={msg.id} message={msg} onNavigate={onNavigate} onDownload={downloadArtifact} downloadingArtifact={downloadingArtifact} workspaceInitials={workspaceInitials} t={t} />)}
             {thinking && (
               <div className="aichat-message ai thinking">
