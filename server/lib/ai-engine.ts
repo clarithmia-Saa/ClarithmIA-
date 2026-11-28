@@ -232,7 +232,7 @@ function normalizedEvidenceText(value: string): string {
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  return /\\b(?:feedback\\s*)?(?:id|#)\\s*[:#]?\\s*\\d+\\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \\d+ feedbacks?/i.test(value);
+  return /\\b(?:feedback\\s*)?(?:id|#)\\s*[:#]?\\s*\\d+\\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \\d+ feedbacks?|last \\d+ feedbacks?|previous \\d+ feedbacks?|other feedbacks?/i.test(value);
 }
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
