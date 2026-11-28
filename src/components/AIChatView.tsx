@@ -366,8 +366,9 @@ function AIChatView({ t, onNavigate, onConnectIntegration }: { t: Translation; o
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      anchor.href = objectUrl; anchor.download = artifact.title + '.' + artifact.format; anchor.click();
-      URL.revokeObjectURL(objectUrl);
+      anchor.href = objectUrl; anchor.download = artifact.title + '.' + artifact.format;
+      anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
     } catch (error) {
       idRef.current += 1;
       setMessages((prev) => [...prev, { id: idRef.current, role: 'ai', text: error instanceof Error ? error.message : 'Download failed.' }]);
