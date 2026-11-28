@@ -204,6 +204,11 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
   return normalizeAnalysis(parseJson(result.text), result.provider + '/' + result.model, Date.now() - started);
 }
 
+export function isWorkspaceFeedbackIntent(message: string): boolean {
+  const text = message.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  return /\\b(feedbacks?|comentarios?|comments?|avaliacoes?|reviews?|resenhas?|opinioes?|sentimento|sentimentos|sentiment|urgencia|urgency|reclamacoes?|complaints?|elogios?|sugestoes?|sugestoes|pedidos? de usuarios|user requests|clientes?|customers?|usuarios?|users?|audiencia|audience|insights?|padroes|trends?|tendencias|metricas|metrics|dados do workspace|workspace|inbox|fontes conectadas|connected sources)\\b/.test(text);
+}
+
 export async function answerWorkspaceQuestion(message: string, context: unknown, deadlineAt: number): Promise<{ answer: string; model: string }> {
   const greeting = message.trim().replace(/[!?.,]+$/g, '').trim();
   if (/^(?:oi|ol[aá]|bom dia|boa tarde|boa noite|hello|hi|hey|how are you|tudo bem)(?:\\s+(?:clarithmia|clarithm ia))?$/i.test(greeting)) {
