@@ -187,7 +187,6 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
     ? intentRaw.label as typeof intentLabels[number] : undefined;
   const rootRaw = record(raw.rootCause);
   const impactRaw = record(raw.impact);
-  const relatedRaw = record(raw.relatedPatterns);
   const recommendations = Array.isArray(raw.recommendations) ? raw.recommendations.slice(0, 8).flatMap((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
     const item = record(entry);
