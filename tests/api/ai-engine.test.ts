@@ -199,6 +199,44 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+
+  it('calibrates confidence for short comments and removes unsupported downstream impact', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const shortFeedback: NormalizedFeedback = {
+      ...feedback, id: '2003', subject: undefined, rating: undefined, language: undefined,
+      text: 'Hmm...',
+    };
+    const overconfident = {
+      sentiment: { label: 'neutral', score: 0 },
+      category: 'General', topics: [],
+      urgency: { score: 20, level: 'low', reasons: ['No explicit urgency signal'] },
+      confidence: 0.99,
+      summary: 'The short message does not reveal a clear opinion.',
+      details: {
+        impact: {
+          experience: 'This may reduce viewer enjoyment.',
+          retention: 'Viewers may stop watching.',
+          reputation: 'The channel reputation may be affected.',
+          operations: 'The team may need to change operations.',
+          confidence: 0.95,
+          evidence: ['Hmm...'],
+        },
+      },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(overconfident) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(shortFeedback, Date.now() + 7000);
+    assert.equal(result.confidence, 0.35);
+    assert.equal(result.details?.impact?.experience, undefined);
+    assert.equal(result.details?.impact?.retention, undefined);
+    assert.equal(result.details?.impact?.reputation, undefined);
+    assert.equal(result.details?.impact?.operations, undefined);
+    assert.ok(result.details?.confidenceNotes?.some((note) => /limited context/i.test(note)));
+  });
+
   it('reports provider configuration without exposing API keys', () => {
     restoreEnv = setEnv({ GROQ_API_KEY: 'secret-groq-key', GEMINI_API_KEY: 'secret-gemini-key' });
     const status = getAIProviderStatus();
