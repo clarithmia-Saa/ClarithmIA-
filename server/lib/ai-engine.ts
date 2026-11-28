@@ -168,14 +168,74 @@ function asStringArray(value: unknown, maxItems = 8): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, maxItems).map((item) => item.trim().slice(0, 180)) : [];
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function optionalText(value: unknown, max = 500): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+}
+
+function normalizeAnalysisDetails(value: unknown): AiAnalysisDetails | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = record(value);
+  const intentRaw = record(raw.intent);
+  const intentLabels = ['complaint', 'question', 'praise', 'feature_request', 'cancellation', 'other'] as const;
+  const intentLabel = intentLabels.includes(intentRaw.label as typeof intentLabels[number])
+    ? intentRaw.label as typeof intentLabels[number] : undefined;
+  const rootRaw = record(raw.rootCause);
+  const impactRaw = record(raw.impact);
+  const relatedRaw = record(raw.relatedPatterns);
+  const recommendations = Array.isArray(raw.recommendations) ? raw.recommendations.slice(0, 8).flatMap((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+    const item = record(entry);
+    const actions = ['create_ticket', 'assign_team', 'escalate', 'add_to_roadmap', 'draft_reply', 'investigate', 'monitor'] as const;
+    const action = actions.includes(item.action as typeof actions[number]) ? item.action as typeof actions[number] : 'investigate';
+    const title = optionalText(item.title, 140);
+    const rationale = optionalText(item.rationale, 500);
+    if (!title || !rationale) return [];
+    return [{ action, title, rationale, evidence: asStringArray(item.evidence, 5) }];
+  }) : undefined;
+  const details: AiAnalysisDetails = {
+    ...(intentLabel ? { intent: {
+      label: intentLabel,
+      ...(typeof intentRaw.confidence === 'number' ? { confidence: clamp(intentRaw.confidence, 0, 1, 0.5) } : {}),
+      evidence: asStringArray(intentRaw.evidence, 5),
+    } } : {}),
+    ...(typeof raw.emotionalIntensity === 'number' ? { emotionalIntensity: Math.round(clamp(raw.emotionalIntensity, 0, 100, 0)) } : {}),
+    ...(Object.keys(rootRaw).length ? { rootCause: {
+      hypothesis: optionalText(rootRaw.hypothesis, 500) ?? '',
+      contributingFactors: asStringArray(rootRaw.contributingFactors, 6),
+      evidence: asStringArray(rootRaw.evidence, 5),
+      needsInvestigation: rootRaw.needsInvestigation !== false,
+    } } : {}),
+    ...(Object.keys(impactRaw).length ? { impact: {
+      ...(optionalText(impactRaw.experience, 400) ? { experience: optionalText(impactRaw.experience, 400) } : {}),
+      ...(optionalText(impactRaw.retention, 400) ? { retention: optionalText(impactRaw.retention, 400) } : {}),
+      ...(optionalText(impactRaw.reputation, 400) ? { reputation: optionalText(impactRaw.reputation, 400) } : {}),
+      ...(optionalText(impactRaw.operations, 400) ? { operations: optionalText(impactRaw.operations, 400) } : {}),
+      ...(typeof impactRaw.confidence === 'number' ? { confidence: clamp(impactRaw.confidence, 0, 1, 0.5) } : {}),
+      evidence: asStringArray(impactRaw.evidence, 5),
+    } } : {}),
+    ...(recommendations?.length ? { recommendations } : {}),
+    ...(Object.keys(relatedRaw).length ? { relatedPatterns: {
+      ...(typeof relatedRaw.matchCount === 'number' && Number.isFinite(relatedRaw.matchCount) ? { matchCount: Math.max(0, Math.floor(relatedRaw.matchCount)) } : {}),
+      ...(optionalText(relatedRaw.summary, 500) ? { summary: optionalText(relatedRaw.summary, 500) } : {}),
+      feedbackIds: asStringArray(relatedRaw.feedbackIds, 20),
+    } } : {}),
+    confidenceNotes: asStringArray(raw.confidenceNotes, 6),
+  };
+  return Object.values(details).some((entry) => entry !== undefined) ? details : undefined;
+}
+
 function normalizeAnalysis(raw: Record<string, unknown>, model: string, processingMs: number): AiAnalysis {
-  const sentimentRaw = raw.sentiment && typeof raw.sentiment === 'object' ? raw.sentiment as Record<string, unknown> : {};
-  const urgencyRaw = raw.urgency && typeof raw.urgency === 'object' ? raw.urgency as Record<string, unknown> : {};
+  const sentimentRaw = record(raw.sentiment);
+  const urgencyRaw = record(raw.urgency);
   const sentiment = ['positive', 'neutral', 'negative'].includes(String(sentimentRaw.label)) ? sentimentRaw.label as AiAnalysis['sentiment']['label'] : 'neutral';
   const score = clamp(sentimentRaw.score, -1, 1, 0);
   const urgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
   const level = ['low', 'medium', 'high', 'critical'].includes(String(urgencyRaw.level)) ? urgencyRaw.level as AiAnalysis['urgency']['level'] : urgencyScore >= 85 ? 'critical' : urgencyScore >= 65 ? 'high' : urgencyScore >= 35 ? 'medium' : 'low';
-  const details = raw.details && typeof raw.details === 'object' && !Array.isArray(raw.details) ? raw.details as AiAnalysisDetails : undefined;
+  const details = normalizeAnalysisDetails(raw.details);
   return {
     model,
     schemaVersion: SCHEMA_VERSION,
