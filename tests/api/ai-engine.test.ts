@@ -122,9 +122,8 @@ describe('central AI provider engine', () => {
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(malformed) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.equal(result.details?.intent?.label, 'other');
-    assert.equal(result.details?.intent?.confidence, 1);
-    assert.deepEqual(result.details?.intent?.evidence, ['supported evidence']);
+    // Invalid intent labels are omitted rather than replaced with a misleading classification.
+    assert.equal(result.details?.intent, undefined);
     assert.equal(result.details?.emotionalIntensity, 100);
     assert.equal(result.details?.rootCause?.hypothesis, '');
     assert.equal(result.details?.rootCause?.needsInvestigation, true);
