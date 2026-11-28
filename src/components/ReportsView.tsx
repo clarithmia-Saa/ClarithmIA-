@@ -109,8 +109,9 @@ function ReportsView({ t }: { t: Translation }) {
       if (!response.ok) throw new Error('ARTIFACT_DOWNLOAD_FAILED');
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = item.title + '.' + item.format; anchor.click();
-      URL.revokeObjectURL(url);
+      anchor.href = url; anchor.download = item.title + '.' + item.format;
+      anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     } catch (error) {
       setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_DOWNLOAD_FAILED');
     } finally { setArtifactBusy(null); }
