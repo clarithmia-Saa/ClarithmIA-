@@ -127,14 +127,14 @@ function requireUserSession(req: Request) {
   });
 }
 
-async function readMetadata(orgId: string, id: string): Promise<ArtifactRow> {
+async function readMetadata(orgId: string, id: string, includeArchived = false): Promise<ArtifactRow> {
   const query = new URLSearchParams({
     select: '*',
     id: 'eq.' + id,
     organization_id: 'eq.' + orgId,
-    is_archived: 'eq.false',
     limit: '1',
   });
+  if (!includeArchived) query.set('is_archived', 'eq.false');
   const response = await supabaseFetch('/rest/v1/ai_artifacts?' + query.toString());
   const rows = await upstreamJson<ArtifactRow[]>(response, 'Supabase artifact metadata');
   const row = rows[0];
@@ -192,7 +192,7 @@ export default createHandler({
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
           throw badRequest('INVALID_ARTIFACT_ID', 'The artifact ID is invalid.');
         }
-        const row = await readMetadata(identity.orgId, id);
+        const row = await readMetadata(identity.orgId, id, true);
         const objectPath = row.storage_path.split('/').map(encodeURIComponent).join('/');
         const response = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + objectPath);
         if (!response.ok) {
@@ -228,10 +228,10 @@ export default createHandler({
       const limitRaw = Number(url.searchParams.get('limit') ?? 50);
       const limit = Number.isInteger(limitRaw) ? Math.min(100, Math.max(1, limitRaw)) : 50;
       const query = new URLSearchParams({
-        select: 'id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,metadata,created_at,updated_at',
+        select: 'id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,metadata,created_at,updated_at,archived_at',
         organization_id: 'eq.' + identity.orgId,
-        is_archived: 'eq.false',
-        order: 'created_at.desc',
+        is_archived: url.searchParams.get('archived') === 'true' ? 'eq.true' : 'eq.false',
+        order: url.searchParams.get('archived') === 'true' ? 'archived_at.desc' : 'created_at.desc',
         limit: String(limit),
       });
       const format = url.searchParams.get('format');
@@ -360,19 +360,33 @@ export default createHandler({
       if (!storageDelete.ok && storageDelete.status !== 404) {
         await upstreamJson<unknown>(storageDelete, 'Supabase artifact deletion');
       }
-      const deleteQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId, is_archived: 'eq.false' });
+      const deleteQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId });
       const metadataDelete = await supabaseFetch('/rest/v1/ai_artifacts?' + deleteQuery.toString(), { method: 'DELETE' });
       if (!metadataDelete.ok) await upstreamJson<unknown>(metadataDelete, 'Supabase artifact metadata deletion');
       return { body: { deleted: true, id } };
     }
+    let action = 'archive';
+    if (req.headers.get('content-type')?.includes('application/json')) {
+      const raw = await req.text();
+      if (raw.length > 2000) throw badRequest('INVALID_ARTIFACT_ACTION', 'Invalid artifact action.');
+      try {
+        const payload = JSON.parse(raw) as { action?: unknown };
+        if (typeof payload.action === 'string') action = payload.action;
+      } catch { throw badRequest('INVALID_ARTIFACT_ACTION', 'Artifact action must be valid JSON.'); }
+    }
+    if (action !== 'archive' && action !== 'restore') throw badRequest('INVALID_ARTIFACT_ACTION', 'Unsupported artifact action.');
+    if (action === 'archive' && row.is_archived) throw new AppError(409, 'ARTIFACT_ALREADY_ARCHIVED', 'The file is already archived.', { retryable: false });
+    if (action === 'restore' && !row.is_archived) throw new AppError(409, 'ARTIFACT_NOT_ARCHIVED', 'The file is not archived.', { retryable: false });
     const patchQuery = new URLSearchParams({ id: 'eq.' + id, organization_id: 'eq.' + identity.orgId });
     const patchResponse = await supabaseFetch('/rest/v1/ai_artifacts?' + patchQuery.toString(), {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
-      body: JSON.stringify({ is_archived: true, archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+      body: JSON.stringify(action === 'restore'
+        ? { is_archived: false, archived_at: null, updated_at: new Date().toISOString() }
+        : { is_archived: true, archived_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
     });
-    if (!patchResponse.ok) await upstreamJson<unknown>(patchResponse, 'Supabase artifact archive');
-    // Archive keeps the private object for 60 days; the retention sweep purges it.
-    return { body: { archived: true, id } };
+    if (!patchResponse.ok) await upstreamJson<unknown>(patchResponse, 'Supabase artifact ' + action);
+    // Restore clears archived_at, stopping the 60-day retention countdown.
+    return { body: action === 'restore' ? { restored: true, id } : { archived: true, id } };
   },
 });
