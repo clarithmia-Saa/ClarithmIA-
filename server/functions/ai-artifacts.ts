@@ -156,6 +156,7 @@ export default createHandler({
       select: 'id,storage_path',
       organization_id: 'eq.' + identity.orgId,
       is_archived: 'eq.true',
+      source_module: 'eq.reports',
       archived_at: 'not.is.null',
       order: 'archived_at.asc',
       limit: '20',
