@@ -337,11 +337,11 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
-      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor((widths[i]-10)/4.4))).slice(0,5));
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.4))).slice(0,5));
       const height=Math.max(25,Math.max(...wrapped.map(lines=>lines.length))*10.5+10);ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
       let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-8-j*10.5,line,8.3,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
-        if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=widths[i];});
+        if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=(widths[i] ?? tableWidth/cols);});
       y-=height+2;
     };
     draw(rows[0] ?? [],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
