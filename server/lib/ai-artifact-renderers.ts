@@ -47,9 +47,9 @@ function csvValue(value: unknown): string {
   try { return JSON.stringify(value).slice(0, MAX_CELL_LENGTH); } catch { return ""; }
 }
 
-function escapeCell(value: unknown): string {
+function escapeCell(value: unknown, delimiter: string): string {
   const text = csvValue(value);
-  return /[;"\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  return (text.includes(delimiter) || /[;"\\r\\n]/.test(text)) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 
 /** UTF-8 CSV with BOM, semicolon delimiter and spreadsheet formula-injection protection. */
