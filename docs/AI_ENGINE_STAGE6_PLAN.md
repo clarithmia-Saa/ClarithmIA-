@@ -111,3 +111,13 @@ Status: modernização inicial dos Engines implementada na branch de Preview; va
 - Limite da saída estruturada de relatórios reduzido para 2.600 tokens, com até 8 colunas e 60 linhas para evitar respostas longas/truncadas.
 - A chamada continua usando o mesmo deadline da requisição e a mesma política ZDR; nenhum fallback Gemini para dados reais, nenhuma nova Function e nenhuma mudança em Production.
 - Aumentar o timeout global não foi escolhido: o gargalo foi tratado reduzindo a carga de geração sem comprometer o orçamento de execução da função.
+
+
+### Correção completa do renderer PDF — 2026-11-29
+
+- Corrigida a dupla codificação de texto: o wrap agora trabalha com Unicode original e a conversão para WinAnsi acontece uma única vez na escrita do operador PDF. Isso evita exibir sequências octais literais no lugar de acentos.
+- Corrigidos os limites dos objetos de texto PDF: cada trecho textual abre/fecha seu próprio BT/ET, mantendo comandos gráficos fora dos objetos de texto.
+- Cabeçalho executivo redesenhado com título, resumo, quantidade de registros e data de geração; cabeçalho da tabela é repetido nas páginas seguintes; rodapé mostra paginação.
+- A altura e largura do relatório são calculadas pela quantidade de colunas, com quebra de texto antes da codificação final e paginação sem descartar linhas.
+- Testes de regressão reforçados para acentos em português, prevenção de dupla codificação e paginação.
+- Gráficos e indicadores agregados só serão renderizados quando existirem métricas numéricas verificadas no contrato de entrada; o renderer não estima nem inventa contagens a partir de texto.
