@@ -192,13 +192,17 @@ function pdfText(value: unknown): string {
   return output;
 }
 function wrapPdfText(value: unknown, maxChars: number): string[] {
-  const text = pdfText(value).trim();
+  // Wrap Unicode source text first. Encoding to WinAnsi must happen exactly once,
+  // when the final PDF text operator is written; encoding here caused literal
+  // octal escape sequences (for example \\341) to appear in some PDF readers.
+  const text = (value == null ? "" : typeof value === "string" ? value : String(value))
+    .replace(/\\s+/g, " ").trim().slice(0, 1200);
   if (!text) return [""];
-  const words = text.split(/\s+/);
+  const words = text.split(" ");
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
-    const chunks = word.match(new RegExp(".{1," + Math.max(8, maxChars) + "}", "g")) ?? [word];
+    const chunks = word.match(new RegExp(".{1," + Math.max(8, maxChars) + "}", "gu")) ?? [word];
     for (const chunk of chunks) {
       if (line && (line.length + chunk.length + 1) > maxChars) {
         lines.push(line);
@@ -212,58 +216,72 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
   return lines.length ? lines : [""];
 }
 
-/** Multi-page ClarithmIA report with wrapped analytical cells and repeating page headers. */
+/** Multi-page executive PDF report with readable summary, repeating table headers and safe WinAnsi encoding. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'pdf');
   const landscape = document.columns.length > 5;
   const pageWidth = landscape ? 842 : 595;
-  const left = 48;
-  const tableWidth = landscape ? 746 : 499;
+  const left = 42;
+  const tableWidth = pageWidth - left * 2;
   const colWidth = tableWidth / document.columns.length;
   const pages: string[][] = [];
   let commands: string[] = [];
   let y = 0;
+  let pageIndex = 0;
+
+  const writeText = (x: number, baseline: number, value: unknown, size = 8, color = "0.14 0.19 0.23 rg") => {
+    commands.push(color, "/F1 " + size + " Tf", "1 0 0 1 " + x + " " + baseline + " Tm (" + pdfText(value) + ") Tj");
+  };
   const startPage = () => {
-    commands = ["0.10 0.17 0.22 rg", left + " 790 " + tableWidth + " 30 re f", "BT",
-      "1 1 1 rg", "/F1 15 Tf", "1 0 0 1 60 800 Tm (" + pdfText(document.title || "ClarithmIA - Relatorio de feedback") + ") Tj",
-      "0.15 0.22 0.27 rg", "/F1 8 Tf", "1 0 0 1 48 770 Tm (CLARITHMIA | INTELIGENCIA DE FEEDBACK) Tj",
-      "0.38 0.45 0.50 rg", "/F1 7 Tf", "1 0 0 1 48 756 Tm (" +
-        pdfText((document.summary || "Relatório baseado nas evidências disponíveis") + " | " + document.rows.length + " registros") + ") Tj",
-      "0.08 0.13 0.17 rg"];
-    y = 735;
-    const headerHeight = 24;
-    commands.push("ET", "0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f", "BT",
-      "0.10 0.18 0.22 rg", "/F1 8 Tf");
+    commands = [];
+    commands.push("0.10 0.17 0.22 rg", left + " 790 " + tableWidth + " 34 re f");
+    writeText(left + 12, 801, document.title || "ClarithmIA - Relatorio de feedback", 14, "1 1 1 rg");
+    writeText(left, 774, "CLARITHMIA | INTELIGENCIA DE FEEDBACK", 8, "0.15 0.22 0.27 rg");
+    if (pageIndex === 0) {
+      const summaryLines = wrapPdfText(document.summary || "Relatorio baseado nas evidencias disponiveis.", Math.floor(tableWidth / 5.2)).slice(0, 4);
+      let summaryY = 758;
+      summaryLines.forEach((line) => { writeText(left, summaryY, line, 8, "0.34 0.40 0.45 rg"); summaryY -= 11; });
+      writeText(left, summaryY - 2, "Registros apresentados: " + document.rows.length + (document.generatedAt ? " | Gerado em: " + document.generatedAt.slice(0, 16).replace("T", " ") : ""), 7, "0.38 0.45 0.50 rg");
+      y = summaryY - 18;
+    } else {
+      writeText(left, 758, "Continuação do relatório | " + document.rows.length + " registros", 7, "0.38 0.45 0.50 rg");
+      y = 742;
+    }
+    const headerHeight = 25;
+    commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
     document.columns.forEach((column, index) => {
-      commands.push("1 0 0 1 " + (left + index * colWidth + 4) + " " + (y - 5) + " Tm (" + pdfText(column.label) + ") Tj");
+      writeText(left + index * colWidth + 4, y - 5, column.label, 7, "0.10 0.18 0.22 rg");
     });
     y -= headerHeight;
     pages.push(commands);
+    pageIndex += 1;
   };
+
   startPage();
   document.rows.forEach((row, rowIndex) => {
-    const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.1)));
+    const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.0)));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
-    const rowHeight = Math.max(24, lineCount * 10 + 10);
-    if (y - rowHeight < 72) {
-      commands.push("ET");
+    const rowHeight = Math.max(27, lineCount * 10 + 12);
+    if (y - rowHeight < 66) {
       startPage();
     }
-    const background = rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg";
-    commands.push("ET", background, left + " " + (y - rowHeight + 5) + " " + tableWidth + " " + rowHeight + " re f", "BT",
-      "0.14 0.19 0.23 rg", "/F1 7 Tf");
+    commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
+      left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
     cells.forEach((cellLines, columnIndex) => {
       cellLines.forEach((line, lineIndex) => {
-        commands.push("1 0 0 1 " + (left + columnIndex * colWidth + 4) + " " + (y - 7 - lineIndex * 10) + " Tm (" + pdfText(line) + ") Tj");
+        writeText(left + columnIndex * colWidth + 4, y - 8 - lineIndex * 10, line, 7);
       });
     });
     y -= rowHeight;
   });
+
   pages.forEach((page, index) => {
-    page.push("ET", "0.45 0.54 0.60 RG", "48 52 m 547 52 l S", "BT", "0.35 0.42 0.47 rg", "/F1 7 Tf",
-      "1 0 0 1 48 38 Tm (ClarithmIA | Relatorio baseado nas evidencias disponiveis) Tj",
-      "1 0 0 1 500 38 Tm (" + (index + 1) + " / " + pages.length + ") Tj", "ET");
+    page.push("0.45 0.54 0.60 RG", left + " 48 m " + (pageWidth - left) + " 48 l S");
+    writeText(left, 33, "ClarithmIA | Relatorio baseado nas evidencias disponiveis", 7, "0.35 0.42 0.47 rg");
+    writeText(pageWidth - left - 38, 33, (index + 1) + " / " + pages.length, 7, "0.35 0.42 0.47 rg");
+    page.push("ET");
   });
+
   const encoder = new TextEncoder();
   const objects: string[] = [];
   objects.push("<< /Type /Catalog /Pages 2 0 R >>");
@@ -273,20 +291,20 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   pages.forEach((page, index) => {
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
-    const stream = page.join("\n");
+    const stream = ["BT", ...page].join("\\n");
     objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
-    objects.push("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream");
+    objects.push("<< /Length " + encoder.encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream");
   });
-  let pdf = "%PDF-1.4\n";
+  let pdf = "%PDF-1.4\\n";
   const offsets = [0];
   objects.forEach((object, index) => {
     offsets.push(encoder.encode(pdf).length);
-    pdf += (index + 1) + " 0 obj\n" + object + "\nendobj\n";
+    pdf += (index + 1) + " 0 obj\\n" + object + "\\nendobj\\n";
   });
   const xrefOffset = encoder.encode(pdf).length;
-  pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
-  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \n"; });
-  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
+  pdf += "xref\\n0 " + (objects.length + 1) + "\\n0000000000 65535 f \\n";
+  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \\n"; });
+  pdf += "trailer\\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF";
   return encoder.encode(pdf);
 }
 
