@@ -283,130 +283,131 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
   return lines.length ? lines : [""];
 }
 
-/** Multi-page PDF report with valid byte offsets, WinAnsi text and a readable narrative section. */
+/** Multi-page A4 PDF report with Markdown-aware narrative layout and readable typography. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'pdf');
-  // Always use A4 portrait. Wide datasets are fitted with semantic column widths
-  // and wrapped cells instead of silently switching the report to landscape.
-  const pageWidth = 595;
-  const pageHeight = 842;
-  const left = 38;
-  const tableWidth = pageWidth - left * 2;
-  const weights = document.columns.map((column) => {
-    const label = (column.label + " " + column.key).toLowerCase();
-    if (/resumo|feedback|coment|detalh|descri|exemplo|texto/.test(label)) return 3.4;
-    if (/data|date|per[ií]odo|hor[aá]rio/.test(label)) return 1.75;
-    if (/categoria|category|origem|source|canal|channel/.test(label)) return 1.25;
-    if (/sentimento|sentiment|urg[eê]ncia|urgency|status|prioridade/.test(label)) return 1.05;
-    if (/quantidade|percent|count|total|id/.test(label)) return 0.9;
+  const pageWidth=595,pageHeight=842,left=38,right=38,tableWidth=pageWidth-left-right;
+  const weights=document.columns.map((column)=>{
+    const label=(column.label+" "+column.key).toLowerCase();
+    if(/resumo|feedback|coment|detalh|descri|exemplo|texto/.test(label)) return 3.4;
+    if(/data|date|per[ií]odo|hor[aá]rio/.test(label)) return 1.75;
+    if(/categoria|category|origem|source|canal|channel/.test(label)) return 1.25;
+    if(/sentimento|sentiment|urg[eê]ncia|urgency|status|prioridade/.test(label)) return 1.05;
+    if(/quantidade|percent|count|total|id/.test(label)) return 0.9;
     return 1.2;
   });
-  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-  const columnWidths = weights.map((value) => tableWidth * value / totalWeight);
-  const columnOffsets = columnWidths.map((_, index) => columnWidths.slice(0, index).reduce((sum, value) => sum + value, 0));
-  const pages: string[][] = [];
-  let commands: string[] = [];
-  let y = 0;
-  let pageIndex = 0;
-
-  const writeText = (x: number, baseline: number, value: unknown, size = 8, color = "0.14 0.19 0.23 rg") => {
-    commands.push("BT", color, "/F1 " + size + " Tf", "1 0 0 1 " + x + " " + baseline + " Tm (" + pdfText(value) + ") Tj", "ET");
+  const totalWeight=weights.reduce((sum,value)=>sum+value,0);
+  const columnWidths=weights.map(value=>tableWidth*value/totalWeight);
+  const columnOffsets=columnWidths.map((_,index)=>columnWidths.slice(0,index).reduce((sum,value)=>sum+value,0));
+  const pages:string[][]=[]; let commands:string[]=[]; let y=0;
+  const writeText=(x:number,baseline:number,value:unknown,size=11.5,color="0.14 0.19 0.23 rg",bold=false)=>{
+    commands.push("BT",color,bold?"/F2 "+size+" Tf":"/F1 "+size+" Tf","1 0 0 1 "+x+" "+baseline+" Tm ("+pdfText(value)+") Tj","ET");
   };
-  const newPage = (continuation = false) => {
-    commands = [];
-    const headerTop = pageHeight - 18;
-    commands.push("0.10 0.17 0.22 rg", left + " " + (headerTop - 34) + " " + tableWidth + " 34 re f");
-    writeText(left + 12, headerTop - 23, document.title || "ClarithmIA - Relatorio de feedback", 16, "1 1 1 rg");
-    writeText(left, headerTop - 51, "CLARITHMIA | INTELIGENCIA DE FEEDBACK", 8.5, "0.15 0.22 0.27 rg");
-    if (continuation) writeText(left, headerTop - 67, "Continuação do relatório", 8, "0.38 0.45 0.50 rg");
-    y = continuation ? headerTop - 83 : headerTop - 67;
-    pages.push(commands);
-    pageIndex += 1;
+  const rect=(x:number,top:number,width:number,height:number,color:string)=>commands.push(color,x+" "+(top-height)+" "+width+" "+height+" re f");
+  const newPage=(continuation=false)=>{
+    commands=[];const top=pageHeight-18;rect(left,top,tableWidth,36,"0.10 0.17 0.22 rg");
+    writeText(left+12,top-24,document.title||"ClarithmIA | Relatório de feedback",16,"1 1 1 rg",true);
+    writeText(left,top-54,"CLARITHMIA  |  INTELIGÊNCIA DE FEEDBACK",8.5,"0.15 0.22 0.27 rg",true);
+    if(continuation)writeText(left,top-70,"Continuação do relatório",8.5,"0.38 0.45 0.50 rg");
+    y=continuation?top-91:top-76;pages.push(commands);
   };
-  const ensureSpace = (height: number) => {
-    if (y - height < 66) newPage(true);
+  const ensure=(height:number)=>{if(y-height<66)newPage(true);};
+  const paragraph=(value:string,opt:{size?:number;color?:string;bold?:boolean;indent?:number;gap?:number;leading?:number}={})=>{
+    const size=opt.size??11.5,leading=opt.leading??size*1.48,indent=opt.indent??0;
+    const lines=wrapPdfText(value,Math.max(18,Math.floor((tableWidth-indent)/(size*0.49))));
+    ensure(lines.length*leading+(opt.gap??5));
+    lines.forEach(line=>{writeText(left+indent,y,line,size,opt.color??"0.20 0.25 0.29 rg",opt.bold??false);y-=leading;});
+    y-=opt.gap??5;
+  };
+  const heading=(value:string,level:number)=>{
+    const size=level<=2?14.5:12.5;ensure(size+19);y-=level===1?5:2;
+    rect(left,y+8,3,size+4,"0.12 0.43 0.48 rg");
+    writeText(left+10,y,value,size,"0.10 0.22 0.27 rg",true);y-=size+9;
+  };
+  const clean=(value:string)=>normalizePdfGlyphs(value.replace(/<br\s*\/?>/gi," ")
+    .replace(/<\/?(?:strong|b|em|i|u|code|span)[^>]*>/gi,"")
+    .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+    .replace(/&quot;/gi,'"').replace(/&#39;/g,"'")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g,"$1").replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,"$1 ($2)")
+    .replace(/\*\*(.*?)\*\*/g,"$1").replace(/__(.*?)__/g,"$1")
+    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,"$1").replace(/_([^_]+)_/g,"$1")
+    .replace(/\x60/g,"").replace(/<[^>]+>/g,"").trim());
+  const tableRow=(line:string)=>line.trim().replace(/^\|/,"").replace(/\|$/,"").split(/(?<!\\)\|/).map(cell=>clean(cell.trim()));
+  const markdownTable=(input:string[][])=>{
+    const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
+    const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
+    const draw=(cells:string[],isHeader:boolean)=>{
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor((widths[i]-10)/4.4))).slice(0,5));
+      const height=Math.max(25,Math.max(...wrapped.map(lines=>lines.length))*10.5+10);ensure(height+2);
+      rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
+      let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-8-j*10.5,line,8.3,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
+        if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=widths[i];});
+      y-=height+2;
+    };
+    draw(rows[0],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
   };
   newPage();
-
-  // Narrative is kept separate from the evidence table, so the PDF preserves the actual AI answer.
-  const narrative = (document.narrative || "").replace(/\r/g, "").slice(0, 14000);
-  if (narrative) {
-    const narrativeLines = narrative.split("\n").flatMap((raw) => {
-      const line = raw.trim().replace(/^#{1,4}\s*/, "").replace(/^\s*[-*]\s+/, "• ").replace(/\*\*/g, "").replace(/\*/g, "");
-      return line ? wrapPdfText(line, Math.floor(tableWidth / 5.3)) : [""];
-    });
-    for (const line of narrativeLines) {
-      if (!line) { y -= 5; continue; }
-      ensureSpace(13);
-      writeText(left, y, line, 10, "0.20 0.25 0.29 rg");
-      y -= 13;
+  const narrative=(document.narrative||document.summary||"").replace(/\r/g,"").slice(0,14000).replace(/<br\s*\/?>/gi,"\n");
+  if(narrative.trim()){
+    const lines=narrative.split("\n");
+    for(let i=0;i<lines.length;){
+      const raw=lines[i].trim();
+      if(!raw||/^---+$/.test(raw)||/^\*\*\*+$/.test(raw)){y-=5;i++;continue;}
+      const h=raw.match(/^(#{1,6})\s+(.+)$/);
+      if(h){heading(clean(h[2]),h[1].length);i++;continue;}
+      if(raw.startsWith("|")&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1])){
+        const rows=[tableRow(raw)];i+=2;while(i<lines.length&&lines[i].trim().startsWith("|"))rows.push(tableRow(lines[i++]));markdownTable(rows);continue;
+      }
+      if(/^>\s?/.test(raw)){
+        const q:string[]=[];while(i<lines.length&&/^>\s?/.test(lines[i].trim()))q.push(clean(lines[i++].trim().replace(/^>\s?/,"")));
+        const wrapped=wrapPdfText(q.join(" "),Math.floor((tableWidth-34)/5.5)),height=wrapped.length*16+14;ensure(height);
+        rect(left+5,y+6,tableWidth-10,height,"0.93 0.96 0.96 rg");rect(left+5,y+6,3,height,"0.12 0.43 0.48 rg");
+        wrapped.forEach((line,j)=>writeText(left+17,y-8-j*16,line,10.5,"0.25 0.34 0.37 rg"));y-=height+8;continue;
+      }
+      const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
+      if(bullet){paragraph((/^\d/.test(bullet[2])?bullet[2]:"•")+"  "+clean(bullet[3]),{indent:12,size:11.5,gap:3});i++;continue;}
+      paragraph(clean(raw),{size:11.5,gap:6});i++;
     }
-    y -= 8;
-  } else if (document.summary) {
-    for (const line of wrapPdfText(document.summary, Math.floor(tableWidth / 5.3)).slice(0, 8)) {
-      ensureSpace(15); writeText(left, y, line, 10, "0.34 0.40 0.45 rg"); y -= 13;
-    }
-    y -= 8;
+    y-=5;
   }
-
-  writeText(left, y, "EVIDÊNCIAS E REGISTROS", 9, "0.10 0.18 0.22 rg");
-  y -= 15;
-  const headerHeight = 29;
-  const drawHeader = () => {
-    ensureSpace(headerHeight + 10);
-    commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
-    document.columns.forEach((column, index) => {
-      const headerLines = wrapPdfText(column.label, Math.max(7, Math.floor(((columnWidths[index] ?? tableWidth / document.columns.length) - 8) / 4.2))).slice(0, 2);
-      headerLines.forEach((line, lineIndex) => writeText(left + (columnOffsets[index] ?? 0) + 4, y - 7 - lineIndex * 9, line, 7, "0.10 0.18 0.22 rg"));
-    });
-    y -= headerHeight;
+  ensure(30);heading("Evidências e registros",2);
+  const evidenceHeader=()=>{
+    ensure(36);rect(left,y+5,tableWidth,31,"0.82 0.89 0.92 rg");
+    document.columns.forEach((column,index)=>{
+      const width=columnWidths[index]??tableWidth/document.columns.length;
+      wrapPdfText(column.label,Math.max(8,Math.floor((width-9)/4.8))).slice(0,2)
+        .forEach((line,j)=>writeText(left+(columnOffsets[index]??0)+4,y-7-j*10,line,8.2,"0.10 0.18 0.22 rg",true));
+    });y-=31;
   };
-  drawHeader();
-  document.rows.forEach((row, rowIndex) => {
-    const cells = document.columns.map((column, index) => wrapPdfText(row?.[column.key], Math.max(7, Math.floor(((columnWidths[index] ?? tableWidth / document.columns.length) - 9) / 4.15))));
-    const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
-    const rowHeight = Math.max(29, lineCount * 11 + 13);
-    if (y - rowHeight < 66) { newPage(true); drawHeader(); }
-    commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
-      left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
-    cells.forEach((cellLines, columnIndex) => cellLines.forEach((line, lineIndex) => {
-      writeText(left + (columnOffsets[columnIndex] ?? 0) + 4, y - 9 - lineIndex * 11, line, 7);
-    }));
-    y -= rowHeight;
+  evidenceHeader();
+  document.rows.forEach((row,rowIndex)=>{
+    const cells=document.columns.map((column,index)=>wrapPdfText(row?.[column.key],Math.max(8,Math.floor(((columnWidths[index]??tableWidth/document.columns.length)-9)/4.65))));
+    const height=Math.max(30,Math.max(1,...cells.map(lines=>lines.length))*12+12);
+    if(y-height<66){newPage(true);evidenceHeader();}
+    rect(left,y+4,tableWidth,height,rowIndex%2===0?"0.96 0.97 0.98 rg":"1 1 1 rg");
+    cells.forEach((lines,col)=>lines.forEach((line,j)=>writeText(left+(columnOffsets[col]??0)+4,y-9-j*12,line,8.2)));
+    y-=height;
   });
-
-  pages.forEach((page, index) => {
-    // writeText appends to the active command buffer; point it at each page
-    // before adding its footer (otherwise every footer lands on the last page).
-    commands = page;
-    page.push("0.45 0.54 0.60 RG", left + " 48 m " + (pageWidth - left) + " 48 l S");
-    writeText(left, 33, "ClarithmIA | Relatório baseado nas evidências disponíveis", 7, "0.35 0.42 0.47 rg");
-    writeText(pageWidth - left - 38, 33, (index + 1) + " / " + pages.length, 7, "0.35 0.42 0.47 rg");
+  pages.forEach((page,index)=>{
+    commands=page;page.push("0.45 0.54 0.60 RG",left+" 48 m "+(pageWidth-right)+" 48 l S");
+    writeText(left,33,"ClarithmIA | Relatório baseado nas evidências disponíveis",7.5,"0.35 0.42 0.47 rg");
+    writeText(pageWidth-right-42,33,(index+1)+" / "+pages.length,7.5,"0.35 0.42 0.47 rg");
   });
-
-  const encoder = new TextEncoder();
-  const objects: string[] = [];
-  objects.push("<< /Type /Catalog /Pages 2 0 R >>");
-  const pageIds = pages.map((_, index) => 4 + index * 2);
-  objects.push("<< /Type /Pages /Kids [" + pageIds.map((id) => id + " 0 R").join(" ") + "] /Count " + pages.length + " >>");
+  const encoder=new TextEncoder(),objects:string[]=["<< /Type /Catalog /Pages 2 0 R >>"];
+  const pageIds=pages.map((_,index)=>4+index*2);
+  objects.push("<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pages.length+" >>");
   objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-  pages.forEach((page, index) => {
-    const pageId = 4 + index * 2;
-    const contentId = pageId + 1;
-    const stream = page.join("\n");
-    objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " " + pageHeight + "] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
-    objects.push("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream");
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  pages.forEach((page,index)=>{
+    const pageId=4+index*2,contentId=pageId+1,stream=page.join("\n");
+    objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pageWidth+" "+pageHeight+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+contentId+" 0 R >>");
+    objects.push("<< /Length "+encoder.encode(stream).length+" >>\nstream\n"+stream+"\nendstream");
   });
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  objects.forEach((object, index) => {
-    offsets.push(encoder.encode(pdf).length);
-    pdf += (index + 1) + " 0 obj\n" + object + "\nendobj\n";
-  });
-  const xrefOffset = encoder.encode(pdf).length;
-  pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
-  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \n"; });
-  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
+  let pdf="%PDF-1.4\n";const offsets=[0];
+  objects.forEach((object,index)=>{offsets.push(encoder.encode(pdf).length);pdf+=(index+1)+" 0 obj\n"+object+"\nendobj\n";});
+  const xref=encoder.encode(pdf).length;pdf+="xref\n0 "+(objects.length+1)+"\n0000000000 65535 f \n";
+  offsets.slice(1).forEach(offset=>{pdf+=String(offset).padStart(10,"0")+" 00000 n \n";});
+  pdf+="trailer\n<< /Size "+(objects.length+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
   return encoder.encode(pdf);
 }
 
