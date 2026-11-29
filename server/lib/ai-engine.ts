@@ -352,6 +352,7 @@ export type ChatArtifactDocument = {
   columns: Array<{ key: string; label: string }>;
   rows: Array<Record<string, string | number | boolean | null>>;
   summary: string;
+  narrative: string;
 };
 
 export async function answerWorkspaceQuestionWithArtifact(
@@ -406,6 +407,6 @@ export async function answerWorkspaceQuestionWithArtifact(
     answer: response.answer,
     model: response.model,
     summary,
-    document: { title, summary, columns, rows },
+    document: { title, summary, narrative: response.answer, columns, rows },
   };
 }
