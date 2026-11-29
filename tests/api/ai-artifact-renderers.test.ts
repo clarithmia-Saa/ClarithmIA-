@@ -39,6 +39,10 @@ describe("AI Studio deterministic renderers", () => {
     assert.match(raw, /<bookViews><workbookView\/><\/bookViews><sheets>/);
     assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
     assert.ok(raw.includes("xl/worksheets/sheet2.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet3.xml"));
+    assert.ok(raw.includes('name="Análise"'));
+    assert.ok(raw.includes("wrapText=\"1\""));
+    assert.ok(raw.includes("customHeight=\"1\""));
     assert.ok(raw.includes("xl/styles.xml"));
     assert.ok(raw.includes("autoFilter"));
     assert.ok(raw.includes("Visão geral"));
@@ -84,13 +88,14 @@ describe("AI Studio deterministic renderers", () => {
     }));
     assert.ok(portrait.includes("/MediaBox [0 0 595 842]"));
     assert.ok(portrait.includes("/F1 10 Tf"));
-    assert.ok(portrait.includes("/F1 8 Tf"));
+    assert.ok(portrait.includes("/F1 7 Tf"));
     const landscape = new TextDecoder().decode(renderPdf({
       title: "Relatório amplo",
       columns: Array.from({ length: 6 }, (_, i) => ({ key: "c" + i, label: "Coluna " + i })),
       rows: [],
     }));
-    assert.ok(landscape.includes("/MediaBox [0 0 842 595]"));
+    assert.ok(landscape.includes("/MediaBox [0 0 595 842]"));
+    assert.ok(!landscape.includes("/MediaBox [0 0 842 595]"));
   });
 
   it("replaces emoji with readable text fallbacks instead of unsupported glyphs", () => {
