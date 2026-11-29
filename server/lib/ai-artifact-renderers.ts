@@ -351,21 +351,21 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   if(narrative.trim()){
     const lines=narrative.split("\n");
     for(let i=0;i<lines.length;){
-      const raw=lines[i].trim();
+      const raw=(lines[i] ?? "").trim();
       if(!raw||/^---+$/.test(raw)||/^\*\*\*+$/.test(raw)){y-=5;i++;continue;}
       const h=raw.match(/^(#{1,6})\s+(.+)$/);
       if(h){heading(clean(h[2] ?? ""),(h[1] ?? "#").length);i++;continue;}
-      if(raw.startsWith("|")&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1])){
-        const rows=[tableRow(raw)];i+=2;while(i<lines.length&&lines[i].trim().startsWith("|"))rows.push(tableRow(lines[i++]));markdownTable(rows);continue;
+      if(raw.startsWith("|")&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|?\s*$/.test((lines[i+1] ?? ""))){
+        const rows=[tableRow(raw)];i+=2;while(i<lines.length&&(lines[i] ?? "").trim().startsWith("|"))rows.push(tableRow((lines[i++] ?? "")));markdownTable(rows);continue;
       }
       if(/^>\s?/.test(raw)){
-        const q:string[]=[];while(i<lines.length&&/^>\s?/.test(lines[i].trim()))q.push(clean(lines[i++].trim().replace(/^>\s?/,"")));
+        const q:string[]=[];while(i<lines.length&&/^>\s?/.test((lines[i] ?? "").trim()))q.push(clean((lines[i++] ?? "").trim().replace(/^>\s?/,"")));
         const wrapped=wrapPdfText(q.join(" "),Math.floor((tableWidth-34)/5.5)),height=wrapped.length*16+14;ensure(height);
         rect(left+5,y+6,tableWidth-10,height,"0.93 0.96 0.96 rg");rect(left+5,y+6,3,height,"0.12 0.43 0.48 rg");
         wrapped.forEach((line,j)=>writeText(left+17,y-8-j*16,line,10.5,"0.25 0.34 0.37 rg"));y-=height+8;continue;
       }
       const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
-      if(bullet){paragraph((/^\d/.test(bullet[2])?bullet[2]:"•")+"  "+clean(bullet[3] ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
+      if(bullet){paragraph((/^\d/.test((bullet[2] ?? ""))?(bullet[2] ?? ""):"•")+"  "+clean((bullet[3] ?? "") ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
       paragraph(clean(raw),{size:11.5,gap:6});i++;
     }
     y-=5;
