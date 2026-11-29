@@ -81,8 +81,12 @@ describe("AI Studio deterministic renderers", () => {
       columns: [{ key: "note", label: "Observação" }],
       rows: [{ note: "Ação e experiência do usuário" }],
     }));
-    assert.ok(pdf.includes("\\\\343") || pdf.includes("Relat"));
-    assert.ok(pdf.includes("Observa"));
+    // Accents are encoded once as WinAnsi octal escapes; a second pass
+    // would escape the backslash and display the literal sequence in PDF readers.
+    assert.ok(pdf.includes("Relat\\363rio"));
+    assert.ok(pdf.includes("Observa\\347\\343o"));
+    assert.ok(!pdf.includes("\\\\\\363"));
+    assert.ok(pdf.includes("A\\347\\343o e experi\\352ncia do usu\\341rio"));
   });
 
 });
