@@ -185,7 +185,12 @@ function pdfText(value: unknown): string {
   let output = '';
   for (const character of raw) {
     const code = cp1252[character] ?? character.codePointAt(0)!;
-    if (code < 32 || code > 255 || (code > 127 && code < 160)) { output += '?'; continue; }
+    // CP1252 punctuation occupies byte values 0x80-0x9F; allow those only
+    // when the character was explicitly mapped above. Reject actual controls.
+    if (code < 32 || code > 255 || (code > 127 && code < 160 && cp1252[character] === undefined)) {
+      output += '?';
+      continue;
+    }
     if (code === 40 || code === 41 || code === 92) output += '\\' + String.fromCharCode(code);
     else if (code > 126) output += '\\' + code.toString(8).padStart(3, '0');
     else output += String.fromCharCode(code);
