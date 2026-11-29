@@ -36,6 +36,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.equal(new TextDecoder().decode(bytes.slice(0, 2)), "PK");
     const raw = new TextDecoder().decode(bytes);
     assert.ok(raw.includes("xl/workbook.xml"));
+    assert.match(raw, /<bookViews><workbookView\/><\/bookViews><sheets>/);
     assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
     assert.ok(raw.includes("xl/worksheets/sheet2.xml"));
     assert.ok(raw.includes("xl/styles.xml"));
