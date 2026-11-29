@@ -71,8 +71,8 @@ describe("AI Studio deterministic renderers", () => {
       delimiter: ",",
       includeBom: false,
     }));
-    assert.ok(!csv.startsWith("\\uFEFF"));
-    assert.equal(csv, 'Cidade,Nota\\r\\n"Salvador, BA",ação útil\\r\\n');
+    assert.ok(!csv.startsWith("\uFEFF"));
+    assert.equal(csv, 'Cidade,Nota\r\n"Salvador, BA",ação útil\r\n');
   });
 
   it("preserves Portuguese accents in PDF text encoding", () => {
