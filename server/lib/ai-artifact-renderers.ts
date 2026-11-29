@@ -298,6 +298,9 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   });
 
   pages.forEach((page, index) => {
+    // writeText appends to the active command buffer; point it at each page
+    // before adding its footer (otherwise every footer lands on the last page).
+    commands = page;
     page.push("0.45 0.54 0.60 RG", left + " 48 m " + (pageWidth - left) + " 48 l S");
     writeText(left, 33, "ClarithmIA | Relatório baseado nas evidências disponíveis", 7, "0.35 0.42 0.47 rg");
     writeText(pageWidth - left - 38, 33, (index + 1) + " / " + pages.length, 7, "0.35 0.42 0.47 rg");
