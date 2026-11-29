@@ -98,7 +98,7 @@ describe("AI Studio deterministic renderers", () => {
       title: "Relatório", narrative: "Resultado 😊 👍 📊",
       columns: [{ key: "note", label: "Observação" }], rows: [],
     }));
-    assert.ok(pdf.includes("Resultado :) [positivo] [relat\363rio]"));
+    assert.ok(pdf.includes("Resultado :) [positivo] [relat\\363rio]"));
     assert.ok(!pdf.includes("?"));
   });
 
