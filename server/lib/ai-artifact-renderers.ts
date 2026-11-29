@@ -6,6 +6,7 @@ export type ArtifactDocument = {
   rows: Array<Record<string, unknown>>;
   summary?: string;
   generatedAt?: string;
+  narrative?: string;
 };
 
 const MAX_COLUMNS = 250;
@@ -216,7 +217,7 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
   return lines.length ? lines : [""];
 }
 
-/** Multi-page executive PDF report with readable summary, repeating table headers and safe WinAnsi encoding. */
+/** Multi-page PDF report with valid byte offsets, WinAnsi text and a readable narrative section. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'pdf');
   const landscape = document.columns.length > 5;
@@ -232,52 +233,68 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const writeText = (x: number, baseline: number, value: unknown, size = 8, color = "0.14 0.19 0.23 rg") => {
     commands.push("BT", color, "/F1 " + size + " Tf", "1 0 0 1 " + x + " " + baseline + " Tm (" + pdfText(value) + ") Tj", "ET");
   };
-  const startPage = () => {
+  const newPage = (continuation = false) => {
     commands = [];
     commands.push("0.10 0.17 0.22 rg", left + " 790 " + tableWidth + " 34 re f");
     writeText(left + 12, 801, document.title || "ClarithmIA - Relatorio de feedback", 14, "1 1 1 rg");
     writeText(left, 774, "CLARITHMIA | INTELIGENCIA DE FEEDBACK", 8, "0.15 0.22 0.27 rg");
-    if (pageIndex === 0) {
-      const summaryLines = wrapPdfText(document.summary || "Relatorio baseado nas evidencias disponiveis.", Math.floor(tableWidth / 5.2)).slice(0, 4);
-      let summaryY = 758;
-      summaryLines.forEach((line) => { writeText(left, summaryY, line, 8, "0.34 0.40 0.45 rg"); summaryY -= 11; });
-      writeText(left, summaryY - 2, "Registros apresentados: " + document.rows.length + (document.generatedAt ? " | Gerado em: " + document.generatedAt.slice(0, 16).replace("T", " ") : ""), 7, "0.38 0.45 0.50 rg");
-      y = summaryY - 18;
-    } else {
-      writeText(left, 758, "Continuação do relatório | " + document.rows.length + " registros", 7, "0.38 0.45 0.50 rg");
-      y = 742;
-    }
-    const headerHeight = 25;
-    commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
-    document.columns.forEach((column, index) => {
-      writeText(left + index * colWidth + 4, y - 5, column.label, 7, "0.10 0.18 0.22 rg");
-    });
-    y -= headerHeight;
+    if (continuation) writeText(left, 758, "Continuação do relatório", 7, "0.38 0.45 0.50 rg");
+    y = continuation ? 742 : 758;
     pages.push(commands);
     pageIndex += 1;
   };
+  const ensureSpace = (height: number) => {
+    if (y - height < 66) newPage(true);
+  };
+  newPage();
 
-  startPage();
+  // Narrative is kept separate from the evidence table, so the PDF preserves the actual AI answer.
+  const narrative = (document.narrative || "").replace(/\r/g, "").slice(0, 14000);
+  if (narrative) {
+    const narrativeLines = narrative.split("\n").flatMap((raw) => {
+      const line = raw.trim().replace(/^#{1,4}\s*/, "").replace(/^\s*[-*]\s+/, "• ").replace(/\*\*/g, "").replace(/\*/g, "");
+      return line ? wrapPdfText(line, Math.floor(tableWidth / 4.7)) : [""];
+    });
+    for (const line of narrativeLines) {
+      if (!line) { y -= 5; continue; }
+      ensureSpace(13);
+      writeText(left, y, line, 8, "0.20 0.25 0.29 rg");
+      y -= 11;
+    }
+    y -= 8;
+  } else if (document.summary) {
+    for (const line of wrapPdfText(document.summary, Math.floor(tableWidth / 4.7)).slice(0, 8)) {
+      ensureSpace(13); writeText(left, y, line, 8, "0.34 0.40 0.45 rg"); y -= 11;
+    }
+    y -= 8;
+  }
+
+  writeText(left, y, "EVIDÊNCIAS E REGISTROS", 9, "0.10 0.18 0.22 rg");
+  y -= 15;
+  const headerHeight = 25;
+  const drawHeader = () => {
+    ensureSpace(headerHeight + 10);
+    commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
+    document.columns.forEach((column, index) => writeText(left + index * colWidth + 4, y - 5, column.label, 7, "0.10 0.18 0.22 rg"));
+    y -= headerHeight;
+  };
+  drawHeader();
   document.rows.forEach((row, rowIndex) => {
     const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.0)));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
     const rowHeight = Math.max(27, lineCount * 10 + 12);
-    if (y - rowHeight < 66) {
-      startPage();
-    }
+    if (y - rowHeight < 66) { newPage(true); drawHeader(); }
     commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
       left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
-    cells.forEach((cellLines, columnIndex) => {
-      cellLines.forEach((line, lineIndex) => {
-        writeText(left + columnIndex * colWidth + 4, y - 8 - lineIndex * 10, line, 7);
-      });
-    });
+    cells.forEach((cellLines, columnIndex) => cellLines.forEach((line, lineIndex) => {
+      writeText(left + columnIndex * colWidth + 4, y - 8 - lineIndex * 10, line, 7);
+    }));
     y -= rowHeight;
   });
 
   pages.forEach((page, index) => {
     page.push("0.45 0.54 0.60 RG", left + " 48 m " + (pageWidth - left) + " 48 l S");
-    writeText(left, 33, "ClarithmIA | Relatorio baseado nas evidencias disponiveis", 7, "0.35 0.42 0.47 rg");
+    writeText(left, 33, "ClarithmIA | Relatório baseado nas evidências disponíveis", 7, "0.35 0.42 0.47 rg");
     writeText(pageWidth - left - 38, 33, (index + 1) + " / " + pages.length, 7, "0.35 0.42 0.47 rg");
   });
 
@@ -290,20 +307,20 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   pages.forEach((page, index) => {
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
-    const stream = page.join("\\n");
+    const stream = page.join("\n");
     objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
-    objects.push("<< /Length " + encoder.encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream");
+    objects.push("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream");
   });
-  let pdf = "%PDF-1.4\\n";
+  let pdf = "%PDF-1.4\n";
   const offsets = [0];
   objects.forEach((object, index) => {
     offsets.push(encoder.encode(pdf).length);
-    pdf += (index + 1) + " 0 obj\\n" + object + "\\nendobj\\n";
+    pdf += (index + 1) + " 0 obj\n" + object + "\nendobj\n";
   });
   const xrefOffset = encoder.encode(pdf).length;
-  pdf += "xref\\n0 " + (objects.length + 1) + "\\n0000000000 65535 f \\n";
-  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \\n"; });
-  pdf += "trailer\\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF";
+  pdf += "xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n";
+  offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, "0") + " 00000 n \n"; });
+  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
   return encoder.encode(pdf);
 }
 
