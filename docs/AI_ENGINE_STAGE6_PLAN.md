@@ -103,3 +103,11 @@ Status: modernização inicial dos Engines implementada na branch de Preview; va
 - PDF suporta até 10 colunas, alterna para paisagem quando há mais de cinco colunas, mantém paginação e codifica caracteres Windows-1252/WinAnsi compatíveis em vez de remover todos os acentos.
 - Metadados de título, resumo e data de geração são encaminhados ao renderizador.
 - Testes de renderer atualizados para cobrir multi-sheet XLSX, CSV com vírgula e acentos no PDF.
+
+
+### Correção de latência — relatórios estruturados (2026-11-29)
+
+- Geração de artefatos passa a usar modelo Groq mais leve por padrão (openai/gpt-oss-20b), configurável por GROQ_ARTIFACT_MODEL; análises individuais e chat comum mantêm o modelo central configurado.
+- Limite da saída estruturada de relatórios reduzido para 2.600 tokens, com até 8 colunas e 60 linhas para evitar respostas longas/truncadas.
+- A chamada continua usando o mesmo deadline da requisição e a mesma política ZDR; nenhum fallback Gemini para dados reais, nenhuma nova Function e nenhuma mudança em Production.
+- Aumentar o timeout global não foi escolhido: o gargalo foi tratado reduzindo a carga de geração sem comprometer o orçamento de execução da função.
