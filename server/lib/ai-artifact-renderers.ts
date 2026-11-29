@@ -394,12 +394,12 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     writeText(pageWidth-right-42,33,(index+1)+" / "+pages.length,7.5,"0.35 0.42 0.47 rg");
   });
   const encoder=new TextEncoder(),objects:string[]=["<< /Type /Catalog /Pages 2 0 R >>"];
-  const pageIds=pages.map((_,index)=>4+index*2);
+  const pageIds=pages.map((_,index)=>5+index*2);
   objects.push("<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pages.length+" >>");
   objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
   pages.forEach((page,index)=>{
-    const pageId=4+index*2,contentId=pageId+1,stream=page.join("\n");
+    const pageId=5+index*2,contentId=pageId+1,stream=page.join("\n");
     objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pageWidth+" "+pageHeight+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+contentId+" 0 R >>");
     objects.push("<< /Length "+encoder.encode(stream).length+" >>\nstream\n"+stream+"\nendstream");
   });
