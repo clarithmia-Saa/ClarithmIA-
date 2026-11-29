@@ -146,8 +146,9 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const makeSheet = (rows: unknown[][], widths: number[], options: { header?: boolean; autoFilter?: boolean; wrap?: boolean } = {}) => {
     const { header = false, autoFilter = false, wrap = true } = options;
     const sheetRows = rows.map((row, rowIndex) => {
+      const sectionHeading = typeof row[0] === "string" && /^(CLARITHMIA|DISTRIBUIÇÃO DE )/i.test(row[0]);
       const cells = row.map((value, columnIndex) => {
-        const style = header && rowIndex === 0 ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : (wrap ? 3 : 0));
+        const style = (header && rowIndex === 0) || sectionHeading ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : (wrap ? 3 : 0));
         return excelCell(value, excelColumn(columnIndex) + (rowIndex + 1), style);
       }).join("");
       const estimatedLines = row.reduce((max, value, index) => {
