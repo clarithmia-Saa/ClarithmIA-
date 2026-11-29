@@ -240,13 +240,24 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
 /** Multi-page PDF report with valid byte offsets, WinAnsi text and a readable narrative section. */
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'pdf');
-  const landscape = document.columns.length > 5;
-  // A4 points: portrait 595 x 842; landscape 842 x 595.
-  const pageWidth = landscape ? 842 : 595;
-  const pageHeight = landscape ? 595 : 842;
-  const left = 42;
+  // Always use A4 portrait. Wide datasets are fitted with semantic column widths
+  // and wrapped cells instead of silently switching the report to landscape.
+  const pageWidth = 595;
+  const pageHeight = 842;
+  const left = 38;
   const tableWidth = pageWidth - left * 2;
-  const colWidth = tableWidth / document.columns.length;
+  const weights = document.columns.map((column) => {
+    const label = (column.label + " " + column.key).toLowerCase();
+    if (/resumo|feedback|coment|detalh|descri|exemplo|texto/.test(label)) return 3.4;
+    if (/data|date|per[ií]odo|hor[aá]rio/.test(label)) return 1.75;
+    if (/categoria|category|origem|source|canal|channel/.test(label)) return 1.25;
+    if (/sentimento|sentiment|urg[eê]ncia|urgency|status|prioridade/.test(label)) return 1.05;
+    if (/quantidade|percent|count|total|id/.test(label)) return 0.9;
+    return 1.2;
+  });
+  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+  const columnWidths = weights.map((value) => tableWidth * value / totalWeight);
+  const columnOffsets = columnWidths.map((_, index) => columnWidths.slice(0, index).reduce((sum, value) => sum + value, 0));
   const pages: string[][] = [];
   let commands: string[] = [];
   let y = 0;
@@ -298,19 +309,22 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const drawHeader = () => {
     ensureSpace(headerHeight + 10);
     commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
-    document.columns.forEach((column, index) => writeText(left + index * colWidth + 4, y - 6, column.label, 8, "0.10 0.18 0.22 rg"));
+    document.columns.forEach((column, index) => {
+      const headerLines = wrapPdfText(column.label, Math.max(7, Math.floor((columnWidths[index] - 8) / 4.2))).slice(0, 2);
+      headerLines.forEach((line, lineIndex) => writeText(left + columnOffsets[index] + 4, y - 7 - lineIndex * 9, line, 7, "0.10 0.18 0.22 rg"));
+    });
     y -= headerHeight;
   };
   drawHeader();
   document.rows.forEach((row, rowIndex) => {
-    const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.6)));
+    const cells = document.columns.map((column, index) => wrapPdfText(row?.[column.key], Math.max(7, Math.floor((columnWidths[index] - 9) / 4.15))));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
     const rowHeight = Math.max(29, lineCount * 11 + 13);
     if (y - rowHeight < 66) { newPage(true); drawHeader(); }
     commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
       left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
     cells.forEach((cellLines, columnIndex) => cellLines.forEach((line, lineIndex) => {
-      writeText(left + columnIndex * colWidth + 4, y - 9 - lineIndex * 11, line, 8);
+      writeText(left + columnOffsets[columnIndex] + 4, y - 9 - lineIndex * 11, line, 7);
     }));
     y -= rowHeight;
   });
