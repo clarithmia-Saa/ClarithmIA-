@@ -151,10 +151,10 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
         const style = (header && rowIndex === 0) || sectionHeading ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : (wrap ? 3 : 0));
         return excelCell(value, excelColumn(columnIndex) + (rowIndex + 1), style);
       }).join("");
-      const estimatedLines = row.reduce((max, value, index) => {
+      const estimatedLines = row.reduce<number>((max, value, index) => {
         const text = value == null ? "" : String(value);
         const width = Math.max(10, widths[index] ?? 18);
-        return Math.max(max, text.split("\\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(8, width - 3))), 0));
+        return Math.max(max, text.split(/\\r?\\n/).reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(8, width - 3))), 0));
       }, 1);
       const height = header && rowIndex === 0 ? 30 : Math.min(180, Math.max(22, estimatedLines * 15 + 8));
       return `<row r="${rowIndex + 1}" ht="${height}" customHeight="1">${cells}</row>`;
@@ -356,21 +356,21 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     ensureSpace(headerHeight + 10);
     commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
     document.columns.forEach((column, index) => {
-      const headerLines = wrapPdfText(column.label, Math.max(7, Math.floor((columnWidths[index] - 8) / 4.2))).slice(0, 2);
-      headerLines.forEach((line, lineIndex) => writeText(left + columnOffsets[index] + 4, y - 7 - lineIndex * 9, line, 7, "0.10 0.18 0.22 rg"));
+      const headerLines = wrapPdfText(column.label, Math.max(7, Math.floor(((columnWidths[index] ?? tableWidth / document.columns.length) - 8) / 4.2))).slice(0, 2);
+      headerLines.forEach((line, lineIndex) => writeText(left + (columnOffsets[index] ?? 0) + 4, y - 7 - lineIndex * 9, line, 7, "0.10 0.18 0.22 rg"));
     });
     y -= headerHeight;
   };
   drawHeader();
   document.rows.forEach((row, rowIndex) => {
-    const cells = document.columns.map((column, index) => wrapPdfText(row?.[column.key], Math.max(7, Math.floor((columnWidths[index] - 9) / 4.15))));
+    const cells = document.columns.map((column, index) => wrapPdfText(row?.[column.key], Math.max(7, Math.floor(((columnWidths[index] ?? tableWidth / document.columns.length) - 9) / 4.15))));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
     const rowHeight = Math.max(29, lineCount * 11 + 13);
     if (y - rowHeight < 66) { newPage(true); drawHeader(); }
     commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
       left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
     cells.forEach((cellLines, columnIndex) => cellLines.forEach((line, lineIndex) => {
-      writeText(left + columnOffsets[columnIndex] + 4, y - 9 - lineIndex * 11, line, 7);
+      writeText(left + (columnOffsets[columnIndex] ?? 0) + 4, y - 9 - lineIndex * 11, line, 7);
     }));
     y -= rowHeight;
   });
