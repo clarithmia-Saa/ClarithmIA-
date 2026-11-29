@@ -65,7 +65,8 @@ export function renderCsv(document: CsvDocument): Uint8Array {
 }
 
 function xmlEscape(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
+  const safe = value.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
+  return safe.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
   })[character] ?? character);
 }
@@ -197,11 +198,25 @@ function pdfText(value: unknown): string {
   }
   return output;
 }
+function normalizePdfGlyphs(value: string): string {
+  const replacements: Record<string, string> = {
+    "😊": ":)", "😀": ":)", "😃": ":)", "😄": ":)", "😁": ":)", "🙂": ":)",
+    "😉": ";)", "😍": "<3", "❤️": "<3", "❤": "<3", "👍": "[positivo]",
+    "👎": "[negativo]", "👏": "[aplausos]", "🔥": "[destaque]", "🚀": "[avanço]",
+    "📊": "[relatório]", "📈": "[crescimento]", "📉": "[queda]", "⚠️": "[atenção]",
+    "⚠": "[atenção]", "✅": "[ok]", "❌": "[erro]", "💡": "[ideia]",
+    "➡️": "->", "➡": "->", "→": "->", "←": "<-"
+  };
+  let output = value;
+  for (const [glyph, replacement] of Object.entries(replacements)) output = output.split(glyph).join(replacement);
+  return output.replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, "[símbolo]")
+    .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, "")
+    .replace(/[\u202F\u00A0]/g, " ");
+}
+
 function wrapPdfText(value: unknown, maxChars: number): string[] {
-  // Wrap Unicode source text first. Encoding to WinAnsi must happen exactly once,
-  // when the final PDF text operator is written; encoding here caused literal
-  // octal escape sequences (for example \\341) to appear in some PDF readers.
-  const text = (value == null ? "" : typeof value === "string" ? value : String(value))
+  // Wrap Unicode source text first. WinAnsi encoding happens only when writing the PDF operator.
+  const text = normalizePdfGlyphs(value == null ? "" : typeof value === "string" ? value : String(value))
     .replace(/\s+/g, " ").trim().slice(0, 1200);
   if (!text) return [""];
   const words = text.split(" ");
@@ -226,7 +241,9 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
 export function renderPdf(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'pdf');
   const landscape = document.columns.length > 5;
+  // A4 points: portrait 595 x 842; landscape 842 x 595.
   const pageWidth = landscape ? 842 : 595;
+  const pageHeight = landscape ? 595 : 842;
   const left = 42;
   const tableWidth = pageWidth - left * 2;
   const colWidth = tableWidth / document.columns.length;
@@ -240,11 +257,12 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   };
   const newPage = (continuation = false) => {
     commands = [];
-    commands.push("0.10 0.17 0.22 rg", left + " 790 " + tableWidth + " 34 re f");
-    writeText(left + 12, 801, document.title || "ClarithmIA - Relatorio de feedback", 14, "1 1 1 rg");
-    writeText(left, 774, "CLARITHMIA | INTELIGENCIA DE FEEDBACK", 8, "0.15 0.22 0.27 rg");
-    if (continuation) writeText(left, 758, "Continuação do relatório", 7, "0.38 0.45 0.50 rg");
-    y = continuation ? 742 : 758;
+    const headerTop = pageHeight - 18;
+    commands.push("0.10 0.17 0.22 rg", left + " " + (headerTop - 34) + " " + tableWidth + " 34 re f");
+    writeText(left + 12, headerTop - 23, document.title || "ClarithmIA - Relatorio de feedback", 16, "1 1 1 rg");
+    writeText(left, headerTop - 51, "CLARITHMIA | INTELIGENCIA DE FEEDBACK", 8.5, "0.15 0.22 0.27 rg");
+    if (continuation) writeText(left, headerTop - 67, "Continuação do relatório", 8, "0.38 0.45 0.50 rg");
+    y = continuation ? headerTop - 83 : headerTop - 67;
     pages.push(commands);
     pageIndex += 1;
   };
@@ -258,41 +276,41 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   if (narrative) {
     const narrativeLines = narrative.split("\n").flatMap((raw) => {
       const line = raw.trim().replace(/^#{1,4}\s*/, "").replace(/^\s*[-*]\s+/, "• ").replace(/\*\*/g, "").replace(/\*/g, "");
-      return line ? wrapPdfText(line, Math.floor(tableWidth / 4.7)) : [""];
+      return line ? wrapPdfText(line, Math.floor(tableWidth / 5.3)) : [""];
     });
     for (const line of narrativeLines) {
       if (!line) { y -= 5; continue; }
       ensureSpace(13);
-      writeText(left, y, line, 8, "0.20 0.25 0.29 rg");
-      y -= 11;
+      writeText(left, y, line, 10, "0.20 0.25 0.29 rg");
+      y -= 13;
     }
     y -= 8;
   } else if (document.summary) {
-    for (const line of wrapPdfText(document.summary, Math.floor(tableWidth / 4.7)).slice(0, 8)) {
-      ensureSpace(13); writeText(left, y, line, 8, "0.34 0.40 0.45 rg"); y -= 11;
+    for (const line of wrapPdfText(document.summary, Math.floor(tableWidth / 5.3)).slice(0, 8)) {
+      ensureSpace(15); writeText(left, y, line, 10, "0.34 0.40 0.45 rg"); y -= 13;
     }
     y -= 8;
   }
 
   writeText(left, y, "EVIDÊNCIAS E REGISTROS", 9, "0.10 0.18 0.22 rg");
   y -= 15;
-  const headerHeight = 25;
+  const headerHeight = 29;
   const drawHeader = () => {
     ensureSpace(headerHeight + 10);
     commands.push("0.82 0.89 0.92 rg", left + " " + (y - headerHeight + 5) + " " + tableWidth + " " + headerHeight + " re f");
-    document.columns.forEach((column, index) => writeText(left + index * colWidth + 4, y - 5, column.label, 7, "0.10 0.18 0.22 rg"));
+    document.columns.forEach((column, index) => writeText(left + index * colWidth + 4, y - 6, column.label, 8, "0.10 0.18 0.22 rg"));
     y -= headerHeight;
   };
   drawHeader();
   document.rows.forEach((row, rowIndex) => {
-    const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.0)));
+    const cells = document.columns.map((column) => wrapPdfText(row?.[column.key], Math.floor((colWidth - 10) / 4.6)));
     const lineCount = Math.max(1, ...cells.map((lines) => lines.length));
-    const rowHeight = Math.max(27, lineCount * 10 + 12);
+    const rowHeight = Math.max(29, lineCount * 11 + 13);
     if (y - rowHeight < 66) { newPage(true); drawHeader(); }
     commands.push(rowIndex % 2 === 0 ? "0.96 0.97 0.98 rg" : "1 1 1 rg",
       left + " " + (y - rowHeight + 4) + " " + tableWidth + " " + rowHeight + " re f");
     cells.forEach((cellLines, columnIndex) => cellLines.forEach((line, lineIndex) => {
-      writeText(left + columnIndex * colWidth + 4, y - 8 - lineIndex * 10, line, 7);
+      writeText(left + columnIndex * colWidth + 4, y - 9 - lineIndex * 11, line, 8);
     }));
     y -= rowHeight;
   });
@@ -316,7 +334,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
     const stream = page.join("\n");
-    objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
+    objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " " + pageHeight + "] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
     objects.push("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream");
   });
   let pdf = "%PDF-1.4\n";
