@@ -90,3 +90,30 @@ describe("AI Studio deterministic renderers", () => {
   });
 
 });
+
+
+
+describe("PDF file integrity and narrative", () => {
+  it("uses real PDF line breaks and correct xref offsets", () => {
+    const bytes = renderPdf({ title: "Relatório", columns: [{ key: "x", label: "Nome" }], rows: [{ x: "ação" }] });
+    const pdf = new TextDecoder().decode(bytes);
+    assert.ok(pdf.startsWith("%PDF-1.4\n"));
+    assert.ok(pdf.includes("\nstream\n"));
+    assert.ok(!pdf.includes("\\nstream"));
+    const xref = Number(pdf.match(/startxref\n(\d+)\n%%EOF$/)?.[1]);
+    assert.equal(pdf.slice(xref, xref + 4), "xref");
+  });
+
+  it("includes the full narrative before the evidence table", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório completo",
+      narrative: "Visão geral\nAção recomendada: revisar a experiência do usuário.\nPróximos passos: acompanhar os feedbacks.",
+      columns: [{ key: "topic", label: "Tema" }],
+      rows: [{ topic: "Performance" }],
+    }));
+    assert.ok(pdf.includes("Vis\343o geral"));
+    assert.ok(pdf.includes("A\347\343o recomendada"));
+    assert.ok(pdf.includes("Pr\363ximos passos"));
+    assert.ok(pdf.includes("Performance"));
+  });
+});
