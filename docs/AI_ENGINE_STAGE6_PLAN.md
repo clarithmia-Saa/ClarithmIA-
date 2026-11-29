@@ -121,3 +121,14 @@ Status: modernização inicial dos Engines implementada na branch de Preview; va
 - A altura e largura do relatório são calculadas pela quantidade de colunas, com quebra de texto antes da codificação final e paginação sem descartar linhas.
 - Testes de regressão reforçados para acentos em português, prevenção de dupla codificação e paginação.
 - Gráficos e indicadores agregados só serão renderizados quando existirem métricas numéricas verificadas no contrato de entrada; o renderer não estima nem inventa contagens a partir de texto.
+
+
+### Correção de confiabilidade — análise e exportação desacopladas (2026-11-29)
+
+- A geração do relatório não exige mais que o Groq produza simultaneamente uma análise longa e uma tabela JSON extensa em uma única saída limitada por tokens.
+- A resposta conversacional é gerada pelo fluxo normal do Chat IA; as linhas de CSV/XLSX/PDF são montadas deterministicamente a partir dos registros já carregados e delimitados pelo escopo da consulta.
+- A exportação mantém o limite de 60 registros e inclui resumo explícito quando a consulta representa somente uma amostra, um registro individual, texto informado pelo usuário ou ausência de dados do workspace.
+- Falha ao estruturar a tabela deixa de poder truncar a análise conversacional. Os renderizadores continuam responsáveis pela validação e pelos limites próprios de cada formato.
+- Erros HTTP do Groq agora preservam, em detalhes técnicos internos, status e mensagem curta retornada pelo provedor, sem incluir chave de API nem conteúdo do feedback.
+- Política mantida: sem fallback Gemini para dados reais, sem novas Functions, sem alteração em Production.
+- Validação funcional dos três formatos e execução dos testes de API ainda são necessárias antes de marcar a etapa como concluída.
