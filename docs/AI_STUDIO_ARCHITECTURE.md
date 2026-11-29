@@ -111,3 +111,12 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - O PDF agora suporta quebra de texto nas celulas e multipaginas, repete o cabecalho e numera paginas; removido o limite rigido de uma pagina/42 linhas.
 - O avatar do workspace so e atualizado quando ha exatamente uma membership, alinhado com a validacao de workspace usada ao enviar mensagens; corrigida a separacao das iniciais por espacos.
 - A interface mantem somente o botao manual de copiar na resposta. Nao ha copia automatica no codigo atual; o botao "Copia automatica" visivel no screenshot corresponde a um deployment anterior ainda servido no Preview.
+
+
+## Correções dos renderers — 29/11/2026
+
+- PDF passa a usar A4 retrato em todos os relatórios, inclusive quando há seis colunas. Colunas recebem larguras proporcionais ao tipo de informação; cabeçalhos e células quebram texto sem alternar automaticamente para paisagem.
+- XLSX passa a conter três abas: Visão geral com contagens e distribuições derivadas das colunas existentes; Análise com a narrativa completa da IA; Dados com todos os registros, filtros, cabeçalho congelado, quebra de texto, alturas calculadas por linha, larguras semânticas e bordas.
+- As métricas do workbook são calculadas somente a partir dos dados estruturados recebidos. Quando uma coluna analítica não existe, sua distribuição não é inventada.
+- A planilha mantém os dados brutos e a análise em abas separadas para não misturar interpretação com registros.
+- Limitação: PDF usa Helvetica/WinAnsi; emojis são convertidos em alternativas textuais para preservar compatibilidade entre leitores. XLSX é o formato recomendado para explorar tabelas extensas.
