@@ -97,7 +97,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; error?: { message?: string } } | null;
-      if (!response.ok) throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', { retryable: response.status === 429 || response.status >= 500, details: { provider: 'groq', status: response.status } });
+      if (!response.ok) throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', { retryable: response.status === 429 || response.status >= 500, details: { provider: 'groq', status: response.status, providerMessage: typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ') : undefined } });
       const choice = payload?.choices?.[0];
       if (choice?.finish_reason === 'length') throw new AppError(502, 'AI_OUTPUT_TRUNCATED', jsonMode ? 'The AI provider reached the structured-output token limit.' : 'The AI provider reached the response token limit; the answer was not complete.', { retryable: true, details: { provider: 'groq', finishReason: 'length', jsonMode } });
       const text = choice?.message?.content;
@@ -360,88 +360,52 @@ export async function answerWorkspaceQuestionWithArtifact(
   deadlineAt: number,
   format: ChatArtifactFormat,
 ): Promise<{ answer: string; model: string; document: ChatArtifactDocument; summary: string }> {
-  const prompt = [
-    'You are ClarithmIA, an expert feedback intelligence analyst. Produce TWO independent deliverables in one JSON object: a complete conversational answer and a structured export. The answer must remain useful even if the user never opens the file.',
-    'Return ONLY JSON with keys: answer (string), title (string), summary (string), columns (array of {key,label}), rows (array of objects).',
-    'The answer is the primary deliverable: explain what the feedback actually says, the most important individual feedback themes, concrete examples only when safe and supported, sentiment and urgency patterns, what is positive, what is problematic, likely implications, uncertainties, and prioritized next steps. Use clear headings and readable paragraphs. Avoid generic filler and do not merely announce that a file was created. Aim for a substantive analysis proportional to the available evidence.',
-    'For each important individual feedback record, explain its meaning using the supplied subject/text/summary and available category, sentiment and urgency. Do not collapse all records into generic category counts. Never expose author identity or contact information, and do not reproduce raw feedback or direct quotes.',
-    'Use only supplied workspace evidence and its scope metadata. For recent_sample, state the number analyzed and distinguish it from totalFeedbackCount; say the data is limited to the newest sample unless sampleIsComplete is true. For single_verified_record or single_user_supplied_text, do not describe it as a recent sample or make workspace-wide claims. For scope=none, do not claim workspace evidence. Never invent counts, dates, metrics, causes or trends. Distinguish observed facts from hypotheses and recommendations; explicitly say when a cause cannot be established.',
-    'The export is for format ' + format.toUpperCase() + '. Use 1 to 8 columns and 1 to 60 rows. Every row must use the exact column keys. Build a genuinely useful analytical report table:',
-    'Format-specific design: for PDF, favor a concise executive report structure with clear sections, summary and evidence-led recommendations; for XLSX, create data suited to a separate overview sheet and filterable detailed data sheet; for CSV, prioritize clean rectangular records with consistent field meanings and no presentation-only columns. Do not invent charts or numeric metrics; renderers will provide deterministic layout and formatting. Include feedback theme/category, what users are communicating (paraphrased, never raw text), interpretation, impact/urgency, and recommended action when supported. Prefer detail about individual feedback themes over a bare count-only table; use aggregate counts only when the supplied evidence supports them. If evidence is insufficient, create one row that explicitly states the limitation.',
-    'Privacy: do not include author names, handles, email addresses, phone numbers, URLs, raw feedback text, direct quotations or identifiers. Use only aggregate or minimized derived information.',
-    'Keep cell values concise (maximum 180 characters). Use stable ASCII-like keys matching ^[a-z][a-z0-9_]{0,39}$. Use numbers for numeric values and strings for labels.',
-    'User message: ' + message.slice(0, 3000),
-    'Workspace evidence (JSON): ' + JSON.stringify(context).slice(0, 24000),
-  ].join('\n\n');
-  const result = await generate(prompt, true, deadlineAt, true, {
-    // Reports prioritize predictable latency over the largest reasoning model.
-    // The 20B Groq model is substantially lighter than the 120B default.
-    model: optionalEnv('GROQ_ARTIFACT_MODEL') ?? 'openai/gpt-oss-20b',
-    maxCompletionTokens: 2600,
-  });
-  const raw = parseJson(result.text);
-  const answer = asString(raw.answer, 'Preparei o arquivo com base nas evidências disponíveis.', 10000);
-  const title = asString(raw.title, 'ClarithmIA — relatório do Chat', 140);
-  const summary = asString(raw.summary, 'Exportação baseada na amostra recente disponível.', 500);
-  // The conversational answer is the primary deliverable. A malformed export
-  // must never discard it; normalize the table into a safe deterministic schema.
-  const evidence = context && typeof context === 'object' ? context as { feedbacks?: Array<Record<string, unknown>> } : {};
-  const fallbackColumns = [
-    { key: 'category', label: 'Categoria' },
+  // Keep the model responsible only for the human-readable analysis.
+  // The export table is deterministic and derived from the already-scoped workspace evidence.
+  const response = await answerWorkspaceQuestion(message, context, deadlineAt);
+  const evidence = context && typeof context === 'object'
+    ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; feedbackCountInContext?: number; totalFeedbackCount?: number | null }
+    : {};
+  const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks.slice(0, 60) : [];
+  const columns = [
     { key: 'summary', label: 'Resumo do feedback' },
+    { key: 'category', label: 'Categoria' },
     { key: 'sentiment', label: 'Sentimento' },
-    { key: 'urgency', label: 'Urgencia' },
+    { key: 'urgency', label: 'Urgência' },
     { key: 'source', label: 'Origem' },
     { key: 'date', label: 'Data' },
   ];
-  const fallbackRows = (Array.isArray(evidence.feedbacks) ? evidence.feedbacks : []).slice(0, 60).map((item) => ({
-    category: asString(item.category, 'Nao classificado', 80),
-    summary: asString(item.summary || item.subject, 'Sem resumo individual disponivel', 180),
-    sentiment: asString(item.sentiment, 'Nao classificado', 40),
-    urgency: asString(item.urgency, 'Nao classificada', 40),
-    source: asString(item.source || item.channel, 'Nao informada', 60),
-    date: asString(item.createdAt, 'Nao informada', 40),
+  const rows = feedbacks.map((item) => ({
+    summary: asString(item.summary || item.subject || item.text, 'Resumo não disponível', 180),
+    category: asString(item.category, 'Não classificada', 80),
+    sentiment: asString(item.sentiment, 'Não classificado', 40),
+    urgency: asString(item.urgency, 'Não classificada', 40),
+    source: asString(item.source || item.channel, 'Não informada', 60),
+    date: asString(item.createdAt, 'Não informada', 40),
   }));
-  const candidateColumns = Array.isArray(raw.columns) ? raw.columns : [];
-  const candidateKeys = candidateColumns.map((column) => column && typeof column === 'object' && !Array.isArray(column)
-    ? (column as Record<string, unknown>).key : null);
-  const hasValidColumns = candidateColumns.length >= 1 && candidateColumns.length <= 10 &&
-    candidateColumns.every((column, index) => column && typeof column === 'object' && !Array.isArray(column) &&
-      typeof candidateKeys[index] === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(candidateKeys[index] as string)) &&
-    new Set(candidateKeys).size === candidateKeys.length;
-  const candidateRows = Array.isArray(raw.rows) ? raw.rows : [];
-  const hasValidRows = candidateRows.length >= 1 && candidateRows.length <= 60 &&
-    candidateRows.every((row) => row && typeof row === 'object' && !Array.isArray(row));
-  const useFallback = !hasValidColumns || !hasValidRows;
-  if (fallbackRows.length === 0) fallbackRows.push({
-    category: 'Amostra sem registros detalhados',
-    summary: 'Os dados disponiveis nao contem resumos individuais suficientes para detalhar feedbacks.',
-    sentiment: 'Indisponivel', urgency: 'Indisponivel', source: 'Workspace', date: 'Indisponivel',
+  if (!rows.length) rows.push({
+    summary: 'Nenhum registro detalhado foi disponibilizado para esta exportação.',
+    category: 'Indisponível', sentiment: 'Indisponível',
+    urgency: 'Indisponível', source: 'Workspace', date: 'Indisponível',
   });
-  const normalizedColumns = useFallback ? fallbackColumns : candidateColumns;
-  const columns = normalizedColumns.map((column, index) => {
-    if (!column || typeof column !== 'object' || Array.isArray(column)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column.', { retryable: true });
-    const item = column as Record<string, unknown>;
-    const key = typeof item.key === 'string' ? item.key : '';
-    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact column key.', { retryable: true });
-    return { key, label: asString(item.label, 'Column ' + (index + 1), 80) };
-  });
-  if (new Set(columns.map((column) => column.key)).size !== columns.length) {
-    throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned duplicate artifact column keys.', { retryable: true });
-  }
-  const rawRows = useFallback ? fallbackRows : candidateRows;
-  const rows = rawRows.map((entry) => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new AppError(502, 'AI_ARTIFACT_OUTPUT_INVALID', 'The AI returned an invalid artifact row.', { retryable: true });
-    const row = entry as Record<string, unknown>;
-    const output: Record<string, string | number | boolean | null> = {};
-    for (const column of columns) {
-      const value = row[column.key];
-      if (typeof value === 'number' && Number.isFinite(value)) output[column.key] = value;
-      else if (typeof value === 'boolean' || value === null) output[column.key] = value;
-      else if (typeof value === 'string') output[column.key] = value.slice(0, 180);
-      else output[column.key] = '';
-    }
-    return output;
-  });
-  return { answer, model: result.provider + '/' + result.model, summary, document: { title, summary, columns, rows } };
+  const analyzed = feedbacks.length;
+  const total = typeof evidence.totalFeedbackCount === 'number' ? evidence.totalFeedbackCount : null;
+  const summary = evidence.scope === 'recent_sample'
+    ? total !== null && total > analyzed
+      ? `Amostra dos ${analyzed} feedbacks mais recentes; o workspace possui ${total} registros no total. A tabela contém somente a amostra analisada.`
+      : `${analyzed} feedbacks disponíveis na amostra analisada.`
+    : evidence.scope === 'single_verified_record'
+      ? 'Exportação baseada em um único feedback verificado no workspace.'
+      : evidence.scope === 'single_user_supplied_text'
+        ? 'Exportação baseada em texto fornecido pelo usuário, não verificado como registro do workspace.'
+        : 'Não foram carregados registros do workspace; a análise conversacional não representa dados históricos.';
+  const title = format === 'pdf' ? 'Relatório de feedbacks — ClarithmIA'
+    : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA'
+      : 'Dados de feedbacks — ClarithmIA';
+  return {
+    answer: response.answer,
+    model: response.model,
+    summary,
+    document: { title, summary, columns, rows },
+  };
 }
