@@ -230,7 +230,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   let pageIndex = 0;
 
   const writeText = (x: number, baseline: number, value: unknown, size = 8, color = "0.14 0.19 0.23 rg") => {
-    commands.push(color, "/F1 " + size + " Tf", "1 0 0 1 " + x + " " + baseline + " Tm (" + pdfText(value) + ") Tj");
+    commands.push("BT", color, "/F1 " + size + " Tf", "1 0 0 1 " + x + " " + baseline + " Tm (" + pdfText(value) + ") Tj", "ET");
   };
   const startPage = () => {
     commands = [];
@@ -279,7 +279,6 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     page.push("0.45 0.54 0.60 RG", left + " 48 m " + (pageWidth - left) + " 48 l S");
     writeText(left, 33, "ClarithmIA | Relatorio baseado nas evidencias disponiveis", 7, "0.35 0.42 0.47 rg");
     writeText(pageWidth - left - 38, 33, (index + 1) + " / " + pages.length, 7, "0.35 0.42 0.47 rg");
-    page.push("ET");
   });
 
   const encoder = new TextEncoder();
@@ -291,7 +290,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   pages.forEach((page, index) => {
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
-    const stream = ["BT", ...page].join("\\n");
+    const stream = page.join("\\n");
     objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>");
     objects.push("<< /Length " + encoder.encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream");
   });
