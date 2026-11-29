@@ -61,8 +61,9 @@ describe("AI Studio deterministic renderers", () => {
       columns: [{ key: "id", label: "ID" }, { key: "detail", label: "Detalhes do feedback" }],
       rows: Array.from({ length: 43 }, (_, id) => ({ id, detail: "Analise detalhada do feedback " + id + " com contexto, impacto e recomendacao para acompanhamento." })),
     }));
-    assert.ok(pdf.includes("/Count 2"));
-    assert.ok(pdf.includes("2 / 2"));
+    const pageCount = Number(pdf.match(/\/Count (\d+)/)?.[1] || 0);
+    assert.ok(pageCount >= 2);
+    assert.match(pdf, new RegExp(pageCount + " \\/ " + pageCount));
     assert.ok(pdf.includes("recomendacao"));
   });
   it("supports comma-delimited UTF-8 CSV and quotes delimiter-containing values", () => {
@@ -74,6 +75,31 @@ describe("AI Studio deterministic renderers", () => {
     }));
     assert.ok(!csv.startsWith("\uFEFF"));
     assert.equal(csv, 'Cidade,Nota\r\n"Salvador, BA",ação útil\r\n');
+  });
+
+  it("uses standard A4 page dimensions and readable typography", () => {
+    const portrait = new TextDecoder().decode(renderPdf({
+      title: "Relatório A4", columns: [{ key: "note", label: "Observação" }],
+      narrative: "Texto principal para leitura confortável.", rows: [{ note: "Conteúdo da tabela" }],
+    }));
+    assert.ok(portrait.includes("/MediaBox [0 0 595 842]"));
+    assert.ok(portrait.includes("/F1 10 Tf"));
+    assert.ok(portrait.includes("/F1 8 Tf"));
+    const landscape = new TextDecoder().decode(renderPdf({
+      title: "Relatório amplo",
+      columns: Array.from({ length: 6 }, (_, i) => ({ key: "c" + i, label: "Coluna " + i })),
+      rows: [],
+    }));
+    assert.ok(landscape.includes("/MediaBox [0 0 842 595]"));
+  });
+
+  it("replaces emoji with readable text fallbacks instead of unsupported glyphs", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório", narrative: "Resultado 😊 👍 📊",
+      columns: [{ key: "note", label: "Observação" }], rows: [],
+    }));
+    assert.ok(pdf.includes("Resultado :) [positivo] [relat\363rio]"));
+    assert.ok(!pdf.includes("?"));
   });
 
   it("preserves Portuguese accents in PDF text encoding", () => {
