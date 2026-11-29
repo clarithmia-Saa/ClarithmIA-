@@ -344,7 +344,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
         if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=widths[i];});
       y-=height+2;
     };
-    draw(rows[0],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
+    draw(rows[0] ?? [],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
   };
   newPage();
   const narrative=(document.narrative||document.summary||"").replace(/\r/g,"").slice(0,14000).replace(/<br\s*\/?>/gi,"\n");
@@ -354,7 +354,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       const raw=lines[i].trim();
       if(!raw||/^---+$/.test(raw)||/^\*\*\*+$/.test(raw)){y-=5;i++;continue;}
       const h=raw.match(/^(#{1,6})\s+(.+)$/);
-      if(h){heading(clean(h[2]),h[1].length);i++;continue;}
+      if(h){heading(clean(h[2] ?? ""),(h[1] ?? "#").length);i++;continue;}
       if(raw.startsWith("|")&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i+1])){
         const rows=[tableRow(raw)];i+=2;while(i<lines.length&&lines[i].trim().startsWith("|"))rows.push(tableRow(lines[i++]));markdownTable(rows);continue;
       }
@@ -365,7 +365,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
         wrapped.forEach((line,j)=>writeText(left+17,y-8-j*16,line,10.5,"0.25 0.34 0.37 rg"));y-=height+8;continue;
       }
       const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
-      if(bullet){paragraph((/^\d/.test(bullet[2])?bullet[2]:"•")+"  "+clean(bullet[3]),{indent:12,size:11.5,gap:3});i++;continue;}
+      if(bullet){paragraph((/^\d/.test(bullet[2])?bullet[2]:"•")+"  "+clean(bullet[3] ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
       paragraph(clean(raw),{size:11.5,gap:6});i++;
     }
     y-=5;
