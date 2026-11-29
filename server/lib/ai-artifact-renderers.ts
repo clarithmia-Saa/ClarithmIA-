@@ -197,7 +197,7 @@ function wrapPdfText(value: unknown, maxChars: number): string[] {
   // when the final PDF text operator is written; encoding here caused literal
   // octal escape sequences (for example \\341) to appear in some PDF readers.
   const text = (value == null ? "" : typeof value === "string" ? value : String(value))
-    .replace(/\\s+/g, " ").trim().slice(0, 1200);
+    .replace(/\s+/g, " ").trim().slice(0, 1200);
   if (!text) return [""];
   const words = text.split(" ");
   const lines: string[] = [];
