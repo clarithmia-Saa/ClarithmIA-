@@ -227,7 +227,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     return parse(first) > parse(second) ? second + " – " + first : first + " – " + second;
   });
   const rawNarrative = normalizeNarrativeDateRanges(document.narrative || document.summary || "Análise narrativa não fornecida.").replace(/\r/g, "");
-  const narrative = rawNarrative.replace(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:Auditoria Técnica e Visual do Arquivo Excel|Checklist rápido)\b[\s\S]*$/i, "").trim();
+  const narrative = rawNarrative.replace(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:Auditoria Técnica e Visual do Arquivo Excel|Checklist rápido)\b[\s\S]*$/i, "").trim()
+    .replace(/\bR0?\d{1,4}\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
   const analysisRows: unknown[][] = [];
   const analysisPercentColumns = new Set<number>();
   const lines = narrative.split("\n");
