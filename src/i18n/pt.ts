@@ -925,7 +925,7 @@ const pt: Translation = {
         author: 'Marcus Reid',
         handle: '@marcus_reid',
         channel: 'x',
-        sentiment: 'critical',
+        sentiment: 'negative',
         category: 'Desempenho',
         urgency: 'high',
         time: 'há 34 min',
