@@ -25,7 +25,6 @@ const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   neutral: 'minus',
   negative: 'alert',
   mixed: 'sparkles',
-  critical: 'zap',
 };
 
 function IntegrationMark({ provider, size = 14 }: { provider: string; size?: number }) {
