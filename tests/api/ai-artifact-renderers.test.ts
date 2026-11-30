@@ -149,3 +149,39 @@ describe("PDF file integrity and narrative", () => {
     assert.ok(pdf.includes("Performance"));
   });
 });
+
+
+describe("Excel business workbook structure", () => {
+  it("exports native percentages, date serials, real IDs and parsed analysis tables", () => {
+    const bytes = renderXlsx({
+      title: "Análise de feedbacks",
+      narrative: [
+        "## Principais achados",
+        "O registro R01 exige investigação.",
+        "Período: 08/11/2025 – 02/12/2025",
+        "| ID | Sentimento | Quantidade |",
+        "|---|---|---:|",
+        "| R01 | Negativo | 1 |",
+      ].join("\\n"),
+      columns: [
+        { key: "id", label: "ID" },
+        { key: "created_at", label: "Data de criação" },
+        { key: "sentiment", label: "Sentimento" },
+        { key: "category", label: "Categoria" },
+      ],
+      rows: [
+        { id: 1040, created_at: "2025-11-08T10:30:00Z", sentiment: "Negativo", category: "Geral" },
+        { id: 1041, created_at: "2025-11-09T10:30:00Z", sentiment: "Neutro", category: "Desempenho" },
+      ],
+    });
+    const raw = new TextDecoder().decode(bytes);
+    assert.ok(raw.includes('<c r="C8" s="5"><v>0.5</v></c>'));
+    assert.ok(raw.includes('<c r="B2" s="4"><v>'));
+    assert.ok(raw.includes("1040"));
+    assert.ok(raw.includes("O registro 1040 exige investigação."));
+    assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
+    assert.ok(raw.includes("Sentimento"));
+    assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes('horizontal="left"'));
+  });
+});
