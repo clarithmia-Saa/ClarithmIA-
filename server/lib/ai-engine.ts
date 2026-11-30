@@ -422,7 +422,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     };
     const topicsValue = Array.isArray(item.topics) ? item.topics : analysis.topics;
     const topics = Array.isArray(topicsValue)
-      ? topicsValue.filter((topic): topic is string => typeof topic === 'string' && topic.trim()).slice(0, 5).join('; ')
+      ? topicsValue.filter((topic): topic is string => typeof topic === 'string' && topic.trim().length > 0).slice(0, 5).join('; ')
       : '';
     const sentiment = item.sentiment ?? record(analysis.sentiment).label;
     const urgency = item.urgency ?? record(analysis.urgency).level;
