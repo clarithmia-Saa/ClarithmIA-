@@ -316,8 +316,8 @@ export function isWorkspaceFeedbackIntent(message: string): boolean {
   // In the ClarithmIA analytical chat, broad diagnostic requests are about the
   // collected audience/customer signals by default. Users should not need to
   // know product-specific keywords to retrieve their own workspace data.
-  const analyticalRequest = /\b(analise|analisar|analisar|diagnostique|diagnosticar|identifique|identificar|identify|analyze|analyse|diagnose|review|evaluate|avalie|avalie|liste|list|quais|what are|what is|show|mostre|find|encontre|summarize|resuma)\b/.test(text);
-  const problemFocus = /\b(problemas?|issues?|pain points|pontos fracos|pontos fortes|fraquezas|weaknesses|strengths|melhorias?|improvements?|oportunidades?|opportunities|recomendacoes?|recommendations?|prioridades?|priorities|tendencias?|trends|principais desafios|main challenges|o que devemos melhorar|what should we improve|o que precisa melhorar|what needs improvement)\b/.test(text);
+  const analyticalRequest = /\b(analise|analisar|diagnostique|diagnosticar|identifique|identificar|identify|analyze|analyse|diagnose|review|evaluate|avalie|liste|list|quais|what are|what is|show|mostre|find|encontre|summarize|resuma|explique|explain|compare|compare|como estamos|how are we doing|what is happening|o que esta acontecendo)\b/.test(text);
+  const problemFocus = /\b(problemas?|issues?|pain points|pontos fracos|pontos fortes|fraquezas|weaknesses|strengths|melhorias?|improvements?|oportunidades?|opportunities|recomendacoes?|recommendations?|prioridades?|priorities|tendencias?|trends|principais desafios|main challenges|o que devemos melhorar|what should we improve|o que precisa melhorar|what needs improvement|atencao|attention|desempenho|performance|resultados|results|desafios|challenges)\b/.test(text);
   const clearlyExternalSubject = /\b(codigo|code|programacao|programming|typescript|javascript|python|html|css|carro|automovel|receita|recipe|matematica|mathematics|fisica|physics|quimica|chemistry|redacao|essay|livro|book|filme|movie|viagem|travel|treino|workout)\b/.test(text);
   return analyticalRequest && problemFocus && !clearlyExternalSubject;
 }
