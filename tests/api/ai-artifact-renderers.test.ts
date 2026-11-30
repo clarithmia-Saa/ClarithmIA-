@@ -162,9 +162,12 @@ describe("Excel business workbook structure", () => {
         "## Principais achados",
         "O registro 1040 exige investigação.",
         "Período: 08/11/2025 – 02/12/2025",
-        "| ID | Sentimento | Quantidade |",
-        "|---|---|---:|",
-        "| 1040 | Negativo | 1 |",
+        "Auditoria Técnica e Visual do Arquivo Excel",
+        "Checklist rápido",
+        "| ID | Sentimento | Categoria | Quantidade |",
+        "|---|---|---|---:|",
+        "| 1040 | Positivo | Performance | 1 |",
+        "| 1041 | Negativo | Geral | 1 |",
         "",
         "| ID | Data | Quantidade | Percentual |",
         "|---|---|---:|---:|",
@@ -191,6 +194,9 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes("showVal val=\\"1\\""));
     assert.ok(raw.includes("1041"));
     assert.ok(raw.includes("Neutro"));
+    assert.ok(raw.includes("Geral"));
+    assert.ok(!raw.includes("Auditoria Técnica e Visual do Arquivo Excel"));
+    assert.ok(!raw.includes("Checklist rápido"));
     assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
     assert.ok(raw.includes("Sentimento"));
     assert.ok(raw.includes("<v>45969</v>"));
