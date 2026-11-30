@@ -923,7 +923,7 @@ const en = {
         author: 'Marcus Reid',
         handle: '@marcus_reid',
         channel: 'x',
-        sentiment: 'critical',
+        sentiment: 'negative',
         category: 'Performance',
         urgency: 'high',
         time: '34m ago',
