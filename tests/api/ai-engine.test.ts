@@ -455,4 +455,66 @@ describe('central AI provider engine', () => {
     assert.equal(status.gemini.configured, true);
     assert.equal(JSON.stringify(status).includes('secret-'), false);
   });
+
+  it('keeps factual incident reports neutral while preserving critical urgency', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const factual = {
+      ...validAnalysis,
+      sentiment: { label: 'neutral', score: -0.12 },
+      urgency: { score: 92, level: 'critical', reasons: ['The production service is unavailable for all users'] },
+      summary: 'The author reports a production outage without expressing a personal evaluation.',
+    };
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+      assert.match(JSON.stringify(request.messages), /Sentiment calibration/);
+      assert.match(JSON.stringify(request.messages), /Urgency is a separate operational dimension/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(factual) } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'The production service is offline for all users.' }, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'neutral');
+    assert.equal(result.urgency.level, 'critical');
+    assert.equal(result.urgency.score, 92);
+  });
+
+  it('preserves mixed sentiment as a separate class with evidence validated against the source', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mixed = {
+      ...validAnalysis,
+      sentiment: { label: 'mixed', score: -0.3 },
+      sentimentEvidence: ['The support was kind', 'I waited three days'],
+      sentimentAspects: [
+        { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind'] },
+        { aspect: 'Response time', sentiment: 'negative', evidence: ['I waited three days'] },
+        { aspect: 'Unsupported aspect', sentiment: 'negative', evidence: ['not in the feedback'] },
+      ],
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(mixed) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'mixed');
+    assert.deepEqual(result.details?.sentimentEvidence, ['The support was kind', 'I waited three days']);
+    assert.equal(result.details?.sentimentAspects?.length, 2);
+    assert.deepEqual(result.details?.sentimentAspects?.[0]?.evidence, ['The support was kind']);
+  });
+
+  it('keeps weak negative sentiment scores inside the neutral band', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const weakSignal = { ...validAnalysis, sentiment: { label: 'negative', score: -0.18 } };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(weakSignal) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'neutral');
+    assert.equal(result.sentiment.score, -0.18);
+  });
+
 });
