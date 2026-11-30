@@ -245,19 +245,18 @@ function pdfText(value: unknown): string {
   return output;
 }
 function normalizePdfGlyphs(value: string): string {
-  const replacements: Record<string, string> = {
-    "😊": ":)", "😀": ":)", "😃": ":)", "😄": ":)", "😁": ":)", "🙂": ":)",
-    "😉": ";)", "😍": "<3", "❤️": "<3", "❤": "<3", "👍": "[positivo]",
-    "👎": "[negativo]", "👏": "[aplausos]", "🔥": "[destaque]", "🚀": "[avanço]",
-    "📊": "[relatório]", "📈": "[crescimento]", "📉": "[queda]", "⚠️": "[atenção]",
-    "⚠": "[atenção]", "✅": "[ok]", "❌": "[erro]", "💡": "[ideia]",
-    "➡️": "->", "➡": "->", "→": "->", "←": "<-"
-  };
-  let output = value;
-  for (const [glyph, replacement] of Object.entries(replacements)) output = output.split(glyph).join(replacement);
-  return output.replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, "[símbolo]")
+  return value
+    // Reports are formal documents: remove pictograms and emoticons instead of
+    // replacing them with text that can leak into metrics or break WinAnsi fonts.
+    .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\u{1F3FB}-\u{1F3FF})*/gu, "")
+    .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "")
+    .replace(/(?:^|\s)(?:[:;=8xX][-^']?[)(/\\DPp]|<3)(?=\s|$)/g, " ")
+    .replace(/\(\s*[?¿]\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/g, "($1%)")
+    .replace(/(?<!\d)\s+(\d+(?:[.,]\d+)?)\s+%/g, " $1%")
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, "")
-    .replace(/[\u202F\u00A0]/g, " ");
+    .replace(/[\u202F\u00A0]/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/[ \t]{2,}/g, " ");
 }
 
 function wrapPdfText(value: unknown, maxChars: number): string[] {
@@ -345,10 +344,10 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
-      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.4))).slice(0,5));
-      const height=Math.max(29,Math.max(...wrapped.map(lines=>lines.length))*13+12);ensure(height+2);
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))).slice(0,5));
+      const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
-      let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-9-j*13,line,9.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
+      let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-10-j*15,line,10.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
         if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=(widths[i] ?? tableWidth/cols);});
       y-=height+2;
     };
@@ -374,7 +373,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       }
       const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
       if(bullet){paragraph((/^\d/.test((bullet[2] ?? ""))?(bullet[2] ?? ""):"•")+"  "+clean((bullet[3] ?? "") ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
-      paragraph(clean(raw),{size:11.5,gap:6});i++;
+      paragraph(clean(raw),{size:14,gap:7,leading:20});i++;
     }
     y-=5;
   }
@@ -384,16 +383,16 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     document.columns.forEach((column,index)=>{
       const width=columnWidths[index]??tableWidth/document.columns.length;
       wrapPdfText(column.label,Math.max(8,Math.floor((width-9)/5.3))).slice(0,2)
-        .forEach((line,j)=>writeText(left+(columnOffsets[index]??0)+4,y-7-j*10,line,9.5,"0.10 0.18 0.22 rg",true));
+        .forEach((line,j)=>writeText(left+(columnOffsets[index]??0)+4,y-8-j*11,line,10.5,"0.10 0.18 0.22 rg",true));
     });y-=31;
   };
   evidenceHeader();
   document.rows.forEach((row,rowIndex)=>{
-    const cells=document.columns.map((column,index)=>wrapPdfText(row?.[column.key],Math.max(8,Math.floor(((columnWidths[index]??tableWidth/document.columns.length)-9)/5.2))));
-    const height=Math.max(34,Math.max(1,...cells.map(lines=>lines.length))*14+14);
+    const cells=document.columns.map((column,index)=>wrapPdfText(row?.[column.key],Math.max(8,Math.floor(((columnWidths[index]??tableWidth/document.columns.length)-9)/5.8))));
+    const height=Math.max(38,Math.max(1,...cells.map(lines=>lines.length))*16+16);
     if(y-height<66){newPage(true);evidenceHeader();}
     rect(left,y+4,tableWidth,height,rowIndex%2===0?"0.96 0.97 0.98 rg":"1 1 1 rg");
-    cells.forEach((lines,col)=>lines.forEach((line,j)=>writeText(left+(columnOffsets[col]??0)+4,y-10-j*14,line,9.5)));
+    cells.forEach((lines,col)=>lines.forEach((line,j)=>writeText(left+(columnOffsets[col]??0)+4,y-11-j*16,line,10.5)));
     y-=height;
   });
   pages.forEach((page,index)=>{
