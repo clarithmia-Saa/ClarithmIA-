@@ -271,8 +271,14 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     index++;
   }
   if (!analysisRows.length) analysisRows.push(["Análise narrativa não fornecida."]);
+  const analysisPercentColumns = new Set<number>();
+  for (const row of analysisRows) {
+    row.forEach((cell, columnIndex) => {
+      if (typeof cell === "string" && /%|percent|porcentagem/i.test(cell)) analysisPercentColumns.add(columnIndex);
+    });
+  }
   const analysisWidth = Math.min(8, Math.max(1, ...analysisRows.map((row) => row.length)));
-  const analysisSheet = makeSheet(analysisRows, Array.from({ length: analysisWidth }, (_, columnIndex) => columnIndex === 0 ? 42 : 28), { header: false, freeze: false });
+  const analysisSheet = makeSheet(analysisRows, Array.from({ length: analysisWidth }, (_, columnIndex) => columnIndex === 0 ? 42 : 28), { header: false, freeze: false, percentColumns: [...analysisPercentColumns] });
   // Native Excel charts are embedded in the executive dashboard and read the same
   // distribution cells shown to the user (no external BI service required).
   const chartSpecs = [
