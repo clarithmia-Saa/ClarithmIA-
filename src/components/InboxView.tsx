@@ -136,7 +136,7 @@ function InboxView({
         author: item.author.name || 'Unknown', handle: item.author.handle || '',
         channel: (item.channel || item.source || 'support') as FeedbackChannel,
         sentiment: item.sentiment === 'critical' ? 'negative' : item.sentiment, category: item.category,
-        urgency: item.urgency === 'critical' ? 'high' : item.urgency,
+        urgency: item.urgency,
         time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
         text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
         analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons, model: item.analysisModel, schemaVersion: item.analysisSchemaVersion, details: item.analysisDetails },
