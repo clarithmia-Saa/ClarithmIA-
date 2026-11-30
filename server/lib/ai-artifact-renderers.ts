@@ -313,7 +313,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const dataRows = document.rows.map((row) => document.columns.map((column) => {
     const value = row?.[column.key] ?? "";
     const isDateColumn = /date|data|created_at|received_at|timestamp|per[ií]odo/i.test(column.key + " " + column.label);
-    if (isDateColumn && typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$.test(value)) {
+    if (isDateColumn && typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) {
       const parsed = new Date(value);
       if (!Number.isNaN(parsed.getTime())) return parsed;
     }
