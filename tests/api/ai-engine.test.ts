@@ -36,6 +36,8 @@ describe('central AI provider engine', () => {
       assert.match(serialized, /Single-record isolation/);
       assert.match(serialized, /does not prove lag caused a loss/);
       assert.match(serialized, /overall confidence describes the reliability/);
+      assert.match(serialized, /choose a concise, specific category/);
+      assert.match(serialized, /never use channel, source, rating, language, IDs or other metadata as quoted evidence/);
       assert.ok(!serialized.includes('person@example.com'));
       assert.ok(!serialized.includes('+1 555 123 4567'));
       assert.ok(!serialized.includes('private.example'));
@@ -134,6 +136,25 @@ describe('central AI provider engine', () => {
     assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
     assert.equal(result.details?.recommendations?.length, 1);
     assert.equal(result.details?.confidenceNotes, undefined);
+  });
+
+  it('accepts evidence only when it is an exact excerpt from the feedback text or subject', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const withMetadata = {
+      ...validAnalysis,
+      details: {
+        intent: { label: 'complaint', confidence: 0.9, evidence: ['waited three days', 'email', '2'] },
+        rootCause: { hypothesis: '', contributingFactors: [], evidence: ['support'], needsInvestigation: true },
+      },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(withMetadata) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.deepEqual(result.details?.intent?.evidence, ['waited three days']);
+    assert.deepEqual(result.details?.rootCause?.evidence, []);
   });
 
   it('derives urgency level from the numeric score instead of trusting a contradictory label', async () => {
