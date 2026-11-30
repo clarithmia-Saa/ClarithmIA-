@@ -31,6 +31,13 @@ export interface NormalizedFeedback {
 }
 
 export interface AiAnalysisDetails {
+  /** Contextual interpretation performed before sentiment and intent classification. */
+  semanticContext?: {
+    domain: string;
+    interpretation: string;
+    ambiguousTerms?: string[];
+    confidence?: number;
+  };
   intent?: {
     label: 'complaint' | 'question' | 'praise' | 'feature_request' | 'cancellation' | 'other';
     confidence?: number;
