@@ -162,6 +162,7 @@ describe("Excel business workbook structure", () => {
         "## Principais achados",
         "O registro 1040 exige investigação.",
         "Período: 08/11/2025 – 02/12/2025",
+        "Referência R01 sem correspondência confiável.",
         "Auditoria Técnica e Visual do Arquivo Excel",
         "Checklist rápido",
         "| ID | Sentimento | Categoria | Quantidade |",
@@ -187,9 +188,10 @@ describe("Excel business workbook structure", () => {
     });
     const raw = new TextDecoder().decode(bytes);
     assert.ok(raw.includes('<c r="C8" s="5"><v>0.5</v></c>'));
-    assert.ok(raw.includes('<c r="B2" s="4"><v>'));
+    assert.ok(raw.includes('<c r="B2" s="8"><v>'));
     assert.ok(raw.includes("1040"));
     assert.ok(raw.includes("O registro 1040 exige investigação."));
+    assert.ok(raw.includes("ID não identificado (referência R01 não validada)"));
     assert.ok(raw.includes("dd/mm/yyyy hh:mm"));
     assert.ok(raw.includes("showVal val=\\"1\\""));
     assert.ok(raw.includes("1041"));
@@ -208,5 +210,7 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes('horizontal="left"'));
     assert.ok(raw.includes('horizontal="right"'));
     assert.ok(raw.includes("xl/tables/table1.xml"));
+    assert.ok(raw.includes("xl/charts/chart4.xml"));
+    assert.ok(raw.includes("Distribuição por origem"));
   });
 });
