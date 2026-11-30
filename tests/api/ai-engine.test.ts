@@ -109,7 +109,7 @@ describe('central AI provider engine', () => {
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
-    const suppliedItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Frase de teste ' + (index + 1) + '."').join('\\n');
+    const suppliedItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Frase de teste ' + (index + 1) + '."').join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens: number };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
@@ -119,11 +119,11 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /Never complete a truncated sentence/i);
       assert.ok(request.max_completion_tokens >= 4500);
       const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | Frase ' + (index + 1) + ' | Análise |');
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\\n\\n| # | Frase | Resultado |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\n\n| # | Frase | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
-    const result = await answerWorkspaceQuestion('Analise cada frase fornecida, sem consultar o workspace:\\n' + suppliedItems, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
-    for (let index = 1; index <= 12; index++) assert.match(result.answer, new RegExp('\\\\| ' + index + ' \\\\|'));
+    const result = await answerWorkspaceQuestion('Analise cada frase fornecida, sem consultar o workspace:\n' + suppliedItems, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    for (let index = 1; index <= 12; index++) assert.ok(result.answer.includes('| ' + index + ' |'));
     assert.match(result.answer, /12 itens/);
     assert.equal(mock.calls.length, 1);
   });
