@@ -257,6 +257,9 @@ function normalizePdfGlyphs(value: string): string {
     .replace(/(?<!\d)\s+(\d+(?:[.,]\d+)?)\s+%/g, " $1%")
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, "")
     .replace(/[\u202F\u00A0]/g, " ")
+    // Normalize Unicode hyphens that Helvetica/WinAnsi cannot encode.
+    .replace(/[\u2010-\u2014\u2212\u2011]/g, "-")
+    .replace(/\u00AD/g, "")
     .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/[ \t]{2,}/g, " ");
 }
@@ -291,9 +294,10 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const weights=document.columns.map((column)=>{
     const label=(column.label+" "+column.key).toLowerCase();
     if(/resumo|feedback|coment|detalh|descri|exemplo|texto/.test(label)) return 3.4;
-    if(/data|date|per[ií]odo|hor[aá]rio/.test(label)) return 1.75;
-    if(/categoria|category|origem|source|canal|channel/.test(label)) return 1.25;
-    if(/sentimento|sentiment|urg[eê]ncia|urgency|status|prioridade/.test(label)) return 1.05;
+    if(/data|date|per[ií]odo|hor[aá]rio/.test(label)) return 1.8;
+    if(/categoria|category|origem|source|canal|channel/.test(label)) return 1.35;
+    if(/sentimento|sentiment/.test(label)) return 1.45;
+    if(/urg[eê]ncia|urgency|status|prioridade/.test(label)) return 1.25;
     if(/quantidade|percent|count|total|id/.test(label)) return 0.9;
     return 1.2;
   });
