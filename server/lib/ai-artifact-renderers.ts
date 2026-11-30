@@ -207,7 +207,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 
   const cleanLines = (document.narrative || document.summary || "Análise narrativa não fornecida.")
     .replace(/\r/g, "").split("\n").map((line) => line.trim()).filter(Boolean)
-    .map((line) => line.replace(/^#{1,6}\\s*/, "").replace(/^[-*]\\s+/, "• ").replace(/\\*\\*/g, "").replace(/\\*/g, ""));
+    .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/^[-*]\s+/, "• ").replace(/\*\*/g, "").replace(/\*/g, ""));
   const analysisRows: unknown[][] = [["ANÁLISE, EVIDÊNCIAS E RECOMENDAÇÕES"], ...cleanLines.map((line) => [line])];
   const analysisSheet = makeSheet(analysisRows, [110], { header: true });
   // Native Excel charts are embedded in the executive dashboard and read the same
@@ -218,7 +218,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     { title: "Distribuição de urgência", heading: "DISTRIBUIÇÃO DE URGÊNCIA", anchor: '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>36</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>52</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>' },
   ].map((spec, index) => {
     const headingIndex = overviewRows.findIndex((row) => row[0] === spec.heading);
-    const firstDataRow = headingIndex + 3;
+    const firstDataRow = headingIndex + 2;
     const distributionRows = headingIndex >= 0 ? distribution(spec.heading.includes("SENTIMENTO") ? sentimentColumn : spec.heading.includes("CATEGORIAS") ? categoryColumn : urgencyColumn) : [];
     if (!distributionRows.length) return null;
     const lastDataRow = firstDataRow + distributionRows.length - 1;
