@@ -162,7 +162,7 @@ describe("Excel business workbook structure", () => {
         "| ID | Sentimento | Quantidade |",
         "|---|---|---:|",
         "| R01 | Negativo | 1 |",
-      ].join("\\n"),
+      ].join("\n"),
       columns: [
         { key: "id", label: "ID" },
         { key: "created_at", label: "Data de criação" },
