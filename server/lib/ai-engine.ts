@@ -214,7 +214,18 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
         ...(typeof semanticRaw.confidence === 'number' ? { confidence: clamp(semanticRaw.confidence, 0, 1, 0.5) } : {}),
       }
     : undefined;
+  const sentimentEvidence = evidenceFromRecord(raw.sentimentEvidence, safe);
+  const sentimentAspects = Array.isArray(raw.sentimentAspects) ? raw.sentimentAspects.slice(0, 5).flatMap((entry) => {
+    const aspect = record(entry);
+    const label = aspect.sentiment;
+    const evidence = evidenceFromRecord(aspect.evidence, safe);
+    const name = safeAnalysisText(aspect.aspect, '', 100);
+    if (!name || !evidence.length || !['positive', 'negative', 'neutral'].includes(String(label))) return [];
+    return [{ aspect: name, sentiment: label as 'positive' | 'negative' | 'neutral', evidence }];
+  }) : [];
   const details: AiAnalysisDetails = {
+    ...(sentimentEvidence.length ? { sentimentEvidence } : {}),
+    ...(sentimentAspects.length ? { sentimentAspects } : {}),
     ...(semanticContext ? { semanticContext } : {}),
     ...(intentLabel ? { intent: {
       label: intentLabel,
@@ -272,8 +283,11 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const sentimentRaw = record(raw.sentiment);
   const urgencyRaw = record(raw.urgency);
   const score = clamp(sentimentRaw.score, -1, 1, 0);
-  // Keep sentiment label and numeric score mathematically coherent.
-  const sentiment: AiAnalysis['sentiment']['label'] = score <= -0.15 ? 'negative' : score >= 0.15 ? 'positive' : 'neutral';
+  // A broader neutral band reduces false negatives from weak/factual signals.
+  // Mixed is explicit and remains independent of urgency.
+  const sentiment: AiAnalysis['sentiment']['label'] = sentimentRaw.label === 'mixed'
+    ? 'mixed'
+    : score <= -0.25 ? 'negative' : score >= 0.25 ? 'positive' : 'neutral';
   const urgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
   // The numeric score is canonical. Never preserve a contradictory provider label.
   const level: AiAnalysis['urgency']['level'] = urgencyScore >= 85 ? 'critical' : urgencyScore >= 65 ? 'high' : urgencyScore >= 35 ? 'medium' : 'low';
