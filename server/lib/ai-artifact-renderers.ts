@@ -251,7 +251,9 @@ function normalizePdfGlyphs(value: string): string {
     .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\u{1F3FB}-\u{1F3FF})*/gu, "")
     .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "")
     .replace(/(?:^|\s)(?:[:;=8xX][-^']?[)(/\\DPp]|<3)(?=\s|$)/g, " ")
-    .replace(/\(\s*[?¿]\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/g, "($1%)")
+    .replace(/\(\s*[?¿≈~]\s*(\d+(?:[.,]\d+)?)\s*%\s*\)/g, "($1%)")
+    .replace(/(?<![\w\d])≈\s*(\d+(?:[.,]\d+)?)\s*%/g, "$1%")
+    .replace(/(?<![\w\d])\?\s+(\d+(?:[.,]\d+)?)\s*%(?!\w)/g, "$1%")
     .replace(/(?<!\d)\s+(\d+(?:[.,]\d+)?)\s+%/g, " $1%")
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, "")
     .replace(/[\u202F\u00A0]/g, " ")
@@ -327,7 +329,11 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     y-=opt.gap??5;
   };
   const heading=(value:string,level:number)=>{
-    const size=level<=2?18:15.5;ensure(size+19);y-=level===1?5:2;
+    const size=level<=2?18:15.5;
+    // Keep every section heading with the beginning of its following content.
+    // Reserve room for the heading plus at least two lines of body text.
+    const keepWithNext = 42;
+    ensure(size+19+keepWithNext);y-=level===1?5:2;
     rect(left,y+8,3,size+4,"0.12 0.43 0.48 rg");
     writeText(left+10,y,value,size,"0.10 0.22 0.27 rg",true);y-=size+9;
   };
