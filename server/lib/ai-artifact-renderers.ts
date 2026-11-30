@@ -238,18 +238,45 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       if (table.length) {
         const width = Math.max(...table.map((row) => row.length));
         let skippedPlaceholder = false;
-        table.forEach((row, rowIndex) => {
-          if (row.every((cell) => /^(?:…|\.{3,}|\s*)$/.test(cell))) {
-            skippedPlaceholder = true;
-            return;
+        const dateColumns = (table[0] ?? []).map((cell, columnIndex) =>
+          /\\b(data|date|timestamp|hor[aá]rio|criado em)\\b/i.test(cell) ? columnIndex : -1
+        ).filter((columnIndex) => columnIndex >= 0);
+        const parseNarrativeDate = (value: string): Date | null => {
+          const iso = /^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/.test(value);
+          if (iso) {
+            const parsed = new Date(value);
+            return Number.isNaN(parsed.getTime()) ? null : parsed;
           }
+          const br = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})(?:[ ,]+(\\d{2}):(\\d{2})(?::(\\d{2}))?)?$/.exec(value);
+          if (!br) return null;
+          const day = Number(br[1]), month = Number(br[2]), year = Number(br[3]);
+          const hour = Number(br[4] ?? 0), minute = Number(br[5] ?? 0), second = Number(br[6] ?? 0);
+          const parsed = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+          return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day ? parsed : null;
+        };
+        const bodyRows = table.slice(1).filter((row) => {
+          const placeholder = row.every((cell) => /^(?:…|\\.{3,}|\\s*)$/.test(cell));
+          if (placeholder) skippedPlaceholder = true;
+          return !placeholder;
+        });
+        if (dateColumns.length && bodyRows.length > 1) {
+          const dateColumn = dateColumns[0] ?? -1;
+          const sortable = bodyRows.map((row) => ({ row, date: parseNarrativeDate(row[dateColumn] ?? "") }));
+          if (sortable.every((item) => item.date !== null)) {
+            sortable.sort((a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0));
+            bodyRows.splice(0, bodyRows.length, ...sortable.map((item) => item.row));
+          }
+        }
+        const orderedTable = [table[0] ?? [], ...bodyRows];
+        orderedTable.forEach((row, rowIndex) => {
           const normalized = [...row, ...Array(Math.max(0, width - row.length)).fill("")].map((cell, columnIndex) => {
             if (rowIndex === 0) return cell;
             const heading = String(table[0]?.[columnIndex] ?? "").toLowerCase();
-            if (/\b(id|identificador)\b/.test(heading)) return cell;
-            const percent = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell);
+            if (/\\b(id|identificador)\\b/.test(heading)) return cell;
+            if (dateColumns.includes(columnIndex)) return parseNarrativeDate(cell) ?? cell;
+            const percent = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(cell);
             if (percent) return Number((percent[1] ?? "0").replace(",", ".")) / 100;
-            if (/^-?\d+(?:[.,]\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
+            if (/^-?\\d+(?:[.,]\\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
             return cell;
           });
           analysisRows.push(normalized);
