@@ -118,14 +118,43 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /Do not invent a domain/i);
       assert.match(prompt, /Never complete a truncated sentence/i);
       assert.ok(request.max_completion_tokens >= 4500);
-      const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | Frase ' + (index + 1) + ' | Análise |');
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\n\n| # | Frase | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
+      const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | "Frase de teste ' + (index + 1) + '." | Análise |');
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\\n\\n| Nº | Texto original completo | Resultado |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Analise cada frase fornecida, sem consultar o workspace:\n' + suppliedItems, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
     for (let index = 1; index <= 12; index++) assert.ok(result.answer.includes('| ' + index + ' |'));
     assert.match(result.answer, /12 itens/);
     assert.equal(mock.calls.length, 1);
+  });
+
+  it('repairs missing or truncated direct-batch rows and validates exact source text', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const inputItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."').join('\\n');
+    let call = 0;
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      call++;
+      if (call === 1) {
+        assert.match(prompt, /Texto original completo 12/);
+        assert.match(prompt, /"scope":"none"/);
+        const rows = Array.from({ length: 7 }, (_, index) => '| ' + (index + 1) + ' | "Texto original completo ' + (index + 1) + '." | Análise |');
+        return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto | Resultado |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+      }
+      assert.match(prompt, /Missing source items/);
+      assert.match(prompt, /Texto original completo 12/);
+      const rows = Array.from({ length: 5 }, (_, index) => '| ' + (index + 8) + ' | "Texto original completo ' + (index + 8) + '." | Análise complementar |');
+      return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Analise todas as mensagens:\\n' + inputItems, { scope: 'recent_sample', feedbacks: [{ id: 999, text: 'must not be used' }] }, Date.now() + 7000);
+    for (let index = 1; index <= 12; index++) assert.match(result.answer, new RegExp('Texto original completo ' + index));
+    assert.match(result.answer, /todos os 12 itens recebidos/);
+    assert.equal(call, 2);
   });
 
   it('normalizes malformed nested analysis fields before returning them to the UI', async () => {
