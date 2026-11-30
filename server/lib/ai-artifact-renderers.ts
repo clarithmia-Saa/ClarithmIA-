@@ -332,7 +332,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const size=level<=2?18:15.5;
     // Keep every section heading with the beginning of its following content.
     // Reserve room for the heading plus at least two lines of body text.
-    const keepWithNext = 42;
+    const keepWithNext = 100;
     ensure(size+19+keepWithNext);y-=level===1?5:2;
     rect(left,y+8,3,size+4,"0.12 0.43 0.48 rg");
     writeText(left+10,y,value,size,"0.10 0.22 0.27 rg",true);y-=size+9;
