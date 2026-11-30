@@ -45,6 +45,9 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("customHeight=\"1\""));
     assert.ok(raw.includes("xl/styles.xml"));
     assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes("xl/tables/table1.xml"));
+    assert.ok(raw.includes('displayName="FeedbackData"'));
+    assert.ok(raw.includes('<tableParts count="1">'));
     assert.ok(raw.includes("Visão geral"));
     assert.ok(raw.includes("inlineStr"));
     assert.ok(raw.includes("&amp;") === false);
@@ -183,5 +186,7 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes("Sentimento"));
     assert.ok(raw.includes("autoFilter"));
     assert.ok(raw.includes('horizontal="left"'));
+    assert.ok(raw.includes('horizontal="right"'));
+    assert.ok(raw.includes("xl/tables/table1.xml"));
   });
 });
