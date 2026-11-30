@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, getAIProviderStatus } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -306,6 +306,42 @@ describe('central AI provider engine', () => {
       feedbacks: Array.from({ length: 50 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })),
     }, Date.now() + 7000);
     assert.match(result.answer, /50 feedbacks mais recentes/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('exports intent and topic dimensions and enforces unconfirmed sample scope', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /explicitRetentionSignals/);
+      assert.match(prompt, /recordIntegrity/);
+      assert.match(prompt, /intent/);
+      assert.match(prompt, /themes/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'A amostra completa contém todos os registros do workspace. O tema de atraso aparece nos dados.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestionWithArtifact('Gere um relatório', {
+      scope: 'recent_sample',
+      totalFeedbackCount: 120,
+      sampleLimit: 50,
+      sampleIsComplete: false,
+      feedbacks: [
+        { id: 'source:1', text: 'I waited three days for support.', sentiment: 'negative', category: 'Support delay', urgency: 'medium', intent: { label: 'complaint' }, topics: ['response time'], source: 'support', createdAt: '2026-11-25T10:00:00.000Z' },
+        { id: 'source:2', text: 'How do I join?', sentiment: 'neutral', category: 'Participation', urgency: 'low', intent: { label: 'question' }, topics: ['participation'], source: 'community', createdAt: '2026-11-26T10:00:00.000Z' },
+      ],
+    }, Date.now() + 7000, 'xlsx');
+    assert.match(result.summary, /Amostra dos 2 feedbacks mais recentes/);
+    assert.match(result.answer, /Amostra dos 2 registros mais recentes carregados/);
+    assert.doesNotMatch(result.answer, /amostra completa contém todos os registros/i);
+    assert.ok(result.document.columns.some((column) => column.key === 'intent'));
+    assert.ok(result.document.columns.some((column) => column.key === 'topics'));
+    assert.equal(result.document.rows[0]?.recordId, 'source:1');
+    assert.equal(result.document.rows[0]?.intent, 'Reclamação');
+    assert.equal(result.document.rows[1]?.intent, 'Pergunta');
     assert.equal(mock.calls.length, 1);
   });
 
