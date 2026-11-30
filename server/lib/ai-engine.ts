@@ -215,6 +215,7 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
       }
     : undefined;
   const details: AiAnalysisDetails = {
+    ...(semanticContext ? { semanticContext } : {}),
     ...(intentLabel ? { intent: {
       label: intentLabel,
       ...(typeof intentRaw.confidence === 'number' ? { confidence: clamp(intentRaw.confidence, 0, 1, 0.5) } : {}),
