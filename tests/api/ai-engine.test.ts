@@ -89,7 +89,6 @@ describe('central AI provider engine', () => {
     });
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
-      const system = request.messages.find((message) => message.role === 'system')?.content ?? '';
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       assert.match(system, /greet people warmly/i);
       assert.match(system, /general knowledge/i);
