@@ -5,7 +5,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { getAuthToken, supabase } from '@/lib/supabase';
 
 export type FeedbackChannel = 'appstore' | 'x' | 'support' | 'youtube';
-export type FeedbackSentiment = 'positive' | 'neutral' | 'critical';
+export type FeedbackSentiment = 'positive' | 'neutral' | 'negative' | 'mixed';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
 export type FeedbackAnalysisDetails = {
@@ -145,7 +145,7 @@ function FeedbackDetailModal({
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const channelLabel = item.channel === 'youtube' ? 'YouTube' : item.channel === 'appstore' ? t.inbox.channelAppStore : item.channel === 'x' ? t.inbox.channelX : t.inbox.channelSupport;
-  const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical;
+  const sentimentLabel = item.sentiment === 'positive' ? t.inbox.sentimentPositive : item.sentiment === 'neutral' ? t.inbox.sentimentNeutral : item.sentiment === 'mixed' ? t.inbox.sentimentMixed : t.inbox.sentimentNegative;
   const originMeta = item.metadata ?? {};
   const originValue = (...keys: string[]) => {
     for (const key of keys) {
@@ -243,7 +243,7 @@ function FeedbackDetailModal({
     }
   }
 
-  const ticketEligible = item.sentiment === 'critical' || item.sentiment === 'neutral';
+  const ticketEligible = item.sentiment === 'negative' || item.sentiment === 'mixed' || item.sentiment === 'neutral';
   const [creatingTicket, setCreatingTicket] = useState(false);
 
   async function createTicket() {
@@ -262,7 +262,7 @@ function FeedbackDetailModal({
         const categoryText = (item.category || '').toLowerCase();
         const category = /question|doubt|dúvida|pergunta/.test(categoryText) ? 'question'
           : /bug|error|erro|technical|técnic/.test(categoryText) ? 'bug'
-          : item.sentiment === 'critical' ? 'negative_feedback' : 'other';
+          : (item.sentiment === 'negative' || item.sentiment === 'mixed') ? 'negative_feedback' : 'other';
         const priority = item.urgency === 'high' || item.urgency === 'critical' ? (item.urgency === 'critical' ? 'urgent' : 'high') : 'medium';
         const title = (item.subject || item.text || (t.language === 'PT' ? 'Acompanhar feedback' : 'Follow up feedback')).trim().slice(0, 240);
         const { data: created, error: createError } = await supabase.from('inbox_tickets').insert({
