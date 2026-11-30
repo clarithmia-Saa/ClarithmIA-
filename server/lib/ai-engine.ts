@@ -243,11 +243,12 @@ function hasCrossRecordClaim(value: string): boolean {
 }
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
-  const source = [safe.text, safe.subject ?? '', safe.source, safe.channel, safe.language ?? '', safe.rating === null ? '' : String(safe.rating)]
-    .map(normalizedEvidenceText).filter(Boolean);
+  // Evidence must come from the author's actual text, never from metadata such as
+  // channel names, language codes or numeric ratings.
+  const source = [safe.text, safe.subject ?? ''].map(normalizedEvidenceText).filter(Boolean);
   return asStringArray(values, 5).filter((snippet) => {
     const normalized = normalizedEvidenceText(snippet);
-    return normalized.length >= 2 && source.some((field) => field.includes(normalized));
+    return normalized.length >= 3 && source.some((field) => field.includes(normalized));
   });
 }
 
@@ -297,7 +298,9 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
     'Analyze this customer feedback. Return ONLY one JSON object with this shape:',
     '{"sentiment":{"label":"positive|neutral|negative","score":-1 to 1},"category":"short category","topics":["topic"],"urgency":{"score":0 to 100,"level":"low|medium|high|critical","reasons":["evidence-based reason"]},"confidence":0 to 1,"summary":"one or two sentence summary","details":{"intent":{"label":"complaint|question|praise|feature_request|cancellation|other","confidence":0 to 1,"evidence":["short quote"]},"emotionalIntensity":0 to 100,"rootCause":{"hypothesis":"hypothesis or empty string","contributingFactors":[],"evidence":[],"needsInvestigation":true},"impact":{"experience":"...","retention":"...","reputation":"...","operations":"...","confidence":0 to 1,"evidence":[]},"recommendations":[{"action":"create_ticket|assign_team|escalate|add_to_roadmap|draft_reply|investigate|monitor","title":"...","rationale":"...","evidence":[]}],"confidenceNotes":[]}}',
     'Single-record isolation: this request contains exactly one feedback record. Never mention another feedback ID, workspace history, previous classification, frequency, trends, related records or patterns. Do not populate relatedPatterns. Never claim to have queried the workspace.',
-    'Evidence rules: evidence arrays must contain exact short excerpts copied from this record text or supplied metadata; never paraphrase evidence. If no exact excerpt supports a claim, omit that claim or leave its field empty. Separate direct observations, interpretations, hypotheses and recommendations. Every factual claim about this record must be supported by its supplied text or metadata; use short evidence snippets where useful. Do not turn a perceived cause into a proven cause: for example, “lag atrapalhou” does not prove lag caused a loss. Mark possible causes explicitly as hypotheses and include at most two only when they are plausible and useful to investigate. Do not invent technical details or list generic possibilities. A short generic compliment indicates positive sentiment but does not reveal what specifically was liked; do not add speculative explanations such as fandom, community presence or implicit invitations. Do not infer audience-wide sentiment, social proof, engagement, retention loss, churn, recurrence or future behavior from an isolated comment.',
+    'Evidence rules: evidence arrays must contain exact short excerpts copied only from this record text or subject; never use channel, source, rating, language, IDs or other metadata as quoted evidence, and never paraphrase evidence. If no exact excerpt supports a claim, omit that claim or leave its field empty. Separate direct observations, interpretations, hypotheses and recommendations. Every factual claim about this record must be supported by its supplied text or metadata; use short evidence snippets where useful. Do not turn a perceived cause into a proven cause: for example, “lag atrapalhou” does not prove lag caused a loss. Mark possible causes explicitly as hypotheses and include at most two only when they are plausible and useful to investigate. Do not invent technical details or list generic possibilities. A short generic compliment indicates positive sentiment but does not reveal what specifically was liked; do not add speculative explanations such as fandom, community presence or implicit invitations. Do not infer audience-wide sentiment, social proof, engagement, retention loss, churn, recurrence or future behavior from an isolated comment.',
+    'Classification rules: choose a concise, specific category describing the actual subject (for example, delay in support, performance lag, participation question, access link) whenever the text supports it. Reserve “General” for genuinely unspecified content; do not use it as a catch-all for questions, praise or criticism with an identifiable subject. Keep category (subject area), topics (one to four concrete subtopics) and intent (what the author is doing: complaint, question, praise, feature request, cancellation or other) distinct. Do not infer a topic from sentiment alone. For a question, classify it as a question even if it mentions a product or service; do not turn a neutral question into a satisfaction judgment.',
+    'Evidence quality rules: do not cite an ID as evidence text. Never use positional labels such as R01/R02. For any recommendation, retain only evidence excerpts that occur verbatim in this record. A generic issue mention does not establish a system-wide defect, churn, loss of users or operational impact.' ,
     'Impact rules: distinguish direct impact explicitly stated by the author from possible downstream consequences. Populate impact dimensions only when supported by the text or metadata. If a consequence is merely conceivable, leave that dimension empty rather than describing a generic scenario. Never claim that a problem caused a result unless the text establishes that causal link.',
     'Confidence rules: overall confidence describes the reliability of the complete analysis, not just the sentiment label. A clearly positive/negative phrase may support high confidence in sentiment while confidence in intent, cause, impact and overall analysis remains lower. Reduce overall confidence when context, cause or consequences are unknown. Do not assign arbitrary precision such as 85% without strong evidence.',
     'Urgency rules: use only evidence about severity, scope, explicit impact and time sensitivity. Recurrence may be considered only when multiple records are actually supplied. Emotional wording alone does not increase urgency. If the text contains no urgency signal but also lacks enough context to assess operational risk, say “urgency indeterminate; no urgency signal identified in the available text” in reasons rather than claiming that urgency was conclusively low. Reserve low for cases where available evidence supports that no timely action is needed. Keep score and level consistent: low 0-34, medium 35-64, high 65-84, critical 85-100.',
@@ -391,7 +394,8 @@ export async function answerWorkspaceQuestionWithArtifact(
   const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks : [];
   const columns = [
     { key: 'recordId', label: 'ID do feedback' }, { key: 'summary', label: 'Resumo do feedback' },
-    { key: 'category', label: 'Categoria' }, { key: 'sentiment', label: 'Sentimento' },
+    { key: 'category', label: 'Categoria' }, { key: 'intent', label: 'Intenção' },
+    { key: 'topics', label: 'Temas específicos' }, { key: 'sentiment', label: 'Sentimento' },
     { key: 'urgency', label: 'Urgência' }, { key: 'source', label: 'Origem' },
     { key: 'date', label: 'Data e hora' },
   ];
@@ -406,17 +410,37 @@ export async function answerWorkspaceQuestionWithArtifact(
     };
     return dictionaries[kind][key] ?? text;
   };
-  const dataRows = feedbacks.map((item) => ({
-    recordId: item.id === undefined || item.id === null ? 'Não informado' : String(item.id),
-    summary: asString(item.summary || item.subject || item.text, 'Resumo não disponível', 180),
-    category: translate(item.category, 'category', 'Não classificada'),
-    sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'),
-    urgency: translate(item.urgency, 'urgency', 'Não classificada'),
-    source: translate(item.source || item.channel, 'source', 'Não informada'),
-    // Keep machine-readable ISO timestamps in the data layer. The workbook renderer
-    // can parse these values as dates instead of receiving locale-formatted text.
-    date: asString(item.createdAt || item.created_at, '', 40),
-  }));
+  const dataRows = feedbacks.map((item) => {
+    const analysis = record(item.analysis);
+    const details = record(item.details ?? analysis.details);
+    const intentValue = item.intent ?? details.intent;
+    const intentObject = record(intentValue);
+    const intentRaw = typeof intentValue === 'string' ? intentValue : intentObject.label;
+    const intentLabels: Record<string, string> = {
+      complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio',
+      feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro',
+    };
+    const topicsValue = Array.isArray(item.topics) ? item.topics : analysis.topics;
+    const topics = Array.isArray(topicsValue)
+      ? topicsValue.filter((topic): topic is string => typeof topic === 'string' && topic.trim()).slice(0, 5).join('; ')
+      : '';
+    const sentiment = item.sentiment ?? record(analysis.sentiment).label;
+    const urgency = item.urgency ?? record(analysis.urgency).level;
+    const category = item.category ?? analysis.category;
+    return {
+      recordId: item.id === undefined || item.id === null ? 'Não informado' : String(item.id),
+      summary: asString(item.summary || item.subject || item.text || analysis.summary, 'Resumo não disponível', 180),
+      category: translate(category, 'category', 'Não classificada'),
+      intent: intentLabels[String(intentRaw ?? '').toLowerCase()] ?? asString(intentRaw, 'Não identificada', 80),
+      topics,
+      sentiment: translate(sentiment, 'sentiment', 'Não classificado'),
+      urgency: translate(urgency, 'urgency', 'Não classificada'),
+      source: translate(item.source || item.channel, 'source', 'Não informada'),
+      // Keep machine-readable ISO timestamps in the data layer. The workbook renderer
+      // can parse these values as dates instead of receiving locale-formatted text.
+      date: asString(item.createdAt || item.created_at, '', 40),
+    };
+  });
   const rows = dataRows.length ? dataRows : [{
     recordId: '—', summary: 'Nenhum registro detalhado foi disponibilizado para esta exportação.',
     category: 'Indisponível', sentiment: 'Indisponível', urgency: 'Indisponível',
@@ -447,12 +471,31 @@ export async function answerWorkspaceQuestionWithArtifact(
     categories: [...categories.entries()].map(([category, count]) => ({ category, count })),
   }));
   const analyzed = feedbacks.length;
+  const ids = dataRows.map((row) => row.recordId).filter((id) => id !== 'Não informado');
+  const idCounts = new Map<string, number>();
+  ids.forEach((id) => idCounts.set(id, (idCounts.get(id) ?? 0) + 1));
+  const duplicateIds = [...idCounts.entries()].filter(([, count]) => count > 1).map(([id]) => id);
+  const explicitRetentionSignals = feedbacks.filter((item) =>
+    /cancel|cancell|desist|abandon|nao volto|não volto|parar de usar|parar de assistir|deixei de usar|churn|sair do/i
+      .test([item.text, item.subject, item.summary].filter((value) => typeof value === 'string').join(' '))).length;
+  const themeCounts = new Map<string, number>();
+  for (const row of dataRows) {
+    const distinctTopics = new Set(row.topics.split(';').map((topic) => topic.trim()).filter(Boolean));
+    distinctTopics.forEach((topic) => themeCounts.set(topic, (themeCounts.get(topic) ?? 0) + 1));
+  }
   const aggregate = {
     analyzedRecords: analyzed,
     totalWorkspaceRecords: typeof evidence.totalFeedbackCount === 'number' ? evidence.totalFeedbackCount : null,
     sampleLimit: typeof evidence.sampleLimit === 'number' ? evidence.sampleLimit : analyzed,
     sampleIsComplete: evidence.sampleIsComplete === true,
     categorySentimentConsistency,
+    recordIntegrity: {
+      recordsWithoutId: analyzed - ids.length,
+      duplicateIds,
+      uniqueIds: idCounts.size,
+    },
+    explicitRetentionSignals,
+    themes: [...themeCounts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 15),
     sampleScope: evidence.scope ?? 'unknown',
     dateRange: evidence.sampleDateRange ?? null,
     sentiment: countBy('sentiment'),
@@ -478,24 +521,24 @@ export async function answerWorkspaceQuestionWithArtifact(
     }
   }
 
-  const compactRecords = feedbacks.map((item) => ({
-    id: item.id === undefined || item.id === null ? null : String(item.id),
-    sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'), category: translate(item.category, 'category', 'Não classificada'), urgency: translate(item.urgency, 'urgency', 'Não classificada'),
-    source: item.source ?? item.channel ?? null, date: item.createdAt ?? item.created_at ?? null,
-    summary: asString(item.summary || item.subject || item.text, '', 180),
+  const compactRecords = dataRows.map((row) => ({
+    id: row.recordId === 'Não informado' ? null : row.recordId,
+    sentiment: row.sentiment, category: row.category, intent: row.intent, topics: row.topics, urgency: row.urgency,
+    source: row.source, date: row.date, summary: row.summary,
   }));
   const scopeNote = evidence.scope === 'recent_sample'
     ? 'Amostra dos ' + analyzed + ' registros mais recentes carregados. Total do workspace: ' + (aggregate.totalWorkspaceRecords ?? 'não informado') + '.'
     : evidence.scope === 'single_verified_record' ? 'Análise baseada em um único feedback verificado.'
       : evidence.scope === 'single_user_supplied_text' ? 'Texto fornecido pelo usuário, não verificado no workspace.'
-        : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
+        : analyzed > 0 ? 'Análise baseada em ' + analyzed + ' registros fornecidos; a cobertura total do workspace não foi confirmada.'
+          : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
   const reportPrompt = [
     'Produza a análise executiva final para um relatório Excel empresarial ClarithmIA. Responda em português, sem emojis.',
     'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
-    'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, recomendações priorizadas e limitações.',
-    'Confira a tabela de cruzamento sentimento-categoria. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente.',
-    'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena. Ao citar evidência individual, use exclusivamente o ID literal e os campos do mesmo registro fornecido; nunca use posições, R01/R02 ou índices de ordem como identidade. Não invente nem recomende criar IDs quando eles já existem.',
-    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Nunca afirme amostra completa, 100% do workspace ou totalidade dos dados, a menos que sampleIsComplete seja explicitamente true e o escopo confirme isso. Não transforme uma única menção a lag/desempenho em diagnóstico sistêmico. Não apresente estado de habilitação de Gemini como hipótese sobre feedbacks ou comportamento do público. Máximo 450 palavras para reduzir risco de truncamento.',
+    'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, intenções e temas específicos quando disponíveis, recomendações priorizadas e limitações.',
+    'Confira a tabela de cruzamento sentimento-categoria e a distribuição de temas. Conte registros distintos por tema; temas podem se sobrepor e não precisam somar o total da amostra. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente. Não trate “Geral” como um tema real: informe quando a classificação genérica limitar a leitura.',
+    'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena. Só mencione cancelamento, abandono ou churn como sinal observado quando explicitRetentionSignals for maior que zero; sem sinal explícito, não descreva risco de churn como fato nem como conclusão provável. Ao citar evidência individual, use exclusivamente o ID literal e os campos do mesmo registro fornecido; nunca use posições, R01/R02 ou índices de ordem como identidade. Não invente nem recomende criar IDs quando eles já existem. Não use reticências para ocultar linhas ou IDs; se listar evidências, liste cada registro explicitamente ou identifique a lista como seleção.',
+    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Nunca afirme amostra completa, 100% do workspace ou totalidade dos dados, a menos que sampleIsComplete seja explicitamente true e o escopo confirme isso. Não transforme uma única menção a lag/desempenho em diagnóstico sistêmico. Não apresente estado de habilitação de Gemini como hipótese sobre feedbacks ou comportamento do público. Se houver IDs ausentes ou duplicados, declare essa limitação. Máximo 450 palavras para reduzir risco de truncamento.',
     'Escopo: ' + scopeNote,
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
@@ -520,10 +563,13 @@ export async function answerWorkspaceQuestionWithArtifact(
   const summary = evidence.scope === 'recent_sample'
     ? total !== null && total > analyzed
       ? 'Amostra dos ' + analyzed + ' feedbacks mais recentes; o workspace possui ' + total + ' registros no total. A tabela contém somente a amostra analisada.'
-      : analyzed + ' feedbacks disponíveis na amostra analisada.'
+      : evidence.sampleIsComplete === true
+        ? analyzed + ' feedbacks analisados; o escopo completo foi confirmado.'
+        : analyzed + ' feedbacks analisados; a cobertura total do workspace não foi confirmada.'
     : evidence.scope === 'single_verified_record' ? 'Exportação baseada em um único feedback verificado no workspace.'
       : evidence.scope === 'single_user_supplied_text' ? 'Exportação baseada em texto fornecido pelo usuário, não verificado como registro do workspace.'
-        : 'Não foram carregados registros do workspace; a análise conversacional não representa dados históricos.';
+        : analyzed > 0 ? analyzed + ' registros fornecidos para análise; a cobertura total do workspace não foi confirmada.'
+          : 'Não foram carregados registros do workspace; a análise conversacional não representa dados históricos.';
   const title = format === 'pdf' ? 'Relatório de feedbacks — ClarithmIA'
     : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA' : 'Dados de feedbacks — ClarithmIA';
   const cleanReportText = (value: string): string => value
@@ -540,12 +586,12 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
     .trim();
   let narrative = cleanReportText(response.text);
-  if (evidence.scope === 'recent_sample' && evidence.sampleIsComplete !== true) {
+  if (evidence.sampleIsComplete !== true) {
     narrative = narrative
-      .replace(/[^.!?\n]*(?:amostra\s+completa|100\s*%\s+(?:do|dos|de todos os)\s+(?:workspace|dados|registros|feedbacks)|totalidade\s+do\s+workspace|todos os dados disponíveis)[^.!?\n]*[.!?]?/gi, '')
+      .replace(/[^.!?\n]*(?:amostra\s+completa|100\s*%\s+(?:do|dos|de todos os)\s+(?:workspace|dados|registros|feedbacks)|totalidade\s+do\s+workspace|workspace\s+inteiro|todos os (?:dados|feedbacks|registros) disponíveis|cobertura integral)[^.!?\n]*[.!?]?/gi, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    narrative = scopeNote + '\n\n' + narrative;
+    if (!narrative.startsWith(scopeNote)) narrative = scopeNote + '\n\n' + narrative;
   }
   const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
   return { answer: narrative, model, summary, document: { title, summary, narrative, columns, rows } };
