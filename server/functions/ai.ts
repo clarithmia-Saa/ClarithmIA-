@@ -172,14 +172,14 @@ export default createHandler({
         feedbackCountInContext: feedbacks.length,
         totalFeedbackCount: workspaceQuery ? totalFeedbackCount : null,
         sampleIsComplete: workspaceQuery && totalFeedbackCount !== null ? totalFeedbackCount <= feedbacks.length : false,
-        sampleLimit: workspaceQuery ? 50 : null,
+        sampleLimit: workspaceQuery ? 250 : null,
         sampleDateRange: sampleDates.length ? { oldest: sampleDates[0], newest: sampleDates[sampleDates.length - 1] } : null,
         note: verifiedSingleRecord
           ? 'Exactly one record was retrieved from this organization by ID and is verified. No other records or history are included.'
           : userSuppliedSingleRecord
             ? 'The ID was not found in this organization. The accompanying text was supplied by the user and is not a verified workspace record.'
             : workspaceQuery
-              ? 'The supplied records are the 50 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
+              ? 'The supplied records are up to 250 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
               : 'No workspace feedback was loaded; answer general questions without implying workspace evidence.',
         feedbacks: feedbacks.map((item) => ({
           id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
