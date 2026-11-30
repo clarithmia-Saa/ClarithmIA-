@@ -393,7 +393,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     { key: 'recordId', label: 'ID do feedback' }, { key: 'summary', label: 'Resumo do feedback' },
     { key: 'category', label: 'Categoria' }, { key: 'sentiment', label: 'Sentimento' },
     { key: 'urgency', label: 'Urgência' }, { key: 'source', label: 'Origem' },
-    { key: 'date', label: 'Data (ISO 8601)' },
+    { key: 'date', label: 'Data e hora' },
   ];
   const translate = (value: unknown, kind: 'category' | 'sentiment' | 'urgency' | 'source', fallback: string): string => {
     const text = asString(value, fallback, 80).trim();
@@ -479,7 +479,8 @@ export async function answerWorkspaceQuestionWithArtifact(
   }
 
   const compactRecords = feedbacks.map((item) => ({
-    sentiment: item.sentiment ?? null, category: item.category ?? null, urgency: item.urgency ?? null,
+    id: item.id === undefined || item.id === null ? null : String(item.id),
+    sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'), category: translate(item.category, 'category', 'Não classificada'), urgency: translate(item.urgency, 'urgency', 'Não classificada'),
     source: item.source ?? item.channel ?? null, date: item.createdAt ?? item.created_at ?? null,
     summary: asString(item.summary || item.subject || item.text, '', 180),
   }));
@@ -493,8 +494,8 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
     'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, recomendações priorizadas e limitações.',
     'Confira a tabela de cruzamento sentimento-categoria. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente.',
-    'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena; identifique o ID do registro quando citar evidência específica.',
-    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Máximo 450 palavras para reduzir risco de truncamento.',
+    'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena. Ao citar evidência individual, use exclusivamente o ID literal e os campos do mesmo registro fornecido; nunca use posições, R01/R02 ou índices de ordem como identidade. Não invente nem recomende criar IDs quando eles já existem.',
+    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Nunca afirme amostra completa, 100% do workspace ou totalidade dos dados, a menos que sampleIsComplete seja explicitamente true e o escopo confirme isso. Não transforme uma única menção a lag/desempenho em diagnóstico sistêmico. Não apresente estado de habilitação de Gemini como hipótese sobre feedbacks ou comportamento do público. Máximo 450 palavras para reduzir risco de truncamento.',
     'Escopo: ' + scopeNote,
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
@@ -539,6 +540,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
     .trim();
   let narrative = cleanReportText(response.text);
+  const answer = narrative;
   if (evidence.scope === 'recent_sample' && evidence.sampleIsComplete !== true) {
     narrative = narrative
       .replace(/[^.!?\n]*(?:amostra\s+completa|100\s*%\s+do\s+workspace|totalidade\s+do\s+workspace)[^.!?\n]*[.!?]?/gi, '')
@@ -547,5 +549,5 @@ export async function answerWorkspaceQuestionWithArtifact(
     narrative = scopeNote + '\n\n' + narrative;
   }
   const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
-  return { answer: response.text, model, summary, document: { title, summary, narrative, columns, rows } };
+  return { answer, model, summary, document: { title, summary, narrative, columns, rows } };
 }
