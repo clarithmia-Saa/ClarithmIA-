@@ -291,7 +291,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const urgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
   // The numeric score is canonical. Never preserve a contradictory provider label.
   const level: AiAnalysis['urgency']['level'] = urgencyScore >= 85 ? 'critical' : urgencyScore >= 65 ? 'high' : urgencyScore >= 35 ? 'medium' : 'low';
-  const details = normalizeAnalysisDetails(raw.details, safe);
+  const details = normalizeAnalysisDetails({ ...record(raw.details), sentimentEvidence: raw.sentimentEvidence, sentimentAspects: raw.sentimentAspects }, safe);
   const normalizedText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
   const hasContext = Boolean(safe.subject || safe.rating !== null || safe.language);
   const confidenceCeiling = normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
