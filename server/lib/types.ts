@@ -1,5 +1,5 @@
 export type FeedbackSource = string;
-export type Sentiment = 'positive' | 'neutral' | 'negative';
+export type Sentiment = 'positive' | 'neutral' | 'negative' | 'mixed';
 export type UrgencyLevel = 'low' | 'medium' | 'high' | 'critical';
 
 export interface FeedbackAuthor {
@@ -44,6 +44,8 @@ export interface AiAnalysisDetails {
     evidence?: string[];
   };
   emotionalIntensity?: number;
+  sentimentEvidence?: string[];
+  sentimentAspects?: Array<{ aspect: string; sentiment: 'positive' | 'negative' | 'neutral'; evidence: string[] }>;
   rootCause?: {
     hypothesis: string;
     contributingFactors?: string[];
