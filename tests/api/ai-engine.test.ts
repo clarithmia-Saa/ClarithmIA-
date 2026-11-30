@@ -138,6 +138,42 @@ describe('central AI provider engine', () => {
     assert.equal(result.details?.confidenceNotes, undefined);
   });
 
+  it('disambiguates bot terminology from sentence context instead of keyword matching', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const gamingFeedback: NormalizedFeedback = {
+      ...feedback, id: 'bot-game-1', subject: 'Race difficulty',
+      text: 'How can you struggle against bots on this racing track?',
+    };
+    const semanticAnalysis = {
+      ...validAnalysis,
+      sentiment: { label: 'negative', score: -0.35 },
+      category: 'Gameplay difficulty',
+      topics: ['computer-controlled opponents', 'racing performance'],
+      semanticContext: {
+        domain: 'Gaming / virtual racing',
+        interpretation: '“Bots” refers to computer-controlled opponents in the racing game.',
+        ambiguousTerms: ['bots'],
+        confidence: 0.94,
+      },
+    };
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+      assert.match(JSON.stringify(request.messages), /Semantic context is mandatory before classification/);
+      assert.match(JSON.stringify(request.messages), /computer-controlled opponent/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(semanticAnalysis) } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(gamingFeedback, Date.now() + 7000);
+    assert.equal(result.category, 'Gameplay difficulty');
+    assert.equal(result.details?.semanticContext?.domain, 'Gaming / virtual racing');
+    assert.match(result.details?.semanticContext?.interpretation ?? '', /computer-controlled opponents/);
+    assert.deepEqual(result.details?.semanticContext?.ambiguousTerms, ['bots']);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('accepts evidence only when it is an exact excerpt from the feedback text or subject', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
@@ -155,6 +191,20 @@ describe('central AI provider engine', () => {
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.deepEqual(result.details?.intent?.evidence, ['waited three days']);
     assert.deepEqual(result.details?.rootCause?.evidence, []);
+  });
+
+  it('derives sentiment label from its numeric score when the provider returns a contradiction', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const contradictory = { ...validAnalysis, sentiment: { label: 'neutral', score: -0.72 } };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(contradictory) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.sentiment.score, -0.72);
+    assert.equal(mock.calls.length, 1);
   });
 
   it('derives urgency level from the numeric score instead of trusting a contradictory label', async () => {
