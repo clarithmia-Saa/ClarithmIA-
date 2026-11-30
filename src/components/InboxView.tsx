@@ -23,6 +23,8 @@ const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   positive: 'heart',
   neutral: 'minus',
+  negative: 'thumbsDown',
+  mixed: 'layers',
   critical: 'zap',
 };
 
@@ -126,14 +128,14 @@ function InboxView({
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
       const payload = await response.json() as {
-        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
         pagination?: { nextOffset: number | null }; error?: { message?: string };
       };
       if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
       const rows = (payload.feedbacks ?? []).map((item) => ({
         author: item.author.name || 'Unknown', handle: item.author.handle || '',
         channel: (item.channel || item.source || 'support') as FeedbackChannel,
-        sentiment: item.sentiment, category: item.category,
+        sentiment: item.sentiment === 'critical' ? 'negative' : item.sentiment, category: item.category,
         urgency: item.urgency === 'critical' ? 'high' : item.urgency,
         time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
         text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
@@ -185,7 +187,8 @@ function InboxView({
     { id: 'all', label: t.inbox.filterAll },
     { id: 'positive', label: t.inbox.sentimentPositive },
     { id: 'neutral', label: t.inbox.sentimentNeutral },
-    { id: 'critical', label: t.inbox.sentimentCritical },
+    { id: 'negative', label: t.inbox.sentimentNegative },
+    { id: 'mixed', label: t.inbox.sentimentMixed },
   ];
 
   const channelLabels: Record<string, string> = {
@@ -314,7 +317,7 @@ function InboxView({
                     <p className="feedback-text">{fb.text}</p>
                     <div className="feedback-tags">
                       <span className="ai-label">{t.inbox.aiTags}</span>
-                      <span className={`tag-sentiment ${fb.sentiment}`}><Icon name={SENTIMENT_ICONS[fb.sentiment]} size={10} /> {fb.sentiment === 'positive' ? t.inbox.sentimentPositive : fb.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical}</span>
+                      <span className={`tag-sentiment ${fb.sentiment}`}><Icon name={SENTIMENT_ICONS[fb.sentiment]} size={10} /> {fb.sentiment === 'positive' ? t.inbox.sentimentPositive : fb.sentiment === 'neutral' ? t.inbox.sentimentNeutral : fb.sentiment === 'mixed' ? t.inbox.sentimentMixed : t.inbox.sentimentNegative}</span>
                       <span className="tag-category">{t.inbox.labelCategory}: {fb.category}</span>
                       <span className={`tag-urgency ${fb.urgency}`}>{t.inbox.labelUrgency}: {fb.urgency === 'high' ? t.inbox.urgencyHigh : fb.urgency === 'medium' ? t.inbox.urgencyMedium : t.inbox.urgencyLow}</span>
                       {state.ticket && <span className="tag-action"><Icon name="ticket" size={10} /> {state.ticket}</span>}
