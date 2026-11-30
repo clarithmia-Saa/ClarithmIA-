@@ -385,22 +385,16 @@ export async function answerWorkspaceQuestionWithArtifact(
   deadlineAt: number,
   format: ChatArtifactFormat,
 ): Promise<{ answer: string; model: string; document: ChatArtifactDocument; summary: string }> {
-  // Keep the model responsible only for the human-readable analysis.
-  // The export table is deterministic and derived from the already-scoped workspace evidence.
-  const response = await answerWorkspaceQuestion(message, context, deadlineAt);
   const evidence = context && typeof context === 'object'
-    ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; feedbackCountInContext?: number; totalFeedbackCount?: number | null }
+    ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; totalFeedbackCount?: number | null; sampleDateRange?: { oldest?: string; newest?: string } | null }
     : {};
-  const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks.slice(0, 60) : [];
+  const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks : [];
   const columns = [
-    { key: 'summary', label: 'Resumo do feedback' },
-    { key: 'category', label: 'Categoria' },
-    { key: 'sentiment', label: 'Sentimento' },
-    { key: 'urgency', label: 'Urgência' },
-    { key: 'source', label: 'Origem' },
-    { key: 'date', label: 'Data' },
+    { key: 'summary', label: 'Resumo do feedback' }, { key: 'category', label: 'Categoria' },
+    { key: 'sentiment', label: 'Sentimento' }, { key: 'urgency', label: 'Urgência' },
+    { key: 'source', label: 'Origem' }, { key: 'date', label: 'Data' },
   ];
-  const translateReportValue = (value: unknown, kind: 'category' | 'sentiment' | 'urgency' | 'source', fallback: string): string => {
+  const translate = (value: unknown, kind: 'category' | 'sentiment' | 'urgency' | 'source', fallback: string): string => {
     const text = asString(value, fallback, 80).trim();
     const key = text.toLocaleLowerCase('en');
     const dictionaries: Record<typeof kind, Record<string, string>> = {
@@ -411,38 +405,106 @@ export async function answerWorkspaceQuestionWithArtifact(
     };
     return dictionaries[kind][key] ?? text;
   };
-  const formatReportDate = (value: unknown): string => {
+  const formatDate = (value: unknown): string => {
     const raw = asString(value, '', 40).trim();
     const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i);
-    return match ? `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}` : raw || 'Não informada';
+    return match ? match[3] + '/' + match[2] + '/' + match[1] + ' ' + match[4] + ':' + match[5] : raw || 'Não informada';
   };
   const rows = feedbacks.map((item) => ({
     summary: asString(item.summary || item.subject || item.text, 'Resumo não disponível', 180),
-    category: translateReportValue(item.category, 'category', 'Não classificada'),
-    sentiment: translateReportValue(item.sentiment, 'sentiment', 'Não classificado'),
-    urgency: translateReportValue(item.urgency, 'urgency', 'Não classificada'),
-    source: translateReportValue(item.source || item.channel, 'source', 'Não informada'),
-    date: formatReportDate(item.createdAt),
+    category: translate(item.category, 'category', 'Não classificada'),
+    sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'),
+    urgency: translate(item.urgency, 'urgency', 'Não classificada'),
+    source: translate(item.source || item.channel, 'source', 'Não informada'),
+    date: formatDate(item.createdAt || item.created_at),
   }));
   if (!rows.length) rows.push({
     summary: 'Nenhum registro detalhado foi disponibilizado para esta exportação.',
-    category: 'Indisponível', sentiment: 'Indisponível',
-    urgency: 'Indisponível', source: 'Workspace', date: 'Indisponível',
+    category: 'Indisponível', sentiment: 'Indisponível', urgency: 'Indisponível',
+    source: 'Workspace', date: 'Indisponível',
   });
+
+  // Statistics are deterministic. Gemini sees aggregate metrics only, never feedback text,
+  // author details, URLs, record IDs, or other directly identifying content.
+  const countBy = (key: 'sentiment' | 'category' | 'urgency' | 'source') => {
+    const counts = new Map<string, number>();
+    for (const row of rows) counts.set(String(row[key] || 'Não informado'), (counts.get(String(row[key] || 'Não informado')) ?? 0) + 1);
+    return [...counts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  };
   const analyzed = feedbacks.length;
-  const total = typeof evidence.totalFeedbackCount === 'number' ? evidence.totalFeedbackCount : null;
+  const aggregate = {
+    analyzedRecords: analyzed,
+    totalWorkspaceRecords: typeof evidence.totalFeedbackCount === 'number' ? evidence.totalFeedbackCount : null,
+    sampleScope: evidence.scope ?? 'unknown',
+    dateRange: evidence.sampleDateRange ?? null,
+    sentiment: countBy('sentiment'),
+    categories: countBy('category').slice(0, 12),
+    urgency: countBy('urgency'),
+    sources: countBy('source').slice(0, 12),
+  };
+
+  let geminiContribution = 'Gemini não participou: não habilitado para sinais derivados ou tempo insuficiente.';
+  let geminiModel: string | null = null;
+  if (optionalEnv('GEMINI_API_KEY') && optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true' && deadlineAt - Date.now() > 9500) {
+    try {
+      const review = await callProvider('gemini', [
+        'Você é o revisor analítico complementar da ClarithmIA. Analise apenas os indicadores agregados abaixo.',
+        'Não identifique pessoas ou registros. Não invente causalidade nem tendências temporais.',
+        'Em português, forneça até 3 leituras relevantes, até 3 perguntas de investigação e até 3 recomendações proporcionais. Sinalize amostra pequena.',
+        'Indicadores agregados: ' + JSON.stringify(aggregate),
+      ].join('\n\n'), false, deadlineAt, { maxCompletionTokens: 750 });
+      geminiContribution = review.text.slice(0, 3500);
+      geminiModel = review.model;
+    } catch {
+      // Gemini is best-effort: its failure must never block the export.
+    }
+  }
+
+  const compactRecords = feedbacks.map((item) => ({
+    sentiment: item.sentiment ?? null, category: item.category ?? null, urgency: item.urgency ?? null,
+    source: item.source ?? item.channel ?? null, date: item.createdAt ?? item.created_at ?? null,
+    summary: asString(item.summary || item.subject || item.text, '', 180),
+  }));
+  const scopeNote = evidence.scope === 'recent_sample'
+    ? 'Amostra dos ' + analyzed + ' registros mais recentes carregados. Total do workspace: ' + (aggregate.totalWorkspaceRecords ?? 'não informado') + '.'
+    : evidence.scope === 'single_verified_record' ? 'Análise baseada em um único feedback verificado.'
+      : evidence.scope === 'single_user_supplied_text' ? 'Texto fornecido pelo usuário, não verificado no workspace.'
+        : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
+  const reportPrompt = [
+    'Produza a análise executiva final para um relatório Excel empresarial ClarithmIA. Responda em português, sem emojis.',
+    'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
+    'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, recomendações priorizadas e limitações.',
+    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Máximo 550 palavras.',
+    'Escopo: ' + scopeNote,
+    'Indicadores exatos: ' + JSON.stringify(aggregate),
+    'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
+    'Revisão complementar Gemini: ' + geminiContribution,
+    'Solicitação: ' + message.slice(0, 1600),
+  ].join('\n\n');
+
+  let response: ProviderResult;
+  try {
+    response = await generate(reportPrompt, false, deadlineAt, true, { maxCompletionTokens: 2100 });
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== 'AI_OUTPUT_TRUNCATED' || deadlineAt - Date.now() < 1800) throw error;
+    response = await generate([
+      'Escreva uma resposta final completa em português, máximo 300 palavras. Preserve os números exatos, os 3 principais achados, recomendações e limitações. Não invente.',
+      'Indicadores: ' + JSON.stringify(aggregate),
+      'Revisão Gemini: ' + geminiContribution,
+      'Pedido: ' + message.slice(0, 1000),
+    ].join('\n\n'), false, deadlineAt, true, { maxCompletionTokens: 1100 });
+  }
+
+  const total = aggregate.totalWorkspaceRecords;
   const summary = evidence.scope === 'recent_sample'
     ? total !== null && total > analyzed
-      ? `Amostra dos ${analyzed} feedbacks mais recentes; o workspace possui ${total} registros no total. A tabela contém somente a amostra analisada.`
-      : `${analyzed} feedbacks disponíveis na amostra analisada.`
-    : evidence.scope === 'single_verified_record'
-      ? 'Exportação baseada em um único feedback verificado no workspace.'
-      : evidence.scope === 'single_user_supplied_text'
-        ? 'Exportação baseada em texto fornecido pelo usuário, não verificado como registro do workspace.'
+      ? 'Amostra dos ' + analyzed + ' feedbacks mais recentes; o workspace possui ' + total + ' registros no total. A tabela contém somente a amostra analisada.'
+      : analyzed + ' feedbacks disponíveis na amostra analisada.'
+    : evidence.scope === 'single_verified_record' ? 'Exportação baseada em um único feedback verificado no workspace.'
+      : evidence.scope === 'single_user_supplied_text' ? 'Exportação baseada em texto fornecido pelo usuário, não verificado como registro do workspace.'
         : 'Não foram carregados registros do workspace; a análise conversacional não representa dados históricos.';
   const title = format === 'pdf' ? 'Relatório de feedbacks — ClarithmIA'
-    : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA'
-      : 'Dados de feedbacks — ClarithmIA';
+    : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA' : 'Dados de feedbacks — ClarithmIA';
   const cleanReportText = (value: string): string => value
     .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\u{1F3FB}-\u{1F3FF})*/gu, '')
     .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '')
@@ -456,11 +518,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
     .trim();
-  const reportNarrative = cleanReportText(response.answer);
-  return {
-    answer: response.answer,
-    model: response.model,
-    summary,
-    document: { title, summary, narrative: reportNarrative, columns, rows },
-  };
+  const narrative = cleanReportText(response.text);
+  const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
+  return { answer: response.text, model, summary, document: { title, summary, narrative, columns, rows } };
 }
