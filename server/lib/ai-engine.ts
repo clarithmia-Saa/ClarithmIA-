@@ -390,9 +390,10 @@ export async function answerWorkspaceQuestionWithArtifact(
     : {};
   const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks : [];
   const columns = [
-    { key: 'summary', label: 'Resumo do feedback' }, { key: 'category', label: 'Categoria' },
-    { key: 'sentiment', label: 'Sentimento' }, { key: 'urgency', label: 'Urgência' },
-    { key: 'source', label: 'Origem' }, { key: 'date', label: 'Data' },
+    { key: 'recordId', label: 'ID do feedback' }, { key: 'summary', label: 'Resumo do feedback' },
+    { key: 'category', label: 'Categoria' }, { key: 'sentiment', label: 'Sentimento' },
+    { key: 'urgency', label: 'Urgência' }, { key: 'source', label: 'Origem' },
+    { key: 'date', label: 'Data (ISO 8601)' },
   ];
   const translate = (value: unknown, kind: 'category' | 'sentiment' | 'urgency' | 'source', fallback: string): string => {
     const text = asString(value, fallback, 80).trim();
@@ -410,31 +411,53 @@ export async function answerWorkspaceQuestionWithArtifact(
     const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i);
     return match ? match[3] + '/' + match[2] + '/' + match[1] + ' ' + match[4] + ':' + match[5] : raw || 'Não informada';
   };
-  const rows = feedbacks.map((item) => ({
+  const dataRows = feedbacks.map((item) => ({
+    recordId: asString(item.id, 'Não informado', 80),
     summary: asString(item.summary || item.subject || item.text, 'Resumo não disponível', 180),
     category: translate(item.category, 'category', 'Não classificada'),
     sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'),
     urgency: translate(item.urgency, 'urgency', 'Não classificada'),
     source: translate(item.source || item.channel, 'source', 'Não informada'),
-    date: formatDate(item.createdAt || item.created_at),
+    // Keep machine-readable ISO timestamps in the data layer. The workbook renderer
+    // can parse these values as dates instead of receiving locale-formatted text.
+    date: asString(item.createdAt || item.created_at, '', 40),
   }));
-  if (!rows.length) rows.push({
-    summary: 'Nenhum registro detalhado foi disponibilizado para esta exportação.',
+  const rows = dataRows.length ? dataRows : [{
+    recordId: '—', summary: 'Nenhum registro detalhado foi disponibilizado para esta exportação.',
     category: 'Indisponível', sentiment: 'Indisponível', urgency: 'Indisponível',
-    source: 'Workspace', date: 'Indisponível',
-  });
+    source: 'Workspace', date: '—',
+  }];
 
   // Statistics are deterministic. Gemini sees aggregate metrics only, never feedback text,
   // author details, URLs, record IDs, or other directly identifying content.
   const countBy = (key: 'sentiment' | 'category' | 'urgency' | 'source') => {
     const counts = new Map<string, number>();
-    for (const row of rows) counts.set(String(row[key] || 'Não informado'), (counts.get(String(row[key] || 'Não informado')) ?? 0) + 1);
-    return [...counts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    for (const row of dataRows) {
+      const label = String(row[key] || 'Não informado');
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   };
+  const sentimentCategoryCrossTab = new Map<string, Map<string, number>>();
+  for (const row of dataRows) {
+    const sentiment = row.sentiment || 'Não classificado';
+    const category = row.category || 'Não classificada';
+    const categoriesForSentiment = sentimentCategoryCrossTab.get(sentiment) ?? new Map<string, number>();
+    categoriesForSentiment.set(category, (categoriesForSentiment.get(category) ?? 0) + 1);
+    sentimentCategoryCrossTab.set(sentiment, categoriesForSentiment);
+  }
+  const categorySentimentConsistency = [...sentimentCategoryCrossTab.entries()].map(([sentiment, categories]) => ({
+    sentiment,
+    categories: [...categories.entries()].map(([category, count]) => ({ category, count })),
+  }));
   const analyzed = feedbacks.length;
   const aggregate = {
     analyzedRecords: analyzed,
     totalWorkspaceRecords: typeof evidence.totalFeedbackCount === 'number' ? evidence.totalFeedbackCount : null,
+    sampleLimit: typeof evidence.sampleLimit === 'number' ? evidence.sampleLimit : analyzed,
+    sampleIsComplete: evidence.sampleIsComplete === true,
+    categorySentimentConsistency,
     sampleScope: evidence.scope ?? 'unknown',
     dateRange: evidence.sampleDateRange ?? null,
     sentiment: countBy('sentiment'),
@@ -474,7 +497,9 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Produza a análise executiva final para um relatório Excel empresarial ClarithmIA. Responda em português, sem emojis.',
     'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
     'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, recomendações priorizadas e limitações.',
-    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Máximo 550 palavras.',
+    'Confira a tabela de cruzamento sentimento-categoria. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente.',
+    'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena; identifique o ID do registro quando citar evidência específica.',
+    'Não invente números nem altere contagens. Diferencie observação, hipótese e recomendação. Não declare tendência temporal sem comparação suficiente. Máximo 450 palavras para reduzir risco de truncamento.',
     'Escopo: ' + scopeNote,
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
