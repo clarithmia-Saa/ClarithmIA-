@@ -215,10 +215,10 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const realIds = idColumn ? document.rows.map((row) => row?.[idColumn.key]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "").map(String) : [];
   const replaceNarrativeIds = (value: string) => value.replace(/\bR0?(\d{1,4})\b/g, (match, rawIndex: string) => {
     const index = Number(rawIndex) - 1;
-    return index >= 0 && index < realIds.length ? realIds[index] : match;
+    return index >= 0 && index < realIds.length ? (realIds[index] ?? match) : match;
   });
   const normalizeNarrativeDateRanges = (value: string) => value.replace(/(\d{2}\/\d{2}\/\d{4})\s*[–—-]\s*(\d{2}\/\d{2}\/\d{4})/g, (match, first: string, second: string) => {
-    const parse = (date: string) => { const [day, month, year] = date.split("/").map(Number); return Date.UTC(year, month - 1, day); };
+    const parse = (date: string) => { const parts = date.split("/").map(Number); const day = parts[0] ?? 1; const month = parts[1] ?? 1; const year = parts[2] ?? 1970; return Date.UTC(year, month - 1, day); };
     return parse(first) > parse(second) ? second + " – " + first : first + " – " + second;
   });
   const narrative = normalizeNarrativeDateRanges(replaceNarrativeIds(document.narrative || document.summary || "Análise narrativa não fornecida.")).replace(/\r/g, "");
@@ -226,11 +226,11 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const lines = narrative.split("\n");
   let index = 0;
   while (index < lines.length) {
-    const line = lines[index].trim();
+    const line = (lines[index] ?? "").trim();
     if (!line) { index++; continue; }
     if (line.startsWith("|")) {
       const table: string[][] = [];
-      while (index < lines.length && lines[index].trim().startsWith("|")) {
+      while (index < lines.length && (lines[index] ?? "").trim().startsWith("|")) {
         const cells = lines[index].trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map((cell) => cell.trim().replace(/\*\*/g,"").replace(/^\s*\`|\`\s*$/g,""));
         if (!cells.every((cell) => /^:?-{3,}:?$/.test(cell))) table.push(cells);
         index++;
