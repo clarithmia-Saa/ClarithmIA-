@@ -350,7 +350,9 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
     const match = line.match(/^\s*(\d{1,3})[.)]\s+(.+?)\s*$/);
     if (!match) continue;
     const number = Number(match[1]);
-    let text = match[2].trim();
+    const capturedText = match[2];
+    if (typeof capturedText !== 'string') continue;
+    let text = capturedText.trim();
     if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith('“') && text.endsWith('”'))) text = text.slice(1, -1).trim();
     if (!Number.isSafeInteger(number) || number < 1 || !text || seen.has(number)) continue;
     seen.add(number);
