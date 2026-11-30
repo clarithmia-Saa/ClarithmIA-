@@ -114,7 +114,7 @@ describe('central AI provider engine', () => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens: number };
       const system = request.messages.find((message) => message.role === 'system')?.content ?? '';
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
-      assert.match(system, /preserve every supplied item/i);
+      assert.match(prompt, /preserve every supplied item/i);
       assert.match(prompt, /one result for every item/i);
       assert.match(prompt, /Do not invent a domain/i);
       assert.match(prompt, /Never complete a truncated sentence/i);
