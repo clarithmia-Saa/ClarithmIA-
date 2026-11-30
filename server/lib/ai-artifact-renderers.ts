@@ -231,7 +231,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     if (line.startsWith("|")) {
       const table: string[][] = [];
       while (index < lines.length && (lines[index] ?? "").trim().startsWith("|")) {
-        const cells = lines[index].trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map((cell) => cell.trim().replace(/\*\*/g,"").replace(/^\s*\`|\`\s*$/g,""));
+        const cells = (lines[index] ?? "").trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map((cell) => cell.trim().replace(/\*\*/g,"").replace(/^\s*\`|\`\s*$/g,""));
         if (!cells.every((cell) => /^:?-{3,}:?$/.test(cell))) table.push(cells);
         index++;
       }
