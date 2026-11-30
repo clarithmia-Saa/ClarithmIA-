@@ -146,7 +146,7 @@ export default createHandler({
         const { url, key } = backendConfig();
         const query = new URLSearchParams({
           organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
-          order: 'created_at.desc', limit: '50',
+          order: 'created_at.desc', limit: '250',
         });
         const result = await fetchJson<Array<Record<string, unknown>>>({
           upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
