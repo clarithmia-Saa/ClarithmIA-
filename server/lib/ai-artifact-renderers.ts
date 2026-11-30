@@ -178,7 +178,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const urgencyColumn = findColumn(/urgency|urg[eê]ncia/);
   const sourceColumn = findColumn(/source|origem|channel|canal/);
   const distribution = (column: CsvColumn | undefined) => {
-    if (!column) return [] as Array<[string, number, string]>;
+    if (!column) return [] as Array<[string, number, number]>;
     const counts = new Map<string, number>();
     for (const row of document.rows) {
       const label = String(row?.[column.key] ?? "Não classificado").trim() || "Não classificado";
@@ -213,17 +213,17 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 
   const idColumn = document.columns.find((column) => /(^|[_. -])id($|[_. -])|identificador/i.test(column.key + " " + column.label));
   const realIds = idColumn ? document.rows.map((row) => row?.[idColumn.key]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "").map(String) : [];
-  const replaceNarrativeIds = (value: string) => value.replace(/\\bR0?(\\d{1,4})\\b/g, (match, rawIndex: string) => {
+  const replaceNarrativeIds = (value: string) => value.replace(/\bR0?(\d{1,4})\b/g, (match, rawIndex: string) => {
     const index = Number(rawIndex) - 1;
     return index >= 0 && index < realIds.length ? realIds[index] : match;
   });
-  const normalizeNarrativeDateRanges = (value: string) => value.replace(/(\\d{2}\\/\\d{2}\\/\\d{4})\\s*[–—-]\\s*(\\d{2}\\/\\d{2}\\/\\d{4})/g, (match, first: string, second: string) => {
+  const normalizeNarrativeDateRanges = (value: string) => value.replace(/(\d{2}\/\d{2}\/\d{4})\s*[–—-]\s*(\d{2}\/\d{2}\/\d{4})/g, (match, first: string, second: string) => {
     const parse = (date: string) => { const [day, month, year] = date.split("/").map(Number); return Date.UTC(year, month - 1, day); };
     return parse(first) > parse(second) ? second + " – " + first : first + " – " + second;
   });
-  const narrative = normalizeNarrativeDateRanges(replaceNarrativeIds(document.narrative || document.summary || "Análise narrativa não fornecida.")).replace(/\\r/g, "");
+  const narrative = normalizeNarrativeDateRanges(replaceNarrativeIds(document.narrative || document.summary || "Análise narrativa não fornecida.")).replace(/\r/g, "");
   const analysisRows: unknown[][] = [];
-  const lines = narrative.split("\\n");
+  const lines = narrative.split("\n");
   let index = 0;
   while (index < lines.length) {
     const line = lines[index].trim();
@@ -231,7 +231,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     if (line.startsWith("|")) {
       const table: string[][] = [];
       while (index < lines.length && lines[index].trim().startsWith("|")) {
-        const cells = lines[index].trim().replace(/^\\|/,"").replace(/\\|$/,"").split("|").map((cell) => cell.trim().replace(/\\*\\*/g,"").replace(/^\\s*\`|\`\\s*$/g,""));
+        const cells = lines[index].trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map((cell) => cell.trim().replace(/\*\*/g,"").replace(/^\s*\`|\`\s*$/g,""));
         if (!cells.every((cell) => /^:?-{3,}:?$/.test(cell))) table.push(cells);
         index++;
       }
@@ -242,13 +242,13 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       }
       continue;
     }
-    const heading = /^(#{1,6})\\s+(.+)$/.exec(line);
-    const boldHeading = /^\\*\\*(.{2,100})\\*\\*:?$/.exec(line);
-    if (heading || boldHeading) analysisRows.push([((heading?.[2] ?? boldHeading?.[1]) || "").replace(/\\*\\*/g,"")]);
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    const boldHeading = /^\*\*(.{2,100})\*\*:?$/.exec(line);
+    if (heading || boldHeading) analysisRows.push([((heading?.[2] ?? boldHeading?.[1]) || "").replace(/\*\*/g,"")]);
     else {
-      const bullet = /^[-*•]\\s+(.+)$/.exec(line);
-      const numbered = /^\\d+[.)]\\s+(.+)$/.exec(line);
-      const text = (bullet?.[1] ?? numbered?.[1] ?? line).replace(/\\*\\*/g,"").replace(/\\*/g,"");
+      const bullet = /^[-*•]\s+(.+)$/.exec(line);
+      const numbered = /^\d+[.)]\s+(.+)$/.exec(line);
+      const text = (bullet?.[1] ?? numbered?.[1] ?? line).replace(/\*\*/g,"").replace(/\*/g,"");
       analysisRows.push([bullet ? "• " + text : numbered ? line : text]);
     }
     index++;
