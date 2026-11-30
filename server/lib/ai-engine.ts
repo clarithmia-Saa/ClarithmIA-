@@ -538,7 +538,14 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
     .trim();
-  const narrative = cleanReportText(response.text);
+  let narrative = cleanReportText(response.text);
+  if (evidence.scope === 'recent_sample' && evidence.sampleIsComplete !== true) {
+    narrative = narrative
+      .replace(/[^.!?\\n]*(?:amostra\\s+completa|100\\s*%\\s+do\\s+workspace|totalidade\\s+do\\s+workspace)[^.!?\\n]*[.!?]?/gi, '')
+      .replace(/\\n{3,}/g, '\\n\\n')
+      .trim();
+    narrative = scopeNote + '\\n\\n' + narrative;
+  }
   const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
   return { answer: response.text, model, summary, document: { title, summary, narrative, columns, rows } };
 }
