@@ -165,6 +165,11 @@ describe("Excel business workbook structure", () => {
         "| ID | Sentimento | Quantidade |",
         "|---|---|---:|",
         "| R01 | Negativo | 1 |",
+        "",
+        "| ID | Data | Quantidade | Percentual |",
+        "|---|---|---:|---:|",
+        "| 1041 | 09/11/2025 | 2 | 50% |",
+        "| 1040 | 08/11/2025 | 1 | 25% |",
       ].join("\n"),
       columns: [
         { key: "id", label: "ID" },
@@ -184,6 +189,11 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes("O registro 1040 exige investigação."));
     assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
     assert.ok(raw.includes("Sentimento"));
+    assert.ok(raw.includes("<v>45969</v>"));
+    assert.ok(raw.includes("<v>45970</v>"));
+    assert.ok(raw.indexOf("<v>45969</v>") < raw.indexOf("<v>45970</v>"));
+    assert.ok(raw.includes("<v>0.5</v>"));
+    assert.ok(raw.includes("<v>0.25</v>"));
     assert.ok(raw.includes("autoFilter"));
     assert.ok(raw.includes('horizontal="left"'));
     assert.ok(raw.includes('horizontal="right"'));
