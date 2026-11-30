@@ -160,11 +160,11 @@ describe("Excel business workbook structure", () => {
       title: "Análise de feedbacks",
       narrative: [
         "## Principais achados",
-        "O registro R01 exige investigação.",
+        "O registro 1040 exige investigação.",
         "Período: 08/11/2025 – 02/12/2025",
         "| ID | Sentimento | Quantidade |",
         "|---|---|---:|",
-        "| R01 | Negativo | 1 |",
+        "| 1040 | Negativo | 1 |",
         "",
         "| ID | Data | Quantidade | Percentual |",
         "|---|---|---:|---:|",
@@ -187,6 +187,10 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes('<c r="B2" s="4"><v>'));
     assert.ok(raw.includes("1040"));
     assert.ok(raw.includes("O registro 1040 exige investigação."));
+    assert.ok(raw.includes("dd/mm/yyyy hh:mm"));
+    assert.ok(raw.includes("showVal val=\\"1\\""));
+    assert.ok(raw.includes("1041"));
+    assert.ok(raw.includes("Neutro"));
     assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
     assert.ok(raw.includes("Sentimento"));
     assert.ok(raw.includes("<v>45969</v>"));
