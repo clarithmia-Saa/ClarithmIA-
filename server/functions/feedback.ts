@@ -9,7 +9,7 @@ type FeedbackRow = {
   id: number; source: string; channel: string; external_id: string;
   author_name: string; author_handle: string | null; subject: string | null; text: string;
   url: string | null; metadata: Record<string, unknown> | null; created_at: string; received_at: string;
-  sentiment_label: 'positive' | 'neutral' | 'negative'; sentiment_score: number;
+  sentiment_label: 'positive' | 'neutral' | 'negative' | 'mixed'; sentiment_score: number;
   category: string; topics: string[]; urgency_score: number;
   urgency_level: 'low' | 'medium' | 'high' | 'critical';
   urgency_reasons: string[]; confidence: number; summary: string;
@@ -54,7 +54,7 @@ export default createHandler({
     const source = url.searchParams.get('source')?.trim();
     if (source && /^[a-z0-9_-]{1,40}$/i.test(source)) query.set('source', 'eq.' + source);
     const sentiment = url.searchParams.get('sentiment');
-    if (sentiment && ['positive','neutral','negative'].includes(sentiment)) query.set('sentiment_label', 'eq.' + sentiment);
+    if (sentiment && ['positive','neutral','negative','mixed'].includes(sentiment)) query.set('sentiment_label', 'eq.' + sentiment);
     const since = url.searchParams.get('since');
     if (since) {
       const timestamp = Date.parse(since);
@@ -91,7 +91,7 @@ export default createHandler({
           metadata: row.metadata && typeof row.metadata === 'object' ? row.metadata : {},
           createdAt: row.created_at,
           receivedAt: row.received_at,
-          sentiment: row.sentiment_label === 'negative' ? 'critical' : row.sentiment_label,
+          sentiment: row.sentiment_label,
           sentimentScore: Number(row.sentiment_score),
           category: row.category,
           topics: Array.isArray(row.topics) ? row.topics : [],
