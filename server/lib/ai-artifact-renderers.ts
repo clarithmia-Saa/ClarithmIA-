@@ -155,7 +155,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       const estimatedLines = row.reduce<number>((max, value, index) => {
         const text = value == null ? "" : String(value);
         const width = Math.max(10, widths[index] ?? 18);
-        return Math.max(max, text.split(/\\r?\\n/).reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(8, width - 3))), 0));
+        return Math.max(max, text.split(/\r?\n/).reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(8, width - 3))), 0));
       }, 1);
       const height = (header && rowIndex === 0) || section ? 30 : Math.min(180, Math.max(24, estimatedLines * 16 + 8));
       return `<row r="${rowIndex + 1}" ht="${height}" customHeight="1">${cells}</row>`;
@@ -206,7 +206,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const overviewSheet = makeSheet(overviewRows, [30, 64, 24, 30, 34], { freeze: false });
 
   const cleanLines = (document.narrative || document.summary || "Análise narrativa não fornecida.")
-    .replace(/\\r/g, "").split("\\n").map((line) => line.trim()).filter(Boolean)
+    .replace(/\r/g, "").split("\n").map((line) => line.trim()).filter(Boolean)
     .map((line) => line.replace(/^#{1,6}\\s*/, "").replace(/^[-*]\\s+/, "• ").replace(/\\*\\*/g, "").replace(/\\*/g, ""));
   const analysisRows: unknown[][] = [["ANÁLISE, EVIDÊNCIAS E RECOMENDAÇÕES"], ...cleanLines.map((line) => [line])];
   const analysisSheet = makeSheet(analysisRows, [110], { header: true });
