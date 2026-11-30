@@ -429,6 +429,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/(?<!\d)\s+(\d+(?:[.,]\d+)?)\s+%/g, ' $1%')
     .replace(/[\u2010-\u2014\u2212\u2011]/g, '-')
     .replace(/\u00AD/g, '')
+    .replace(/\b(positivo|neutro|negativo|positive|neutral|negative|baixa|média|alta|crítica)\s*\(\s*\1\s*\)/gi, '$1')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
