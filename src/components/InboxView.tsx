@@ -23,8 +23,8 @@ const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   positive: 'heart',
   neutral: 'minus',
-  negative: 'thumbsDown',
-  mixed: 'layers',
+  negative: 'alert',
+  mixed: 'sparkles',
   critical: 'zap',
 };
 
