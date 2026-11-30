@@ -246,7 +246,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       if (table.length) {
         const width = Math.max(...table.map((row) => row.length));
         (table[0] ?? []).forEach((heading, columnIndex) => {
-          if (/%|percent|porcentagem|\\btaxa\\b/i.test(heading)) analysisPercentColumns.add(columnIndex);
+          if (/%|percent|porcentagem|\btaxa\b/i.test(heading)) analysisPercentColumns.add(columnIndex);
         });
         let skippedPlaceholder = false;
         const dateColumns = (table[0] ?? []).map((cell, columnIndex) =>
@@ -283,14 +283,14 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
           const normalized = [...row, ...Array(Math.max(0, width - row.length)).fill("")].map((cell, columnIndex) => {
             if (rowIndex === 0) return cell;
             const heading = String(table[0]?.[columnIndex] ?? "").toLowerCase();
-            const rowIdIndex = (table[0] ?? []).findIndex((value) => /\\b(id|identificador)\\b/i.test(value));
+            const rowIdIndex = (table[0] ?? []).findIndex((value) => /\b(id|identificador)\b/i.test(value));
             const evidenceId = rowIdIndex >= 0 ? String(row[rowIdIndex] ?? "").trim() : "";
             const sourceRecord = evidenceId ? recordById.get(evidenceId) : undefined;
             const sourceField = /sentiment|sentimento/.test(heading) ? document.columns.find((column) => /sentiment|sentimento/i.test(column.key + " " + column.label))
               : /category|categoria/.test(heading) ? document.columns.find((column) => /category|categoria/i.test(column.key + " " + column.label))
                 : /urgency|urg[eê]ncia/.test(heading) ? document.columns.find((column) => /urgency|urg[eê]ncia/i.test(column.key + " " + column.label)) : undefined;
             if (sourceRecord && sourceField) return String(sourceRecord[sourceField.key] ?? cell);
-            if (/\\b(id|identificador)\\b/.test(heading)) return cell;
+            if (/\b(id|identificador)\b/.test(heading)) return cell;
             if (dateColumns.includes(columnIndex)) return parseNarrativeDate(cell) ?? cell;
             const percent = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell);
             if (percent) return Number((percent[1] ?? "0").replace(",", ".")) / 100;
