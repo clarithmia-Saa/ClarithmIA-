@@ -406,13 +406,8 @@ export async function answerWorkspaceQuestionWithArtifact(
     };
     return dictionaries[kind][key] ?? text;
   };
-  const formatDate = (value: unknown): string => {
-    const raw = asString(value, '', 40).trim();
-    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i);
-    return match ? match[3] + '/' + match[2] + '/' + match[1] + ' ' + match[4] + ':' + match[5] : raw || 'Não informada';
-  };
   const dataRows = feedbacks.map((item) => ({
-    recordId: asString(item.id, 'Não informado', 80),
+    recordId: item.id === undefined || item.id === null ? 'Não informado' : String(item.id),
     summary: asString(item.summary || item.subject || item.text, 'Resumo não disponível', 180),
     category: translate(item.category, 'category', 'Não classificada'),
     sentiment: translate(item.sentiment, 'sentiment', 'Não classificado'),
