@@ -239,15 +239,15 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
         const width = Math.max(...table.map((row) => row.length));
         let skippedPlaceholder = false;
         const dateColumns = (table[0] ?? []).map((cell, columnIndex) =>
-          /\\b(data|date|timestamp|hor[aá]rio|criado em)\\b/i.test(cell) ? columnIndex : -1
+          /\b(data|date|timestamp|hor[aá]rio|criado em)\b/i.test(cell) ? columnIndex : -1
         ).filter((columnIndex) => columnIndex >= 0);
         const parseNarrativeDate = (value: string): Date | null => {
-          const iso = /^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/.test(value);
+          const iso = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value);
           if (iso) {
             const parsed = new Date(value);
             return Number.isNaN(parsed.getTime()) ? null : parsed;
           }
-          const br = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})(?:[ ,]+(\\d{2}):(\\d{2})(?::(\\d{2}))?)?$/.exec(value);
+          const br = /^(\d{2})\/(\d{2})\/(\d{4})(?:[ ,]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value);
           if (!br) return null;
           const day = Number(br[1]), month = Number(br[2]), year = Number(br[3]);
           const hour = Number(br[4] ?? 0), minute = Number(br[5] ?? 0), second = Number(br[6] ?? 0);
@@ -255,7 +255,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
           return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day ? parsed : null;
         };
         const bodyRows = table.slice(1).filter((row) => {
-          const placeholder = row.every((cell) => /^(?:…|\\.{3,}|\\s*)$/.test(cell));
+          const placeholder = row.every((cell) => /^(?:…|\.{3,}|\s*)$/.test(cell));
           if (placeholder) skippedPlaceholder = true;
           return !placeholder;
         });
@@ -272,11 +272,11 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
           const normalized = [...row, ...Array(Math.max(0, width - row.length)).fill("")].map((cell, columnIndex) => {
             if (rowIndex === 0) return cell;
             const heading = String(table[0]?.[columnIndex] ?? "").toLowerCase();
-            if (/\\b(id|identificador)\\b/.test(heading)) return cell;
+            if (/\b(id|identificador)\b/.test(heading)) return cell;
             if (dateColumns.includes(columnIndex)) return parseNarrativeDate(cell) ?? cell;
-            const percent = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(cell);
+            const percent = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell);
             if (percent) return Number((percent[1] ?? "0").replace(",", ".")) / 100;
-            if (/^-?\\d+(?:[.,]\\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
+            if (/^-?\d+(?:[.,]\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
             return cell;
           });
           analysisRows.push(normalized);
