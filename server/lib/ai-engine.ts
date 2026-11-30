@@ -461,7 +461,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     sources: countBy('source').slice(0, 12),
   };
 
-  let geminiContribution = 'Gemini não participou: não habilitado para sinais derivados ou tempo insuficiente.';
+  let geminiContribution = 'Nenhuma revisão complementar disponível.';
   let geminiModel: string | null = null;
   if (optionalEnv('GEMINI_API_KEY') && optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true' && deadlineAt - Date.now() > 9500) {
     try {
@@ -540,14 +540,13 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
     .trim();
   let narrative = cleanReportText(response.text);
-  const answer = narrative;
   if (evidence.scope === 'recent_sample' && evidence.sampleIsComplete !== true) {
     narrative = narrative
-      .replace(/[^.!?\n]*(?:amostra\s+completa|100\s*%\s+do\s+workspace|totalidade\s+do\s+workspace)[^.!?\n]*[.!?]?/gi, '')
+      .replace(/[^.!?\n]*(?:amostra\s+completa|100\s*%\s+(?:do|dos|de todos os)\s+(?:workspace|dados|registros|feedbacks)|totalidade\s+do\s+workspace|todos os dados disponíveis)[^.!?\n]*[.!?]?/gi, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     narrative = scopeNote + '\n\n' + narrative;
   }
   const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
-  return { answer, model, summary, document: { title, summary, narrative, columns, rows } };
+  return { answer: narrative, model, summary, document: { title, summary, narrative, columns, rows } };
 }
