@@ -386,7 +386,7 @@ export async function answerWorkspaceQuestionWithArtifact(
   format: ChatArtifactFormat,
 ): Promise<{ answer: string; model: string; document: ChatArtifactDocument; summary: string }> {
   const evidence = context && typeof context === 'object'
-    ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; totalFeedbackCount?: number | null; sampleDateRange?: { oldest?: string; newest?: string } | null }
+    ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; totalFeedbackCount?: number | null; sampleDateRange?: { oldest?: string; newest?: string } | null; sampleLimit?: number | null; sampleIsComplete?: boolean }
     : {};
   const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks : [];
   const columns = [
