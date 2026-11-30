@@ -148,14 +148,14 @@ function zipStored(files: Array<{ name: string; content: string }>): Uint8Array 
 /** Multi-sheet business workbook. Uses native XLSX structures and no paid service dependency. */
 export function renderXlsx(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'xlsx');
-  const makeSheet = (rows: unknown[][], widths: number[], options: { header?: boolean; autoFilter?: boolean; freeze?: boolean; leftAlignColumns?: number[]; percentColumns?: number[] } = {}) => {
-    const { header = false, autoFilter = false, freeze = header, leftAlignColumns = [], percentColumns = [] } = options;
+  const makeSheet = (rows: unknown[][], widths: number[], options: { header?: boolean; autoFilter?: boolean; freeze?: boolean; percentColumns?: number[] } = {}) => {
+    const { header = false, autoFilter = false, freeze = header, percentColumns = [] } = options;
     const sheetRows = rows.map((row, rowIndex) => {
       const section = typeof row[0] === "string" && /^(CLARITHMIA|DISTRIBUIÇÃO DE |INDICADORES|METODOLOGIA|LEITURA EXECUTIVA)/i.test(row[0]);
       const cells = row.map((value, columnIndex) => {
         let style = (header && rowIndex === 0) || section ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : 3);
         if (!(header && rowIndex === 0) && !section && percentColumns.includes(columnIndex) && typeof value === "number") style = 5;
-        else if (!(header && rowIndex === 0) && !section && leftAlignColumns.includes(columnIndex)) style = 6;
+        else if (!(header && rowIndex === 0) && !section && (typeof value === "number" || value instanceof Date)) style = 7;
         return excelCell(value, excelColumn(columnIndex) + (rowIndex + 1), style);
       }).join("");
       const estimatedLines = row.reduce<number>((max, value, index) => {
@@ -209,7 +209,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     ...distribution(sourceColumn),
     ["NAVEGAÇÃO", "Análise: conclusões e recomendações | Dados: registros filtráveis | Metodologia: escopo e limitações", "", "", ""],
   ];
-  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], { freeze: false, leftAlignColumns: [1], percentColumns: [2] });
+  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], { freeze: false, percentColumns: [2] });
 
   const idColumn = document.columns.find((column) => /(^|[_. -])id($|[_. -])|identificador/i.test(column.key + " " + column.label));
   const realIds = idColumn ? document.rows.map((row) => row?.[idColumn.key]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "").map(String) : [];
@@ -237,7 +237,24 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       }
       if (table.length) {
         const width = Math.max(...table.map((row) => row.length));
-        table.forEach((row) => analysisRows.push([...row, ...Array(Math.max(0, width - row.length)).fill("")]));
+        let skippedPlaceholder = false;
+        table.forEach((row, rowIndex) => {
+          if (row.every((cell) => /^(?:…|\.{3,}|\s*)$/.test(cell))) {
+            skippedPlaceholder = true;
+            return;
+          }
+          const normalized = [...row, ...Array(Math.max(0, width - row.length)).fill("")].map((cell, columnIndex) => {
+            if (rowIndex === 0) return cell;
+            const heading = String(table[0]?.[columnIndex] ?? "").toLowerCase();
+            if (/\b(id|identificador)\b/.test(heading)) return cell;
+            const percent = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell);
+            if (percent) return Number((percent[1] ?? "0").replace(",", ".")) / 100;
+            if (/^-?\d+(?:[.,]\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
+            return cell;
+          });
+          analysisRows.push(normalized);
+        });
+        if (skippedPlaceholder) analysisRows.push(["Registros não detalhados nesta tabela permanecem disponíveis na aba Dados."]);
         analysisRows.push([]);
       }
       continue;
@@ -280,7 +297,13 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const dashboardWithDrawing = chartSpecs.length ? overviewSheet.replace('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">').replace('</worksheet>', '<drawing r:id="rId1"/></worksheet>') : overviewSheet;
 
 
-  const headers = document.columns.map((column) => column.label);
+  const headerCounts = new Map<string, number>();
+  const headers = document.columns.map((column) => {
+    const base = column.label.trim() || column.key;
+    const count = (headerCounts.get(base) ?? 0) + 1;
+    headerCounts.set(base, count);
+    return count === 1 ? base : base + " (" + count + ")";
+  });
   const dataRows = document.rows.map((row) => document.columns.map((column) => {
     const value = row?.[column.key] ?? "";
     const isDateColumn = /date|data|created_at|received_at|timestamp|per[ií]odo/i.test(column.key + " " + column.label);
@@ -299,14 +322,21 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     if (/id$/.test(key)) return 12;
     return Math.min(34, Math.max(16, column.label.length + 5));
   });
-  const dataSheet = makeSheet([headers, ...dataRows], widths, { header: true, autoFilter: true });
+  const dataSheetBase = makeSheet([headers, ...dataRows], widths, { header: true });
+  const dataLastRow = Math.max(1, dataRows.length + 1);
+  const dataLastColumn = excelColumn(headers.length - 1);
+  const dataSheet = dataSheetBase
+    .replace('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">')
+    .replace('</worksheet>', '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>');
+  const dataTable = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="FeedbackData" displayName="FeedbackData" ref="A1:${dataLastColumn}${dataLastRow}" totalsRowShown="0"><autoFilter ref="A1:${dataLastColumn}${dataLastRow}"/><tableColumns count="${headers.length}">${headers.map((header, index) => `<tableColumn id="${index + 1}" name="${xmlEscape(header)}"/>`).join("")}</tableColumns><tableStyleInfo name="TableStyleMedium2" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/></table>`;
+  const dataSheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>`;
 
   const methodologyRows: unknown[][] = [
     ["METODOLOGIA E CONFIABILIDADE"],
     ["Registros incluídos", document.rows.length],
     ["Colunas exportadas", document.columns.length],
     ["Data de geração", generatedAt],
-    ["Escopo", "Este arquivo apresenta os registros efetivamente incluídos na exportação."],
+    ["Escopo", document.summary || "Este arquivo apresenta os registros efetivamente incluídos na exportação."],
     ["Interpretação", "Indicadores e distribuições são calculados diretamente sobre as linhas exportadas."],
     ["Limitação", "A quantidade exportada não deve ser interpretada como total do workspace sem confirmação explícita do escopo da consulta."],
     ["Power BI", "Estrutura inspirada em práticas de BI: indicadores, dimensões, distribuições e exploração da base. Não requer Power BI Service, licença ou conexão externa."],
@@ -315,8 +345,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const methodologySheet = makeSheet(methodologyRows, [30, 110], { freeze: false });
 
   const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="Painel executivo" sheetId="1" r:id="rId1"/><sheet name="Análise" sheetId="2" r:id="rId2"/><sheet name="Dados" sheetId="3" r:id="rId3"/><sheet name="Metodologia" sheetId="4" r:id="rId4"/></sheets><calcPr calcId="191029"/></workbook>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><name val="Aptos"/><sz val="10"/><color rgb="FF263238"/></font><font><name val="Aptos Display"/><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173B46"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F3"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBE8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD7E1E2"/></left><right style="thin"><color rgb="FFD7E1E2"/></right><top style="thin"><color rgb="FFD7E1E2"/></top><bottom style="thin"><color rgb="FFD7E1E2"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="14" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf><xf numFmtId="10" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"><alignment horizontal="right" vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>${[1,2,3,4].map((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}${chartSpecs.map((_, index) => `<Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><name val="Aptos"/><sz val="10"/><color rgb="FF263238"/></font><font><name val="Aptos Display"/><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF173B46"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF1F3"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBE8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD7E1E2"/></left><right style="thin"><color rgb="FFD7E1E2"/></right><top style="thin"><color rgb="FFD7E1E2"/></top><bottom style="thin"><color rgb="FFD7E1E2"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="14" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf><xf numFmtId="10" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"><alignment horizontal="right" vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>${[1,2,3,4].map((n) => `<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}${chartSpecs.map((_, index) => `<Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join("")}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
   const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${[1,2,3,4].map((n) => `<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`).join("")}<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   const sheet1Rels = chartSpecs.length ? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>` : "";
@@ -327,6 +357,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     { name: "xl/worksheets/sheet1.xml", content: dashboardWithDrawing },
     { name: "xl/worksheets/sheet2.xml", content: analysisSheet },
     { name: "xl/worksheets/sheet3.xml", content: dataSheet },
+    { name: "xl/worksheets/_rels/sheet3.xml.rels", content: dataSheetRels },
+    { name: "xl/tables/table1.xml", content: dataTable },
     { name: "xl/worksheets/sheet4.xml", content: methodologySheet },
     ...(chartSpecs.length ? [
       { name: "xl/worksheets/_rels/sheet1.xml.rels", content: sheet1Rels },
