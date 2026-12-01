@@ -193,7 +193,7 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes("O registro 1040 exige investigação."));
     assert.ok(raw.includes("ID não identificado (referência R01 não validada)"));
     assert.ok(raw.includes("dd/mm/yyyy hh:mm"));
-    assert.ok(raw.includes("showVal val=\\"1\\""));
+    assert.ok(raw.includes('showVal val="1"'));
     assert.ok(raw.includes("1041"));
     assert.ok(raw.includes("Neutro"));
     assert.ok(raw.includes("Geral"));
