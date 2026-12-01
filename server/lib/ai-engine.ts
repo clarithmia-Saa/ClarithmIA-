@@ -225,7 +225,11 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
     const evidence = evidenceFromRecord(aspect.evidence, safe);
     const name = safeAnalysisText(aspect.aspect, '', 100);
     if (!name || !evidence.length || !['positive', 'negative', 'neutral'].includes(String(label))) return [];
-    return [{ aspect: name, sentiment: label as 'positive' | 'negative' | 'neutral', evidence }];
+    const validatedEvidence = label === 'neutral'
+      ? evidence
+      : evidence.filter((quote) => hasSentimentCue(quote, label as 'positive' | 'negative'));
+    if (!validatedEvidence.length) return [];
+    return [{ aspect: name, sentiment: label as 'positive' | 'negative' | 'neutral', evidence: validatedEvidence }];
   }) : [];
   const details: AiAnalysisDetails = {
     ...(sentimentEvidence.length ? { sentimentEvidence } : {}),
@@ -261,6 +265,17 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
 
 function normalizedEvidenceText(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boolean {
+  const text = normalizedEvidenceText(value);
+  // Operational facts (errors, delays, outages) are not sentiment by themselves.
+  // Require an explicit evaluative or emotional cue in the quoted source evidence.
+  const negativeCue = /\\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\\b/.test(text);
+  const positiveCue = /\\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\\b/.test(text);
+  if (negativeCue) return sentiment === 'negative';
+  if (positiveCue) return sentiment === 'positive';
+  return false;
 }
 
 function hasCrossRecordClaim(value: string): boolean {
@@ -349,9 +364,11 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   }
   const hasPositiveAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'positive' && aspect.evidence.length > 0) ?? false;
   const hasNegativeAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'negative' && aspect.evidence.length > 0) ?? false;
+  // The provider's score is descriptive metadata, not proof of sentiment.
+  // Only source-validated evaluative aspects may determine positive/negative labels.
   const sentiment: AiAnalysis['sentiment']['label'] = hasPositiveAspect && hasNegativeAspect
     ? 'mixed'
-    : score <= -0.25 ? 'negative' : score >= 0.25 ? 'positive' : 'neutral';
+    : hasNegativeAspect ? 'negative' : hasPositiveAspect ? 'positive' : 'neutral';
 
   const urgencyEvidence = evidenceFromRecord(urgencyRaw.evidence, safe);
   const proposedUrgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
