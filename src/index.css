@@ -82,6 +82,9 @@ em { color: #7fede0; font-style: normal; }
 .filter-pill.active { background: rgba(126,229,211,.14); border-color: #3a7268; color: #c8f7eb; }
 .filter-pill.positive { color: #79cdbb; } .filter-pill.positive.active { background: rgba(126,229,211,.14); border-color: #3a7268; color: #c8f7eb; }
 .filter-pill.neutral { color: #8d949a; } .filter-pill.neutral.active { background: rgba(124,136,137,.18); border-color: #3a4142; color: #c8ced1; }
+.filter-pill.negative { color: #f09a98; } .filter-pill.negative.active { background: rgba(220,119,116,.16); border-color: #824744; color: #ffc3c0; }
+.filter-pill.mixed { color: #e7c58c; } .filter-pill.mixed.active { background: rgba(214,164,91,.15); border-color: #80633b; color: #f5d8a8; }
+.filter-pill:focus-visible { outline: 2px solid rgba(126,229,211,.8); outline-offset: 3px; }
 .filter-pill.critical { color: #e88a87; } .filter-pill.critical.active { background: rgba(220,119,116,.16); border-color: #6b3938; color: #f1b3b0; }
 .filter-pill.appstore.active { background: rgba(75,127,201,.16); border-color: #36548f; color: #9db9ee; }
 .filter-pill.twitter.active { background: rgba(58,163,189,.16); border-color: #2a6b7c; color: #8fd4e6; }
@@ -822,6 +825,8 @@ em { color: #7fede0; font-style: normal; }
 .fd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fd-chip { background: rgba(148,163,184,.1); border: 1px solid rgba(148,163,184,.25); border-radius: 100px; color: #cbd5e1; font-size: 12px; font-weight: 600; padding: 4px 11px; }
 .fd-chip.sentiment.critical { background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.35); color: #fca5a5; }
+.fd-chip.sentiment.negative { background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.38); color: #fca5a5; }
+.fd-chip.sentiment.mixed { background: rgba(217,164,85,.12); border-color: rgba(217,164,85,.4); color: #f2cf91; }
 .fd-chip.sentiment.positive { background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.35); color: #6ee7b7; }
 .fd-status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -8px; }
 .fd-status-chip { align-items: center; background: rgba(226,232,240,.1); border: 1px solid rgba(226,232,240,.3); border-radius: 100px; color: #f1f5f9; display: inline-flex; font-size: 12px; font-weight: 600; gap: 6px; padding: 5px 11px; }
