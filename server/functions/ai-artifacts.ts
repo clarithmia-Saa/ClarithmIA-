@@ -34,7 +34,7 @@ function config() {
 }
 
 function safeTitle(value: string): string {
-  const title = value.trim().replace(/[\\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').slice(0, 160);
+  const title = Array.from(value.trim(), (character) => (character.codePointAt(0) ?? 0) < 0x20 ? '-' : character).join('').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').slice(0, 160);
   if (!title) throw badRequest('INVALID_ARTIFACT_TITLE', 'A non-empty artifact title is required.');
   return title;
 }

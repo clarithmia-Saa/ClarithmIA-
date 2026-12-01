@@ -113,8 +113,8 @@ describe('central AI provider engine', () => {
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens: number };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
-      assert.match(prompt, /preserve every supplied item/i);
-      assert.match(prompt, /one result for every item/i);
+      assert.match(prompt, /reproduce the complete source text verbatim/i);
+      assert.match(prompt, /one result for every source message/i);
       assert.match(prompt, /Do not invent a domain/i);
       assert.match(prompt, /Never complete a truncated sentence/i);
       assert.ok(request.max_completion_tokens >= 4500);
@@ -396,7 +396,7 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
-      assert.match(prompt, /newest sample/i);
+      assert.match(prompt, /newest up-to-50 records/i);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 50 feedbacks mais recentes. O workspace possui 240 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
@@ -588,16 +588,16 @@ describe('central AI provider engine', () => {
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
-    const rules = Array.from({ length: 9 }, (_, index) => (index + 1) + '. Regra de análise ' + (index + 1) + '.').join('\\n');
-    const messages = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Mensagem original integral ' + (index + 1) + '."').join('\\n');
-    const message = 'Regras de análise:\\n' + rules + '\\n\\nMensagens:\\n' + messages;
+    const rules = Array.from({ length: 9 }, (_, index) => (index + 1) + '. Regra de análise ' + (index + 1) + '.').join('\n');
+    const messages = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Mensagem original integral ' + (index + 1) + '."').join('\n');
+    const message = 'Regras de análise:\n' + rules + '\n\nMensagens:\n' + messages;
     const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | "Mensagem original integral ' + (index + 1) + '." | Análise individual |');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
       assert.match(prompt, /"scope":"none"/);
       assert.match(prompt, /Mensagem original integral 12/);
-      return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(message, { scope: 'recent_sample', feedbacks: [{ id: 999, text: 'must not be used' }] }, Date.now() + 7000);

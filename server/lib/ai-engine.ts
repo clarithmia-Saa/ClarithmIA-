@@ -286,7 +286,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const sentimentRaw = record(raw.sentiment);
   const urgencyRaw = record(raw.urgency);
   const score = clamp(sentimentRaw.score, -1, 1, 0);
-  const details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext, sentimentEvidence: raw.sentimentEvidence, sentimentAspects: raw.sentimentAspects }, safe);
+  const details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext ?? record(raw.details).semanticContext, sentimentEvidence: raw.sentimentEvidence ?? record(raw.details).sentimentEvidence, sentimentAspects: raw.sentimentAspects ?? record(raw.details).sentimentAspects }, safe);
   // Mixed is a two-sided classification: both polarities must have independently
   // validated, verbatim evidence from this record. The provider label alone is not enough.
   const hasPositiveAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'positive' && aspect.evidence.length > 0) ?? false;
@@ -736,7 +736,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     .replace(/\b(positivo|neutro|negativo|positive|neutral|negative|baixa|média|alta|crítica)\s*\(\s*\1\s*\)/gi, '$1')
     .replace(/\s+([,.;:!?])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
-    .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, '')
+    .replace(/\u200B|\u200C|\u200D|\uFE0E|\uFE0F/g, '')
     .trim();
   let narrative = cleanReportText(response.text);
   if (evidence.sampleIsComplete !== true) {
