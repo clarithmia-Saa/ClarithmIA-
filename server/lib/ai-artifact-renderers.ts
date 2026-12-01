@@ -283,6 +283,9 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
           const normalized = [...row, ...Array(Math.max(0, width - row.length)).fill("")].map((cell, columnIndex) => {
             if (rowIndex === 0) return cell;
             const heading = String(table[0]?.[columnIndex] ?? "").toLowerCase();
+            // Parse percentages before evidence-field substitution to preserve numeric Excel cells.
+            const percentage = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell.trim());
+            if (percentage) return Number((percentage[1] ?? "0").replace(",", ".")) / 100;
             const rowIdIndex = (table[0] ?? []).findIndex((value) => /\b(id|identificador)\b/i.test(value));
             const evidenceId = rowIdIndex >= 0 ? String(row[rowIdIndex] ?? "").trim() : "";
             const sourceRecord = evidenceId ? recordById.get(evidenceId) : undefined;
@@ -292,8 +295,6 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
             if (sourceRecord && sourceField) return String(sourceRecord[sourceField.key] ?? cell);
             if (/\b(id|identificador)\b/.test(heading)) return cell;
             if (dateColumns.includes(columnIndex)) return parseNarrativeDate(cell) ?? cell;
-            const percent = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(cell);
-            if (percent) return Number((percent[1] ?? "0").replace(",", ".")) / 100;
             if (/^-?\d+(?:[.,]\d+)?$/.test(cell)) return Number(cell.replace(",", "."));
             return cell;
           });
