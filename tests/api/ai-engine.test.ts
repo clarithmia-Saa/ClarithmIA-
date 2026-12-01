@@ -12,7 +12,7 @@ const feedback: NormalizedFeedback = {
   id: '101', dedupeKey: 'support:ext-101', source: 'support', channel: 'email', externalId: 'ext-101',
   author: { name: 'Private Person', email: 'person@example.com' },
   subject: 'Help needed from person@example.com',
-  text: 'The support was kind, but I waited three days. Call +1 555 123 4567. See https://private.example/ticket/1',
+  text: 'The support was kind, but I was dissatisfied with the three-day wait. Call +1 555 123 4567. See https://private.example/ticket/1',
   rating: 2, createdAt: '2026-11-25T10:00:00.000Z', receivedAt: '2026-11-25T10:01:00.000Z', metadata: {},
 };
 
@@ -20,6 +20,7 @@ const validAnalysis = {
   sentiment: { label: 'negative', score: -0.4 }, category: 'Support delay', topics: ['response time'],
   urgency: { score: 67, level: 'high', reasons: ['Three-day wait'] }, confidence: 0.91,
   summary: 'Customer appreciates the support but is dissatisfied with the delay.',
+  sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I was dissatisfied with the three-day wait'] }],
   details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['waited three days'] }, confidenceNotes: [] },
 };
 
@@ -246,16 +247,16 @@ describe('central AI provider engine', () => {
     assert.deepEqual(result.details?.rootCause?.evidence, []);
   });
 
-  it('derives sentiment label from its numeric score when the provider returns a contradiction', async () => {
+  it('does not derive negative sentiment from a score without explicit evaluative evidence', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
-    const contradictory = { ...validAnalysis, sentiment: { label: 'neutral', score: -0.72 } };
+    const contradictory = { ...validAnalysis, sentiment: { label: 'negative', score: -0.72 }, sentimentAspects: [] };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(contradictory) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.sentiment.label, 'neutral');
     assert.equal(result.sentiment.score, -0.72);
     assert.equal(mock.calls.length, 1);
   });
@@ -534,10 +535,10 @@ describe('central AI provider engine', () => {
     const mixed = {
       ...validAnalysis,
       sentiment: { label: 'negative', score: -0.3 },
-      sentimentEvidence: ['The support was kind', 'I waited three days'],
+      sentimentEvidence: ['The support was kind', 'I was dissatisfied with the three-day wait'],
       sentimentAspects: [
         { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind'] },
-        { aspect: 'Response time', sentiment: 'negative', evidence: ['I waited three days'] },
+        { aspect: 'Response time', sentiment: 'negative', evidence: ['I was dissatisfied with the three-day wait'] },
         { aspect: 'Unsupported aspect', sentiment: 'negative', evidence: ['not in the feedback'] },
       ],
     };
@@ -545,7 +546,7 @@ describe('central AI provider engine', () => {
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.equal(result.sentiment.label, 'mixed');
-    assert.deepEqual(result.details?.sentimentEvidence, ['The support was kind', 'I waited three days']);
+    assert.deepEqual(result.details?.sentimentEvidence, ['The support was kind', 'I was dissatisfied with the three-day wait']);
     assert.equal(result.details?.sentimentAspects?.length, 2);
     assert.deepEqual(result.details?.sentimentAspects?.[0]?.evidence, ['The support was kind']);
   });
@@ -566,7 +567,7 @@ describe('central AI provider engine', () => {
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(unsupportedMixed) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.sentiment.label, 'neutral');
     assert.equal(result.details?.sentimentAspects?.length, 1);
   });
 
@@ -575,7 +576,7 @@ describe('central AI provider engine', () => {
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
-    const weakSignal = { ...validAnalysis, sentiment: { label: 'negative', score: -0.18 } };
+    const weakSignal = { ...validAnalysis, sentiment: { label: 'negative', score: -0.18 }, sentimentAspects: [] };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(weakSignal) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
