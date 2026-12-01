@@ -452,7 +452,7 @@ function normalizePdfGlyphs(value: string): string {
     .replace(/(?<![\w\d])≈\s*(\d+(?:[.,]\d+)?)\s*%/g, "$1%")
     .replace(/(?<![\w\d])\?\s+(\d+(?:[.,]\d+)?)\s*%(?!\w)/g, "$1%")
     .replace(/(?<!\d)\s+(\d+(?:[.,]\d+)?)\s+%/g, " $1%")
-    .replace(/[\u200B-\u200D\uFE0E\uFE0F]/g, "")
+    .replace(/\u200B|\u200C|\u200D|\uFE0E|\uFE0F/g, "")
     .replace(/[\u202F\u00A0]/g, " ")
     // Normalize Unicode hyphens that Helvetica/WinAnsi cannot encode.
     .replace(/[\u2010-\u2014\u2212\u2011]/g, "-")

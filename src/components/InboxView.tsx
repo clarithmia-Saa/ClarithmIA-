@@ -8,6 +8,7 @@ import FeedbackDetailModal, {
   type FeedbackItem,
   type FeedbackAnalysisDetails,
   type FeedbackSentiment,
+  type FeedbackChannel,
 } from '@/components/FeedbackDetailModal';
 
 type ActionsMap = Record<string, FeedbackActionState>;

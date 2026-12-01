@@ -702,7 +702,9 @@ export function ConnectSourceModal({
           const nonJsonRoutingError = !startResponse.headers.get('content-type')?.includes('application/json')
             ? `Vercel returned a non-JSON response (HTTP ${startResponse.status}${requestId ? `, request ${requestId}` : ''}).`
             : '';
-          setServerError(startData?.error?.message || nonJsonRoutingError || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
+          const errorPayload = startPayload.error && typeof startPayload.error === 'object' ? startPayload.error as Record<string, unknown> : {};
+          const serverMessage = typeof errorPayload.message === 'string' ? errorPayload.message : null;
+          setServerError(serverMessage || nonJsonRoutingError || im.errServerGeneric.replace('{status}', String(startResponse.status)).replace('{message}', `${oauthProvider} OAuth could not be started`));
           return;
         }
         pendingXIntegrationId = undefined;

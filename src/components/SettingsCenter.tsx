@@ -121,7 +121,7 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
         if (statusError) setInventoryError(true);
         else {
           const statusMap = new Map<string, string>((statuses || []).map((row) => [row.id, row.status] as const));
-          setIntegrationInventory(inventory.data.map((item) => ({...item,status:statusMap.get(item.integration_id) || 'disconnected'})));
+          setIntegrationInventory((inventory.data as IntegrationInventoryItem[]).map((item) => ({...item,status:statusMap.get(item.integration_id) || 'disconnected'})));
         }
       }
       if (deletion.data?.status === 'pending') setDeleteRequest(true);
