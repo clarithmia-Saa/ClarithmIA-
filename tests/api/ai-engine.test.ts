@@ -487,7 +487,7 @@ describe('central AI provider engine', () => {
     });
     const mixed = {
       ...validAnalysis,
-      sentiment: { label: 'mixed', score: -0.3 },
+      sentiment: { label: 'negative', score: -0.3 },
       sentimentEvidence: ['The support was kind', 'I waited three days'],
       sentimentAspects: [
         { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind'] },
@@ -502,6 +502,26 @@ describe('central AI provider engine', () => {
     assert.deepEqual(result.details?.sentimentEvidence, ['The support was kind', 'I waited three days']);
     assert.equal(result.details?.sentimentAspects?.length, 2);
     assert.deepEqual(result.details?.sentimentAspects?.[0]?.evidence, ['The support was kind']);
+  });
+
+  it('rejects mixed sentiment when both polarities do not have validated source evidence', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const unsupportedMixed = {
+      ...validAnalysis,
+      sentiment: { label: 'mixed', score: -0.3 },
+      sentimentAspects: [
+        { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind'] },
+        { aspect: 'Response time', sentiment: 'negative', evidence: ['this phrase is not in the feedback'] },
+      ],
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(unsupportedMixed) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.details?.sentimentAspects?.length, 1);
   });
 
   it('keeps weak negative sentiment scores inside the neutral band', async () => {
