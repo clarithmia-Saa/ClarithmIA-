@@ -755,13 +755,13 @@ describe('central AI provider engine', () => {
       ...validAnalysis,
       sentiment: { label: 'mixed', score: -0.1 },
       sentimentAspects: [
-        { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind but slow'] },
-        { aspect: 'Response speed', sentiment: 'negative', evidence: ['slow'] },
+        { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind but the delay was terrible'] },
+        { aspect: 'Response speed', sentiment: 'negative', evidence: ['the delay was terrible'] },
       ],
     };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(overlapping) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
-    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'The support was kind but slow.' }, Date.now() + 7000);
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'The support was kind but the delay was terrible.' }, Date.now() + 7000);
     assert.notEqual(result.sentiment.label, 'mixed');
     assert.equal(result.details?.sentimentAspects?.length ?? 0, 0);
   });
