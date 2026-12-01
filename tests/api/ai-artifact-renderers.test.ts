@@ -182,10 +182,11 @@ describe("Excel business workbook structure", () => {
         { key: "created_at", label: "Data de criação" },
         { key: "sentiment", label: "Sentimento" },
         { key: "category", label: "Categoria" },
+        { key: "source", label: "Origem" },
       ],
       rows: [
-        { id: 1040, created_at: "2025-11-08T10:30:00Z", sentiment: "Negativo", category: "Geral" },
-        { id: 1041, created_at: "2025-11-09T10:30:00Z", sentiment: "Neutro", category: "Desempenho" },
+        { id: 1040, created_at: "2025-11-08T10:30:00Z", sentiment: "Negativo", category: "Geral", source: "X" },
+        { id: 1041, created_at: "2025-11-09T10:30:00Z", sentiment: "Neutro", category: "Desempenho", source: "Zendesk" },
       ],
     });
     const raw = new TextDecoder().decode(bytes);
