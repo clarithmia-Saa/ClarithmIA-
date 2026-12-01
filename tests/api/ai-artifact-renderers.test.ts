@@ -120,7 +120,7 @@ describe("AI Studio deterministic renderers", () => {
     // would escape the backslash and display the literal sequence in PDF readers.
     assert.ok(pdf.includes("Relat\\363rio"));
     assert.ok(pdf.includes("Observa\\347\\343o"));
-    assert.ok(!pdf.includes("\\\\\\363"));
+    assert.ok(!pdf.includes(String.raw`\\363`));
     assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
   });
 
