@@ -667,7 +667,7 @@ describe('central AI provider engine', () => {
       const answer = [
         '| Nº | Texto original completo | Análise semântica concisa |',
         '|---|---|---|',
-        '| 1 | Gostei do atendimento inicial. A equipe respondeu rapidamente.\\n\\nEntretanto, meu problema não foi resolvido. | Sentimento misto, com elogio ao atendimento e problema não resolvido. |',
+        '| 1 | Gostei do atendimento inicial. A equipe respondeu rapidamente. Entretanto, meu problema não foi resolvido. | Sentimento misto, com elogio ao atendimento e problema não resolvido. |',
         '| 2 | O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem. | Relato factual de falha; urgência depende do impacto confirmado. |',
       ].join('\\n');
       return new Response(JSON.stringify({ choices: [{ message: { content: answer }, finish_reason: 'stop' }] }), { status: 200 });
