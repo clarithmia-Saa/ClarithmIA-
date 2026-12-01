@@ -492,4 +492,4 @@ describe('AI chat prompt redaction', () => {
     assert.ok(!sanitized.includes('pessoa@example.com'));
   });
 });
-\n
+
