@@ -217,6 +217,7 @@ async function mockXTenant(
     X_BEARER_TOKEN: undefined,
     X_USER_ID: undefined,
     X_USERNAME: undefined,
+    X_API_BASE: 'https://api.x.com/2',
   });
   const mock = mockFetch((url, init) => {
     if (url.hostname === 'db.test' && url.pathname === '/auth/v1/user') {
