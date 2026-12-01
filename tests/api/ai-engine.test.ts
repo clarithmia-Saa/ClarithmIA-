@@ -396,19 +396,19 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
-      assert.match(prompt, /newest up-to-50 records/i);
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 50 feedbacks mais recentes. O workspace possui 240 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
+      assert.match(prompt, /newest 250 records/i);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 250 feedbacks mais recentes. O workspace possui 400 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Analise os feedbacks do workspace', {
       scope: 'recent_sample',
-      feedbackCountInContext: 50,
-      totalFeedbackCount: 240,
+      feedbackCountInContext: 250,
+      totalFeedbackCount: 400,
       sampleIsComplete: false,
       note: 'The supplied records are the 50 most recent feedbacks.',
-      feedbacks: Array.from({ length: 50 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })),
+      feedbacks: Array.from({ length: 250 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })), 
     }, Date.now() + 7000);
-    assert.match(result.answer, /50 feedbacks mais recentes/i);
+    assert.match(result.answer, /250 feedbacks mais recentes/i);
     assert.equal(mock.calls.length, 1);
   });
 
@@ -430,7 +430,7 @@ describe('central AI provider engine', () => {
     const result = await answerWorkspaceQuestionWithArtifact('Gere um relatório', {
       scope: 'recent_sample',
       totalFeedbackCount: 120,
-      sampleLimit: 50,
+      sampleLimit: 250,
       sampleIsComplete: false,
       feedbacks: [
         { id: 'source:1', text: 'I waited three days for support.', sentiment: 'negative', category: 'Support delay', urgency: 'medium', intent: { label: 'complaint' }, topics: ['response time'], source: 'support', createdAt: '2026-11-25T10:00:00.000Z' },
