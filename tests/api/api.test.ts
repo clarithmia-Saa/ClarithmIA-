@@ -477,7 +477,7 @@ describe('AI chat prompt redaction', () => {
     );
     const prompt = 'Analise individualmente as mensagens abaixo e preserve cada texto completo.\\n\\n' + items.join('\\n');
     assert.ok(prompt.length > 900);
-    const sanitized = redactAIText(prompt, 3000);
+    const sanitized = redactAIText(prompt, null);
     for (const item of items) assert.ok(sanitized.includes(item));
     assert.equal(sanitized, prompt);
   });
@@ -485,7 +485,7 @@ describe('AI chat prompt redaction', () => {
   it('does not expose contact data in long prompts and does not truncate the remaining content', () => {
     const tail = 'Mensagem 12 — conteúdo final que precisa chegar integralmente ao motor.';
     const prompt = 'Instruções '.repeat(100) + ' contato pessoa@example.com ' + ' contexto '.repeat(30) + tail;
-    const sanitized = redactAIText(prompt, 3000);
+    const sanitized = redactAIText(prompt, null);
     assert.ok(sanitized.length > 900);
     assert.ok(sanitized.includes('[email redacted]'));
     assert.ok(sanitized.includes(tail));
