@@ -385,8 +385,8 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
 type DirectBatchItem = { number: number; text: string };
 
 function extractDirectBatchItems(message: string): DirectBatchItem[] {
-  const lines = message.split(/\\r?\\n/);
-  const numberedLine = /^\\s*(\\d{1,3})[.)]\\s+(.+?)\\s*$/;
+  const lines = message.split(/\r?\n/);
+  const numberedLine = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
   const parseBlock = (block: string[]): DirectBatchItem[] => {
     const items: DirectBatchItem[] = [];
     const seen = new Set<number>();
@@ -394,7 +394,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
     let currentLines: string[] = [];
     const flush = () => {
       if (currentNumber !== null) {
-        const text = currentLines.join('\\n').trim();
+        const text = currentLines.join('\n').trim();
         if (text) items.push({ number: currentNumber, text });
       }
       currentNumber = null;
@@ -417,13 +417,13 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
     return items;
   };
 
-  const begin = lines.findIndex((line) => /^\\s*(?:BEGIN_FEEDBACKS|INICIO_DOS_FEEDBACKS|INÍCIO_DAS_MENSAGENS)\\s*$/i.test(line));
+  const begin = lines.findIndex((line) => /^\s*(?:BEGIN_FEEDBACKS|INICIO_DOS_FEEDBACKS|INÍCIO_DAS_MENSAGENS)\s*$/i.test(line));
   if (begin >= 0) {
-    const end = lines.findIndex((line, index) => index > begin && /^\\s*(?:END_FEEDBACKS|FIM_DOS_FEEDBACKS|FIM_DAS_MENSAGENS)\\s*$/i.test(line));
+    const end = lines.findIndex((line, index) => index > begin && /^\s*(?:END_FEEDBACKS|FIM_DOS_FEEDBACKS|FIM_DAS_MENSAGENS)\s*$/i.test(line));
     if (end > begin) return parseBlock(lines.slice(begin + 1, end)).filter((item) => item.text.length > 0);
   }
 
-  const sourceHeading = /^(?:(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?|itens?|registros?)(?:\\s+(?:recebidos?|recebidas|fornecidos?|fornecidas|de entrada|para analisar|a analisar))?|(?:analise|analisar|avalie|avaliar)\\s+(?:estas?\\s+)?(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?))\\s*[:：]?$/i;
+  const sourceHeading = /^(?:(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?|itens?|registros?)(?:\s+(?:recebidos?|recebidas|fornecidos?|fornecidas|de entrada|para analisar|a analisar))?|(?:analise|analisar|avalie|avaliar)\s+(?:estas?\s+)?(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?))\s*[:：]?$/i;
   const headingIndex = lines.findIndex((line) => sourceHeading.test(line.trim()));
   if (headingIndex >= 0) {
     const block: string[] = [];
@@ -433,7 +433,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
         started = true;
         block.push(line);
       } else if (started) {
-        if (/^(?:formato(?: de resposta)?|regras?(?: de análise)?|instruções?|observações?|output format)\\s*:/i.test(line.trim())) break;
+        if (/^(?:formato(?: de resposta)?|regras?(?: de análise)?|instruções?|observações?|output format)\s*:/i.test(line.trim())) break;
         block.push(line);
       }
     }
