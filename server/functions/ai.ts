@@ -115,7 +115,7 @@ export default createHandler({
 
     if (action === 'chat') {
       const message = typeof input.message === 'string' ? input.message.trim() : '';
-      if (!message || message.length > 3000) throw badRequest('INVALID_MESSAGE', 'Message must contain 1–3000 characters.');
+      if (!message || message.length > 12000) throw badRequest('INVALID_MESSAGE', 'Message must contain 1–12,000 characters.');
       const requestedFormat = input.requestedFormat;
       if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
         throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
