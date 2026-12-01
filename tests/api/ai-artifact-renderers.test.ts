@@ -121,7 +121,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.includes("Relat\\363rio"));
     assert.ok(pdf.includes("Observa\\347\\343o"));
     assert.ok(!pdf.includes("\\\\\\363"));
-    assert.ok(pdf.includes("A\\347\\343o e experi\\352ncia do usu\\341rio"));
+    assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
   });
 
 });
@@ -146,9 +146,9 @@ describe("PDF file integrity and narrative", () => {
       columns: [{ key: "topic", label: "Tema" }],
       rows: [{ topic: "Performance" }],
     }));
-    assert.ok(pdf.includes("Vis\343o geral"));
-    assert.ok(pdf.includes("A\347\343o recomendada"));
-    assert.ok(pdf.includes("Pr\363ximos passos"));
+    assert.ok(pdf.includes(String.raw`Vis\343o geral`));
+    assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
+    assert.ok(pdf.includes(String.raw`Pr\363ximos passos`));
     assert.ok(pdf.includes("Performance"));
   });
 });

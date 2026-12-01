@@ -30,29 +30,8 @@ type Message = {
 type PromptId = 'criticalBugs' | 'xRequests' | 'priorityReport';
 type ChatMode = 'analytical' | 'build';
 
-const RESPONSE_ACTIONS: Record<PromptId | 'metrics', NavTarget[]> = {
-  criticalBugs: ['inbox'],
-  xRequests: ['inbox'],
-  priorityReport: ['reports'],
-  metrics: ['main', 'inbox'],
-};
-
 function actionBlock(t: Translation, targets: readonly NavTarget[]): Block {
   return { kind: 'actions', text: '', actions: targets.map((target) => ({ label: t.aichat.actionLabels[target], target })) };
-}
-
-function buildResponse(t: Translation, prompt: PromptId | 'metrics'): readonly Block[] {
-  const r = t.aichat.responses[prompt];
-  const blocks: Block[] = [
-    { kind: 'heading', text: r.heading },
-    { kind: 'note', text: r.intro },
-    { kind: 'topic', text: r.topic1Title, meta: r.topic1Meta, items: r.topic1Items },
-    { kind: 'topic', text: r.topic2Title, meta: r.topic2Meta, items: r.topic2Items },
-    { kind: 'topic', text: r.topic3Title, meta: r.topic3Meta, items: r.topic3Items },
-    { kind: 'note', text: r.closing },
-    actionBlock(t, RESPONSE_ACTIONS[prompt]),
-  ];
-  return blocks;
 }
 
 function buildNavResponse(t: Translation, target: NavTarget): readonly Block[] {

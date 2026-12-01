@@ -7,6 +7,8 @@ import MetalSelect from '@/components/MetalSelect';
 type Props = { language: Language; onLanguageChange: (language: Language) => void; email?: string; onSignOut: () => void; onOpenWorkspace: () => void };
 
 type SavedSection = 'members' | 'integrations' | 'secrets' | 'sensitive' | null;
+type ArchivedMember = { member_id: string; full_name: string | null; email: string; role: string; expires_at: string };
+type IntegrationInventoryItem = { integration_id: string; display_name: string; provider: string; secret_types: string[]; status: string };
 
 const savedCards = [
   { id: 'members' as const, title: 'Membros salvos', description: 'Contas preservadas fora do Workspace', icon: Users },
@@ -31,8 +33,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
   const [privacyPrefs, setPrivacyPrefs] = useState({ feedback: true, reports: true, insights: true, integrations: false });
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
-  const [archivedMembers, setArchivedMembers] = useState<any[]>([]);
-  const [integrationInventory, setIntegrationInventory] = useState<any[]>([]);
+  const [archivedMembers, setArchivedMembers] = useState<ArchivedMember[]>([]);
+  const [integrationInventory, setIntegrationInventory] = useState<IntegrationInventoryItem[]>([]);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busyAction, setBusyAction] = useState(false);
@@ -118,8 +120,8 @@ export default function SettingsCenter({ language, onLanguageChange, email, onSi
         const { data: statuses, error: statusError } = await supabase.from('organization_integrations').select('id,status').eq('organization_id', membership.organization_id);
         if (statusError) setInventoryError(true);
         else {
-          const statusMap = new Map((statuses || []).map((row:any) => [row.id,row.status]));
-          setIntegrationInventory(inventory.data.map((item:any) => ({...item,status:statusMap.get(item.integration_id) || 'disconnected'})));
+          const statusMap = new Map<string, string>((statuses || []).map((row) => [row.id, row.status] as const));
+          setIntegrationInventory(inventory.data.map((item) => ({...item,status:statusMap.get(item.integration_id) || 'disconnected'})));
         }
       }
       if (deletion.data?.status === 'pending') setDeleteRequest(true);

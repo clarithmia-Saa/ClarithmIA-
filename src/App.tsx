@@ -5,13 +5,11 @@ import {
   Plug,
   Bell,
   BrainCircuit,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Database,
   FileText,
-  Globe2,
   Inbox,
   Instagram,
   LayoutDashboard,
@@ -452,7 +450,6 @@ function Sidebar({
   collapsed,
   setCollapsed,
   active,
-  setActive,
   t,
   account,
   onSignOut,
@@ -463,7 +460,6 @@ function Sidebar({
   collapsed: boolean;
   setCollapsed: (value: boolean) => void;
   active: string;
-  setActive: (value: string) => void;
   t: Translation;
   account?: SignUpResult | null;
   onSignOut?: () => void;
@@ -728,7 +724,6 @@ function Dashboard({
     {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
   ];
 
-  const initials = userInitials(account?.name, account?.email);
 
   return (
     <div className="dashboard-shell">
@@ -736,7 +731,6 @@ function Dashboard({
         collapsed={collapsed}
         setCollapsed={setCollapsed}
         active={active}
-        setActive={setActive}
         t={t}
         account={account}
         onSignOut={onSignOut}
@@ -937,14 +931,6 @@ function ArrowUpRightIcon() {
   );
 }
 
-function XBrandIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M17.5 3h3l-7.1 8.1L21.7 21h-6l-4.7-6.1L5.6 21H2.5l7.6-8.7L2.3 3h6.1l4.3 5.6L17.5 3zm-1 16h1.7L7.5 4.7H5.7L16.5 19z" />
-    </svg>
-  );
-}
-
 function App() {
   const auth = useSyncExternalStore(authRecovery.subscribe, authRecovery.getSnapshot, authRecovery.getSnapshot);
   const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard'>('landing');
@@ -1045,14 +1031,6 @@ function App() {
     setPendingPlan(null);
     if (account) return openDashboard('main');
     setView('signin');
-  }
-
-  function openPricing() {
-    if (account) {
-      setPendingPlan(null);
-      return openDashboard('billing');
-    }
-    setView('pricing');
   }
 
   function subscribeToPlan(plan: PlanId, cycle: Cycle) {

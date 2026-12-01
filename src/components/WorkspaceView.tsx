@@ -247,7 +247,7 @@ function WorkspaceView({
       if (prefsError && prefsError.code !== 'PGRST116') {
         setTeamError(prefsError.message);
       }
-      const mapped: Member[] = (team || []).map((row: any) => ({
+      const mapped: Member[] = (team || []).map((row: { member_id: string; full_name: string | null; email: string | null; role: Role; user_id: string }) => ({
         id: row.member_id,
         name: row.full_name || wsNameFromEmail(row.email || ''),
         email: row.email || '',

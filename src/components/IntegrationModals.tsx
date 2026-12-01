@@ -691,9 +691,10 @@ export function ConnectSourceModal({
           signal: ac.signal,
         });
         const startResponseText = await startResponse.text();
-        let startData: any = null;
+        let startData: unknown = null;
         try { startData = startResponseText ? JSON.parse(startResponseText) : null; } catch { /* Vercel may return a plain-text routing error. */ }
-        const authorizationUrl = typeof startData?.authorizationUrl === 'string' ? startData.authorizationUrl : null;
+        const startPayload = startData && typeof startData === 'object' ? startData as Record<string, unknown> : {};
+        const authorizationUrl = typeof startPayload.authorizationUrl === 'string' ? startPayload.authorizationUrl : null;
         if (!startResponse.ok || !authorizationUrl) {
           await rollbackPendingXIntegration();
           setPhase('form');

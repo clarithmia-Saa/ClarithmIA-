@@ -113,7 +113,6 @@ function FdMeter({ label, value, valueLabel }: { label: string; value: number; v
 function FeedbackDetailModal({
   t,
   item,
-  index,
   position,
   total,
   actions,
@@ -124,7 +123,6 @@ function FeedbackDetailModal({
 }: {
   t: Translation;
   item: FeedbackItem;
-  index: number;
   position: number;
   total: number;
   actions: FeedbackActionState;

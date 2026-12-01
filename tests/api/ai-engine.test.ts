@@ -369,7 +369,7 @@ describe('central AI provider engine', () => {
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
-      assert.match(prompt, /\"scope\":\"single_verified_record\"/);
+      assert.match(prompt, /"scope":"single_verified_record"/);
       assert.match(prompt, /exactly one record was retrieved/i);
       assert.match(prompt, /recordVerified/);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'O feedback ID 2001 é positivo. Outros feedbacks do workspace mostram a mesma tendência.' }, finish_reason: 'stop' }] }), { status: 200 });
@@ -394,7 +394,7 @@ describe('central AI provider engine', () => {
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
-      assert.match(prompt, /\"scope\":\"recent_sample\"/);
+      assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
       assert.match(prompt, /newest sample/i);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 50 feedbacks mais recentes. O workspace possui 240 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });

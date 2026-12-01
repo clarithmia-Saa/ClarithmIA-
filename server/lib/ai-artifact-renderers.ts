@@ -65,7 +65,7 @@ export function renderCsv(document: CsvDocument): Uint8Array {
 }
 
 function xmlEscape(value: string): string {
-  const safe = value.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "");
+  const safe = Array.from(value).filter((character) => { const cp = character.codePointAt(0) ?? 0; return cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff); }).join("");
   return safe.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
   })[character] ?? character);
@@ -579,7 +579,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
         wrapped.forEach((line,j)=>writeText(left+17,y-8-j*16,line,10.5,"0.25 0.34 0.37 rg"));y-=height+8;continue;
       }
       const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
-      if(bullet){paragraph((/^\d/.test((bullet[2] ?? ""))?(bullet[2] ?? ""):"•")+"  "+clean((bullet[3] ?? "") ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
+      if(bullet){paragraph((/^\d/.test((bullet[2] ?? ""))?(bullet[2] ?? ""):"•")+"  "+clean(bullet[3] ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
       paragraph(clean(raw),{size:14,gap:7,leading:20});i++;
     }
     y-=5;

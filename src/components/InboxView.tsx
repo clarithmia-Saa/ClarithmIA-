@@ -5,20 +5,12 @@ import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
 import { getAuthToken, supabase } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
-  type FeedbackChannel,
   type FeedbackItem,
   type FeedbackAnalysisDetails,
   type FeedbackSentiment,
 } from '@/components/FeedbackDetailModal';
 
 type ActionsMap = Record<string, FeedbackActionState>;
-
-const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
-  appstore: 'appWindow',
-  x: 'x',
-  support: 'lifeBuoy',
-  youtube: 'appWindow',
-};
 
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   positive: 'heart',
@@ -339,7 +331,6 @@ function InboxView({
           key={selected}
           t={t}
           item={selectedItem}
-          index={selected}
           position={selectedPos + 1}
           total={filtered.length}
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}

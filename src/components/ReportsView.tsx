@@ -207,11 +207,6 @@ function ReportsView({ t }: { t: Translation }) {
     } finally { setArtifactBusy(null); }
   }
 
-  const exportFilename = useMemo(() => {
-    if (!reports) return 'clarithmia-reports';
-    return `clarithmia-reports-${new Date(reports.period.to).toISOString().slice(0, 10)}`;
-  }, [reports]);
-
   async function createReportsArtifact(format: 'csv' | 'pdf') {
     if (!reports || loading || exporting) return;
     setExporting(format);

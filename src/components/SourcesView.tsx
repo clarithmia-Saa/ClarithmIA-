@@ -15,9 +15,6 @@ import {
 } from '@/components/platforms';
 import { getAuthToken } from '@/lib/supabase';
 
-const PlayStoreBrandIcon = PLATFORM_ICONS.playstore;
-const ZendeskBrandIcon = PLATFORM_ICONS.support;
-const YouTubeBrandIcon = PLATFORM_ICONS.youtube;
 
 type SourceRow = {
   platform: PlatformId;
