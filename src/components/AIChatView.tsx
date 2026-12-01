@@ -65,7 +65,8 @@ type Intent =
   | { kind: 'nav'; target: NavTarget }
   | null;
 
-const NAV_VERB = /\b(open|go to|go|take me|navigate|show|view|see|abrir|abra|abre|ir para|ir|v[aá] para|me leve|mostr\w*|ver)\b/;
+// Only short messages beginning with an explicit command may trigger UI navigation.
+const NAV_COMMAND = /^(?:(?:please|por favor)\s+)?(?:open|go to|go|take me to|navigate to|show me|view|see|abrir|abra|abre|ir para|v[aá] para|me leve|mostre|mostrar|ver)\b/i;
 const NAV_TARGETS: { target: NavTarget; pattern: RegExp }[] = [
   { target: 'billing', pattern: /billing|\bplans?\b|subscription|invoice|upgrade|assinatura|\bplanos?\b|cobran|fatura/ },
   { target: 'settings', pattern: /workspace|\bteam\b|members?|settings|invite|equipe|membros|configura|convid/ },
@@ -78,7 +79,8 @@ const NAV_TARGETS: { target: NavTarget; pattern: RegExp }[] = [
 function resolveIntent(input: string, t: Translation): Intent {
   const lower = input.toLowerCase().trim();
   const words = lower.split(/\s+/).filter(Boolean);
-  const wantsNav = NAV_VERB.test(lower) || words.length <= 3;
+  // Analytical prompts and numbered datasets always go to /api/ai, even if they mention UI areas.
+  const wantsNav = words.length <= 12 && NAV_COMMAND.test(lower);
   if (wantsNav) {
     for (const { target, pattern } of NAV_TARGETS) {
       if (!pattern.test(lower)) continue;
