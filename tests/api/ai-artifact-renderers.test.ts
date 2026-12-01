@@ -106,7 +106,7 @@ describe("AI Studio deterministic renderers", () => {
       title: "Relatório", narrative: "Resultado 😊 👍 📊",
       columns: [{ key: "note", label: "Observação" }], rows: [],
     }));
-    assert.ok(pdf.includes("Resultado :) [positivo] [relat\363rio]"));
+    assert.ok(pdf.includes("Resultado :) [positivo] [relat\\363rio]"));
     assert.ok(!pdf.includes("?"));
   });
 
@@ -118,9 +118,9 @@ describe("AI Studio deterministic renderers", () => {
     }));
     // Accents are encoded once as WinAnsi octal escapes; a second pass
     // would escape the backslash and display the literal sequence in PDF readers.
-    assert.ok(pdf.includes("Relat\363rio"));
-    assert.ok(pdf.includes("Observa\347\343o"));
-    assert.ok(!pdf.includes("\\\\\363"));
+    assert.ok(pdf.includes("Relat\\363rio"));
+    assert.ok(pdf.includes("Observa\\347\\343o"));
+    assert.ok(!pdf.includes("\\\\\\363"));
     assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
   });
 
