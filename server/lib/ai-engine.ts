@@ -369,7 +369,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const confidenceCeiling = safe.textTruncated || safe.subjectTruncated ? 0.55
     : normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
   const rawConfidence = clamp(raw.confidence, 0, 1, 0.5);
-  const semanticAmbiguous = (details?.semanticContext?.ambiguousTerms.length ?? 0) > 0;
+  const semanticAmbiguous = (details?.semanticContext?.ambiguousTerms?.length ?? 0) > 0;
   const semanticConfidenceCeiling = semanticAmbiguous
     ? Math.min(details?.semanticContext?.confidence ?? 0.5, 0.6)
     : 1;
