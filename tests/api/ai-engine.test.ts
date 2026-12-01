@@ -396,7 +396,7 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
-      assert.match(prompt, /up to 250 newest records were retrieved/i);
+      assert.match(prompt, /up to 250 newest records were retrieved/i);\n      assert.match(prompt, /\"feedbackCountInPrompt\":250/);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 250 feedbacks mais recentes. O workspace possui 400 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
@@ -405,7 +405,7 @@ describe('central AI provider engine', () => {
       feedbackCountInContext: 250,
       totalFeedbackCount: 400,
       sampleIsComplete: false,
-      note: 'The supplied records are the 50 most recent feedbacks.',
+      sampleLimit: 250,\n      note: 'The supplied records are up to 250 most recent feedbacks.',
       feedbacks: Array.from({ length: 250 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })), 
     }, Date.now() + 7000);
     assert.match(result.answer, /250 feedbacks mais recentes/i);
