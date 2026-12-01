@@ -349,7 +349,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
   // Numbered response schemas and report instructions are not source feedback.
   // Exclude these explicitly: otherwise labels such as "Sentimento:" and
   // "Evidência textual:" can be mistaken for additional records.
-  const schemaLine = /^(?:sentimento|evid[eê]ncia(?: textual)?|inten[cç][aã]o|urg[eê]ncia|justificativa|texto original completo|an[aá]lise sem[aâ]ntica concisa|n[uú]mero de mensagens|quantidade de mensagens)\s*[:—-]?\b/i;
+  const schemaLine = /^(?:sentimento|evid[eê]ncia(?: textual)?|inten[cç][aã]o|urg[eê]ncia|justificativa|texto original completo|an[aá]lise sem[aâ]ntica concisa|n[uú]mero de mensagens|quantidade de mensagens)(?:\s*[:—-]\s*|\s+|$)/i;
   const instructionLine = /^(?:classifique|classifica[cç][aã]o|retorne|retornar|responda|responder|formato de sa[ií]da|exemplo de resposta|observa[cç][aã]o|valida[cç][aã]o)\b/i;
   for (const line of message.split(/\r?\n/)) {
     const match = line.match(/^\s*(\d{1,3})[.)]\s+(.+?)\s*$/);
