@@ -517,4 +517,50 @@ describe('central AI provider engine', () => {
     assert.equal(result.sentiment.score, -0.18);
   });
 
+
+  it('keeps numbered output-schema instructions out of direct feedback batches', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const message = [
+      'Analise estas mensagens:',
+      '1. Como faço para alterar minha foto de perfil?',
+      '2. O servidor está offline desde as 10h.',
+      '3. Não gostei da nova atualização.',
+      '4. Gostei do atendimento, mas esperei três dias.',
+      '5. Excelente trabalho!',
+      '6. Por que vocês ainda não corrigiram esse problema?',
+      '7. O sistema perdeu os dados.',
+      '',
+      'Formato de resposta:',
+      '1. Sentimento: Positivo, Neutro, Negativo ou Misto.',
+      '2. Evidência textual que justifica o sentimento.',
+      '3. Intenção: Pergunta, Relato, Reclamação, Elogio ou Sugestão.',
+      '4. Urgência: Baixa, Média, Alta ou Crítica.',
+      '5. Justificativa curta.',
+    ].join('\\n');
+    const completeTable = [
+      '| Nº | Texto original completo | Análise semântica concisa |',
+      '| 1 | Como faço para alterar minha foto de perfil? | Neutro |',
+      '| 2 | O servidor está offline desde as 10h. | Neutro |',
+      '| 3 | Não gostei da nova atualização. | Negativo |',
+      '| 4 | Gostei do atendimento, mas esperei três dias. | Misto |',
+      '| 5 | Excelente trabalho! | Positivo |',
+      '| 6 | Por que vocês ainda não corrigiram esse problema? | Negativo |',
+      '| 7 | O sistema perdeu os dados. | Neutro |',
+    ].join('\\n');
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
+      assert.match(prompt, /labels\\/instructions.*must never become feedback records/i);
+      return new Response(JSON.stringify({ choices: [{ message: { content: completeTable }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(message, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.match(result.answer, /todos os 7 itens recebidos foram encontrados/i);
+    assert.doesNotMatch(result.answer, /Não foi possível validar a reprodução integral/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
 });
