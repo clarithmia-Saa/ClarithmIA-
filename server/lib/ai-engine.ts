@@ -344,29 +344,77 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
 type DirectBatchItem = { number: number; text: string };
 
 function extractDirectBatchItems(message: string): DirectBatchItem[] {
-  const items: DirectBatchItem[] = [];
-  const seen = new Set<number>();
-  // Numbered response schemas and report instructions are not source feedback.
-  // Exclude these explicitly: otherwise labels such as "Sentimento:" and
-  // "Evidência textual:" can be mistaken for additional records.
-  const schemaLine = /^(?:sentimento|evid[eê]ncia(?: textual)?|inten[cç][aã]o|urg[eê]ncia|justificativa|texto original completo|an[aá]lise sem[aâ]ntica concisa|n[uú]mero de mensagens|quantidade de mensagens)(?:\s*[:—-]\s*|\s+|$)/i;
-  const instructionLine = /^(?:classifique|classifica[cç][aã]o|retorne|retornar|responda|responder|formato de sa[ií]da|exemplo de resposta|observa[cç][aã]o|valida[cç][aã]o)\b/i;
-  for (const line of message.split(/\r?\n/)) {
-    const match = line.match(/^\s*(\d{1,3})[.)]\s+(.+?)\s*$/);
-    if (!match) continue;
-    const number = Number(match[1]);
-    const capturedText = match[2];
-    if (typeof capturedText !== 'string') continue;
-    let text = capturedText.trim();
-    if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith('“') && text.endsWith('”'))) text = text.slice(1, -1).trim();
-    const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    if (!Number.isSafeInteger(number) || number < 1 || !text || seen.has(number)
-      || schemaLine.test(normalized) || instructionLine.test(normalized)
-      || /^(?:positive|negative|neutral|mixed|positivo|negativo|neutro|misto)\s*[,/|]/i.test(normalized)) continue;
-    seen.add(number);
-    items.push({ number, text });
+  const lines = message.split(/\r?\n/);
+  const numberedLine = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
+  const parseBlock = (block: string[]): DirectBatchItem[] => {
+    const items: DirectBatchItem[] = [];
+    const seen = new Set<number>();
+    for (const line of block) {
+      const match = line.match(numberedLine);
+      if (!match) continue;
+      const number = Number(match[1]);
+      const capturedText = match[2];
+      if (!Number.isSafeInteger(number) || number < 1 || !capturedText || seen.has(number)) continue;
+      let text = capturedText.trim();
+      if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith('“') && text.endsWith('”'))) {
+        text = text.slice(1, -1).trim();
+      }
+      if (!text) continue;
+      seen.add(number);
+      items.push({ number, text });
+    }
+    return items;
+  };
+
+  // Explicit delimiters are unambiguous and take precedence over every other
+  // numbered section in the user's prompt.
+  const begin = lines.findIndex((line) => /^\s*(?:BEGIN_FEEDBACKS|INICIO_DOS_FEEDBACKS|INÍCIO_DAS_MENSAGENS)\s*$/i.test(line));
+  if (begin >= 0) {
+    const end = lines.findIndex((line, index) => index > begin && /^\s*(?:END_FEEDBACKS|FIM_DOS_FEEDBACKS|FIM_DAS_MENSAGENS)\s*$/i.test(line));
+    if (end > begin) return parseBlock(lines.slice(begin + 1, end)).filter((item) => item.text.length > 0);
   }
-  return items.length >= 2 ? items : [];
+
+  // Prefer a clearly named source-data section. This prevents numbered
+  // instructions before the data from consuming the same item numbers.
+  const sourceHeading = /^(?:(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?|itens?|registros?)(?:\s+(?:recebidos?|recebidas|fornecidos?|fornecidas|de entrada|para analisar|a analisar))?|(?:analise|analisar|avalie|avaliar)\s+(?:estas?\s+)?(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?))\s*[:：]?$/i;
+  const headingIndex = lines.findIndex((line) => sourceHeading.test(line.trim()));
+  if (headingIndex >= 0) {
+    const block: string[] = [];
+    let started = false;
+    for (const line of lines.slice(headingIndex + 1)) {
+      if (!line.trim()) {
+        if (started) block.push(line);
+        continue;
+      }
+      if (numberedLine.test(line)) {
+        started = true;
+        block.push(line);
+      } else if (started) {
+        break;
+      }
+    }
+    const parsed = parseBlock(block);
+    if (parsed.length >= 2) return parsed;
+  }
+
+  // Compatibility fallback for simple prompts without a source heading:
+  // select one contiguous numbered block, not all numbered lines in the
+  // entire prompt. Prefer the longest block when instructions and data both
+  // use numbering; ties choose the later block (normally the supplied data).
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  for (const line of lines) {
+    if (numberedLine.test(line)) current.push(line);
+    else if (!line.trim() && current.length) current.push(line);
+    else if (current.length) {
+      blocks.push(current);
+      current = [];
+    }
+  }
+  if (current.length) blocks.push(current);
+  const selected = blocks.sort((a, b) => parseBlock(a).length - parseBlock(b).length).at(-1) ?? [];
+  const result = parseBlock(selected);
+  return result.length >= 2 ? result : [];
 }
 
 function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): DirectBatchItem[] {
