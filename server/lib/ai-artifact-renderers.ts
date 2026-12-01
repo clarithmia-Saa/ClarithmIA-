@@ -227,24 +227,24 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     return parse(first) > parse(second) ? second + " – " + first : first + " – " + second;
   });
   const rawNarrative = normalizeNarrativeDateRanges(document.narrative || document.summary || "Análise narrativa não fornecida.").replace(/\r/g, "");
-  const narrativeLines = rawNarrative.split("\\n");
+  const narrativeLines = rawNarrative.split("\n");
   const filteredNarrativeLines: string[] = [];
   let skippingAuditNotes = false;
   for (const narrativeLine of narrativeLines) {
     const trimmedLine = narrativeLine.trim();
-    if (/^(?:#{1,6}\\s*)?(?:Auditoria Técnica e Visual do Arquivo Excel|Checklist rápido)\\b/i.test(trimmedLine)) {
+    if (/^(?:#{1,6}\s*)?(?:Auditoria Técnica e Visual do Arquivo Excel|Checklist rápido)\b/i.test(trimmedLine)) {
       skippingAuditNotes = true;
       continue;
     }
     if (skippingAuditNotes) {
       // Ignore audit/checklist commentary, but resume at real report structure.
-      if (trimmedLine.startsWith("|") || /^#{1,6}\\s+/.test(trimmedLine)) skippingAuditNotes = false;
+      if (trimmedLine.startsWith("|") || /^#{1,6}\s+/.test(trimmedLine)) skippingAuditNotes = false;
       else continue;
     }
     filteredNarrativeLines.push(narrativeLine);
   }
-  const narrative = filteredNarrativeLines.join("\\n").trim()
-    .replace(/\\bR0?\\d{1,4}\\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
+  const narrative = filteredNarrativeLines.join("\n").trim()
+    .replace(/\bR0?\d{1,4}\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
   const analysisRows: unknown[][] = [];
   const analysisPercentColumns = new Set<number>();
   const lines = narrative.split("\n");
