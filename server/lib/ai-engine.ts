@@ -408,7 +408,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
         if (!Number.isSafeInteger(number) || number < 1 || seen.has(number)) continue;
         seen.add(number);
         currentNumber = number;
-        currentLines = [match[2]];
+        currentLines = [match[2] ?? ''];
       } else if (currentNumber !== null) {
         currentLines.push(line);
       }
@@ -442,7 +442,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
   }
 
   const blocks: string[][] = [];
-  let current: string[] = [];
+  const current: string[] = [];
   for (const line of lines) {
     if (numberedLine.test(line)) current.push(line);
     else if (current.length) current.push(line);
