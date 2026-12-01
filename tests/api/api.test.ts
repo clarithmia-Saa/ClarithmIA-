@@ -257,9 +257,9 @@ async function mockXTenant(
       return jsonResponse([]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') {
-      assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
-      assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
-      assert.equal(url.searchParams.get('secret_type'), 'eq.access_token');
+      // Do not throw assertions inside the mocked fetch: the production storage
+      // client correctly wraps transport exceptions as INTEGRATION_STORE_UNAVAILABLE.
+      // Scope assertions are performed against the recorded request after the handler returns.
       return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') {
@@ -290,7 +290,10 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(new URL(integrationCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
     const secretCall = m.calls.find((call) => call.url.includes('/rest/v1/integration_secrets'));
     assert.ok(secretCall);
-    assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_A);
+    const secretQuery = new URL(secretCall!.url).searchParams;
+    assert.equal(secretQuery.get('organization_id'), 'eq.' + X_ORG_A);
+    assert.equal(secretQuery.get('integration_id'), 'eq.' + X_INTEGRATION_A);
+    assert.equal(secretQuery.get('secret_type'), 'eq.access_token');
     assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/feedback')), false);
     assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/integration_sync_runs')), false);
     assert.equal(m.calls.some((call) => call.url.includes('/rest/v1/organization_integrations') && call.method === 'PATCH'), false);
@@ -313,7 +316,10 @@ describe('GET /api/connectors/x — tenant-scoped integration', () => {
     assert.equal(new URL(integrationCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_B);
     const secretCall = m.calls.find((call) => call.url.includes('/rest/v1/integration_secrets'));
     assert.ok(secretCall);
-    assert.equal(new URL(secretCall!.url).searchParams.get('organization_id'), 'eq.' + X_ORG_B);
+    const secretQuery = new URL(secretCall!.url).searchParams;
+    assert.equal(secretQuery.get('organization_id'), 'eq.' + X_ORG_B);
+    assert.equal(secretQuery.get('integration_id'), 'eq.' + X_INTEGRATION_B);
+    assert.equal(secretQuery.get('secret_type'), 'eq.access_token');
     const xCall = m.calls.find((call) => call.url.startsWith('https://api.x.com/2/'));
     assert.ok(xCall);
     assert.equal(xCall!.headers.authorization, 'Bearer ' + X_SECRET_A);
