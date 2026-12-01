@@ -397,7 +397,7 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
       assert.match(prompt, /up to 250 newest records were retrieved/i);
-      assert.match(prompt, /\"feedbackCountInPrompt\":250/);
+      assert.match(prompt, /"feedbackCountInPrompt":250/);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 250 feedbacks mais recentes. O workspace possui 400 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
@@ -669,7 +669,7 @@ describe('central AI provider engine', () => {
         '|---|---|---|',
         '| 1 | Gostei do atendimento inicial. A equipe respondeu rapidamente. Entretanto, meu problema não foi resolvido. | Sentimento misto, com elogio ao atendimento e problema não resolvido. |',
         '| 2 | O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem. | Relato factual de falha; urgência depende do impacto confirmado. |',
-      ].join('\\n');
+      ].join('\n');
       return new Response(JSON.stringify({ choices: [{ message: { content: answer }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
