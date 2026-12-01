@@ -396,7 +396,7 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       assert.match(prompt, /"scope":"recent_sample"/);
       assert.match(prompt, /totalFeedbackCount/);
-      assert.match(prompt, /newest 250 records/i);
+      assert.match(prompt, /up to 250 newest records were retrieved/i);
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Analisei os 250 feedbacks mais recentes. O workspace possui 400 registros no total, portanto esta leitura não representa todo o histórico.' }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
@@ -409,6 +409,50 @@ describe('central AI provider engine', () => {
       feedbacks: Array.from({ length: 250 }, (_, index) => ({ id: index + 1, text: 'Feedback ' + index })), 
     }, Date.now() + 7000);
     assert.match(result.answer, /250 feedbacks mais recentes/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('keeps workspace evidence valid JSON and reports prompt-budget omissions explicitly', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      const marker = 'Relevant workspace evidence (complete JSON; may be empty when the question is general): ';
+      const start = prompt.indexOf(marker);
+      assert.ok(start >= 0);
+      const evidence = JSON.parse(prompt.slice(start + marker.length)) as {
+        feedbacks: Array<{ id: number }>;
+        feedbackCountInPrompt: number;
+        feedbacksOmittedFromPrompt: number;
+        sampleIsComplete: boolean;
+        note: string;
+      };
+      assert.ok(evidence.feedbackCountInPrompt > 0);
+      assert.ok(evidence.feedbackCountInPrompt < 250);
+      assert.equal(evidence.feedbacks.length, evidence.feedbackCountInPrompt);
+      assert.equal(evidence.feedbacksOmittedFromPrompt, 250 - evidence.feedbackCountInPrompt);
+      assert.equal(evidence.sampleIsComplete, false);
+      assert.match(evidence.note, /omitted/i);
+      assert.equal(evidence.feedbacks[0]?.id, 1);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'A amostra incluída no raciocínio foi limitada pelo orçamento de contexto; os registros omitidos não foram analisados.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Analise os feedbacks do workspace', {
+      scope: 'recent_sample',
+      feedbackCountInContext: 250,
+      totalFeedbackCount: 500,
+      sampleLimit: 250,
+      sampleIsComplete: false,
+      note: 'The supplied records are up to 250 most recent feedbacks.',
+      feedbacks: Array.from({ length: 250 }, (_, index) => ({
+        id: index + 1,
+        text: ('Long feedback record ' + index + ' ').repeat(18),
+      })),
+    }, Date.now() + 7000);
+    assert.match(result.answer, /registros omitidos não foram analisados/i);
     assert.equal(mock.calls.length, 1);
   });
 
