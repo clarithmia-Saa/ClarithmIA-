@@ -58,7 +58,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.startsWith("%PDF-1.4"));
     assert.ok(pdf.includes("/Type /Catalog"));
     assert.ok(pdf.includes("startxref"));
-    assert.ok(pdf.includes("Relat\363rio") || pdf.includes("Relatório"));
+    assert.ok(pdf.includes(String.raw`Relat\363rio`) || pdf.includes("Relatório"));
     assert.ok(pdf.endsWith("%%EOF"));
   });
 
