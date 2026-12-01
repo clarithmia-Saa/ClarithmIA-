@@ -240,6 +240,17 @@ async function mockXTenant(
       }
       return jsonResponse([]);
     }
+    if (url.hostname === 'db.test' && url.pathname === '/rest/v1/rpc/manage_organization_integration') {
+      const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
+      if (payload.p_operation === 'update' && payload.p_organization_id === organizationId && payload.p_integration_id === integrationId) {
+        return jsonResponse({
+          id: integrationId, organization_id: organizationId, provider: 'x',
+          display_name: 'X account', status: 'pending', external_account_id: accountId,
+          config: payload.p_config ?? {}, last_sync_at: null, created_at: '', updated_at: '',
+        });
+      }
+      return jsonResponse({ message: 'unexpected integration operation' }, 404);
+    }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_sync_runs') {
       if (init.method === 'POST') {
         const payload = JSON.parse(String(init.body));
