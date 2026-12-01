@@ -719,4 +719,52 @@ describe('central AI provider engine', () => {
     assert.notEqual(result.sentiment.label, 'mixed');
   });
 
+  it('rejects evidence fragments that occur only inside a different source word', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const fragmentOnly = {
+      ...validAnalysis,
+      details: { intent: { label: 'complaint', confidence: 0.9, evidence: ['wait'] } },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(fragmentOnly) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.deepEqual(result.details?.intent?.evidence, []);
+  });
+
+  it('rejects mixed sentiment when opposite evidence spans overlap in the original text', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const overlapping = {
+      ...validAnalysis,
+      sentiment: { label: 'mixed', score: -0.1 },
+      sentimentAspects: [
+        { aspect: 'Support quality', sentiment: 'positive', evidence: ['The support was kind but slow'] },
+        { aspect: 'Response speed', sentiment: 'negative', evidence: ['slow'] },
+      ],
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(overlapping) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'The support was kind but slow.' }, Date.now() + 7000);
+    assert.notEqual(result.sentiment.label, 'mixed');
+    assert.equal(result.details?.sentimentAspects?.length ?? 0, 0);
+  });
+
+  it('caps overall confidence when semantic context remains ambiguous', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const ambiguous = {
+      ...validAnalysis,
+      confidence: 0.98,
+      semanticContext: {
+        domain: 'Unknown',
+        interpretation: 'The term bot is ambiguous in the available sentence.',
+        ambiguousTerms: ['bot'],
+        confidence: 0.4,
+      },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(ambiguous) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'The bot is not responding.' }, Date.now() + 7000);
+    assert.ok(result.confidence <= 0.4);
+    assert.ok(result.details?.confidenceNotes?.some((note) => /ambiguous term/i.test(note)));
+  });
+
 });
