@@ -641,7 +641,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
   const scopedContext = context && typeof context === 'object' ? context as { scope?: string; feedbacks?: Array<{ id?: string | number; recordVerified?: boolean }> } : {};
   const target = scopedContext.feedbacks?.[0];
   const id = target?.id ? String(target.id) : 'solicitado';
-  const answerWithoutRequestedId = result.text.replace(new RegExp('\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\b', 'gi'), '');
+  const answerWithoutRequestedId = result.text.replace(new RegExp('\\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\\b', 'gi'), '');
   if ((scopedContext.scope === 'single_requested_feedback' || scopedContext.scope === 'single_verified_record' || scopedContext.scope === 'single_user_supplied_text') && hasCrossRecordClaim(answerWithoutRequestedId)) {
     const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
     return {
