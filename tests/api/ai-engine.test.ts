@@ -236,7 +236,7 @@ describe('central AI provider engine', () => {
       ...validAnalysis,
       details: {
         intent: { label: 'complaint', confidence: 0.9, evidence: ['waited three days', 'email', '2'] },
-        rootCause: { hypothesis: '', contributingFactors: [], evidence: ['support'], needsInvestigation: true },
+        rootCause: { hypothesis: '', contributingFactors: [], evidence: ['email'], needsInvestigation: true },
       },
     };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(withMetadata) } }] }), { status: 200 }));
