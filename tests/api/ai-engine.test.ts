@@ -563,4 +563,30 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('extracts only the source-message section when prompt instructions reuse the same numbering', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const rules = Array.from({ length: 9 }, (_, index) => (index + 1) + '. Regra de análise ' + (index + 1) + '.').join('\\n');
+    const messages = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Mensagem original integral ' + (index + 1) + '."').join('\\n');
+    const message = 'Regras de análise:\\n' + rules + '\\n\\nMensagens:\\n' + messages;
+    const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | Mensagem original integral ' + (index + 1) + '. | Análise individual |');
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
+      assert.match(prompt, /"scope":"none"/);
+      assert.match(prompt, /Mensagem original integral 12/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(message, { scope: 'recent_sample', feedbacks: [{ id: 999, text: 'must not be used' }] }, Date.now() + 7000);
+    for (let index = 1; index <= 12; index++) {
+      assert.match(result.answer, new RegExp('Mensagem original integral ' + index));
+    }
+    assert.match(result.answer, /todos os 12 itens recebidos foram encontrados/i);
+    assert.doesNotMatch(result.answer, /Regra de análise/);
+    assert.equal(mock.calls.length, 1);
+  });
+
 });
