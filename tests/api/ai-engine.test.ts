@@ -21,7 +21,7 @@ const validAnalysis = {
   urgency: { score: 67, level: 'high', reasons: ['Three-day wait'] }, confidence: 0.91,
   summary: 'Customer appreciates the support but is dissatisfied with the delay.',
   sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I was dissatisfied with the three-day wait'] }],
-  details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['waited three days'] }, confidenceNotes: [] },
+  details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['three-day wait'] }, confidenceNotes: [] },
 };
 
 describe('central AI provider engine', () => {
@@ -236,14 +236,14 @@ describe('central AI provider engine', () => {
     const withMetadata = {
       ...validAnalysis,
       details: {
-        intent: { label: 'complaint', confidence: 0.9, evidence: ['waited three days', 'email', '2'] },
+        intent: { label: 'complaint', confidence: 0.9, evidence: ['three-day wait', 'email', '2'] },
         rootCause: { hypothesis: '', contributingFactors: [], evidence: ['email'], needsInvestigation: true },
       },
     };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(withMetadata) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.deepEqual(result.details?.intent?.evidence, ['waited three days']);
+    assert.deepEqual(result.details?.intent?.evidence, ['three-day wait']);
     assert.deepEqual(result.details?.rootCause?.evidence, []);
   });
 
@@ -285,7 +285,7 @@ describe('central AI provider engine', () => {
       ...validAnalysis,
       summary: 'This is identical to feedback ID 8 in workspace history.',
       details: {
-        intent: { label: 'complaint', confidence: 0.9, evidence: ['waited three days', 'feedback ID 1040'] },
+        intent: { label: 'complaint', confidence: 0.9, evidence: ['three-day wait', 'feedback ID 1040'] },
         rootCause: { hypothesis: 'Other feedbacks show a recurring outage.', contributingFactors: ['The last 19 feedbacks mention this'], evidence: ['workspace history'] },
         impact: { experience: 'This reduced retention across the audience.', retention: 'Users are likely to churn.', confidence: 0.9, evidence: ['not present in this record'] },
         recommendations: [{ action: 'monitor', title: 'Review feedback ID 1040', rationale: 'The workspace history shows recurrence.', evidence: ['feedback ID 1040'] }],
@@ -297,7 +297,7 @@ describe('central AI provider engine', () => {
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.doesNotMatch(result.summary, /feedback ID 8|workspace history/i);
-    assert.deepEqual(result.details?.intent?.evidence, ['waited three days']);
+    assert.deepEqual(result.details?.intent?.evidence, ['three-day wait']);
     assert.equal(result.details?.rootCause?.hypothesis, '');
     assert.deepEqual(result.details?.rootCause?.contributingFactors, []);
     assert.equal(result.details?.impact?.experience, undefined);
@@ -480,7 +480,7 @@ describe('central AI provider engine', () => {
       sampleLimit: 250,
       sampleIsComplete: false,
       feedbacks: [
-        { id: 'source:1', text: 'I waited three days for support.', sentiment: 'negative', category: 'Support delay', urgency: 'medium', intent: { label: 'complaint' }, topics: ['response time'], source: 'support', createdAt: '2026-11-25T10:00:00.000Z' },
+        { id: 'source:1', text: 'I three-day wait for support.', sentiment: 'negative', category: 'Support delay', urgency: 'medium', intent: { label: 'complaint' }, topics: ['response time'], source: 'support', createdAt: '2026-11-25T10:00:00.000Z' },
         { id: 'source:2', text: 'How do I join?', sentiment: 'neutral', category: 'Participation', urgency: 'low', intent: { label: 'question' }, topics: ['participation'], source: 'community', createdAt: '2026-11-26T10:00:00.000Z' },
       ],
     }, Date.now() + 7000, 'xlsx');
@@ -592,11 +592,11 @@ describe('central AI provider engine', () => {
     const factualDelay = {
       ...validAnalysis,
       sentiment: { label: 'negative', score: -0.8 },
-      sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I waited three days'] }],
+      sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I three-day wait'] }],
     };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(factualDelay) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
-    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'I waited three days.' }, Date.now() + 7000);
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'I three-day wait.' }, Date.now() + 7000);
     assert.equal(result.sentiment.label, 'neutral');
     assert.equal(result.details?.sentimentAspects?.length ?? 0, 0);
   });
@@ -745,7 +745,7 @@ describe('central AI provider engine', () => {
     };
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(fragmentOnly) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
-    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'I waited three days.' }, Date.now() + 7000);
     assert.deepEqual(result.details?.intent?.evidence, []);
   });
 
