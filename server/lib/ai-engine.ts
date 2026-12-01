@@ -154,7 +154,7 @@ function clamp(value: unknown, min: number, max: number, fallback: number): numb
 }
 
 function parseJson(text: string): Record<string, unknown> {
-  const cleaned = text.trim().replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   try {
     const parsed: unknown = JSON.parse(cleaned);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
@@ -266,7 +266,10 @@ function hasCrossRecordClaim(value: string): boolean {
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
   // Evidence must come from the author's actual text, never from metadata such as
   // channel names, language codes or numeric ratings.
-  const source = [safe.text, safe.subject ?? ''].map(normalizedEvidenceText).filter(Boolean);
+  const source = [safe.text, safe.subject ?? '']
+    // Redaction markers are explanatory placeholders, not words authored by the customer.
+    .map((field) => field.replace(/\[(?:email|link|phone) redacted\]/gi, ' '))
+    .map(normalizedEvidenceText).filter(Boolean);
   return asStringArray(values, 5).filter((snippet) => {
     const normalized = normalizedEvidenceText(snippet);
     return normalized.length >= 3 && source.some((field) => field.includes(normalized));
@@ -283,7 +286,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const sentimentRaw = record(raw.sentiment);
   const urgencyRaw = record(raw.urgency);
   const score = clamp(sentimentRaw.score, -1, 1, 0);
-  const details = normalizeAnalysisDetails({ ...record(raw.details), sentimentEvidence: raw.sentimentEvidence, sentimentAspects: raw.sentimentAspects }, safe);
+  const details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext, sentimentEvidence: raw.sentimentEvidence, sentimentAspects: raw.sentimentAspects }, safe);
   // Mixed is a two-sided classification: both polarities must have independently
   // validated, verbatim evidence from this record. The provider label alone is not enough.
   const hasPositiveAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'positive' && aspect.evidence.length > 0) ?? false;

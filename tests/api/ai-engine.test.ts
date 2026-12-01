@@ -188,7 +188,7 @@ describe('central AI provider engine', () => {
     assert.equal(result.details?.impact?.confidence, 0);
     assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
     assert.equal(result.details?.recommendations?.length, 1);
-    assert.equal(result.details?.confidenceNotes, undefined);
+    assert.ok(result.details?.confidenceNotes?.some((note) => /limited context/i.test(note)));
   });
 
   it('disambiguates bot terminology from sentence context instead of keyword matching', async () => {
