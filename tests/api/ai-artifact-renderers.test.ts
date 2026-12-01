@@ -203,8 +203,8 @@ describe("Excel business workbook structure", () => {
     assert.ok(!raw.includes("Checklist rápido"));
     assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
     assert.ok(raw.includes("Sentimento"));
-    assert.match(raw, /<v>45969(?:\\.\\d+)?<\\/v>/);
-    assert.match(raw, /<v>45970(?:\\.\\d+)?<\\/v>/);
+    assert.match(raw, /<v>45969(?:\.\d+)?<\/v>/);
+    assert.match(raw, /<v>45970(?:\.\d+)?<\/v>/);
     assert.ok(raw.indexOf("<v>45969") < raw.indexOf("<v>45970"));
     assert.ok(raw.includes("<v>0.5</v>"));
     assert.ok(raw.includes("<v>0.25</v>"));
