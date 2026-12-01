@@ -9,6 +9,8 @@ export type FeedbackSentiment = 'positive' | 'neutral' | 'negative' | 'mixed';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
 export type FeedbackAnalysisDetails = {
+  sentimentEvidence?: string[];
+  sentimentAspects?: Array<{ aspect: string; sentiment: 'positive' | 'negative' | 'neutral'; evidence: string[] }>;
   intent?: { label: string; confidence?: number; evidence?: string[] };
   emotionalIntensity?: number;
   rootCause?: { hypothesis: string; contributingFactors?: string[]; evidence?: string[]; needsInvestigation?: boolean };
@@ -530,6 +532,20 @@ function FeedbackDetailModal({
                     <p>{analysis.summary}</p>
                   </div>
                 )}
+                {analysis.details?.sentimentAspects?.length ? (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Aspectos do sentimento' : 'Sentiment aspects'}</h4>
+                    {analysis.details.sentimentAspects.map((aspect, aspectIndex) => (
+                      <div className="fd-recommendation" key={aspectIndex}>
+                        <div>
+                          <strong>{aspect.aspect}</strong>
+                          <p>{aspect.sentiment === 'positive' ? t.inbox.sentimentPositive : aspect.sentiment === 'negative' ? t.inbox.sentimentNegative : t.inbox.sentimentNeutral}</p>
+                          {aspect.evidence.length ? <p className="fd-analysis-evidence">{aspect.evidence.join(' · ')}</p> : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 {analysis.details?.intent && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
