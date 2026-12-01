@@ -29,7 +29,7 @@ export default createHandler({
     const integrations = CATALOG.filter((item) =>
       (category === 'all' || item.category === category) &&
       (!query || `${item.name} ${item.terms}`.toLocaleLowerCase().includes(query)),
-    ).map(({ terms: _terms, ...item }) => item);
+    ).map((item) => ({ provider: item.provider, platform: item.platform, name: item.name, category: item.category }));
     return { body: { integrations, category, query, scope: 'integration_catalog', feedbackSearch: false } };
   },
 });

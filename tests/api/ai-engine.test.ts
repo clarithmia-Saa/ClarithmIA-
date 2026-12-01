@@ -591,7 +591,7 @@ describe('central AI provider engine', () => {
     const rules = Array.from({ length: 9 }, (_, index) => (index + 1) + '. Regra de análise ' + (index + 1) + '.').join('\\n');
     const messages = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Mensagem original integral ' + (index + 1) + '."').join('\\n');
     const message = 'Regras de análise:\\n' + rules + '\\n\\nMensagens:\\n' + messages;
-    const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | \\"Mensagem original integral ' + (index + 1) + '.\\" | Análise individual |');
+    const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | "Mensagem original integral ' + (index + 1) + '." | Análise individual |');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';

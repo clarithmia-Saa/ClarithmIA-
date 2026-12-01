@@ -2,7 +2,7 @@ import { requireSourcesAuth } from '../lib/auth.ts';
 import { AppError, badRequest, unauthorized } from '../lib/errors.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { createHandler } from '../lib/http.ts';
-import { getIntegration, isIntegrationId, type IntegrationProvider } from '../lib/integrations.ts';
+import { getIntegration, isIntegrationId } from '../lib/integrations.ts';
 import { createOAuthAuthorizationRequest } from '../lib/oauth-core.ts';
 import { parseOAuthProviderConfigs, withMetaFacebookEnvironmentConfig, withMetaInstagramEnvironmentConfig, withXEnvironmentConfig } from '../lib/oauth-provider-config.ts';
 import { createOAuthState } from '../lib/oauth-state.ts';

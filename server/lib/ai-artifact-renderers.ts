@@ -18,7 +18,7 @@ function validateDocument(document: ArtifactDocument, format: 'csv' | 'xlsx' | '
     throw new TypeError("Document must contain columns and rows arrays.");
   }
   const columnLimit = format === 'pdf' ? 10 : format === 'xlsx' ? 250 : MAX_COLUMNS;
-  const rowLimit = format === 'xlsx' ? 50_000 : format === 'csv' ? 50_000 : 20_000;
+  const rowLimit = format === 'xlsx' || format === 'csv' ? MAX_ROWS : 20_000;
   if (document.columns.length === 0 || document.columns.length > columnLimit) {
     throw new RangeError(`Document must contain between 1 and ${columnLimit} columns for ${format.toUpperCase()}.`);
   }
@@ -50,7 +50,7 @@ function csvValue(value: unknown): string {
 
 function escapeCell(value: unknown, delimiter: string): string {
   const text = csvValue(value);
-  return (text.includes(delimiter) || /[;"\\r\\n]/.test(text)) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  return (text.includes(delimiter) || text.includes(';') || text.includes('"') || text.includes('\r') || text.includes('\n')) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 
 /** UTF-8 CSV with BOM, semicolon delimiter and spreadsheet formula-injection protection. */

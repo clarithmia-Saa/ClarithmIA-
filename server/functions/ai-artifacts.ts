@@ -34,7 +34,7 @@ function config() {
 }
 
 function safeTitle(value: string): string {
-  const title = value.trim().replace(/[\\/\\:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 160);
+  const title = value.trim().replace(/[\\/\\:*?"<>|]/g, '-').replace(/\s+/g, ' ').slice(0, 160);
   if (!title) throw badRequest('INVALID_ARTIFACT_TITLE', 'A non-empty artifact title is required.');
   return title;
 }
@@ -314,8 +314,6 @@ export default createHandler({
       new Uint8Array(bodyBytes).set(bytes);
       const digest = await crypto.subtle.digest('SHA-256', bodyBytes);
       const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-      const { url: supabaseUrl, key } = config();
-
       const uploadResponse = await supabaseFetch('/storage/v1/object/' + BUCKET + '/' + storagePath.split('/').map(encodeURIComponent).join('/'), {
         method: 'POST',
         headers: { 'content-type': spec.mime, 'x-upsert': 'false' },

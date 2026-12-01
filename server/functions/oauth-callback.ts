@@ -1,7 +1,7 @@
 import { AppError, badRequest } from '../lib/errors.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { encryptIntegrationSecret } from '../lib/integration-crypto.ts';
-import { createHandler, json } from '../lib/http.ts';
+import { createHandler } from '../lib/http.ts';
 import { getIntegration, sanitizeIntegrationConfig, setIntegrationStatus, updateIntegration } from '../lib/integrations.ts';
 import { exchangeOAuthAuthorizationCode } from '../lib/oauth-exchange.ts';
 import { consumeOAuthState } from '../lib/oauth-state.ts';
