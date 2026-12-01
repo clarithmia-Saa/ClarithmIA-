@@ -207,7 +207,7 @@ async function mockXTenant(
   const organizationId = options.membershipOrg ?? X_ORG_A;
   const accountId = options.accountId ?? '999';
   const encrypted = await encryptIntegrationSecret(X_SECRET_A, {
-    organizationId, integrationId, secretType: 'bearer_token',
+    organizationId, integrationId, secretType: 'access_token',
   });
   const restore = setEnv({
     SUPABASE_URL: 'https://db.test',
@@ -259,7 +259,7 @@ async function mockXTenant(
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/integration_secrets') {
       assert.equal(url.searchParams.get('organization_id'), 'eq.' + organizationId);
       assert.equal(url.searchParams.get('integration_id'), 'eq.' + integrationId);
-      assert.equal(url.searchParams.get('secret_type'), 'eq.bearer_token');
+      assert.equal(url.searchParams.get('secret_type'), 'eq.access_token');
       return jsonResponse([{ encrypted_value: encrypted.ciphertext, key_version: encrypted.keyVersion }]);
     }
     if (url.hostname === 'db.test' && url.pathname === '/rest/v1/feedback') {
