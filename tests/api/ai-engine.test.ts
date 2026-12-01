@@ -464,7 +464,7 @@ describe('central AI provider engine', () => {
     const factual = {
       ...validAnalysis,
       sentiment: { label: 'neutral', score: -0.12 },
-      urgency: { score: 92, level: 'critical', reasons: ['The production service is unavailable for all users'] },
+      urgency: { score: 92, level: 'critical', evidence: ['The production service is offline for all users'], reasons: ['The production service is unavailable for all users'] },
       summary: 'The author reports a production outage without expressing a personal evaluation.',
     };
     const mock = mockFetch((_url, init) => {
@@ -607,6 +607,64 @@ describe('central AI provider engine', () => {
     assert.match(result.answer, /todos os 12 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /Regra de análise/);
     assert.equal(mock.calls.length, 1);
+  });
+
+
+  it('preserves every line and paragraph in numbered direct-feedback batches', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const message = 'Analise as mensagens abaixo:\n\nBEGIN_FEEDBACKS\n\n1. Gostei do atendimento inicial.\nA equipe respondeu rapidamente.\n\nEntretanto, meu problema não foi resolvido.\n\n2. O aplicativo fecha ao abrir relatórios.\nA falha acontece desde ontem.\n\nEND_FEEDBACKS\n\nFormato de resposta: tabela individual.';
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
+      assert.match(prompt, /Gostei do atendimento inicial\.\nA equipe respondeu rapidamente\.\n\nEntretanto, meu problema não foi resolvido\./);
+      assert.match(prompt, /O aplicativo fecha ao abrir relatórios\.\nA falha acontece desde ontem\./);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Análise recebida.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    await answerWorkspaceQuestion(message, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('marks single-feedback analysis as partial when source text exceeds 4,000 characters', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const longText = 'A'.repeat(4100) + ' FINAL_SENTENCE_AFTER_LIMIT';
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+      assert.ok(!JSON.stringify(request.messages).includes('FINAL_SENTENCE_AFTER_LIMIT'));
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(validAnalysis) } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: longText }, Date.now() + 7000);
+    assert.match(result.summary, /Partial analysis/);
+    assert.ok(result.confidence <= 0.55);
+    assert.ok(result.details?.confidenceNotes?.some((note) => /4,000-character analysis limit/.test(note)));
+  });
+
+  it('downgrades elevated urgency when the provider supplies no verbatim urgency evidence', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const unsupported = { ...validAnalysis, urgency: { score: 95, level: 'critical', reasons: ['Severe service outage'] } };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(unsupported) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.urgency.score, 25);
+    assert.equal(result.urgency.level, 'low');
+    assert.match(result.urgency.reasons[0] ?? '', /indeterminate/i);
+  });
+
+  it('does not accept the same quote as positive and negative evidence for mixed sentiment', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const contradictory = {
+      ...validAnalysis,
+      sentiment: { label: 'mixed', score: -0.1 },
+      sentimentAspects: [
+        { aspect: 'Support', sentiment: 'positive', evidence: ['The support was kind'] },
+        { aspect: 'Support', sentiment: 'negative', evidence: ['The support was kind'] },
+      ],
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(contradictory) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.notEqual(result.sentiment.label, 'mixed');
   });
 
 });
