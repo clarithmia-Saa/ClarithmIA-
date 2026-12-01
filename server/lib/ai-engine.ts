@@ -53,19 +53,23 @@ export function getAIProviderStatus() {
 
 function redactContactData(value: string): string {
   return value
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
-    .replace(/https?:\/\/\S+/gi, '[link redacted]')
-    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone redacted]')
-    .slice(0, MAX_FEEDBACK_TEXT);
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email redacted]')
+    .replace(/https?:\\/\\/\\S+/gi, '[link redacted]')
+    .replace(/(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g, '[phone redacted]');
 }
 
 function safeFeedbackInput(item: NormalizedFeedback) {
+  const redactedText = redactContactData(item.text);
+  const redactedSubject = item.subject ? redactContactData(item.subject) : null;
   return {
     id: item.id,
     source: item.source,
     channel: item.channel,
-    subject: item.subject ? redactContactData(item.subject) : null,
-    text: redactContactData(item.text),
+    subject: redactedSubject === null ? null : redactedSubject.slice(0, MAX_FEEDBACK_TEXT),
+    text: redactedText.slice(0, MAX_FEEDBACK_TEXT),
+    textTruncated: redactedText.length > MAX_FEEDBACK_TEXT,
+    subjectTruncated: redactedSubject !== null && redactedSubject.length > MAX_FEEDBACK_TEXT,
+    originalTextLength: item.text.length,
     rating: item.rating ?? null,
     language: item.language ?? null,
   };
@@ -286,26 +290,58 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const sentimentRaw = record(raw.sentiment);
   const urgencyRaw = record(raw.urgency);
   const score = clamp(sentimentRaw.score, -1, 1, 0);
-  const details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext ?? record(raw.details).semanticContext, sentimentEvidence: raw.sentimentEvidence ?? record(raw.details).sentimentEvidence, sentimentAspects: raw.sentimentAspects ?? record(raw.details).sentimentAspects }, safe);
-  // Mixed is a two-sided classification: both polarities must have independently
-  // validated, verbatim evidence from this record. The provider label alone is not enough.
+  let details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext ?? record(raw.details).semanticContext, sentimentEvidence: raw.sentimentEvidence ?? record(raw.details).sentimentEvidence, sentimentAspects: raw.sentimentAspects ?? record(raw.details).sentimentAspects }, safe);
+
+  // Mixed requires distinct aspects and non-overlapping verbatim evidence.
+  if (details?.sentimentAspects?.length) {
+    const aspects = details.sentimentAspects;
+    const positive = aspects.filter((aspect) => aspect.sentiment === 'positive');
+    const negative = aspects.filter((aspect) => aspect.sentiment === 'negative');
+    const positiveEvidence = new Set(positive.flatMap((aspect) => aspect.evidence.map(normalizedEvidenceText)));
+    const negativeEvidence = new Set(negative.flatMap((aspect) => aspect.evidence.map(normalizedEvidenceText)));
+    const sharedEvidence = new Set([...positiveEvidence].filter((quote) => negativeEvidence.has(quote)));
+    const positiveNames = new Set(positive.map((aspect) => normalizedEvidenceText(aspect.aspect)));
+    const negativeNames = new Set(negative.map((aspect) => normalizedEvidenceText(aspect.aspect)));
+    const sharedAspects = new Set([...positiveNames].filter((name) => negativeNames.has(name)));
+    if (sharedEvidence.size || sharedAspects.size) {
+      details = {
+        ...details,
+        sentimentAspects: aspects.filter((aspect) =>
+          !aspect.evidence.some((quote) => sharedEvidence.has(normalizedEvidenceText(quote)))
+          && !(sharedAspects.has(normalizedEvidenceText(aspect.aspect)) && aspect.sentiment !== 'neutral')),
+      };
+    }
+  }
   const hasPositiveAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'positive' && aspect.evidence.length > 0) ?? false;
   const hasNegativeAspect = details?.sentimentAspects?.some((aspect) => aspect.sentiment === 'negative' && aspect.evidence.length > 0) ?? false;
   const sentiment: AiAnalysis['sentiment']['label'] = hasPositiveAspect && hasNegativeAspect
     ? 'mixed'
     : score <= -0.25 ? 'negative' : score >= 0.25 ? 'positive' : 'neutral';
-  const urgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
-  // The numeric score is canonical. Never preserve a contradictory provider label.
+
+  const urgencyEvidence = evidenceFromRecord(urgencyRaw.evidence, safe);
+  const proposedUrgencyScore = Math.round(clamp(urgencyRaw.score, 0, 100, 25));
+  const urgencySupported = urgencyEvidence.length > 0;
+  const urgencyScore = proposedUrgencyScore >= 35 && !urgencySupported ? 25 : proposedUrgencyScore;
   const level: AiAnalysis['urgency']['level'] = urgencyScore >= 85 ? 'critical' : urgencyScore >= 65 ? 'high' : urgencyScore >= 35 ? 'medium' : 'low';
+  const urgencyReasons = urgencySupported
+    ? asStringArray(urgencyRaw.reasons, 6).filter((entry) => !hasCrossRecordClaim(entry))
+    : proposedUrgencyScore >= 35
+      ? ['Urgency indeterminate; no exact source evidence supports the proposed operational severity.']
+      : asStringArray(urgencyRaw.reasons, 6).filter((entry) => !hasCrossRecordClaim(entry));
+
   const normalizedText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
   const hasContext = Boolean(safe.subject || safe.rating !== null || safe.language);
-  const confidenceCeiling = normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
-  const calibratedConfidence = Math.min(clamp(raw.confidence, 0, 1, 0.5), confidenceCeiling);
+  const confidenceCeiling = safe.textTruncated || safe.subjectTruncated ? 0.55
+    : normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
+  const rawConfidence = clamp(raw.confidence, 0, 1, 0.5);
+  const calibratedConfidence = Math.min(rawConfidence, confidenceCeiling);
   const confidenceNotes = [
     ...(details?.confidenceNotes ?? []),
-    ...(calibratedConfidence < clamp(raw.confidence, 0, 1, 0.5) ? ['Overall confidence was capped because this record contains limited context; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
+    ...(safe.textTruncated || safe.subjectTruncated ? ['The source text exceeded the 4,000-character analysis limit; this result is partial and may omit context after the cutoff.'] : []),
+    ...(calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited or incomplete context; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
   ];
   const calibratedDetails = confidenceNotes.length ? { ...(details ?? {}), confidenceNotes } : details;
+  const summary = safeAnalysisText(raw.summary, 'Insufficient information for a reliable summary.', 500);
   return {
     model,
     schemaVersion: SCHEMA_VERSION,
@@ -313,9 +349,9 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
     sentiment: { label: sentiment, score },
     category: hasCrossRecordClaim(asString(raw.category, '', 80)) ? 'General' : asString(raw.category, 'General', 80),
     topics: asStringArray(raw.topics).filter((entry) => !hasCrossRecordClaim(entry)),
-    urgency: { score: urgencyScore, level, inboxLevel: level === 'critical' || level === 'high' ? 'high' : level === 'medium' ? 'medium' : 'low', reasons: asStringArray(urgencyRaw.reasons, 6).filter((entry) => !hasCrossRecordClaim(entry)) },
+    urgency: { score: urgencyScore, level, inboxLevel: level === 'critical' || level === 'high' ? 'high' : level === 'medium' ? 'medium' : 'low', reasons: urgencyReasons },
     confidence: calibratedConfidence,
-    summary: safeAnalysisText(raw.summary, 'Insufficient information for a reliable summary.', 500),
+    summary: safe.textTruncated || safe.subjectTruncated ? 'Partial analysis: the source text was truncated at the 4,000-character limit. ' + summary : summary,
     processedAt: new Date().toISOString(),
     processingMs,
   };
@@ -326,12 +362,12 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
   const safe = safeFeedbackInput(item);
   const prompt = [
     'Analyze this customer feedback. Return ONLY one JSON object with this shape:',
-    '{"sentiment":{"label":"positive|neutral|negative|mixed","score":-1 to 1},"sentimentEvidence":["exact short quote"],"sentimentAspects":[{"aspect":"specific aspect","sentiment":"positive|negative|neutral","evidence":["exact short quote"]}],"category":"short category","topics":["topic"],"urgency":{"score":0 to 100,"level":"low|medium|high|critical","reasons":["evidence-based reason"]},"confidence":0 to 1,"summary":"one or two sentence summary","semanticContext":{"domain":"specific domain or unknown","interpretation":"meaning of the key terms in this exact context","ambiguousTerms":["term"],"confidence":0 to 1},"details":{"intent":{"label":"complaint|question|praise|feature_request|cancellation|other","confidence":0 to 1,"evidence":["short quote"]},"emotionalIntensity":0 to 100,"rootCause":{"hypothesis":"hypothesis or empty string","contributingFactors":[],"evidence":[],"needsInvestigation":true},"impact":{"experience":"...","retention":"...","reputation":"...","operations":"...","confidence":0 to 1,"evidence":[]},"recommendations":[{"action":"create_ticket|assign_team|escalate|add_to_roadmap|draft_reply|investigate|monitor","title":"...","rationale":"...","evidence":[]}],"confidenceNotes":[]}}',
+    '{"sentiment":{"label":"positive|neutral|negative|mixed","score":-1 to 1},"sentimentEvidence":["exact short quote"],"sentimentAspects":[{"aspect":"specific aspect","sentiment":"positive|negative|neutral","evidence":["exact short quote"]}],"category":"short category","topics":["topic"],"urgency":{"score":0 to 100,"level":"low|medium|high|critical","evidence":["exact short quote supporting operational severity"],"reasons":["evidence-based reason"]},"confidence":0 to 1,"summary":"one or two sentence summary","semanticContext":{"domain":"specific domain or unknown","interpretation":"meaning of the key terms in this exact context","ambiguousTerms":["term"],"confidence":0 to 1},"details":{"intent":{"label":"complaint|question|praise|feature_request|cancellation|other","confidence":0 to 1,"evidence":["short quote"]},"emotionalIntensity":0 to 100,"rootCause":{"hypothesis":"hypothesis or empty string","contributingFactors":[],"evidence":[],"needsInvestigation":true},"impact":{"experience":"...","retention":"...","reputation":"...","operations":"...","confidence":0 to 1,"evidence":[]},"recommendations":[{"action":"create_ticket|assign_team|escalate|add_to_roadmap|draft_reply|investigate|monitor","title":"...","rationale":"...","evidence":[]}],"confidenceNotes":[]}}',
     'Single-record isolation: this request contains exactly one feedback record. Never mention another feedback ID, workspace history, previous classification, frequency, trends, related records or patterns. Do not populate relatedPatterns. Never claim to have queried the workspace.',
     'Evidence rules: evidence arrays must contain exact short excerpts copied only from this record text or subject; never use channel, source, rating, language, IDs or other metadata as quoted evidence, and never paraphrase evidence. If no exact excerpt supports a claim, omit that claim or leave its field empty. Separate direct observations, interpretations, hypotheses and recommendations. Every factual claim about this record must be supported by its supplied text or metadata; use short evidence snippets where useful. Do not turn a perceived cause into a proven cause: for example, “lag atrapalhou” does not prove lag caused a loss. Mark possible causes explicitly as hypotheses and include at most two only when they are plausible and useful to investigate. Do not invent technical details or list generic possibilities. A short generic compliment indicates positive sentiment but does not reveal what specifically was liked; do not add speculative explanations such as fandom, community presence or implicit invitations. Do not infer audience-wide sentiment, social proof, engagement, retention loss, churn, recurrence or future behavior from an isolated comment.',
     'Classification rules: choose a concise, specific category describing the actual subject (for example, delay in support, performance lag, participation question, access link) whenever the text supports it. Reserve “General” for genuinely unspecified content; do not use it as a catch-all for questions, praise or criticism with an identifiable subject. Keep category (subject area), topics (one to four concrete subtopics) and intent (what the author is doing: complaint, question, praise, feature request, cancellation or other) distinct. Do not infer a topic from sentiment alone. For a question, classify it as a question even if it mentions a product or service; do not turn a neutral question into a satisfaction judgment.',
     'Sentiment calibration: sentiment measures expressed evaluation, not event severity. Negative requires clear dissatisfaction, disapproval, frustration or disappointment. Factual status/problem reports and neutral questions are not automatically negative; a factual performance symptom without expressed disapproval may remain neutral. Interpret the full sentence, negation and target; never use negative keywords as shortcuts. Use neutral when no clear positive/negative evaluation is expressed. Use mixed only when the same record clearly contains BOTH a positive evaluation and a negative evaluation, even when they refer to different aspects (for example, praise for the service but dissatisfaction with the outcome). For mixed, return at least one positive and one negative sentimentAspects entry, each with a distinct aspect and exact verbatim evidence from this record. Do not classify as mixed from a contrast word such as “but” alone, from a positive rating plus unrelated negative wording, or from inferred emotions. If either polarity lacks direct textual evidence, do not use mixed. Keep numeric neutral band from -0.24 to +0.24; negative <= -0.25 and positive >= +0.25. The mixed label may have a score near zero or lean toward either polarity; the validated positive and negative aspects determine the mixed label. Never infer sentiment from urgency.',
-    'Urgency is a separate operational dimension. Critical means severe, time-sensitive impact or risk, not negative emotion. A mildly negative opinion may have low urgency; a factual report may have high or critical urgency when concrete severity, scope and time sensitivity support it. Never convert negative sentiment into critical urgency or vice versa.',
+    'Urgency is a separate operational dimension. Critical means severe, time-sensitive impact or risk, not negative emotion. A mildly negative opinion may have low urgency; a factual report may have high or critical urgency when concrete severity, scope and time sensitivity support it. Include urgency.evidence with at least one exact short quote from this record for any medium, high or critical score. The quote must support severity, scope or time sensitivity, not merely negative emotion. If no exact evidence supports operational urgency, keep urgency low or mark it indeterminate. Never convert negative sentiment into critical urgency or vice versa.',
     'Semantic context is mandatory before classification: identify the domain and interpret ambiguous words from the whole sentence, not from isolated keywords. For example, “bot/bots” may mean an in-game computer-controlled opponent, a customer-service chatbot, an automated social account, a moderation agent or a software automation; determine which meaning is supported by nearby verbs, objects and domain clues. “Difficulty against bots” in a gaming/racing context refers to opponents/gameplay, not customer support or automation tooling. “Bot does not answer customers” refers to a support chatbot. If context does not disambiguate, explicitly mark the term ambiguous, lower semantic and overall confidence, and do not force a specific category. Never treat a word list as a substitute for sentence-level interpretation.',
     'Return semanticContext.domain and semanticContext.interpretation as concise explanations grounded in this record. Include ambiguousTerms only when a term has multiple plausible meanings in context. Do not infer a domain solely from source/channel metadata.',
 
@@ -349,71 +385,67 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
 type DirectBatchItem = { number: number; text: string };
 
 function extractDirectBatchItems(message: string): DirectBatchItem[] {
-  const lines = message.split(/\r?\n/);
-  const numberedLine = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
+  const lines = message.split(/\\r?\\n/);
+  const numberedLine = /^\\s*(\\d{1,3})[.)]\\s+(.+?)\\s*$/;
   const parseBlock = (block: string[]): DirectBatchItem[] => {
     const items: DirectBatchItem[] = [];
     const seen = new Set<number>();
+    let currentNumber: number | null = null;
+    let currentLines: string[] = [];
+    const flush = () => {
+      if (currentNumber !== null) {
+        const text = currentLines.join('\\n').trim();
+        if (text) items.push({ number: currentNumber, text });
+      }
+      currentNumber = null;
+      currentLines = [];
+    };
     for (const line of block) {
       const match = line.match(numberedLine);
-      if (!match) continue;
-      const number = Number(match[1]);
-      const capturedText = match[2];
-      if (!Number.isSafeInteger(number) || number < 1 || !capturedText || seen.has(number)) continue;
-      // Keep the source line exactly as supplied; quotation marks may be
-      // part of the original record and must not be silently removed.
-      const text = capturedText;
-      if (!text.trim()) continue;
-      seen.add(number);
-      items.push({ number, text });
+      if (match) {
+        flush();
+        const number = Number(match[1]);
+        if (!Number.isSafeInteger(number) || number < 1 || seen.has(number)) continue;
+        seen.add(number);
+        currentNumber = number;
+        currentLines = [match[2]];
+      } else if (currentNumber !== null) {
+        currentLines.push(line);
+      }
     }
+    flush();
     return items;
   };
 
-  // Explicit delimiters are unambiguous and take precedence over every other
-  // numbered section in the user's prompt.
-  const begin = lines.findIndex((line) => /^\s*(?:BEGIN_FEEDBACKS|INICIO_DOS_FEEDBACKS|INÍCIO_DAS_MENSAGENS)\s*$/i.test(line));
+  const begin = lines.findIndex((line) => /^\\s*(?:BEGIN_FEEDBACKS|INICIO_DOS_FEEDBACKS|INÍCIO_DAS_MENSAGENS)\\s*$/i.test(line));
   if (begin >= 0) {
-    const end = lines.findIndex((line, index) => index > begin && /^\s*(?:END_FEEDBACKS|FIM_DOS_FEEDBACKS|FIM_DAS_MENSAGENS)\s*$/i.test(line));
+    const end = lines.findIndex((line, index) => index > begin && /^\\s*(?:END_FEEDBACKS|FIM_DOS_FEEDBACKS|FIM_DAS_MENSAGENS)\\s*$/i.test(line));
     if (end > begin) return parseBlock(lines.slice(begin + 1, end)).filter((item) => item.text.length > 0);
   }
 
-  // Prefer a clearly named source-data section. This prevents numbered
-  // instructions before the data from consuming the same item numbers.
-  const sourceHeading = /^(?:(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?|itens?|registros?)(?:\s+(?:recebidos?|recebidas|fornecidos?|fornecidas|de entrada|para analisar|a analisar))?|(?:analise|analisar|avalie|avaliar)\s+(?:estas?\s+)?(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?))\s*[:：]?$/i;
+  const sourceHeading = /^(?:(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?|itens?|registros?)(?:\\s+(?:recebidos?|recebidas|fornecidos?|fornecidas|de entrada|para analisar|a analisar))?|(?:analise|analisar|avalie|avaliar)\\s+(?:estas?\\s+)?(?:mensagens?|feedbacks?|coment[aá]rios?|textos?|frases?))\\s*[:：]?$/i;
   const headingIndex = lines.findIndex((line) => sourceHeading.test(line.trim()));
   if (headingIndex >= 0) {
     const block: string[] = [];
     let started = false;
     for (const line of lines.slice(headingIndex + 1)) {
-      if (!line.trim()) {
-        if (started) block.push(line);
-        continue;
-      }
       if (numberedLine.test(line)) {
         started = true;
         block.push(line);
       } else if (started) {
-        break;
+        if (/^(?:formato(?: de resposta)?|regras?(?: de análise)?|instruções?|observações?|output format)\\s*:/i.test(line.trim())) break;
+        block.push(line);
       }
     }
     const parsed = parseBlock(block);
     if (parsed.length >= 2) return parsed;
   }
 
-  // Compatibility fallback for simple prompts without a source heading:
-  // select one contiguous numbered block, not all numbered lines in the
-  // entire prompt. Prefer the longest block when instructions and data both
-  // use numbering; ties choose the later block (normally the supplied data).
   const blocks: string[][] = [];
   let current: string[] = [];
   for (const line of lines) {
     if (numberedLine.test(line)) current.push(line);
-    else if (!line.trim() && current.length) current.push(line);
-    else if (current.length) {
-      blocks.push(current);
-      current = [];
-    }
+    else if (current.length) current.push(line);
   }
   if (current.length) blocks.push(current);
   const selected = blocks.sort((a, b) => parseBlock(a).length - parseBlock(b).length).at(-1) ?? [];
