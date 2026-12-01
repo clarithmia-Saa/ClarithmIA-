@@ -269,15 +269,34 @@ function hasCrossRecordClaim(value: string): boolean {
 
 function evidenceFromRecord(values: unknown, safe: ReturnType<typeof safeFeedbackInput>): string[] {
   // Evidence must come from the author's actual text, never from metadata such as
-  // channel names, language codes or numeric ratings.
+  // channel names, language codes or numeric ratings. Match complete normalized
+  // word sequences so a fragment such as "wait" cannot be cited from "waited".
   const source = [safe.text, safe.subject ?? '']
     // Redaction markers are explanatory placeholders, not words authored by the customer.
     .map((field) => field.replace(/\[(?:email|link|phone) redacted\]/gi, ' '))
-    .map(normalizedEvidenceText).filter(Boolean);
+    .map((field) => ' ' + normalizedEvidenceText(field) + ' ').filter((field) => field.length > 2);
   return asStringArray(values, 5).filter((snippet) => {
     const normalized = normalizedEvidenceText(snippet);
-    return normalized.length >= 3 && source.some((field) => field.includes(normalized));
+    return normalized.length >= 3 && source.some((field) => field.includes(' ' + normalized + ' '));
   });
+}
+
+function evidenceRanges(source: string, quote: string): Array<{ start: number; end: number }> {
+  const normalizedSource = normalizedEvidenceText(source);
+  const normalizedQuote = normalizedEvidenceText(quote);
+  if (!normalizedSource || !normalizedQuote) return [];
+  const ranges: Array<{ start: number; end: number }> = [];
+  let offset = 0;
+  while (offset <= normalizedSource.length - normalizedQuote.length) {
+    const index = normalizedSource.indexOf(normalizedQuote, offset);
+    if (index < 0) break;
+    const beforeIsBoundary = index === 0 || normalizedSource[index - 1] === ' ';
+    const afterIndex = index + normalizedQuote.length;
+    const afterIsBoundary = afterIndex === normalizedSource.length || normalizedSource[afterIndex] === ' ';
+    if (beforeIsBoundary && afterIsBoundary) ranges.push({ start: index, end: afterIndex });
+    offset = index + 1;
+  }
+  return ranges;
 }
 
 function safeAnalysisText(value: unknown, fallback: string, max = 500): string {
@@ -292,23 +311,39 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const score = clamp(sentimentRaw.score, -1, 1, 0);
   let details = normalizeAnalysisDetails({ ...record(raw.details), semanticContext: raw.semanticContext ?? record(raw.details).semanticContext, sentimentEvidence: raw.sentimentEvidence ?? record(raw.details).sentimentEvidence, sentimentAspects: raw.sentimentAspects ?? record(raw.details).sentimentAspects }, safe);
 
-  // Mixed requires distinct aspects and non-overlapping verbatim evidence.
+  // Mixed requires distinct aspects and non-overlapping source spans. Merely
+  // using two differently sized quotes from the same words is not two-sided evidence.
   if (details?.sentimentAspects?.length) {
     const aspects = details.sentimentAspects;
     const positive = aspects.filter((aspect) => aspect.sentiment === 'positive');
     const negative = aspects.filter((aspect) => aspect.sentiment === 'negative');
-    const positiveEvidence = new Set(positive.flatMap((aspect) => aspect.evidence.map(normalizedEvidenceText)));
-    const negativeEvidence = new Set(negative.flatMap((aspect) => aspect.evidence.map(normalizedEvidenceText)));
-    const sharedEvidence = new Set([...positiveEvidence].filter((quote) => negativeEvidence.has(quote)));
+    const positiveEvidence = positive.flatMap((aspect) => aspect.evidence);
+    const negativeEvidence = negative.flatMap((aspect) => aspect.evidence);
+    const sourceText = [safe.subject ?? '', safe.text].join(' ');
+    const conflictingEvidence = new Set<string>();
+    for (const positiveQuote of positiveEvidence) {
+      for (const negativeQuote of negativeEvidence) {
+        const positiveRanges = evidenceRanges(sourceText, positiveQuote);
+        const negativeRanges = evidenceRanges(sourceText, negativeQuote);
+        const overlaps = positiveRanges.some((left) => negativeRanges.some((right) =>
+          left.start < right.end && right.start < left.end));
+        if (overlaps) {
+          conflictingEvidence.add(normalizedEvidenceText(positiveQuote));
+          conflictingEvidence.add(normalizedEvidenceText(negativeQuote));
+        }
+      }
+    }
     const positiveNames = new Set(positive.map((aspect) => normalizedEvidenceText(aspect.aspect)));
     const negativeNames = new Set(negative.map((aspect) => normalizedEvidenceText(aspect.aspect)));
     const sharedAspects = new Set([...positiveNames].filter((name) => negativeNames.has(name)));
-    if (sharedEvidence.size || sharedAspects.size) {
+    if (conflictingEvidence.size || sharedAspects.size) {
       details = {
         ...details,
-        sentimentAspects: aspects.filter((aspect) =>
-          !aspect.evidence.some((quote) => sharedEvidence.has(normalizedEvidenceText(quote)))
-          && !(sharedAspects.has(normalizedEvidenceText(aspect.aspect)) && aspect.sentiment !== 'neutral')),
+        sentimentAspects: aspects.flatMap((aspect) => {
+          const evidence = aspect.evidence.filter((quote) => !conflictingEvidence.has(normalizedEvidenceText(quote)));
+          if (!evidence.length || (sharedAspects.has(normalizedEvidenceText(aspect.aspect)) && aspect.sentiment !== 'neutral')) return [];
+          return [{ ...aspect, evidence }];
+        }),
       };
     }
   }
@@ -334,11 +369,16 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const confidenceCeiling = safe.textTruncated || safe.subjectTruncated ? 0.55
     : normalizedText.length <= 8 ? 0.35 : normalizedText.length <= 24 ? 0.55 : !hasContext ? 0.78 : 0.88;
   const rawConfidence = clamp(raw.confidence, 0, 1, 0.5);
-  const calibratedConfidence = Math.min(rawConfidence, confidenceCeiling);
+  const semanticAmbiguous = (details?.semanticContext?.ambiguousTerms.length ?? 0) > 0;
+  const semanticConfidenceCeiling = semanticAmbiguous
+    ? Math.min(details?.semanticContext?.confidence ?? 0.5, 0.6)
+    : 1;
+  const calibratedConfidence = Math.min(rawConfidence, confidenceCeiling, semanticConfidenceCeiling);
   const confidenceNotes = [
     ...(details?.confidenceNotes ?? []),
     ...(safe.textTruncated || safe.subjectTruncated ? ['The source text exceeded the 4,000-character analysis limit; this result is partial and may omit context after the cutoff.'] : []),
-    ...(calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited context or incomplete source content; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
+    ...(semanticAmbiguous && calibratedConfidence < rawConfidence ? ['Overall confidence was capped because the meaning of an ambiguous term remains uncertain.'] : []),
+    ...(!semanticAmbiguous && calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited context or incomplete source content; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
   ];
   const calibratedDetails = confidenceNotes.length ? { ...(details ?? {}), confidenceNotes } : details;
   const summary = safeAnalysisText(raw.summary, 'Insufficient information for a reliable summary.', 500);
