@@ -355,11 +355,10 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
       const number = Number(match[1]);
       const capturedText = match[2];
       if (!Number.isSafeInteger(number) || number < 1 || !capturedText || seen.has(number)) continue;
-      let text = capturedText.trim();
-      if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith('“') && text.endsWith('”'))) {
-        text = text.slice(1, -1).trim();
-      }
-      if (!text) continue;
+      // Keep the source line exactly as supplied; quotation marks may be
+      // part of the original record and must not be silently removed.
+      const text = capturedText;
+      if (!text.trim()) continue;
       seen.add(number);
       items.push({ number, text });
     }
@@ -499,7 +498,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     if (missingItems.length) {
       result = {
         ...result,
-        text: result.text.slice(0, 8500) + '\n\n**Validação de integridade: análise incompleta.** Não foi possível validar a reprodução integral dos itens ' + missingItems.map((item) => item.number).join(', ') + '. Esses itens não serão contabilizados como analisados. Reenvie somente os itens indicados para concluir a análise.',
+        text: result.text + '\n\n**Validação de integridade: análise incompleta.** Não foi possível validar a reprodução integral dos itens ' + missingItems.map((item) => item.number).join(', ') + '. Esses itens não serão contabilizados como analisados. Reenvie somente os itens indicados para concluir a análise.',
       };
     } else {
       result = { ...result, text: result.text + '\n\n**Validação de integridade:** todos os ' + directBatchItems.length + ' itens recebidos foram encontrados com o texto original integral em suas respectivas linhas.' };
@@ -516,7 +515,9 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       model: result.provider + '/' + result.model,
     };
   }
-  return { answer: result.text.slice(0, 10000), model: result.provider + '/' + result.model };
+  // Direct batches are already bounded by provider token limits and validated
+  // row-by-row. Never apply a second character-based truncation after validation.
+  return { answer: isDirectBatch ? result.text : result.text.slice(0, 10000), model: result.provider + '/' + result.model };
 }
 
 
