@@ -38,12 +38,12 @@ function suppliedOriginalText(message: string): string | null {
   return match?.[1]?.trim() || null;
 }
 
-export function redactAIText(value: unknown, maxLength = 900): string {
-  return (typeof value === 'string' ? value : '')
+export function redactAIText(value: unknown, maxLength: number | null = 900): string {
+  const redacted = (typeof value === 'string' ? value : '')
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
     .replace(/https?:\/\/\S+/gi, '[link redacted]')
-    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone redacted]')
-    .slice(0, maxLength);
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone redacted]');
+  return maxLength === null ? redacted : redacted.slice(0, maxLength);
 }
 
 function normalize(row: FeedbackRow): NormalizedFeedback {
@@ -192,14 +192,14 @@ export default createHandler({
       };
       if (requestedFormat) {
         if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
-        const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message, 3000), context, deadlineAt, requestedFormat);
+        const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message, null), context, deadlineAt, requestedFormat);
         return { body: {
           answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: scope,
           evidenceMeta: { totalFeedbackCount: context.totalFeedbackCount, sampleIsComplete: context.sampleIsComplete, sampleDateRange: context.sampleDateRange },
           artifact: { format: requestedFormat, title: response.document.title, summary: response.summary, document: response.document },
         } };
       }
-      const response = await answerWorkspaceQuestion(redactAIText(message, 3000), context, deadlineAt);
+      const response = await answerWorkspaceQuestion(redactAIText(message, null), context, deadlineAt);
       return { body: { answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: scope, evidenceMeta: { totalFeedbackCount: context.totalFeedbackCount, sampleIsComplete: context.sampleIsComplete, sampleDateRange: context.sampleDateRange } } };
     }
 
