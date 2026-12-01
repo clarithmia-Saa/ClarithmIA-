@@ -273,9 +273,10 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
   // Require an explicit evaluative or emotional cue in the quoted source evidence.
   const negativeCue = /\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\b/.test(text);
   const positiveCue = /\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\b/.test(text);
-  if (negativeCue) return sentiment === 'negative';
-  if (positiveCue) return sentiment === 'positive';
-  return false;
+  // Evaluate each requested polarity independently. A quote may contain
+  // both positive and negative cues; overlap validation later decides whether
+  // those cues provide genuinely distinct evidence for a mixed classification.
+  return sentiment === 'negative' ? negativeCue : positiveCue;
 }
 
 function hasCrossRecordClaim(value: string): boolean {
