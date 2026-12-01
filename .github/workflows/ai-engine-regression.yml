@@ -1,0 +1,50 @@
+name: ClarithmIA AI Engine Regression
+
+on:
+  push:
+    branches:
+      - test/vercel-multitenant
+      - main
+    paths:
+      - 'server/lib/ai-engine.ts'
+      - 'tests/api/ai-engine.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ai-engine-regression.yml'
+  pull_request:
+    branches:
+      - test/vercel-multitenant
+      - main
+    paths:
+      - 'server/lib/ai-engine.ts'
+      - 'tests/api/ai-engine.test.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ai-engine-regression.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-engine-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai-engine-regression:
+    name: AI Engine Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck API
+        run: npm run typecheck:api
+      - name: Run AI engine regression tests
+        run: node --experimental-strip-types --test tests/api/ai-engine.test.ts
