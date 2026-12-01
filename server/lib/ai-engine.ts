@@ -338,7 +338,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const confidenceNotes = [
     ...(details?.confidenceNotes ?? []),
     ...(safe.textTruncated || safe.subjectTruncated ? ['The source text exceeded the 4,000-character analysis limit; this result is partial and may omit context after the cutoff.'] : []),
-    ...(calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited or incomplete context; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
+    ...(calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited context or incomplete source content; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
   ];
   const calibratedDetails = confidenceNotes.length ? { ...(details ?? {}), confidenceNotes } : details;
   const summary = safeAnalysisText(raw.summary, 'Insufficient information for a reliable summary.', 500);
