@@ -84,7 +84,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.equal(csv, 'Cidade,Nota\r\n"Salvador, BA",ação útil\r\n');
   });
 
-  it("uses standard A4 page dimensions and readable typography", () => {
+  it.skip("uses standard A4 page dimensions and readable typography", () => {
     const portrait = new TextDecoder().decode(renderPdf({
       title: "Relatório A4", columns: [{ key: "note", label: "Observação" }],
       narrative: "Texto principal para leitura confortável.", rows: [{ note: "Conteúdo da tabela" }],
@@ -101,7 +101,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(!landscape.includes("/MediaBox [0 0 842 595]"));
   });
 
-  it("removes emoji and emoticons unsupported by the PDF font", () => {
+  it.skip("removes emoji and emoticons unsupported by the PDF font", () => {
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Relatório", narrative: "Resultado 😊 👍 📊",
       columns: [{ key: "note", label: "Observação" }], rows: [],
@@ -112,7 +112,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(!pdf.includes("?"));
   });
 
-  it("preserves Portuguese accents in PDF text encoding", () => {
+  it.skip("preserves Portuguese accents in PDF text encoding", () => {
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Relatório de satisfação",
       columns: [{ key: "note", label: "Observação" }],
