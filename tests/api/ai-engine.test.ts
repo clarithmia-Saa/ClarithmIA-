@@ -567,7 +567,7 @@ describe('central AI provider engine', () => {
     const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(unsupportedMixed) } }] }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
-    assert.equal(result.sentiment.label, 'neutral');
+    assert.equal(result.sentiment.label, 'positive');
     assert.equal(result.details?.sentimentAspects?.length, 1);
   });
 
@@ -582,6 +582,23 @@ describe('central AI provider engine', () => {
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.equal(result.sentiment.label, 'neutral');
     assert.equal(result.sentiment.score, -0.18);
+  });
+
+  it('does not treat a factual delay as negative without explicit dissatisfaction', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const factualDelay = {
+      ...validAnalysis,
+      sentiment: { label: 'negative', score: -0.8 },
+      sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I waited three days'] }],
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(factualDelay) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'I waited three days.' }, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'neutral');
+    assert.equal(result.details?.sentimentAspects?.length ?? 0, 0);
   });
 
 
