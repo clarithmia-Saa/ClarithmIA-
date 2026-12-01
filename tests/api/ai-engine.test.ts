@@ -539,7 +539,7 @@ describe('central AI provider engine', () => {
       '3. Intenção: Pergunta, Relato, Reclamação, Elogio ou Sugestão.',
       '4. Urgência: Baixa, Média, Alta ou Crítica.',
       '5. Justificativa curta.',
-    ].join('\\n');
+    ].join('\n');
     const completeTable = [
       '| Nº | Texto original completo | Análise semântica concisa |',
       '| 1 | Como faço para alterar minha foto de perfil? | Neutro |',
@@ -549,11 +549,11 @@ describe('central AI provider engine', () => {
       '| 5 | Excelente trabalho! | Positivo |',
       '| 6 | Por que vocês ainda não corrigiram esse problema? | Negativo |',
       '| 7 | O sistema perdeu os dados. | Neutro |',
-    ].join('\\n');
+    ].join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
-      assert.match(prompt, /labels\\/instructions.*must never become feedback records/i);
+      assert.match(prompt, /labels\/instructions.*must never become feedback records/i);
       return new Response(JSON.stringify({ choices: [{ message: { content: completeTable }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
