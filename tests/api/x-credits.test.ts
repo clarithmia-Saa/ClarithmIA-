@@ -10,6 +10,7 @@ describe('X API credits depleted handling', () => {
     let sleeps = 0;
     const log = {
       debug() {}, info() {}, warn() {}, error() {},
+      child() { return log; },
     };
 
     await assert.rejects(
@@ -54,7 +55,13 @@ describe('X API credits depleted handling', () => {
         upstream: 'Other API',
         url: 'https://example.com',
         deadlineAt: Date.now() + 10_000,
-        log: { debug() {}, info() {}, warn() {}, error() {} },
+        log: (() => {
+          const log = {
+            debug() {}, info() {}, warn() {}, error() {},
+            child() { return log; },
+          };
+          return log;
+        })(),
         retries: 0,
         fetchImpl: async () => new Response(JSON.stringify({ detail: 'credits depleted' }), { status: 402 }),
       }),
