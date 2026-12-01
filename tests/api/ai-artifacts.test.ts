@@ -170,7 +170,7 @@ describe('AI Studio artifact service', () => {
     const backend = mockBackend();
     const response = await artifacts(request('GET'));
     assert.equal(response.status, 200);
-    const call = backend.calls.find((item) => item.url.includes('/rest/v1/ai_artifacts?') && new URL(item.url).searchParams.has('is_archived'));
+    const call = backend.calls.find((item) => item.url.includes('/rest/v1/ai_artifacts?') && new URL(item.url).searchParams.get('is_archived') === 'eq.false');
     assert.ok(call);
     assert.ok(call.url.includes('organization_id=eq.' + ORG_A));
     assert.ok(call.url.includes('is_archived=eq.false'));
