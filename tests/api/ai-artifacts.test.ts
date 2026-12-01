@@ -33,12 +33,13 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
       if (method === 'DELETE') return jsonResponse({});
     }
     if (url.pathname === '/rest/v1/ai_artifacts' && method === 'POST') {
-      metadata = JSON.parse(String(init.body));
+      const parsedMetadata = JSON.parse(String(init.body)) as Record<string, unknown>;
+      metadata = parsedMetadata;
       return jsonResponse([{
-        id: metadata.id, title: metadata.title, summary: metadata.summary, format: metadata.format,
-        mime_type: metadata.mime_type, file_size_bytes: metadata.file_size_bytes,
-        content_sha256: metadata.content_sha256, source_module: metadata.source_module,
-        conversation_id: metadata.conversation_id, created_at: '2026-11-27T00:00:00Z', updated_at: '2026-11-27T00:00:00Z',
+        id: parsedMetadata.id, title: parsedMetadata.title, summary: parsedMetadata.summary, format: parsedMetadata.format,
+        mime_type: parsedMetadata.mime_type, file_size_bytes: parsedMetadata.file_size_bytes,
+        content_sha256: parsedMetadata.content_sha256, source_module: parsedMetadata.source_module,
+        conversation_id: parsedMetadata.conversation_id, created_at: '2026-11-27T00:00:00Z', updated_at: '2026-11-27T00:00:00Z',
       }]);
     }
     if (url.pathname === '/rest/v1/ai_artifacts' && method === 'GET') {
