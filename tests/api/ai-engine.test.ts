@@ -618,7 +618,13 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
       assert.match(prompt, /Gostei do atendimento inicial\.\nA equipe respondeu rapidamente\.\n\nEntretanto, meu problema não foi resolvido\./);
       assert.match(prompt, /O aplicativo fecha ao abrir relatórios\.\nA falha acontece desde ontem\./);
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'Análise recebida.' }, finish_reason: 'stop' }] }), { status: 200 });
+      const answer = [
+        '| Nº | Texto original completo | Análise semântica concisa |',
+        '|---|---|---|',
+        '| 1 | Gostei do atendimento inicial. A equipe respondeu rapidamente.\\n\\nEntretanto, meu problema não foi resolvido. | Sentimento misto, com elogio ao atendimento e problema não resolvido. |',
+        '| 2 | O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem. | Relato factual de falha; urgência depende do impacto confirmado. |',
+      ].join('\\n');
+      return new Response(JSON.stringify({ choices: [{ message: { content: answer }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     await answerWorkspaceQuestion(message, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
