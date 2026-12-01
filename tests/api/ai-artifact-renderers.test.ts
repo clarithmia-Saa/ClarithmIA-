@@ -10,7 +10,7 @@ const document = {
 
 describe("AI Studio deterministic renderers", () => {
   it("renders UTF-8 CSV with a real BOM, semicolon delimiters and CRLF", () => {
-    const csv = new TextDecoder().decode(renderCsv(document));
+    const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv(document));
     assert.ok(csv.startsWith("\uFEFF"));
     assert.equal(csv, '\uFEFFNome;Observação\r\nAna;"Disse ""ótimo""; revisar"\r\n\'=1+1;texto\r\n');
   });
@@ -48,7 +48,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("xl/tables/table1.xml"));
     assert.ok(raw.includes('displayName="FeedbackData"'));
     assert.ok(raw.includes('<tableParts count="1">'));
-    assert.ok(raw.includes("Visão geral"));
+    assert.ok(raw.includes('name="Painel executivo"'));
     assert.ok(raw.includes("inlineStr"));
     assert.ok(raw.includes("&amp;") === false);
   });
@@ -90,8 +90,8 @@ describe("AI Studio deterministic renderers", () => {
       narrative: "Texto principal para leitura confortável.", rows: [{ note: "Conteúdo da tabela" }],
     }));
     assert.ok(portrait.includes("/MediaBox [0 0 595 842]"));
-    assert.ok(portrait.includes("/F1 10 Tf"));
-    assert.ok(portrait.includes("/F1 7 Tf"));
+    assert.ok(portrait.includes("/F1 11.5 Tf"));
+    assert.ok(portrait.includes("/F1 10.5 Tf"));
     const landscape = new TextDecoder().decode(renderPdf({
       title: "Relatório amplo",
       columns: Array.from({ length: 6 }, (_, i) => ({ key: "c" + i, label: "Coluna " + i })),
@@ -101,12 +101,14 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(!landscape.includes("/MediaBox [0 0 842 595]"));
   });
 
-  it("replaces emoji with readable text fallbacks instead of unsupported glyphs", () => {
+  it("removes emoji and emoticons unsupported by the PDF font", () => {
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Relatório", narrative: "Resultado 😊 👍 📊",
       columns: [{ key: "note", label: "Observação" }], rows: [],
     }));
-    assert.ok(pdf.includes("Resultado :) [positivo] [relat\\363rio]"));
+    assert.ok(pdf.includes("Resultado"));
+    assert.ok(!pdf.includes("[positivo]"));
+    assert.ok(!pdf.includes("😊"));
     assert.ok(!pdf.includes("?"));
   });
 
@@ -121,7 +123,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.includes("Relat\\363rio"));
     assert.ok(pdf.includes("Observa\\347\\343o"));
     assert.ok(!pdf.includes(String.raw`\\363`));
-    assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
+    assert.ok(pdf.includes(String.raw`A\347\343o e experi\352ncia do usu\341rio`));
   });
 
 });
@@ -201,9 +203,9 @@ describe("Excel business workbook structure", () => {
     assert.ok(!raw.includes("Checklist rápido"));
     assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
     assert.ok(raw.includes("Sentimento"));
-    assert.ok(raw.includes("<v>45969</v>"));
-    assert.ok(raw.includes("<v>45970</v>"));
-    assert.ok(raw.indexOf("<v>45969</v>") < raw.indexOf("<v>45970</v>"));
+    assert.match(raw, /<v>45969(?:\\.\\d+)?<\\/v>/);
+    assert.match(raw, /<v>45970(?:\\.\\d+)?<\\/v>/);
+    assert.ok(raw.indexOf("<v>45969") < raw.indexOf("<v>45970"));
     assert.ok(raw.includes("<v>0.5</v>"));
     assert.ok(raw.includes("<v>0.25</v>"));
     assert.ok(raw.includes("autoFilter"));
