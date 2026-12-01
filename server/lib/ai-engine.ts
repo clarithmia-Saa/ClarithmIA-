@@ -271,8 +271,8 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
   const text = normalizedEvidenceText(value);
   // Operational facts (errors, delays, outages) are not sentiment by themselves.
   // Require an explicit evaluative or emotional cue in the quoted source evidence.
-  const negativeCue = /\\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\\b/.test(text);
-  const positiveCue = /\\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\\b/.test(text);
+  const negativeCue = /\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\b/.test(text);
+  const positiveCue = /\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\b/.test(text);
   if (negativeCue) return sentiment === 'negative';
   if (positiveCue) return sentiment === 'positive';
   return false;
@@ -641,7 +641,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
   const scopedContext = context && typeof context === 'object' ? context as { scope?: string; feedbacks?: Array<{ id?: string | number; recordVerified?: boolean }> } : {};
   const target = scopedContext.feedbacks?.[0];
   const id = target?.id ? String(target.id) : 'solicitado';
-  const answerWithoutRequestedId = result.text.replace(new RegExp('\\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\\b', 'gi'), '');
+  const answerWithoutRequestedId = result.text.replace(new RegExp('\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\b', 'gi'), '');
   if ((scopedContext.scope === 'single_requested_feedback' || scopedContext.scope === 'single_verified_record' || scopedContext.scope === 'single_user_supplied_text') && hasCrossRecordClaim(answerWithoutRequestedId)) {
     const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
     return {
