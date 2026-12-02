@@ -382,8 +382,13 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('AUTH_REQUIRED');
-      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-      if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      const membershipQuery = supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      const membershipResult = organizationId
+        ? await membershipQuery.eq('organization_id', organizationId)
+        : await membershipQuery;
+      const memberships = membershipResult.data;
+      if (membershipResult.error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
+      const activeOrganizationId = memberships[0].organization_id;
       const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId }, cache: 'no-store' });
       if (!response.ok) throw new Error(t.language === 'PT' ? 'Não foi possível baixar o arquivo.' : 'Could not download the file.');
       const blob = await response.blob();
