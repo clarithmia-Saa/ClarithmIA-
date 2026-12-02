@@ -528,23 +528,23 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
 
   for (const item of items) {
     const rowIndex = lines.findIndex((line) =>
-      new RegExp('^\\s*\\|\\s*' + item.number + '\\s*\\|').test(line));
+      new RegExp('^\s*\|\s*' + item.number + '\s*\|').test(line));
     if (rowIndex < 0) continue;
     const cells = lines[rowIndex].split('|');
     if (targetColumn >= cells.length - 1) continue;
     const original = cells[targetColumn].trim();
-    const marker = /((?:sentimento|sentiment)\\s*:\\s*)(positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\\b/i;
+    const marker = /((?:sentimento|sentiment)\s*:\s*)(positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\b/i;
     const match = original.match(marker);
     if (sentimentColumn < 1 && !match) continue;
     const label = match?.[2] ?? original;
-    if (!/\\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\\b/i.test(label)) continue;
+    if (!/\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\b/i.test(label)) continue;
 
     const positive = hasSentimentCue(item.text, 'positive');
     const negative = hasSentimentCue(item.text, 'negative');
     let corrected = label;
-    if (positive && !negative) corrected = label.replace(/\\b(?:negativo|negative|misto|mixed|neutro|neutral)\\b/gi, 'Positivo');
-    else if (negative && !positive) corrected = label.replace(/\\b(?:positivo|positive|misto|mixed|neutro|neutral)\\b/gi, 'Negativo');
-    else if (!positive && !negative) corrected = label.replace(/\\b(?:positivo|positive|negativo|negative|misto|mixed)\\b/gi, 'Neutro');
+    if (positive && !negative) corrected = label.replace(/\b(?:negativo|negative|misto|mixed|neutro|neutral)\b/gi, 'Positivo');
+    else if (negative && !positive) corrected = label.replace(/\b(?:positivo|positive|misto|mixed|neutro|neutral)\b/gi, 'Negativo');
+    else if (!positive && !negative) corrected = label.replace(/\b(?:positivo|positive|negativo|negative|misto|mixed)\b/gi, 'Neutro');
     cells[targetColumn] = match ? original.replace(marker, '$1' + corrected) : ' ' + corrected + ' ';
     lines[rowIndex] = cells.join('|');
   }
