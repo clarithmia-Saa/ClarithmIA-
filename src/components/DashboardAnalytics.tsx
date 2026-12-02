@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import '@/dashboard-analytics.css';
 import { AlertCircle, CheckCircle2, Clock3, Database, MessageSquare, RefreshCw, ShieldAlert, Smile, TrendingUp } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import CollectiveTopics from '@/components/CollectiveTopics';
 
 type DashboardAnalyticsData = {
   period: { from: string; to: string; timezone: string };
   kpis: { total_feedback: number; positive_percent: number | null; high_urgency_count: number; critical_count: number };
   sentiment: { positive: number; neutral: number; negative: number };
   series: Array<{ date: string; total: number; positive: number; neutral: number; negative: number }>;
+  collective_topics?: { minimum_feedback: number; total_patterns: number; items: Array<{ key: string; label: string; feedback_count: number; active_days: number; first_seen: string; last_seen: string; sentiment: { positive: number; neutral: number; negative: number }; evidence: Array<{ feedback_id: number; created_at: string; excerpt: string }> }> };
   integrations: {
     total: number; connected: number; error: number; pending: number;
     items: Array<{ id: string; provider: string; display_name: string; status: string; last_sync_at: string | null; latest_sync_status: string | null; latest_sync_finished_at: string | null; latest_records_persisted: number; latest_sync_error_code: string | null }>;
@@ -235,6 +237,8 @@ export default function DashboardAnalytics({ language, onNavigate }: Props) {
           </div> : <div className="dash-chart-empty">{loading ? ' ' : labels.empty}</div>}
         </section>
       </div>
+
+      <CollectiveTopics language={language} data={data?.collective_topics ?? null} />
 
       <section className="panel dash-integrations-panel">
         <div className="panel-header"><div><span className="panel-kicker">{pt ? 'CONECTIVIDADE' : 'CONNECTIVITY'}</span><h2>{labels.integrations}</h2></div><button className="see-all" onClick={() => onNavigate('sources')}>{labels.sources} <TrendingUp size={14} /></button></div>
