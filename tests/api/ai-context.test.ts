@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mapFeedbackContext, sanitizeAIAnalysisDetails } from '../../server/functions/ai.ts';
+import { answerWorkspaceQuestion } from '../../server/lib/ai-engine.ts';
 
 describe('Chat IA Motor analysis context sanitization', () => {
   it('preserves semantic evidence while redacting contact data and private identifiers', () => {
@@ -72,5 +73,94 @@ describe('Chat IA single-record context mapping', () => {
     assert.equal(mapped.analysisModel, 'groq/test-model');
     assert.equal(mapped.analysisSchemaVersion, 'clarithmia.feedback.v1');
     assert.equal(mapped.recordVerified, true);
+  });
+});
+
+
+describe('Chat IA end-to-end Motor IA context handoff', () => {
+  it('sends persisted Motor IA evidence through the real Chat prompt to the configured provider', async () => {
+    const envNames = [
+      'AI_PROVIDER_ORDER', 'GROQ_API_KEY', 'GROQ_MODEL',
+      'AI_GROQ_REAL_DATA_ENABLED', 'AI_GROQ_ZDR_CONFIRMED',
+    ] as const;
+    const previousEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
+    const originalFetch = globalThis.fetch;
+    const expectedAnswer = 'A análise aponta uma reclamação sobre navegação; a hipótese e os impactos devem ser tratados conforme as evidências citadas.';
+    let capturedPrompt = '';
+
+    try {
+      process.env.AI_PROVIDER_ORDER = 'groq';
+      process.env.GROQ_API_KEY = 'test-provider-key';
+      process.env.GROQ_MODEL = 'test-context-model';
+      process.env.AI_GROQ_REAL_DATA_ENABLED = 'true';
+      process.env.AI_GROQ_ZDR_CONFIRMED = 'true';
+
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        assert.match(String(input), /api\.groq\.com\/openai\/v1\/chat\/completions$/);
+        const requestBody = JSON.parse(String(init?.body)) as {
+          messages?: Array<{ role: string; content: string }>;
+        };
+        capturedPrompt = requestBody.messages?.find((message) => message.role === 'user')?.content ?? '';
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: expectedAnswer } }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }) as typeof fetch;
+
+      const mapped = mapFeedbackContext({
+        id: 842, source: 'support', channel: 'email',
+        text: 'Não gostei da nova navegação. O menu fica escondido. Contato: cliente@example.com',
+        created_at: '2026-12-01T10:00:00.000Z',
+        sentiment_label: 'negative', sentiment_score: -0.82,
+        category: 'Usability', urgency_level: 'high', urgency_score: 71,
+        urgency_reasons: ['The main workflow is blocked'],
+        confidence: 0.91, summary: 'O usuário relata insatisfação com a navegação.',
+        analysis_details: {
+          intent: { label: 'complaint', confidence: 0.96, evidence: ['Não gostei da nova navegação.'] },
+          rootCause: { hypothesis: 'Menu com baixa visibilidade', evidence: ['O menu fica escondido.'], needsInvestigation: true },
+          impact: { experience: 'Dificuldade para localizar ações', evidence: ['O menu fica escondido.'] },
+          recommendations: [{
+            action: 'investigate', title: 'Revisar visibilidade do menu',
+            rationale: 'A navegação dificulta localizar ações.',
+            evidence: ['O menu fica escondido.'],
+          }],
+        },
+        analysis_model: 'groq/motor-test', analysis_schema_version: 'clarithmia.feedback.v1',
+        recordVerified: true,
+      });
+
+      const response = await answerWorkspaceQuestion(
+        'Analise este feedback e explique a intenção, a possível causa, o impacto e a recomendação.',
+        {
+          workspaceId: 'workspace-test',
+          scope: 'single_verified_record',
+          feedbackCountInContext: 1,
+          totalFeedbackCount: null,
+          sampleIsComplete: false,
+          note: 'Exactly one verified record was retrieved from this organization.',
+          feedbacks: [mapped],
+        },
+        Date.now() + 10_000,
+      );
+
+      assert.equal(response.answer, expectedAnswer);
+      assert.equal(response.model, 'groq/test-context-model');
+      assert.ok(capturedPrompt.includes('"feedbackCountInPrompt":1'));
+      assert.ok(capturedPrompt.includes('"scope":"single_verified_record"'));
+      assert.ok(capturedPrompt.includes('"analysisDetails"'));
+      assert.ok(capturedPrompt.includes('"label":"complaint"'));
+      assert.ok(capturedPrompt.includes('"hypothesis":"Menu com baixa visibilidade"'));
+      assert.ok(capturedPrompt.includes('"experience":"Dificuldade para localizar ações"'));
+      assert.ok(capturedPrompt.includes('"title":"Revisar visibilidade do menu"'));
+      assert.ok(capturedPrompt.includes('Não gostei da nova navegação.'));
+      assert.ok(capturedPrompt.includes('[email redacted]'));
+      assert.equal(capturedPrompt.includes('cliente@example.com'), false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const name of envNames) {
+        const previous = previousEnv[name];
+        if (previous === undefined) delete process.env[name];
+        else process.env[name] = previous;
+      }
+    }
   });
 });
