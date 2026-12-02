@@ -309,17 +309,25 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (!token) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Não foi possível validar sua sessão.' : 'Could not validate your session.');
-      const { data: memberships, error: membershipError } = await supabase
+      const membershipQuery = supabase
         .from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-      if (membershipError || !memberships || memberships.length !== 1) {
-        throw new Error(t.language === 'PT' ? 'Não foi possível identificar seu Workspace.' : 'Could not identify your workspace.');
+      // Use the workspace selected by the application. A user may belong to
+      // several organizations; requiring exactly one membership breaks chat
+      // for legitimate multi-tenant users and can ignore the active workspace.
+      const membershipResult = organizationId
+        ? await membershipQuery.eq('organization_id', organizationId)
+        : await membershipQuery;
+      const memberships = membershipResult.data;
+      if (membershipResult.error || !memberships || memberships.length !== 1) {
+        throw new Error(t.language === 'PT' ? 'Não foi possível validar seu acesso a este Workspace.' : 'Could not validate your access to this workspace.');
       }
-      const { data: workspace } = await supabase.from('organizations').select('name').eq('id', memberships[0].organization_id).maybeSingle();
+      const activeOrganizationId = memberships[0].organization_id;
+      const { data: workspace } = await supabase.from('organizations').select('name').eq('id', activeOrganizationId).maybeSingle();
       const initials = String(workspace?.name || 'Workspace').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
       setWorkspaceInitials(initials || 'WS');
       const response = await fetch('/api/ai', {
         method: 'POST',
-        headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'chat', message: prompt, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
         cache: 'no-store',
       });
@@ -331,7 +339,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       let artifactSaveWarning = '';
       if (formatForRequest && payload.artifact) {
         const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
-          method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id, 'content-type': 'application/json' },
+          method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
           body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
         });
         const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
@@ -376,7 +384,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (!auth.user) throw new Error('AUTH_REQUIRED');
       const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
       if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id }, cache: 'no-store' });
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(artifact.id), { headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId }, cache: 'no-store' });
       if (!response.ok) throw new Error(t.language === 'PT' ? 'Não foi possível baixar o arquivo.' : 'Could not download the file.');
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
