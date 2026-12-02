@@ -37,6 +37,6 @@ describe('Chat IA Motor analysis context sanitization', () => {
 
     assert.equal(result.evidence && (result.evidence as unknown[]).length, 20);
     assert.equal((result.long as string).length, 500);
-    assert.deepEqual(result.deep, { a: { b: { c: { d: { e: {} } } } } });
+    assert.deepEqual(result.deep, { a: { b: { c: { d: {} } } } });
   });
 });
