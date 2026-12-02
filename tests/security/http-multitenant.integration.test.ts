@@ -150,7 +150,7 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
 
 
 test('AI artifact create, download integrity and cross-tenant isolation', { skip: !required && skipReason }, async () => {
-  const csv = '\uFEFFMetric;Value\\r\\nFeedback count;3\\r\\n';
+  const csv = 'Metric;Value\r\nFeedback count;3\r\n';
   let artifactId = '';
   try {
     const created = await request(
