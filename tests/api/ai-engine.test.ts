@@ -909,14 +909,14 @@ describe('central AI provider engine', () => {
         '| 8 | O sistema está indisponível para todos os usuários. O atendimento está parado e a fila de solicitações continua crescendo. | Sentimento: Negativo; urgência Crítica. |',
       ];
       return new Response(JSON.stringify({
-        choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\\n|---|---|---|\\n' + rows.join('\n'), finish_reason: 'stop' } }],
+        choices: [{ message: { content: ['| Nº | Texto original completo | Análise semântica concisa |', '|---|---|---|', ...rows].join('\n'), finish_reason: 'stop' } }],
       }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(message, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
-    assert.match(result.answer, /1 \\| Como faço para alterar minha foto de perfil/);
-    assert.match(result.answer, /6 \\| Nossa equipe[\\s\\S]*?Sentimento: Neutro; urgência Crítica/i);
-    assert.match(result.answer, /8 \\| O sistema[\\s\\S]*?Sentimento: Neutro; urgência Crítica/i);
+    assert.match(result.answer, /1 \| Como faço para alterar minha foto de perfil/);
+    assert.match(result.answer, /6 \| Nossa equipe[\s\S]*?Sentimento: Neutro; urgência Crítica/i);
+    assert.match(result.answer, /8 \| O sistema[\s\S]*?Sentimento: Neutro; urgência Crítica/i);
     assert.match(result.answer, /todos os 3 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /análise incompleta/i);
     assert.equal(mock.calls.length, 1);
