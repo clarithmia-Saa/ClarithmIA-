@@ -452,6 +452,37 @@ type DirectBatchItem = { number: number; text: string };
 function extractDirectBatchItems(message: string): DirectBatchItem[] {
   const lines = message.split(/\r?\n/);
   const numberedLine = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
+  const feedbackHeaders = lines.flatMap((line, index) => {
+    const match = line.match(/^\\s*(?:[-*]\\s*)?(?:\\*\\*)?feedback\\s*(\\d{1,3})(?:\\*\\*)?\\s*:?\\s*$/i);
+    return match ? [{ index, number: Number(match[1]) }] : [];
+  });
+  if (feedbackHeaders.length >= 2) {
+    const parsed: DirectBatchItem[] = [];
+    const seen = new Set<number>();
+    for (let position = 0; position < feedbackHeaders.length; position++) {
+      const current = feedbackHeaders[position]!;
+      if (!Number.isSafeInteger(current.number) || current.number < 1 || seen.has(current.number)) continue;
+      const end = feedbackHeaders[position + 1]?.index ?? lines.length;
+      const section = lines.slice(current.index + 1, end);
+      const textIndex = section.findIndex((line) =>
+        /^\\s*(?:[-*]\\s*)?(?:\\*\\*)?texto original completo(?:\\*\\*)?\\s*:\\s*/i.test(line));
+      if (textIndex < 0) continue;
+      const firstLine = section[textIndex]!.replace(
+        /^\\s*(?:[-*]\\s*)?(?:\\*\\*)?texto original completo(?:\\*\\*)?\\s*:\\s*/i, '',
+      ).trim();
+      const textLines = firstLine ? [firstLine] : [];
+      for (const line of section.slice(textIndex + 1)) {
+        if (/^\\s*(?:[-*]\\s*)?(?:\\*\\*)?(?:sentimento|inten[cç][aã]o|urg[eê]ncia|evid[eê]ncias?|justificativa)\\b/i.test(line)) break;
+        textLines.push(line);
+      }
+      const text = textLines.join('\\n').trim();
+      if (!text) continue;
+      seen.add(current.number);
+      parsed.push({ number: current.number, text });
+    }
+    if (parsed.length >= 2) return parsed;
+  }
+
   const parseBlock = (block: string[]): DirectBatchItem[] => {
     const items: DirectBatchItem[] = [];
     const seen = new Set<number>();
