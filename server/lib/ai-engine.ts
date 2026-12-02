@@ -542,9 +542,10 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
     const positive = hasSentimentCue(item.text, 'positive');
     const negative = hasSentimentCue(item.text, 'negative');
     let corrected = label;
-    if (positive && !negative) corrected = label.replace(/\b(?:negativo|negative|misto|mixed|neutro|neutral)\b/gi, 'Positivo');
-    else if (negative && !positive) corrected = label.replace(/\b(?:positivo|positive|misto|mixed|neutro|neutral)\b/gi, 'Negativo');
-    else if (!positive && !negative) corrected = label.replace(/\b(?:positivo|positive|negativo|negative|misto|mixed)\b/gi, 'Neutro');
+    if (positive && negative) corrected = label.replace(/\b(?:positivo|positive|negativo|negative|neutro|neutral)\b/gi, 'Misto');
+    else if (positive) corrected = label.replace(/\b(?:negativo|negative|misto|mixed|neutro|neutral)\b/gi, 'Positivo');
+    else if (negative) corrected = label.replace(/\b(?:positivo|positive|misto|mixed|neutro|neutral)\b/gi, 'Negativo');
+    else corrected = label.replace(/\b(?:positivo|positive|negativo|negative|misto|mixed)\b/gi, 'Neutro');
     cells[targetColumn] = match ? original.replace(marker, '$1' + corrected) : ' ' + corrected + ' ';
     lines[rowIndex] = cells.join('|');
   }
