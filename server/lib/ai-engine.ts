@@ -195,6 +195,7 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
   const intentLabel = intentLabels.includes(intentRaw.label as typeof intentLabels[number])
     ? intentRaw.label as typeof intentLabels[number] : undefined;
   const rootRaw = record(raw.rootCause);
+  const rootHypothesis = safeAnalysisText(rootRaw.hypothesis, '', 500);
   const impactRaw = record(raw.impact);
   const impactEvidence = evidenceFromRecord(impactRaw.evidence, safe);
   const feedbackText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
@@ -244,8 +245,8 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
       evidence: evidenceFromRecord(intentRaw.evidence, safe),
     } } : {}),
     ...(typeof raw.emotionalIntensity === 'number' ? { emotionalIntensity: Math.round(clamp(raw.emotionalIntensity, 0, 100, 0)) } : {}),
-    ...(Object.keys(rootRaw).length ? { rootCause: {
-      hypothesis: safeAnalysisText(rootRaw.hypothesis, '', 500),
+    ...(rootHypothesis ? { rootCause: {
+      hypothesis: rootHypothesis,
       contributingFactors: asStringArray(rootRaw.contributingFactors, 2).filter((entry) => !hasCrossRecordClaim(entry)),
       evidence: evidenceFromRecord(rootRaw.evidence, safe),
       needsInvestigation: rootRaw.needsInvestigation !== false,
