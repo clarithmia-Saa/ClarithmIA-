@@ -350,6 +350,37 @@ describe('central AI provider engine', () => {
     assert.equal(result.urgency.level, 'low');
   });
 
+  it('requires claim-specific verbatim evidence for root cause, each impact dimension and recommendations', async () => {
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true' });
+    const overreaching = {
+      ...validAnalysis,
+      details: {
+        rootCause: { hypothesis: 'A database connection pool is exhausted.', contributingFactors: ['Unbounded queries'], evidence: ['three-day wait'], needsInvestigation: true },
+        impact: {
+          experience: 'The delay harmed the customer experience.',
+          retention: 'Customers will churn.',
+          reputation: 'The brand reputation is damaged.',
+          operations: 'The support team workload increased.',
+          confidence: 0.98,
+          evidence: ['three-day wait'],
+        },
+        recommendations: [
+          { action: 'investigate', title: 'Investigate the delay', rationale: 'The customer reports a three-day wait.', evidence: ['three-day wait'] },
+          { action: 'escalate', title: 'Escalate a database outage', rationale: 'The database is unavailable.', evidence: ['database outage'] },
+        ],
+      },
+    };
+    const mock = mockFetch(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(overreaching) } }] }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.details?.rootCause, undefined);
+    assert.equal(result.details?.impact?.experience, 'The delay harmed the customer experience.');
+    assert.equal(result.details?.impact?.retention, undefined);
+    assert.equal(result.details?.impact?.reputation, undefined);
+    assert.equal(result.details?.impact?.operations, undefined);
+    assert.deepEqual(result.details?.recommendations?.map((entry) => entry.title), ['Investigate the delay']);
+  });
+
   it('rejects a structured response truncated by the provider token limit', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
