@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { sanitizeAIAnalysisDetails } from '../../server/functions/ai.ts';
+import { mapFeedbackContext, sanitizeAIAnalysisDetails } from '../../server/functions/ai.ts';
 
 describe('Chat IA Motor analysis context sanitization', () => {
   it('preserves semantic evidence while redacting contact data and private identifiers', () => {
@@ -44,19 +44,11 @@ describe('Chat IA Motor analysis context sanitization', () => {
 
 describe('Chat IA single-record context mapping', () => {
   it('preserves persisted Motor IA fields when a verified record is mapped to the model context', () => {
-    const item = {
-      id: 42,
-      source: 'support',
-      channel: 'email',
-      text: 'Não gostei do novo fluxo.',
-      created_at: '2026-12-01T10:00:00.000Z',
-      sentiment_label: 'negative',
-      sentiment_score: -0.8,
-      category: 'Usability',
-      urgency_level: 'high',
-      urgency_score: 72,
-      urgency_reasons: ['Blocks the main workflow'],
-      confidence: 0.94,
+    const mapped = mapFeedbackContext({
+      id: 42, source: 'support', channel: 'email', text: 'Não gostei do novo fluxo.',
+      created_at: '2026-12-01T10:00:00.000Z', sentiment_label: 'negative', sentiment_score: -0.8,
+      category: 'Usability', urgency_level: 'high', urgency_score: 72,
+      urgency_reasons: ['Blocks the main workflow'], confidence: 0.94,
       summary: 'The user dislikes the new workflow.',
       analysis_details: {
         intent: { label: 'complaint', evidence: ['Não gostei do novo fluxo.'] },
@@ -64,31 +56,9 @@ describe('Chat IA single-record context mapping', () => {
         impact: { operational: 'Slower task completion', evidence: ['Takes longer to complete tasks.'] },
         recommendation: [{ title: 'Review navigation', rationale: 'Users cannot find key actions.' }],
       },
-      analysis_model: 'groq/test-model',
-      analysis_schema_version: 'clarithmia.feedback.v1',
+      analysis_model: 'groq/test-model', analysis_schema_version: 'clarithmia.feedback.v1',
       recordVerified: true,
-    };
-    const mapped = {
-      id: item.id,
-      source: item.source,
-      channel: item.channel,
-      subject: undefined,
-      text: item.text,
-      rating: undefined,
-      sentiment: item.sentiment_label,
-      category: item.category,
-      urgency: item.urgency_level,
-      urgencyScore: item.urgency_score,
-      urgencyReasons: sanitizeAIAnalysisDetails(item.urgency_reasons),
-      sentimentScore: item.sentiment_score,
-      confidence: item.confidence,
-      summary: item.summary,
-      createdAt: item.created_at,
-      analysisDetails: sanitizeAIAnalysisDetails(item.analysis_details),
-      analysisModel: item.analysis_model,
-      analysisSchemaVersion: item.analysis_schema_version,
-      recordVerified: item.recordVerified,
-    };
+    });
     assert.equal(mapped.sentiment, 'negative');
     assert.equal(mapped.urgency, 'high');
     assert.equal(mapped.sentimentScore, -0.8);
@@ -101,5 +71,6 @@ describe('Chat IA single-record context mapping', () => {
     assert.equal((mapped.analysisDetails as any).recommendation[0].title, 'Review navigation');
     assert.equal(mapped.analysisModel, 'groq/test-model');
     assert.equal(mapped.analysisSchemaVersion, 'clarithmia.feedback.v1');
+    assert.equal(mapped.recordVerified, true);
   });
 });
