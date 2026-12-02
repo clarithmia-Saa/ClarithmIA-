@@ -1043,3 +1043,13 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - The corrections following this audit are restricted to `test/vercel-multitenant`.
 - No Supabase migration, schema/data operation, production deployment, merge, or branch reconciliation is authorized by this record.
 - Update this section with the new commit SHA and exact CI/Preview run IDs only after their results are available.
+
+
+## Inteligência coletiva — etapa atual (02/12/2026)
+
+- O Dashboard agora prepara uma seção de temas recorrentes baseada nos tópicos das análises individuais, com contagem de feedbacks distintos, dias ativos, distribuição de sentimento e até três trechos literais anonimizados por tema.
+- Um padrão só é exibido quando aparece em pelo menos três feedbacks distintos no período e na organização selecionados. Registros duplicados não aumentam a recorrência, pois a agregação conta IDs distintos.
+- Temas semelhantes ainda podem permanecer separados quando a análise individual usar rótulos diferentes; agrupamento semântico avançado fica em espera até existir volume real suficiente para calibrar falsos agrupamentos.
+- Limitação observada nos dados de teste: 19 feedbacks fora do tenant legado, apenas 1 com tópicos preenchidos no momento da consulta. A interface deve apresentar ausência de recorrência, não inventar padrões.
+- Ideia comercial: oferecer uma visão de “problemas que estão crescendo” combinando recorrência, aumento temporal e sentimento negativo, sempre mostrando o número de registros e evidências que sustentam o alerta.
+- Frase de posicionamento: **“Não apenas ouça cada feedback. Descubra o que milhares deles estão tentando dizer juntos.”**
