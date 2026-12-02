@@ -118,6 +118,10 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /one result for every source message/i);
       assert.match(prompt, /Do not invent a domain/i);
       assert.match(prompt, /Never complete a truncated sentence/i);
+      assert.match(prompt, /Strict separation of evaluation from operational facts/i);
+      assert.match(prompt, /“consegui baixar por CSV manual” is not praise/i);
+      assert.match(prompt, /“consigo encontrar tudo” does not cancel “não gostei”/i);
+      assert.match(prompt, /“a fila continua crescendo” do not prove dissatisfaction/i);
       assert.ok(request.max_completion_tokens >= 4500);
       const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | "Frase de teste ' + (index + 1) + '." | Análise |');
       return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\n\n| Nº | Texto original completo | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
