@@ -11,6 +11,9 @@ type FeedbackRow = {
   author_name: string; author_handle: string | null; subject: string | null; text: string;
   rating: number | null; url: string | null; language: string | null; metadata: Record<string, unknown> | null;
   created_at: string; received_at: string;
+  sentiment_score?: number | null; urgency_score?: number | null; urgency_reasons?: unknown;
+  confidence?: number | null; analysis_details?: unknown; analysis_model?: string | null;
+  analysis_schema_version?: string | null;
 };
 
 function backendConfig() {
@@ -22,7 +25,7 @@ function backendConfig() {
 }
 
 function feedbackSelect() {
-  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at'].join(',');
+  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','sentiment_score','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
 }
 
 function requestedFeedbackId(message: string): number | null {
@@ -36,6 +39,24 @@ function requestedFeedbackId(message: string): number | null {
 function suppliedOriginalText(message: string): string | null {
   const match = message.match(/(?:texto\s+original|original\s+text)\s*:\s*[“"]([^”"]{1,4000})[”"]/i);
   return match?.[1]?.trim() || null;
+}
+
+export function sanitizeAIAnalysisDetails(value: unknown, depth = 0): unknown {
+  if (depth > 5 || value === null || value === undefined) return undefined;
+  if (typeof value === 'string') return redactAIText(value, 500);
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'boolean') return value;
+  if (Array.isArray(value)) return value.slice(0, 20)
+    .map((item) => sanitizeAIAnalysisDetails(item, depth + 1))
+    .filter((item) => item !== undefined);
+  if (typeof value !== 'object') return undefined;
+  const output: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>).slice(0, 40)) {
+    if (/author|email|phone|url|handle|user.?id|organization.?id/i.test(key)) continue;
+    const safe = sanitizeAIAnalysisDetails(item, depth + 1);
+    if (safe !== undefined) output[key] = safe;
+  }
+  return output;
 }
 
 export function redactAIText(value: unknown, maxLength: number | null = 900): string {
@@ -131,6 +152,11 @@ export default createHandler({
           feedbacks.push({
             id: row.id, source: row.source, channel: row.channel, subject: redactAIText(row.subject),
             text: redactAIText(row.text), rating: row.rating, createdAt: row.created_at,
+            sentiment: row.sentiment_label, sentimentScore: row.sentiment_score,
+            category: row.category, urgency: row.urgency_level, urgencyScore: row.urgency_score,
+            urgencyReasons: sanitizeAIAnalysisDetails(row.urgency_reasons), confidence: row.confidence,
+            analysisDetails: sanitizeAIAnalysisDetails(row.analysis_details), analysisModel: row.analysis_model,
+            analysisSchemaVersion: row.analysis_schema_version,
             recordVerified: true,
           });
         } catch (error) {
@@ -145,7 +171,7 @@ export default createHandler({
       } else if (workspaceQuery) {
         const { url, key } = backendConfig();
         const query = new URLSearchParams({
-          organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,category,urgency_level,summary,created_at',
+          organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,sentiment_score,category,urgency_level,urgency_score,urgency_reasons,confidence,summary,analysis_details,analysis_model,analysis_schema_version,created_at',
           order: 'created_at.desc', limit: '250',
         });
         const result = await fetchJson<Array<Record<string, unknown>>>({
@@ -185,7 +211,11 @@ export default createHandler({
           id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
           text: redactAIText(item.text),
           rating: item.rating, sentiment: item.sentiment_label, category: item.category,
-          urgency: item.urgency_level, summary: redactAIText(item.summary), createdAt: item.created_at,
+          urgency: item.urgency_level, urgencyScore: item.urgency_score,
+          urgencyReasons: sanitizeAIAnalysisDetails(item.urgency_reasons), sentimentScore: item.sentiment_score,
+          confidence: item.confidence, summary: redactAIText(item.summary), createdAt: item.created_at,
+          analysisDetails: sanitizeAIAnalysisDetails(item.analysis_details), analysisModel: item.analysis_model,
+          analysisSchemaVersion: item.analysis_schema_version,
           ...(typeof item.recordVerified === 'boolean' ? { recordVerified: item.recordVerified } : {}),
           ...(typeof item.evidenceOrigin === 'string' ? { evidenceOrigin: item.evidenceOrigin } : {}),
         })),
