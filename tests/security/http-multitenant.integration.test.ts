@@ -212,7 +212,7 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
   assert.equal(typeof body.answer, 'string');
   assert.ok((body.answer as string).trim().length > 0, 'Groq must return a non-empty answer');
   assert.equal(typeof body.model, 'string');
-  assert.match(body.model as string, /^groq\\//, 'The response must identify Groq as the provider');
+  assert.equal((body.model as string).startsWith('groq/'), true, 'The response must identify Groq as the provider');
   assert.equal(body.evidenceCount, 0, 'The synthetic general question must not load workspace feedback');
   assert.equal(body.evidenceScope, 'none');
 });
