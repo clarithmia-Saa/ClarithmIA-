@@ -38,6 +38,9 @@ describe('central AI provider engine', () => {
       assert.match(serialized, /does not prove lag caused a loss/);
       assert.match(serialized, /overall confidence describes the reliability/);
       assert.match(serialized, /choose a concise, specific category/);
+      assert.match(serialized, /Strict separation of evaluation from operational facts/i);
+      assert.match(serialized, /“consegui baixar por CSV manual” is not praise/i);
+      assert.match(serialized, /“consigo encontrar tudo” does not cancel “não gostei”/i);
       assert.match(serialized, /never use channel, source, rating, language, IDs or other metadata as quoted evidence/);
       assert.ok(!serialized.includes('person@example.com'));
       assert.ok(!serialized.includes('+1 555 123 4567'));
