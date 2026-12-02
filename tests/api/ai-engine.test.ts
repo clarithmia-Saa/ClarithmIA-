@@ -874,4 +874,52 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('extracts Feedback N / Texto original completo blocks and normalizes operational facts to neutral sentiment', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const message = [
+      '**Feedback 1**',
+      '- **Texto original completo:** Como faço para alterar minha foto de perfil?',
+      '- **Sentimento:** Neutro',
+      '- **Justificativa:** Pergunta direta.',
+      '',
+      '**Feedback 6**',
+      '- **Texto original completo:** Nossa equipe está impedida de enviar propostas. Temos um prazo contratual hoje às 17h e não conseguimos trabalhar.',
+      '- **Sentimento:** Negativo',
+      '- **Urgência:** Crítica',
+      '- **Justificativa:** Bloqueio operacional.',
+      '',
+      '**Feedback 8**',
+      '- **Texto original completo:** O sistema está indisponível para todos os usuários. O atendimento está parado e a fila de solicitações continua crescendo.',
+      '- **Sentimento:** Negativo',
+      '- **Urgência:** Crítica',
+      '- **Justificativa:** Indisponibilidade geral.',
+    ].join('\\n');
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
+      assert.match(prompt, /Nossa equipe está impedida de enviar propostas/);
+      assert.match(prompt, /O sistema está indisponível para todos os usuários/);
+      assert.match(prompt, /one result for every source message/i);
+      const rows = [
+        '| 1 | Como faço para alterar minha foto de perfil? | Sentimento: Neutro; urgência Baixa. |',
+        '| 6 | Nossa equipe está impedida de enviar propostas. Temos um prazo contratual hoje às 17h e não conseguimos trabalhar. | Sentimento: Negativo; urgência Crítica. |',
+        '| 8 | O sistema está indisponível para todos os usuários. O atendimento está parado e a fila de solicitações continua crescendo. | Sentimento: Negativo; urgência Crítica. |',
+      ];
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\\n|---|---|---|\\n' + rows.join('\\n'), finish_reason: 'stop' } }],
+      }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(message, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.match(result.answer, /1 \\| Como faço para alterar minha foto de perfil/);
+    assert.match(result.answer, /6 \\| Nossa equipe[\\s\\S]*?Sentimento: Neutro; urgência Crítica/i);
+    assert.match(result.answer, /8 \\| O sistema[\\s\\S]*?Sentimento: Neutro; urgência Crítica/i);
+    assert.match(result.answer, /todos os 3 itens recebidos foram encontrados/i);
+    assert.doesNotMatch(result.answer, /análise incompleta/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
 });
