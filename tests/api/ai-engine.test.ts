@@ -230,8 +230,7 @@ describe('central AI provider engine', () => {
     // A malformed/empty hypothesis must be omitted, not rendered as an empty cause card.
     assert.equal(result.details?.rootCause, undefined);
     assert.equal(result.details?.impact?.confidence, 0);
-    assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
-    assert.equal(result.details?.recommendations?.length, 1);
+    assert.equal(result.details?.recommendations, undefined); // no exact source excerpt supports the recommendation.
     assert.ok(result.details?.confidenceNotes?.some((note) => /limited context/i.test(note)));
   });
 
