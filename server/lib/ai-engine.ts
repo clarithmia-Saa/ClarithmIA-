@@ -272,7 +272,7 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
   const text = normalizedEvidenceText(value);
   // Operational facts (errors, delays, outages) are not sentiment by themselves.
   // Require an explicit evaluative or emotional cue in the quoted source evidence.
-  const negativeCue = /\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\b/.test(text);
+  const negativeCue = /\b(?:not good|not helpful|not happy|unhappy|dissatisfied|disappointed|frustrated|frustrating|annoyed|angry|hate|hated|terrible|awful|horrible|poor|bad|worse|worst|do not like|dont like|did not like|didnt like|nao gostei|nao gosto|nao foi resolvido|problema nao resolvido|sem solucao|not resolved|problem remains unresolved|insatisfeito|insatisfeita|insatisfacao|decepcionad[oa]|decepcao|frustrad[oa]|frustracao|irritad[oa]|raiva|horrivel|pessim[oa]|ruim|lamentavel)\b/.test(text);
   // Remove explicitly negated positive expressions before checking praise.
   // Otherwise “não gostei” would match both polarities because “gostei” is
   // itself a positive lexical cue.
