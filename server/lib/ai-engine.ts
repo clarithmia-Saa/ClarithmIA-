@@ -611,6 +611,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     const compactPrompt = [
       'The previous draft exceeded the output limit. Produce a COMPLETE, self-contained answer now; do not continue the draft and do not stop mid-sentence.',
       'Mandatory compression: maximum 700 words unless the user supplied a multi-item batch; for a batch, preserve one concise result for EVERY supplied item, in the original order, even if that requires omitting secondary prose. Preserve exact counts, evidence-supported findings and limitations. Never invent, merge or silently omit items. End with a clear conclusion.',
+      STRICT_SENTIMENT_SEPARATION_RULE,
       'User request: ' + message.slice(0, 3000),
       'Workspace evidence (authoritative, complete JSON): ' + workspaceEvidencePromptJson(context),
     ].join('\n\n');
@@ -621,6 +622,8 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     if (missingItems.length && deadlineAt - Date.now() > 1800) {
       const repairPrompt = [
         'Complete only the missing rows of a direct-text analysis. Do not repeat existing rows and do not consult any workspace, database, IDs or external sources.',
+        STRICT_SENTIMENT_SEPARATION_RULE,
+        'For each row, classify sentiment only from explicit evaluative/emotional wording; keep operational impact and urgency separate. Mixed requires distinct positive and negative evaluations with separate exact evidence.',
         'Return a Markdown table with columns: Nº | Texto original completo | Análise semântica concisa.',
         'Copy each source text exactly into its row. Do not paraphrase, truncate, complete, omit or replace it with a placeholder.',
         'Missing source items: ' + JSON.stringify(missingItems),
