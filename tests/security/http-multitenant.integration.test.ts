@@ -154,7 +154,7 @@ test('AI artifact create, download integrity and cross-tenant isolation', { skip
   let artifactId = '';
   try {
     const created = await request(
-      '/api/ai/artifacts?format=csv',
+      '/api/ai/artifacts?format=csv&source=chat',
       tokenA,
       config.organizationA,
       'POST',
