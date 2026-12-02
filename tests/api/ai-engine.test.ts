@@ -901,7 +901,7 @@ describe('central AI provider engine', () => {
     const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
     assert.match(result.answer, /todos os 4 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /análise incompleta|não foi possível validar/i);
-    assert.equal((result.answer.match(/^\|\s*[1-4]\s*\\|/gm) ?? []).length, 4);
+    assert.equal(result.answer.split(/\r?\n/).filter((line) => /^\|\s*[1-4]\s*\|/.test(line)).length, 4);
     assert.equal(mock.calls.length, 1);
   });
 
