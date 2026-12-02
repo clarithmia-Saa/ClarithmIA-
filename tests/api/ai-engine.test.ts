@@ -856,6 +856,7 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /choose exactly one label/i);
       assert.match(prompt, /same-day contractual deadline is Crítica/i);
       assert.match(prompt, /working workaround that restores the user’s core task.*is Baixa—not Média/i);
+      assert.match(prompt, /factual acknowledgment.*must not be described as praise or as the positive side of mixed sentiment/i);
       assert.doesNotMatch(prompt, /'\\s*\\+\\s*STRICT_URGENCY_CALIBRATION_RULE/);
       return new Response(JSON.stringify({
         choices: [{ message: { content: firstTable + '\n\n' + duplicate }, finish_reason: 'stop' }],
