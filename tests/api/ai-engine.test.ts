@@ -855,6 +855,7 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
       assert.match(prompt, /choose exactly one label/i);
       assert.match(prompt, /same-day contractual deadline is Crítica/i);
+      assert.match(prompt, /working workaround that restores the user’s core task.*is Baixa—not Média/i);
       return new Response(JSON.stringify({
         choices: [{ message: { content: firstTable + '\n\n' + duplicate }, finish_reason: 'stop' }],
       }), { status: 200 });
