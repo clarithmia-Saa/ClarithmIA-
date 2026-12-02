@@ -287,7 +287,7 @@ describe('central AI provider engine', () => {
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.deepEqual(result.details?.intent?.evidence, ['three-day wait']);
-    assert.deepEqual(result.details?.rootCause?.evidence, []);
+    assert.equal(result.details?.rootCause, undefined);
   });
 
   it('does not derive negative sentiment from a score without explicit evaluative evidence', async () => {
@@ -341,8 +341,7 @@ describe('central AI provider engine', () => {
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.doesNotMatch(result.summary, /feedback ID 8|workspace history/i);
     assert.deepEqual(result.details?.intent?.evidence, ['three-day wait']);
-    assert.equal(result.details?.rootCause?.hypothesis, '');
-    assert.deepEqual(result.details?.rootCause?.contributingFactors, []);
+    assert.equal(result.details?.rootCause, undefined);
     assert.equal(result.details?.impact?.experience, undefined);
     assert.equal(result.details?.impact?.retention, undefined);
     assert.equal(result.details?.relatedPatterns, undefined);
