@@ -152,12 +152,12 @@ export default createHandler({
           const row = await loadFeedback(identity.orgId, targetFeedbackId, deadlineAt, log);
           feedbacks.push({
             id: row.id, source: row.source, channel: row.channel, subject: redactAIText(row.subject),
-            text: redactAIText(row.text), rating: row.rating, createdAt: row.created_at,
-            sentiment: row.sentiment_label, sentimentScore: row.sentiment_score,
-            category: row.category, urgency: row.urgency_level, urgencyScore: row.urgency_score,
-            urgencyReasons: sanitizeAIAnalysisDetails(row.urgency_reasons), confidence: row.confidence,
-            analysisDetails: sanitizeAIAnalysisDetails(row.analysis_details), analysisModel: row.analysis_model,
-            analysisSchemaVersion: row.analysis_schema_version,
+            text: redactAIText(row.text), rating: row.rating, created_at: row.created_at,
+            sentiment_label: row.sentiment_label, sentiment_score: row.sentiment_score,
+            category: row.category, urgency_level: row.urgency_level, urgency_score: row.urgency_score,
+            urgency_reasons: sanitizeAIAnalysisDetails(row.urgency_reasons), confidence: row.confidence,
+            summary: row.summary, analysis_details: sanitizeAIAnalysisDetails(row.analysis_details),
+            analysis_model: row.analysis_model, analysis_schema_version: row.analysis_schema_version,
             recordVerified: true,
           });
         } catch (error) {
