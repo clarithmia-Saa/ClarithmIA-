@@ -60,6 +60,20 @@ export function sanitizeAIAnalysisDetails(value: unknown, depth = 0): unknown {
   return output;
 }
 
+export function mapFeedbackContext(item: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
+    text: redactAIText(item.text), rating: item.rating, sentiment: item.sentiment_label,
+    category: item.category, urgency: item.urgency_level, urgencyScore: item.urgency_score,
+    urgencyReasons: sanitizeAIAnalysisDetails(item.urgency_reasons), sentimentScore: item.sentiment_score,
+    confidence: item.confidence, summary: redactAIText(item.summary), createdAt: item.created_at,
+    analysisDetails: sanitizeAIAnalysisDetails(item.analysis_details), analysisModel: item.analysis_model,
+    analysisSchemaVersion: item.analysis_schema_version,
+    ...(typeof item.recordVerified === 'boolean' ? { recordVerified: item.recordVerified } : {}),
+    ...(typeof item.evidenceOrigin === 'string' ? { evidenceOrigin: item.evidenceOrigin } : {}),
+  };
+}
+
 export function redactAIText(value: unknown, maxLength: number | null = 900): string {
   const redacted = (typeof value === 'string' ? value : '')
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email redacted]')
@@ -208,18 +222,7 @@ export default createHandler({
             : workspaceQuery
               ? 'The supplied records are up to 250 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
               : 'No workspace feedback was loaded; answer general questions without implying workspace evidence.',
-        feedbacks: feedbacks.map((item) => ({
-          id: item.id, source: item.source, channel: item.channel, subject: redactAIText(item.subject),
-          text: redactAIText(item.text),
-          rating: item.rating, sentiment: item.sentiment_label, category: item.category,
-          urgency: item.urgency_level, urgencyScore: item.urgency_score,
-          urgencyReasons: sanitizeAIAnalysisDetails(item.urgency_reasons), sentimentScore: item.sentiment_score,
-          confidence: item.confidence, summary: redactAIText(item.summary), createdAt: item.created_at,
-          analysisDetails: sanitizeAIAnalysisDetails(item.analysis_details), analysisModel: item.analysis_model,
-          analysisSchemaVersion: item.analysis_schema_version,
-          ...(typeof item.recordVerified === 'boolean' ? { recordVerified: item.recordVerified } : {}),
-          ...(typeof item.evidenceOrigin === 'string' ? { evidenceOrigin: item.evidenceOrigin } : {}),
-        })),
+        feedbacks: feedbacks.map(mapFeedbackContext),
       };
       if (requestedFormat) {
         if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
