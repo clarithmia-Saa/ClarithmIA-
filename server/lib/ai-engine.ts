@@ -600,6 +600,22 @@ function directBatchTableCells(line: string): string[] {
   return withoutEdges.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
 }
 
+function directBatchCellsForSource(cells: string[], expectedText: string): string[] {
+  const expected = normalizedEvidenceText(expectedText);
+  if (!expected || cells.length < 3) return cells;
+
+  // Some providers emit a literal pipe in the source cell without Markdown
+  // escaping it. Rejoin the smallest sequence of cells that reproduces the
+  // complete known source text, leaving the remaining cells as analysis data.
+  for (let end = 2; end < cells.length; end++) {
+    const sourceCell = cells.slice(1, end).join(' | ');
+    if (normalizedEvidenceText(sourceCell).includes(expected)) {
+      return [cells[0] ?? '', sourceCell, ...cells.slice(end)];
+    }
+  }
+  return cells;
+}
+
 function isDirectBatchTableRow(line: string): boolean {
   return /\|/.test(line) && directBatchTableCells(line).length >= 2;
 }
@@ -629,17 +645,18 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
       else if (line.trim() && tableStarted && !/^\s*\|/.test(line)) prose.push(line);
       continue;
     }
-    const cells = directBatchTableCells(line);
-    const number = Number(cells[0]);
+    const rawCells = directBatchTableCells(line);
+    const number = Number(rawCells[0]);
     if (!Number.isSafeInteger(number) || number < 1) {
       if (separatorIndex !== index && line.trim()) prose.push(line);
       continue;
     }
     tableStarted = true;
-    const sourceCell = normalizedEvidenceText(cells[1] ?? '');
     const expected = expectedByNumber.get(number);
+    const cells = expected ? directBatchCellsForSource(rawCells, expected) : rawCells;
+    const sourceCell = normalizedEvidenceText(cells[1] ?? '');
     const complete = Boolean(expected && sourceCell.includes(expected));
-    const normalizedLine = '| ' + cells.join(' | ') + ' |';
+    const normalizedLine = '| ' + cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ') + ' |';
     const existing = rows.get(number);
     if (!existing || (complete && !existing.complete)) rows.set(number, { line: normalizedLine, complete });
   }
@@ -653,9 +670,11 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
 function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): DirectBatchItem[] {
   const rows = answer.split(/\r?\n/).flatMap((line) => {
     if (!isDirectBatchTableRow(line)) return [];
-    const cells = directBatchTableCells(line);
-    const number = Number(cells[0]);
+    const rawCells = directBatchTableCells(line);
+    const number = Number(rawCells[0]);
     if (!Number.isSafeInteger(number)) return [];
+    const item = items.find((candidate) => candidate.number === number);
+    const cells = item ? directBatchCellsForSource(rawCells, item.text) : rawCells;
     return [{ number, sourceCell: cells[1] ?? '' }];
   });
   return items.filter(({ number, text }) => {
