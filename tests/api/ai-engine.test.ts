@@ -227,8 +227,8 @@ describe('central AI provider engine', () => {
     // Invalid intent labels are omitted rather than replaced with a misleading classification.
     assert.equal(result.details?.intent, undefined);
     assert.equal(result.details?.emotionalIntensity, 100);
-    assert.equal(result.details?.rootCause?.hypothesis, '');
-    assert.equal(result.details?.rootCause?.needsInvestigation, true);
+    // A malformed/empty hypothesis must be omitted, not rendered as an empty cause card.
+    assert.equal(result.details?.rootCause, undefined);
     assert.equal(result.details?.impact?.confidence, 0);
     assert.equal(result.details?.recommendations?.[0]?.action, 'investigate');
     assert.equal(result.details?.recommendations?.length, 1);
