@@ -150,16 +150,16 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
 
 
 test('AI artifact create, download integrity and cross-tenant isolation', { skip: !required && skipReason }, async () => {
-  const csv = 'metric,value\\nfeedback_count,3\\n';
+  const csv = '\uFEFFMetric;Value\\r\\nFeedback count;3\\r\\n';
   let artifactId = '';
   try {
     const created = await request(
-      '/api/ai/artifacts?format=csv&source=chat',
+      '/api/ai/artifacts?format=csv',
       tokenA,
       config.organizationA,
       'POST',
-      csv,
-      'text/csv',
+      JSON.stringify({ title: 'Multi-tenant artifact verification', source: 'chat', document: { title: 'Multi-tenant artifact verification', columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Value' }], rows: [{ metric: 'Feedback count', value: 3 }] } }),
+      'application/json',
     );
     assert.equal(created.status, 201, `Artifact creation failed: ${await responseDiagnostic(created)}`);
     const createdBody = await expectJson(created);
