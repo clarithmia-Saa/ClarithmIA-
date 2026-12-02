@@ -136,6 +136,39 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('normalizes direct-batch sentiment labels using explicit source evidence', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const inputs = [
+      '1. "Não gostei da nova disposição dos menus, mas consigo encontrar tudo."',
+      '2. "O sistema está indisponível para todos os operadores há duas horas."',
+      '3. "Gostei do atendimento, mas meu problema não foi resolvido."',
+      '4. "A exportação falhou, mas consegui baixar por CSV manual."',
+    ].join('\\n');
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /Strict separation of evaluation from operational facts/i);
+      const rows = [
+        '| 1 | Não gostei da nova disposição dos menus, mas consigo encontrar tudo. | Sentimento: Misto. |',
+        '| 2 | O sistema está indisponível para todos os operadores há duas horas. | Sentimento: Negativo. |',
+        '| 3 | Gostei do atendimento, mas meu problema não foi resolvido. | Sentimento: Positivo. |',
+        '| 4 | A exportação falhou, mas consegui baixar por CSV manual. | Sentimento: Misto. |',
+      ];
+      return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\\n|---|---|---|\\n' + rows.join('\\n') }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Analise individualmente cada feedback:\\n' + inputs, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.match(result.answer, /1 \\| Não gostei[\\s\\S]*?Sentimento: Negativo/i);
+    assert.match(result.answer, /2 \\| O sistema[\\s\\S]*?Sentimento: Neutro/i);
+    assert.match(result.answer, /3 \\| Gostei[\\s\\S]*?Sentimento: Misto/i);
+    assert.match(result.answer, /4 \\| A exportação[\\s\\S]*?Sentimento: Neutro/i);
+    assert.match(result.answer, /4 itens recebidos foram encontrados/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('repairs missing or truncated direct-batch rows and validates exact source text', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
