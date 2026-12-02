@@ -855,8 +855,11 @@ describe('central AI provider engine', () => {
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
       assert.match(prompt, /choose exactly one label/i);
       assert.match(prompt, /same-day contractual deadline is Crítica/i);
+      assert.match(prompt, /complete\/system-wide outage explicitly affecting all users.*is Crítica/i);
       assert.match(prompt, /working workaround that restores the user’s core task.*is Baixa—not Média/i);
       assert.match(prompt, /factual acknowledgment.*must not be described as praise or as the positive side of mixed sentiment/i);
+      assert.match(prompt, /“consigo encontrar tudo o que preciso” describes retained functionality\/usability as a fact/i);
+      assert.match(prompt, /classify sentiment as Negativo/i);
       assert.doesNotMatch(prompt, /'\\s*\\+\\s*STRICT_URGENCY_CALIBRATION_RULE/);
       return new Response(JSON.stringify({
         choices: [{ message: { content: firstTable + '\n\n' + duplicate }, finish_reason: 'stop' }],
