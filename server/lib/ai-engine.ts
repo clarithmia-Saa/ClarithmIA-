@@ -520,7 +520,9 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
   const lines = answer.split(/\r?\n/);
   const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento|analise|resultado|analysis|result/i.test(line));
   if (headerIndex < 0) return answer;
-  const headers = lines[headerIndex].split('|').map((cell) => normalizedEvidenceText(cell));
+  const headerLine = lines[headerIndex];
+  if (!headerLine) return answer;
+  const headers = headerLine.split('|').map((cell) => normalizedEvidenceText(cell));
   const sentimentColumn = headers.findIndex((cell) => /sentimento|sentiment/.test(cell));
   const analysisColumn = headers.findIndex((cell) => /analise|resultado|analysis|result/.test(cell));
   const targetColumn = sentimentColumn >= 1 ? sentimentColumn : analysisColumn;
@@ -528,11 +530,14 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
 
   for (const item of items) {
     const rowIndex = lines.findIndex((line) =>
-      new RegExp('^\s*\|\s*' + item.number + '\s*\|').test(line));
+      new RegExp('^\\s*\\|\\s*' + item.number + '\\s*\\|').test(line));
     if (rowIndex < 0) continue;
-    const cells = lines[rowIndex].split('|');
+    const row = lines[rowIndex];
+    if (!row) continue;
+    const cells = row.split('|');
     if (targetColumn >= cells.length - 1) continue;
-    const original = cells[targetColumn].trim();
+    const original = cells[targetColumn]?.trim();
+    if (!original) continue;
     const marker = /((?:sentimento|sentiment)\s*:\s*)(positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\b/i;
     const match = original.match(marker);
     if (sentimentColumn < 1 && !match) continue;
