@@ -453,8 +453,8 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
   const lines = message.split(/\r?\n/);
   const numberedLine = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
   const feedbackHeaders = lines.flatMap((line, index) => {
-    const clean = line.replace(/\\*{1,2}/g, '').trim();
-    const match = clean.match(/^(?:[-*]\\s*)?feedback\\s*(\\d{1,3})\\s*:?\\s*$/i);
+    const clean = line.replace(/\*{1,2}/g, '').trim();
+    const match = clean.match(/^(?:[-*]\s*)?feedback\s*(\d{1,3})\s*:?\s*$/i);
     return match ? [{ index, number: Number(match[1]) }] : [];
   });
   if (feedbackHeaders.length >= 2) {
@@ -466,17 +466,17 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
       const end = feedbackHeaders[position + 1]?.index ?? lines.length;
       const section = lines.slice(current.index + 1, end);
       const textIndex = section.findIndex((line) =>
-        /^(?:[-*]\\s*)?texto original completo\\s*:/i.test(line.replace(/\\*{1,2}/g, '').trim()));
+        /^(?:[-*]\s*)?texto original completo\s*:/i.test(line.replace(/\*{1,2}/g, '').trim()));
       if (textIndex < 0) continue;
-      const firstLine = section[textIndex]!.replace(/\\*{1,2}/g, '').trim().replace(
-        /^(?:[-*]\\s*)?texto original completo\\s*:\\s*/i, '',
+      const firstLine = section[textIndex]!.replace(/\*{1,2}/g, '').trim().replace(
+        /^(?:[-*]\s*)?texto original completo\s*:\s*/i, '',
       ).trim();
       const textLines = firstLine ? [firstLine] : [];
       for (const line of section.slice(textIndex + 1)) {
-        if (/^(?:[-*]\\s*)?(?:sentimento|inten[cç][aã]o|urg[eê]ncia|evid[eê]ncias?|justificativa)\\b/i.test(line.replace(/\\*{1,2}/g, '').trim())) break;
+        if (/^(?:[-*]\s*)?(?:sentimento|inten[cç][aã]o|urg[eê]ncia|evid[eê]ncias?|justificativa)\b/i.test(line.replace(/\*{1,2}/g, '').trim())) break;
         textLines.push(line);
       }
-      const text = textLines.join('\\n').trim();
+      const text = textLines.join('\n').trim();
       if (!text) continue;
       seen.add(current.number);
       parsed.push({ number: current.number, text });
