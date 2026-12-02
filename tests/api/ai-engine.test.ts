@@ -896,7 +896,7 @@ describe('central AI provider engine', () => {
       '- **Sentimento:** Negativo',
       '- **Urgência:** Crítica',
       '- **Justificativa:** Indisponibilidade geral.',
-    ].join('\\n');
+    ].join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
@@ -909,7 +909,7 @@ describe('central AI provider engine', () => {
         '| 8 | O sistema está indisponível para todos os usuários. O atendimento está parado e a fila de solicitações continua crescendo. | Sentimento: Negativo; urgência Crítica. |',
       ];
       return new Response(JSON.stringify({
-        choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\\n|---|---|---|\\n' + rows.join('\\n'), finish_reason: 'stop' } }],
+        choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\\n|---|---|---|\\n' + rows.join('\n'), finish_reason: 'stop' } }],
       }), { status: 200 });
     });
     restoreFetch = mock.restore;
