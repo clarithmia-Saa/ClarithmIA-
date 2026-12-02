@@ -963,13 +963,13 @@ describe('central AI provider engine', () => {
       'Analise estes feedbacks:',
       '1. O sistema mostra "erro A | erro B" ao exportar o relatório.',
       '2. O relatório abre normalmente depois da atualização.',
-    ].join('\\n');
+    ].join('\n');
     const response = [
       '| Nº | Texto original completo | Análise semântica concisa |',
       '|---|---|---|',
       '| 1 | O sistema mostra "erro A | erro B" ao exportar o relatório. | Neutro; relato factual. |',
       '| 2 | O relatório abre normalmente depois da atualização. | Neutro; sem avaliação explícita. |',
-    ].join('\\n');
+    ].join('\n');
     const mock = mockFetch(() => new Response(JSON.stringify({
       choices: [{ message: { content: response }, finish_reason: 'stop' }],
     }), { status: 200 }));
