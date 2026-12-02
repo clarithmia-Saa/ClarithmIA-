@@ -29,7 +29,9 @@ function mockSupabase(membership: Array<Record<string, unknown>>, rpcStatus = 20
         period: { from: '2026-11-01T00:00:00.000Z', to: '2026-11-12T00:00:00.000Z', timezone: 'UTC' },
         kpis: { total_feedback: 12, positive_percent: 50, high_urgency_count: 2, critical_count: 1 },
         sentiment: { positive: 6, neutral: 3, negative: 3 },
-        series: [], integrations: { total: 1, connected: 1, error: 0, pending: 0, items: [] },
+        series: [],
+        collective_topics: { minimum_feedback: 3, total_patterns: 1, items: [{ key: 'onboarding', label: 'Onboarding', feedback_count: 4, active_days: 3, first_seen: '2026-11-02T00:00:00.000Z', last_seen: '2026-11-10T00:00:00.000Z', sentiment: { positive: 1, neutral: 1, negative: 2 }, evidence: [{ feedback_id: 12, created_at: '2026-11-10T00:00:00.000Z', excerpt: 'O onboarding falha ao salvar.' }] }] },
+        integrations: { total: 1, connected: 1, error: 0, pending: 0, items: [] },
       }, rpcStatus);
     }
     return jsonResponse({ message: 'unexpected request' }, 404);
@@ -49,6 +51,9 @@ describe('Dashboard analytics API', () => {
     const result = await response.json() as any;
     assert.equal(result.ok, true);
     assert.equal(result.analytics.kpis.total_feedback, 12);
+    assert.equal(result.analytics.collective_topics.minimum_feedback, 3);
+    assert.equal(result.analytics.collective_topics.items[0].feedback_count, 4);
+    assert.equal(result.analytics.collective_topics.items[0].evidence[0].feedback_id, 12);
     const rpc = calls.find((call) => call.url.includes('/rpc/dashboard_analytics'));
     assert.ok(rpc);
     assert.equal(rpc.headers.authorization, 'Bearer ' + TOKEN);
