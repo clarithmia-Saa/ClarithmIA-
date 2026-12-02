@@ -874,6 +874,37 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('validates complete direct-batch source cells when Markdown rows omit outer pipes', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const source = [
+      'Analise estes feedbacks:',
+      '1. Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar.',
+      '2. Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso.',
+      '3. O atendimento foi excelente, mas meu problema continua sem solução. Já expliquei a situação duas vezes.',
+      '4. A equipe resolveu meu problema rapidamente. Fiquei muito satisfeito com o suporte recebido.',
+    ].join('\\n');
+    const response = [
+      '**Nº | Texto original completo | Sentimento | Evidências positivas | Evidências negativas | Justificativa**',
+      '---|---|---|---|---|---|',
+      '1 | Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar. | Positivo | elogio explícito | Nenhuma | Satisfação explícita.',
+      '2 | Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso. | Negativo | Nenhuma | “Não gostei da atualização.” | Insatisfação explícita.',
+      '3 | O atendimento foi excelente, mas meu problema continua sem solução. Já expliquei a situação duas vezes. | Misto | “O atendimento foi excelente.” | “Meu problema continua sem solução.” | Avaliações opostas explícitas.',
+      '4 | A equipe resolveu meu problema rapidamente. Fiquei muito satisfeito com o suporte recebido. | Positivo | “Fiquei muito satisfeito com o suporte recebido.” | Nenhuma | Satisfação explícita.',
+    ].join('\\n');
+    const mock = mockFetch(() => new Response(JSON.stringify({
+      choices: [{ message: { content: response }, finish_reason: 'stop' }],
+    }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.match(result.answer, /todos os 4 itens recebidos foram encontrados/i);
+    assert.doesNotMatch(result.answer, /análise incompleta|não foi possível validar/i);
+    assert.equal((result.answer.match(/^\\|\\s*[1-4]\\s*\\|/gm) ?? []).length, 4);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('extracts Feedback N / Texto original completo blocks and normalizes operational facts to neutral sentiment', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
