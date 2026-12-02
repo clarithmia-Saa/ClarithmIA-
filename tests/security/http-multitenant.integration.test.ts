@@ -51,13 +51,14 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.access_token as string;
 }
 
-async function request(path: string, token?: string, organizationId?: string): Promise<Response> {
+async function request(path: string, token?: string, organizationId?: string, method = 'GET', body?: string, contentType?: string): Promise<Response> {
   const headers = new Headers({ accept: 'application/json' });
   headers.set('x-vercel-protection-bypass', config.bypassSecret!);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
+  if (contentType) headers.set('content-type', contentType);
   assert.ok(baseUrl, 'Preview URL configuration must be validated before requests');
-  return fetch(new URL(path, baseUrl), { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+  return fetch(new URL(path, baseUrl), { method, headers, ...(body === undefined ? {} : { body }), redirect: 'error', signal: AbortSignal.timeout(15_000) });
 }
 
 async function responseDiagnostic(response: Response): Promise<string> {
@@ -146,3 +147,41 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
     assert.equal(response.status, 403, `Cross-tenant Reports access must be denied: ${await responseDiagnostic(response)}`);
   });
 }
+
+
+test('AI artifact create, download integrity and cross-tenant isolation', { skip: !required && skipReason }, async () => {
+  const csv = 'metric,value\\nfeedback_count,3\\n';
+  let artifactId = '';
+  try {
+    const created = await request(
+      '/api/ai/artifacts?format=csv',
+      tokenA,
+      config.organizationA,
+      'POST',
+      csv,
+      'text/csv',
+    );
+    assert.equal(created.status, 201, `Artifact creation failed: ${await responseDiagnostic(created)}`);
+    const createdBody = await expectJson(created);
+    assert.ok(createdBody.artifact && typeof createdBody.artifact === 'object');
+    const artifact = createdBody.artifact as Record<string, unknown>;
+    assert.equal(artifact.format, 'csv');
+    assert.equal(artifact.source_module, 'chat');
+    assert.equal(typeof artifact.id, 'string');
+    artifactId = artifact.id as string;
+
+    const downloaded = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenA, config.organizationA);
+    assert.equal(downloaded.status, 200, `Artifact download failed: ${await responseDiagnostic(downloaded)}`);
+    assert.equal(downloaded.headers.get('content-type'), 'text/csv');
+    assert.equal(downloaded.headers.get('x-artifact-id'), artifactId);
+    assert.equal(await downloaded.text(), csv);
+
+    const crossTenant = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenB, config.organizationB);
+    assert.equal(crossTenant.status, 404, 'An artifact from another tenant must not be discoverable or downloadable');
+  } finally {
+    if (artifactId) {
+      const removed = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenA, config.organizationA, 'DELETE');
+      assert.ok(removed.status === 200 || removed.status === 204, `Artifact cleanup failed with HTTP ${removed.status}`);
+    }
+  }
+});
