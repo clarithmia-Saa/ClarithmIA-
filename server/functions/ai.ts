@@ -11,7 +11,8 @@ type FeedbackRow = {
   author_name: string; author_handle: string | null; subject: string | null; text: string;
   rating: number | null; url: string | null; language: string | null; metadata: Record<string, unknown> | null;
   created_at: string; received_at: string;
-  sentiment_score?: number | null; urgency_score?: number | null; urgency_reasons?: unknown;
+  sentiment_label?: string | null; sentiment_score?: number | null; category?: string | null;
+  urgency_level?: string | null; summary?: string | null; urgency_score?: number | null; urgency_reasons?: unknown;
   confidence?: number | null; analysis_details?: unknown; analysis_model?: string | null;
   analysis_schema_version?: string | null;
 };
@@ -25,7 +26,7 @@ function backendConfig() {
 }
 
 function feedbackSelect() {
-  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','sentiment_score','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
+  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','sentiment_label','sentiment_score','category','urgency_level','summary','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
 }
 
 function requestedFeedbackId(message: string): number | null {
