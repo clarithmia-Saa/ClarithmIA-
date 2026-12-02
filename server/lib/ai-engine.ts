@@ -196,13 +196,16 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
     ? intentRaw.label as typeof intentLabels[number] : undefined;
   const rootRaw = record(raw.rootCause);
   const rootHypothesis = safeAnalysisText(rootRaw.hypothesis, '', 500);
+  const rootEvidence = evidenceFromRecord(rootRaw.evidence, safe);
   const impactRaw = record(raw.impact);
   const impactEvidence = evidenceFromRecord(impactRaw.evidence, safe);
-  const feedbackText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
-  const supportsExperience = /\b(atrapalh|prejudic|afet|impact|dificult|problema|ruim|falh|trav|lag|demor|esper)/.test(feedbackText);
-  const supportsRetention = /\b(cancel|desist|abandon|parar de assistir|deixei de usar|nao volto|churn|sair)/.test(feedbackText);
-  const supportsReputation = /\b(reputac|credibilidade|confianca|imagem da marca)/.test(feedbackText);
-  const supportsOperations = /\b(equipe|processo|operac|atendimento|suporte|prazo|fila|sistema indisponivel)/.test(feedbackText);
+  const evidenceSupports = (pattern: RegExp) => impactEvidence.some((quote) => pattern.test(normalizedEvidenceText(quote)));
+  // Validate each impact dimension against its own cited excerpt. A valid quote
+  // for one dimension must not unlock unrelated claims in the same impact object.
+  const supportsExperience = evidenceSupports(/\b(atrapalh|prejudic|afet|impact|dificult|problema|ruim|falh|trav|lag|demor|esper|wait|delay|slow|error|crash|fail|block|dissatisf)/);
+  const supportsRetention = evidenceSupports(/\b(cancel|desist|abandon|parar de assistir|deixei de usar|nao volto|churn|sair|stop using|unsubscribe|leave the service)/);
+  const supportsReputation = evidenceSupports(/\b(reputac|credibilidade|confianca|imagem da marca|reputation|credibility|brand image|trust)/);
+  const supportsOperations = evidenceSupports(/\b(equipe|processo|operac|atendimento|suporte|prazo|fila|sistema indisponivel|team|workflow|operations|support|deadline|queue|service unavailable)/);
   const recommendations = Array.isArray(raw.recommendations) ? raw.recommendations.slice(0, 8).flatMap((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
     const item = record(entry);
@@ -210,8 +213,9 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
     const action = actions.includes(item.action as typeof actions[number]) ? item.action as typeof actions[number] : 'investigate';
     const title = safeAnalysisText(item.title, '', 140);
     const rationale = safeAnalysisText(item.rationale, '', 500);
-    if (!title || !rationale) return [];
-    return [{ action, title, rationale, evidence: evidenceFromRecord(item.evidence, safe) }];
+    const evidence = evidenceFromRecord(item.evidence, safe);
+    if (!title || !rationale || evidence.length === 0) return [];
+    return [{ action, title, rationale, evidence }];
   }) : undefined;
   const semanticRaw = record(raw.semanticContext);
   const semanticContext = optionalText(semanticRaw.domain, 100) && optionalText(semanticRaw.interpretation, 300)
@@ -245,10 +249,10 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
       evidence: evidenceFromRecord(intentRaw.evidence, safe),
     } } : {}),
     ...(typeof raw.emotionalIntensity === 'number' ? { emotionalIntensity: Math.round(clamp(raw.emotionalIntensity, 0, 100, 0)) } : {}),
-    ...(rootHypothesis ? { rootCause: {
+    ...(rootHypothesis && rootEvidence.length ? { rootCause: {
       hypothesis: rootHypothesis,
       contributingFactors: asStringArray(rootRaw.contributingFactors, 2).filter((entry) => !hasCrossRecordClaim(entry)),
-      evidence: evidenceFromRecord(rootRaw.evidence, safe),
+      evidence: rootEvidence,
       needsInvestigation: rootRaw.needsInvestigation !== false,
     } } : {}),
     ...(Object.keys(impactRaw).length ? { impact: {
@@ -437,7 +441,7 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
     'Semantic context is mandatory before classification: identify the domain and interpret ambiguous words from the whole sentence, not from isolated keywords. For example, “bot/bots” may mean an in-game computer-controlled opponent, a customer-service chatbot, an automated social account, a moderation agent or a software automation; determine which meaning is supported by nearby verbs, objects and domain clues. “Difficulty against bots” in a gaming/racing context refers to opponents/gameplay, not customer support or automation tooling. “Bot does not answer customers” refers to a support chatbot. If context does not disambiguate, explicitly mark the term ambiguous, lower semantic and overall confidence, and do not force a specific category. Never treat a word list as a substitute for sentence-level interpretation.',
     'Return semanticContext.domain and semanticContext.interpretation as concise explanations grounded in this record. Include ambiguousTerms only when a term has multiple plausible meanings in context. Do not infer a domain solely from source/channel metadata.',
 
-    'Evidence quality rules: do not cite an ID as evidence text. Never use positional labels such as R01/R02. For any recommendation, retain only evidence excerpts that occur verbatim in this record. A generic issue mention does not establish a system-wide defect, churn, loss of users or operational impact.' ,
+    'Evidence quality rules: do not cite an ID as evidence text. Never use positional labels such as R01/R02. Every root-cause hypothesis, impact dimension and recommendation must include at least one exact evidence excerpt that directly supports that specific claim; omit the field or recommendation when no such excerpt exists. Evidence for experience impact does not automatically support retention, reputation or operations impact. For any recommendation, retain only evidence excerpts that occur verbatim in this record. A generic issue mention does not establish a system-wide defect, churn, loss of users or operational impact.' ,
     'Impact rules: distinguish direct impact explicitly stated by the author from possible downstream consequences. Populate impact dimensions only when supported by the text or metadata. If a consequence is merely conceivable, leave that dimension empty rather than describing a generic scenario. Never claim that a problem caused a result unless the text establishes that causal link.',
     'Confidence rules: overall confidence describes the reliability of the complete analysis, not just the sentiment label. A clearly positive/negative phrase may support high confidence in sentiment while confidence in intent, cause, impact and overall analysis remains lower. Reduce overall confidence when context, cause or consequences are unknown. Do not assign arbitrary precision such as 85% without strong evidence.',
     'Urgency rules: use only evidence about severity, scope, explicit impact and time sensitivity. Do not assign high urgency merely because an integration or feature is reported as broken; establish whether it blocks work, affects multiple users, or has a time-sensitive consequence. Do not assume an integration is essential. Recurrence may be considered only when multiple records are actually supplied. Emotional wording alone does not increase urgency. If the text contains no urgency signal but also lacks enough context to assess operational risk, say “urgency indeterminate; no urgency signal identified in the available text” in reasons rather than claiming that urgency was conclusively low. Reserve low for cases where available evidence supports that no timely action is needed. Keep score and level consistent: low 0-34, medium 35-64, high 65-84, critical 85-100.',
