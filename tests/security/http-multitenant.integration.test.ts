@@ -185,3 +185,34 @@ test('AI artifact create, download integrity and cross-tenant isolation', { skip
     }
   }
 });
+
+
+test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async () => {
+  const statusResponse = await request('/api/ai', tokenA, config.organizationA);
+  assert.equal(statusResponse.status, 200, `AI provider status failed: ${await responseDiagnostic(statusResponse)}`);
+  const statusBody = await expectJson(statusResponse);
+  assert.ok(statusBody.providers && typeof statusBody.providers === 'object');
+  const providers = statusBody.providers as Record<string, unknown>;
+  assert.ok(providers.groq && typeof providers.groq === 'object');
+  const groq = providers.groq as Record<string, unknown>;
+  assert.equal(groq.configured, true, 'Preview runtime must have GROQ_API_KEY configured');
+  assert.equal(groq.realWorkspaceDataEnabled, true);
+  assert.equal(groq.zeroDataRetentionConfirmed, true);
+
+  const response = await request(
+    '/api/ai',
+    tokenA,
+    config.organizationA,
+    'POST',
+    JSON.stringify({ action: 'chat', message: 'Explique em uma frase a diferença entre feedback e insight.' }),
+    'application/json',
+  );
+  assert.equal(response.status, 200, `Real Groq chat request failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0, 'Groq must return a non-empty answer');
+  assert.equal(typeof body.model, 'string');
+  assert.match(body.model as string, /^groq\\//, 'The response must identify Groq as the provider');
+  assert.equal(body.evidenceCount, 0, 'The synthetic general question must not load workspace feedback');
+  assert.equal(body.evidenceScope, 'none');
+});
