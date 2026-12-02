@@ -146,6 +146,7 @@ describe('central AI provider engine', () => {
       '2. "O sistema está indisponível para todos os operadores há duas horas."',
       '3. "Gostei do atendimento, mas meu problema não foi resolvido."',
       '4. "A exportação falhou, mas consegui baixar por CSV manual."',
+      '5. "Por que vocês ainda não corrigiram esse problema? Já tentei utilizar o recurso várias vezes e continuo sem conseguir."',
     ].join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
@@ -156,6 +157,7 @@ describe('central AI provider engine', () => {
         '| 2 | O sistema está indisponível para todos os operadores há duas horas. | Sentimento: Negativo. |',
         '| 3 | Gostei do atendimento, mas meu problema não foi resolvido. | Sentimento: Positivo. |',
         '| 4 | A exportação falhou, mas consegui baixar por CSV manual. | Sentimento: Misto. |',
+        '| 5 | Por que vocês ainda não corrigiram esse problema? Já tentei utilizar o recurso várias vezes e continuo sem conseguir. | Sentimento: Neutro. |',
       ];
       return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise semântica concisa |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
@@ -165,7 +167,8 @@ describe('central AI provider engine', () => {
     assert.match(result.answer, /2 \| O sistema[\s\S]*?Sentimento: Neutro/i);
     assert.match(result.answer, /3 \| Gostei[\s\S]*?Sentimento: Misto/i);
     assert.match(result.answer, /4 \| A exportação[\s\S]*?Sentimento: Neutro/i);
-    assert.match(result.answer, /4 itens recebidos foram encontrados/i);
+    assert.match(result.answer, /5 \| Por que vocês[\s\S]*?Sentimento: Negativo/i);
+    assert.match(result.answer, /5 itens recebidos foram encontrados/i);
     assert.equal(mock.calls.length, 1);
   });
 
