@@ -591,15 +591,32 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
   return lines.join('\n');
 }
 
+function directBatchTableCells(line: string): string[] {
+  const trimmed = line.trim();
+  const withoutLeading = trimmed.startsWith('|') ? trimmed.slice(1) : trimmed;
+  const withoutEdges = withoutLeading.endsWith('|') ? withoutLeading.slice(0, -1) : withoutLeading;
+  // Split only unescaped Markdown delimiters so a literal pipe in source text
+  // remains part of the original-text cell.
+  return withoutEdges.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+}
+
+function isDirectBatchTableRow(line: string): boolean {
+  return /\|/.test(line) && directBatchTableCells(line).length >= 2;
+}
+
 function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): string {
   const lines = answer.split(/\r?\n/);
   const headerIndex = lines.findIndex((line) =>
-    /^\s*\|/.test(line) && /texto original/i.test(line) && /an[aá]lise|analysis/i.test(line));
+    isDirectBatchTableRow(line) && /texto original/i.test(line) && /an[aá]lise|analysis|sentimento|sentiment|resultado|result|justificativa|evidências?/i.test(line));
   if (headerIndex < 0) return answer;
 
-  const header = lines[headerIndex]!;
+  const headerCells = directBatchTableCells(lines[headerIndex]!);
+  const header = '| ' + headerCells.join(' | ') + ' |';
   const separatorIndex = lines.findIndex((line, index) => index > headerIndex && /^\s*\|?\s*:?-{3,}/.test(line));
-  const separator = separatorIndex >= 0 ? lines[separatorIndex]! : '|---|---|---|';
+  const separatorCells = separatorIndex >= 0 ? directBatchTableCells(lines[separatorIndex]!) : [];
+  const separator = separatorCells.length
+    ? '| ' + separatorCells.join(' | ') + ' |'
+    : '|' + headerCells.map(() => ' --- ').join('|') + '|';
   const expectedByNumber = new Map(items.map((item) => [item.number, normalizedEvidenceText(item.text)]));
   const rows = new Map<number, { line: string; complete: boolean }>();
   const prose: string[] = [];
@@ -607,21 +624,24 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
 
   for (let index = headerIndex + 1; index < lines.length; index++) {
     const line = lines[index]!;
-    const rowMatch = line.match(/^\s*\|\s*(\d{1,3})\s*\|/);
-    if (rowMatch) {
-      tableStarted = true;
-      const number = Number(rowMatch[1]);
-      const cells = line.split('|');
-      const sourceCell = normalizedEvidenceText(cells.slice(2, -1).join('|'));
-      const expected = expectedByNumber.get(number);
-      const complete = Boolean(expected && sourceCell.includes(expected));
-      const existing = rows.get(number);
-      if (!existing || (complete && !existing.complete)) rows.set(number, { line, complete });
+    if (!isDirectBatchTableRow(line)) {
+      if (line.trim() && !tableStarted) prose.push(line);
+      else if (line.trim() && tableStarted && !/^\s*\|/.test(line)) prose.push(line);
       continue;
     }
-    if (/^\s*\|/.test(line)) continue;
-    if (line.trim()) prose.push(line);
-    else if (!tableStarted) prose.push(line);
+    const cells = directBatchTableCells(line);
+    const number = Number(cells[0]);
+    if (!Number.isSafeInteger(number) || number < 1) {
+      if (separatorIndex !== index && line.trim()) prose.push(line);
+      continue;
+    }
+    tableStarted = true;
+    const sourceCell = normalizedEvidenceText(cells[1] ?? '');
+    const expected = expectedByNumber.get(number);
+    const complete = Boolean(expected && sourceCell.includes(expected));
+    const normalizedLine = '| ' + cells.join(' | ') + ' |';
+    const existing = rows.get(number);
+    if (!existing || (complete && !existing.complete)) rows.set(number, { line: normalizedLine, complete });
   }
 
   const prefix = lines.slice(0, headerIndex);
@@ -632,10 +652,11 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
 
 function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): DirectBatchItem[] {
   const rows = answer.split(/\r?\n/).flatMap((line) => {
-    const match = line.match(/^\s*\|\s*(\d{1,3})\s*\|/);
-    if (!match) return [];
-    const cells = line.split('|');
-    return [{ number: Number(match[1]), sourceCell: cells.slice(2, -1).join('|') }];
+    if (!isDirectBatchTableRow(line)) return [];
+    const cells = directBatchTableCells(line);
+    const number = Number(cells[0]);
+    if (!Number.isSafeInteger(number)) return [];
+    return [{ number, sourceCell: cells[1] ?? '' }];
   });
   return items.filter(({ number, text }) => {
     const expected = normalizedEvidenceText(text);
