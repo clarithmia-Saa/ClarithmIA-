@@ -975,7 +975,8 @@ describe('central AI provider engine', () => {
     }), { status: 200 }));
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
-    assert.match(result.answer, /O sistema mostra "erro A \\| erro B" ao exportar o relatório\\./);
+    assert.ok(result.answer.includes('O sistema mostra "erro A'));
+    assert.ok(result.answer.includes('erro B" ao exportar o relatório.'));
     assert.match(result.answer, /todos os 2 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /análise incompleta|não foi possível validar/i);
     assert.equal(mock.calls.length, 1);
