@@ -11,6 +11,7 @@ const SCHEMA_VERSION = 'clarithmia.feedback.v1';
 const MAX_FEEDBACK_TEXT = 4000;
 const STRICT_SENTIMENT_SEPARATION_RULE = 'Strict separation of evaluation from operational facts: capability, workaround, completion or impact are NOT positive sentiment by themselves (for example: “consegui”, “consigo”, “foi possível”, “encontrei uma alternativa”). Blockage, outage, delay, failure, lost time, growing queue, deadlines or business impact are NOT negative sentiment by themselves. These facts may support intent, impact and urgency, but sentiment stays neutral unless the author explicitly evaluates the experience or expresses an emotion. “Consegui baixar por CSV manual” is not praise; “consigo encontrar tudo” does not cancel “não gostei”; “toda a equipe está impedida” and “a fila continua crescendo” do not prove dissatisfaction. A contrast word (“mas”, “porém”, “entretanto”) never creates a sentiment polarity. Classify only the evaluation actually expressed by the author, not whether the event seems good or bad to an observer.';
 const STRICT_URGENCY_CALIBRATION_RULE = 'Calibrate urgency from the remaining operational impact after considering any workaround. A reported failure with a working workaround that restores the user’s core task, and with no explicit deadline, broad blockage or continuing material impact, is Baixa—not Média merely because a failure occurred. Do not raise urgency just because an issue is important or undesirable; use Média, Alta or Crítica only when the text supports meaningful unresolved impact, scope or time sensitivity.';
+const STRICT_BATCH_JUSTIFICATION_RULE = 'Batch consistency: the sentiment label and its explanation must agree. A factual acknowledgment that a task still works, a workaround or a capability remains available is not positive evaluation and must not be described as praise or as the positive side of mixed sentiment. Use Misto only when the text contains distinct explicit positive and negative evaluations; otherwise classify the expressed polarity and explain operational facts separately.';
 
 function providerOrder(realData: boolean): Provider[] {
   const configured = (optionalEnv('AI_PROVIDER_ORDER') ?? 'groq,gemini')
@@ -687,6 +688,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     STRICT_URGENCY_CALIBRATION_RULE,
     'Interpretation discipline: distinguish the text-supported fact from a plausible scenario. Do not invent a domain such as racing, software or customer support unless the wording supports it; otherwise use “context not specified” and lower confidence. A short celebratory expression such as “Vencedor!” or “Campeão mundial!” can support positive sentiment, but without surrounding context the event, subject and specific intent remain uncertain; reflect that distinction in confidence. A request or suggestion for a feature expresses a need or proposal, not necessarily satisfaction: classify its sentiment as neutral/propositive unless positive or negative emotion is actually expressed. A report that something failed is not automatically an explicit request for a fix; distinguish reporting a problem from asking for action. For mixed feedback, preserve both positive and negative parts. Never complete a truncated sentence or infer the missing word; quote only the text actually supplied and explicitly mark the limitation.',
     STRICT_SENTIMENT_SEPARATION_RULE,
+    STRICT_BATCH_JUSTIFICATION_RULE,
     'User message: ' + (isDirectBatch ? message : message.slice(0, 3000)),
     'Relevant workspace evidence (complete JSON; may be empty when the question is general): ' + workspaceEvidencePromptJson(isDirectBatch ? { scope: 'none', feedbacks: [] } : context),  ].join('\n\n');
   let result: ProviderResult;
@@ -700,6 +702,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       'The previous draft exceeded the output limit. Produce a COMPLETE, self-contained answer now; do not continue the draft and do not stop mid-sentence.',
       'Mandatory compression: maximum 700 words unless the user supplied a multi-item batch; for a batch, preserve one concise result for EVERY supplied item, in the original order, even if that requires omitting secondary prose. Preserve exact counts, evidence-supported findings and limitations. Never invent, merge or silently omit items. End with a clear conclusion.',
       STRICT_SENTIMENT_SEPARATION_RULE,
+      STRICT_BATCH_JUSTIFICATION_RULE,
       STRICT_URGENCY_CALIBRATION_RULE,
       'User request: ' + message.slice(0, 3000),
       'Workspace evidence (authoritative, complete JSON): ' + workspaceEvidencePromptJson(context),
