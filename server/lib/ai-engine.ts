@@ -276,8 +276,8 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
   // Remove explicitly negated positive expressions before checking praise.
   // Otherwise “não gostei” would match both polarities because “gostei” is
   // itself a positive lexical cue.
-  const positiveEligibleText = text.replace(/\\b(?:nao|not|never)\\s+(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|happy|pleased|appreciate|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\\b/g, ' ');
-  const positiveCue = /\\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\\b/.test(positiveEligibleText);
+  const positiveEligibleText = text.replace(/\b(?:nao|not|never)\s+(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|happy|pleased|appreciate|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\b/g, ' ');
+  const positiveCue = /\b(?:good|great|excellent|amazing|wonderful|love|loved|like|liked|helpful|kind|friendly|satisfied|satisfying|happy|pleased|appreciate|appreciated|awesome|perfect|gostei|gosto|excelente|otim[oa]|bom|boa|muito bom|muito boa|adorei|amei|satisfeit[oa]|educad[oa]|atencios[oa]|gentil|maravilhos[oa])\b/.test(positiveEligibleText);
   // Negated praise must never become positive evidence merely because its
   // positive word is present in the source phrase.
   return sentiment === 'negative' ? negativeCue : positiveCue;
@@ -517,7 +517,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
 }
 
 function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[]): string {
-  const lines = answer.split(/\\r?\\n/);
+  const lines = answer.split(/\r?\n/);
   const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento/i.test(line));
   if (headerIndex < 0) return answer;
   const headers = lines[headerIndex].split('|').map((cell) => cell.trim().toLowerCase());
@@ -526,24 +526,24 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
 
   for (const item of items) {
     const rowIndex = lines.findIndex((line) =>
-      new RegExp('^\\\\s*\\\\|\\\\s*' + item.number + '\\\\s*\\\\|').test(line));
+      new RegExp('^\\s*\\|\\s*' + item.number + '\\s*\\|').test(line));
     if (rowIndex < 0) continue;
     const cells = lines[rowIndex].split('|');
     if (sentimentColumn >= cells.length - 1) continue;
     const original = cells[sentimentColumn].trim();
     const normalized = normalizedEvidenceText(original);
-    if (!/\\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\\b/.test(normalized)) continue;
+    if (!/\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\b/.test(normalized)) continue;
 
     const positive = hasSentimentCue(item.text, 'positive');
     const negative = hasSentimentCue(item.text, 'negative');
     let corrected = original;
-    if (positive && !negative) corrected = original.replace(/\\b(?:negativo|negative|misto|mixed|neutro|neutral)\\b/gi, 'Positivo');
-    else if (negative && !positive) corrected = original.replace(/\\b(?:positivo|positive|misto|mixed|neutro|neutral)\\b/gi, 'Negativo');
-    else if (!positive && !negative) corrected = original.replace(/\\b(?:positivo|positive|negativo|negative|misto|mixed)\\b/gi, 'Neutro');
+    if (positive && !negative) corrected = original.replace(/\b(?:negativo|negative|misto|mixed|neutro|neutral)\b/gi, 'Positivo');
+    else if (negative && !positive) corrected = original.replace(/\b(?:positivo|positive|misto|mixed|neutro|neutral)\b/gi, 'Negativo');
+    else if (!positive && !negative) corrected = original.replace(/\b(?:positivo|positive|negativo|negative|misto|mixed)\b/gi, 'Neutro');
     cells[sentimentColumn] = ' ' + corrected + ' ';
     lines[rowIndex] = cells.join('|');
   }
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 
 function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): DirectBatchItem[] {
