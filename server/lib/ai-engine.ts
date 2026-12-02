@@ -197,6 +197,14 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
   const rootRaw = record(raw.rootCause);
   const rootHypothesis = safeAnalysisText(rootRaw.hypothesis, '', 500);
   const rootEvidence = evidenceFromRecord(rootRaw.evidence, safe);
+  const rootCauseEvidenceSupports = (hypothesis: string, evidence: string[]) => {
+    const genericTerms = new Set(['about', 'after', 'cause', 'caused', 'could', 'from', 'issue', 'might', 'likely', 'maybe', 'possible', 'problem', 'root', 'should', 'that', 'their', 'there', 'this', 'with', 'would']);
+    const hypothesisTerms = normalizedEvidenceText(hypothesis).split(' ').filter((term) => term.length >= 4 && !genericTerms.has(term));
+    const evidenceTerms = new Set(normalizedEvidenceText(evidence.join(' ')).split(' '));
+    // Exact quotation alone is insufficient: a symptom such as a long wait
+    // cannot substantiate an unrelated technical cause such as pool exhaustion.
+    return hypothesisTerms.some((term) => evidenceTerms.has(term));
+  };
   const impactRaw = record(raw.impact);
   const impactEvidence = evidenceFromRecord(impactRaw.evidence, safe);
   const evidenceSupports = (pattern: RegExp) => impactEvidence.some((quote) => pattern.test(normalizedEvidenceText(quote)));
@@ -249,7 +257,7 @@ function normalizeAnalysisDetails(value: unknown, safe: ReturnType<typeof safeFe
       evidence: evidenceFromRecord(intentRaw.evidence, safe),
     } } : {}),
     ...(typeof raw.emotionalIntensity === 'number' ? { emotionalIntensity: Math.round(clamp(raw.emotionalIntensity, 0, 100, 0)) } : {}),
-    ...(rootHypothesis && rootEvidence.length ? { rootCause: {
+    ...(rootHypothesis && rootEvidence.length && rootCauseEvidenceSupports(rootHypothesis, rootEvidence) ? { rootCause: {
       hypothesis: rootHypothesis,
       contributingFactors: asStringArray(rootRaw.contributingFactors, 2).filter((entry) => !hasCrossRecordClaim(entry)),
       evidence: rootEvidence,
@@ -441,7 +449,7 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
     'Semantic context is mandatory before classification: identify the domain and interpret ambiguous words from the whole sentence, not from isolated keywords. For example, “bot/bots” may mean an in-game computer-controlled opponent, a customer-service chatbot, an automated social account, a moderation agent or a software automation; determine which meaning is supported by nearby verbs, objects and domain clues. “Difficulty against bots” in a gaming/racing context refers to opponents/gameplay, not customer support or automation tooling. “Bot does not answer customers” refers to a support chatbot. If context does not disambiguate, explicitly mark the term ambiguous, lower semantic and overall confidence, and do not force a specific category. Never treat a word list as a substitute for sentence-level interpretation.',
     'Return semanticContext.domain and semanticContext.interpretation as concise explanations grounded in this record. Include ambiguousTerms only when a term has multiple plausible meanings in context. Do not infer a domain solely from source/channel metadata.',
 
-    'Evidence quality rules: do not cite an ID as evidence text. Never use positional labels such as R01/R02. Every root-cause hypothesis, impact dimension and recommendation must include at least one exact evidence excerpt that directly supports that specific claim; omit the field or recommendation when no such excerpt exists. Evidence for experience impact does not automatically support retention, reputation or operations impact. For any recommendation, retain only evidence excerpts that occur verbatim in this record. A generic issue mention does not establish a system-wide defect, churn, loss of users or operational impact.' ,
+    'Evidence quality rules: do not cite an ID as evidence text. Never use positional labels such as R01/R02. Every root-cause hypothesis, impact dimension and recommendation must include at least one exact evidence excerpt that directly supports that specific claim; omit the field or recommendation when no such excerpt exists. For root-cause hypotheses, the cited excerpt must contain a concrete signal related to the proposed cause; a generic symptom such as a wait or delay does not substantiate an unrelated technical explanation. Evidence for experience impact does not automatically support retention, reputation or operations impact. For any recommendation, retain only evidence excerpts that occur verbatim in this record. A generic issue mention does not establish a system-wide defect, churn, loss of users or operational impact.' ,
     'Impact rules: distinguish direct impact explicitly stated by the author from possible downstream consequences. Populate impact dimensions only when supported by the text or metadata. If a consequence is merely conceivable, leave that dimension empty rather than describing a generic scenario. Never claim that a problem caused a result unless the text establishes that causal link.',
     'Confidence rules: overall confidence describes the reliability of the complete analysis, not just the sentiment label. A clearly positive/negative phrase may support high confidence in sentiment while confidence in intent, cause, impact and overall analysis remains lower. Reduce overall confidence when context, cause or consequences are unknown. Do not assign arbitrary precision such as 85% without strong evidence.',
     'Urgency rules: use only evidence about severity, scope, explicit impact and time sensitivity. Do not assign high urgency merely because an integration or feature is reported as broken; establish whether it blocks work, affects multiple users, or has a time-sensitive consequence. Do not assume an integration is essential. Recurrence may be considered only when multiple records are actually supplied. Emotional wording alone does not increase urgency. If the text contains no urgency signal but also lacks enough context to assess operational risk, say “urgency indeterminate; no urgency signal identified in the available text” in reasons rather than claiming that urgency was conclusively low. Reserve low for cases where available evidence supports that no timely action is needed. Keep score and level consistent: low 0-34, medium 35-64, high 65-84, critical 85-100.',
