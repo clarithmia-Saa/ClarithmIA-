@@ -552,7 +552,7 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
 
 function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[]): string {
   const lines = answer.split(/\r?\n/);
-  const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento|analise|resultado|analysis|result/i.test(line));
+  const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento|an[aá]lise|resultado|analysis|result/i.test(line));
   if (headerIndex < 0) return answer;
   const headerLine = lines[headerIndex];
   if (!headerLine) return answer;
