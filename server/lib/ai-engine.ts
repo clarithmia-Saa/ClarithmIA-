@@ -557,7 +557,7 @@ function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[])
   return lines.join('\n');
 }
 
-function normalizeDirectBatchTable(answer: string): string {
+function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): string {
   const lines = answer.split(/\r?\n/);
   const headerIndex = lines.findIndex((line) =>
     /^\s*\|/.test(line) && /texto original/i.test(line) && /an[aá]lise|analysis/i.test(line));
@@ -566,7 +566,8 @@ function normalizeDirectBatchTable(answer: string): string {
   const header = lines[headerIndex]!;
   const separatorIndex = lines.findIndex((line, index) => index > headerIndex && /^\s*\|?\s*:?-{3,}/.test(line));
   const separator = separatorIndex >= 0 ? lines[separatorIndex]! : '|---|---|---|';
-  const rows = new Map<number, string>();
+  const expectedByNumber = new Map(items.map((item) => [item.number, normalizedEvidenceText(item.text)]));
+  const rows = new Map<number, { line: string; complete: boolean }>();
   const prose: string[] = [];
   let tableStarted = false;
 
@@ -576,7 +577,12 @@ function normalizeDirectBatchTable(answer: string): string {
     if (rowMatch) {
       tableStarted = true;
       const number = Number(rowMatch[1]);
-      if (!rows.has(number)) rows.set(number, line);
+      const cells = line.split('|');
+      const sourceCell = normalizedEvidenceText(cells.slice(2, -1).join('|'));
+      const expected = expectedByNumber.get(number);
+      const complete = Boolean(expected && sourceCell.includes(expected));
+      const existing = rows.get(number);
+      if (!existing || (complete && !existing.complete)) rows.set(number, { line, complete });
       continue;
     }
     if (/^\s*\|/.test(line)) continue;
@@ -585,7 +591,7 @@ function normalizeDirectBatchTable(answer: string): string {
   }
 
   const prefix = lines.slice(0, headerIndex);
-  const merged = [...prefix, header, separator, ...rows.values()];
+  const merged = [...prefix, header, separator, ...[...rows.values()].map((row) => row.line)];
   if (prose.length) merged.push('', ...prose);
   return merged.join('\n');
 }
@@ -698,7 +704,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     result = await generate(compactPrompt, false, deadlineAt, true, { maxCompletionTokens: 1800 });
   }
   if (isDirectBatch) {
-    result = { ...result, text: normalizeDirectBatchTable(normalizeDirectBatchSentiment(result.text, directBatchItems)) };
+    result = { ...result, text: normalizeDirectBatchTable(normalizeDirectBatchSentiment(result.text, directBatchItems), directBatchItems) };
     let missingItems = missingDirectBatchItems(result.text, directBatchItems);
     if (missingItems.length && deadlineAt - Date.now() > 1800) {
       const repairPrompt = [
@@ -711,7 +717,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       ].join('\n\n');
       try {
         const repair = await generate(repairPrompt, false, deadlineAt, true, { maxCompletionTokens: 2200 });
-        result = { ...result, text: normalizeDirectBatchTable(result.text + '\n\n' + repair.text) };
+        result = { ...result, text: normalizeDirectBatchTable(result.text + '\n\n' + repair.text, directBatchItems) };
         missingItems = missingDirectBatchItems(result.text, directBatchItems);
       } catch {
         // Preserve the original answer but mark it incomplete below.
