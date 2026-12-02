@@ -838,18 +838,18 @@ describe('central AI provider engine', () => {
       'Analise estas mensagens:',
       '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
       '2. O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem.',
-    ].join('\\n');
+    ].join('\n');
     const firstTable = [
       '| Nº | Texto original completo | Análise semântica concisa |',
       '|---|---|---|',
       '| 1 | Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h. | Neutro; urgência Alta/Crítica. |',
       '| 2 | O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem. | Neutro; urgência Média-Alta. |',
-    ].join('\\n');
+    ].join('\n');
     const duplicate = [
       '| Nº | Texto original completo | Análise semântica concisa |',
       '|---|---|---|',
       '| 1 | Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h. | Neutro; urgência Crítica. |',
-    ].join('\\n');
+    ].join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
       const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
@@ -861,8 +861,8 @@ describe('central AI provider engine', () => {
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
-    assert.equal((result.answer.match(/\\| 1 \\|/g) ?? []).length, 1);
-    assert.equal((result.answer.match(/\\| 2 \\|/g) ?? []).length, 1);
+    assert.equal((result.answer.match(/^\\s*\\|\\s*1\\s*\\|/gm) ?? []).length, 1);
+    assert.equal((result.answer.match(/^\\s*\\|\\s*2\\s*\\|/gm) ?? []).length, 1);
     assert.match(result.answer, /todos os 2 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /análise incompleta/i);
     assert.equal(mock.calls.length, 1);
