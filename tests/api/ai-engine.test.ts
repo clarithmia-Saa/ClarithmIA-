@@ -953,4 +953,32 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+
+  it('reconstructs original feedback text when the provider leaves literal pipes unescaped', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const source = [
+      'Analise estes feedbacks:',
+      '1. O sistema mostra "erro A | erro B" ao exportar o relatório.',
+      '2. O relatório abre normalmente depois da atualização.',
+    ].join('\\n');
+    const response = [
+      '| Nº | Texto original completo | Análise semântica concisa |',
+      '|---|---|---|',
+      '| 1 | O sistema mostra "erro A | erro B" ao exportar o relatório. | Neutro; relato factual. |',
+      '| 2 | O relatório abre normalmente depois da atualização. | Neutro; sem avaliação explícita. |',
+    ].join('\\n');
+    const mock = mockFetch(() => new Response(JSON.stringify({
+      choices: [{ message: { content: response }, finish_reason: 'stop' }],
+    }), { status: 200 }));
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.match(result.answer, /O sistema mostra "erro A \\| erro B" ao exportar o relatório\\./);
+    assert.match(result.answer, /todos os 2 itens recebidos foram encontrados/i);
+    assert.doesNotMatch(result.answer, /análise incompleta|não foi possível validar/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
 });
