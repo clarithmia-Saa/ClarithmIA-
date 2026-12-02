@@ -518,29 +518,34 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
 
 function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[]): string {
   const lines = answer.split(/\r?\n/);
-  const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento/i.test(line));
+  const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento|analise|resultado|analysis|result/i.test(line));
   if (headerIndex < 0) return answer;
   const headers = lines[headerIndex].split('|').map((cell) => cell.trim().toLowerCase());
   const sentimentColumn = headers.findIndex((cell) => /sentimento|sentiment/.test(cell));
-  if (sentimentColumn < 1) return answer;
+  const analysisColumn = headers.findIndex((cell) => /analise|resultado|analysis|result/.test(cell));
+  const targetColumn = sentimentColumn >= 1 ? sentimentColumn : analysisColumn;
+  if (targetColumn < 1) return answer;
 
   for (const item of items) {
     const rowIndex = lines.findIndex((line) =>
       new RegExp('^\\s*\\|\\s*' + item.number + '\\s*\\|').test(line));
     if (rowIndex < 0) continue;
     const cells = lines[rowIndex].split('|');
-    if (sentimentColumn >= cells.length - 1) continue;
-    const original = cells[sentimentColumn].trim();
-    const normalized = normalizedEvidenceText(original);
-    if (!/\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\b/.test(normalized)) continue;
+    if (targetColumn >= cells.length - 1) continue;
+    const original = cells[targetColumn].trim();
+    const marker = /((?:sentimento|sentiment)\\s*:\\s*)(positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\\b/i;
+    const match = original.match(marker);
+    if (sentimentColumn < 1 && !match) continue;
+    const label = match?.[2] ?? original;
+    if (!/\\b(?:positivo|positive|negativo|negative|misto|mixed|neutro|neutral)\\b/i.test(label)) continue;
 
     const positive = hasSentimentCue(item.text, 'positive');
     const negative = hasSentimentCue(item.text, 'negative');
-    let corrected = original;
-    if (positive && !negative) corrected = original.replace(/\b(?:negativo|negative|misto|mixed|neutro|neutral)\b/gi, 'Positivo');
-    else if (negative && !positive) corrected = original.replace(/\b(?:positivo|positive|misto|mixed|neutro|neutral)\b/gi, 'Negativo');
-    else if (!positive && !negative) corrected = original.replace(/\b(?:positivo|positive|negativo|negative|misto|mixed)\b/gi, 'Neutro');
-    cells[sentimentColumn] = ' ' + corrected + ' ';
+    let corrected = label;
+    if (positive && !negative) corrected = label.replace(/\\b(?:negativo|negative|misto|mixed|neutro|neutral)\\b/gi, 'Positivo');
+    else if (negative && !positive) corrected = label.replace(/\\b(?:positivo|positive|misto|mixed|neutro|neutral)\\b/gi, 'Negativo');
+    else if (!positive && !negative) corrected = label.replace(/\\b(?:positivo|positive|negativo|negative|misto|mixed)\\b/gi, 'Neutro');
+    cells[targetColumn] = match ? original.replace(marker, '$1' + corrected) : ' ' + corrected + ' ';
     lines[rowIndex] = cells.join('|');
   }
   return lines.join('\n');
