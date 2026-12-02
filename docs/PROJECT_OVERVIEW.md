@@ -1053,3 +1053,53 @@ The product-facing and codebase canonical platform name is **X** only. Avoid the
 - Limitação observada nos dados de teste: 19 feedbacks fora do tenant legado, apenas 1 com tópicos preenchidos no momento da consulta. A interface deve apresentar ausência de recorrência, não inventar padrões.
 - Ideia comercial: oferecer uma visão de “problemas que estão crescendo” combinando recorrência, aumento temporal e sentimento negativo, sempre mostrando o número de registros e evidências que sustentam o alerta.
 - Frase de posicionamento: **“Não apenas ouça cada feedback. Descubra o que milhares deles estão tentando dizer juntos.”**
+
+
+## Ideia em espera — arquitetura futura de três IAs para inteligência coletiva (02/12/2026)
+
+### Visão estratégica
+Avaliar futuramente uma arquitetura com três provedores de IA especializados, distribuindo tarefas conforme volume, complexidade, latência, qualidade exigida e custo. O objetivo é maximizar a inteligência útil entregue ao cliente com o menor custo operacional possível, sem fragmentar o contexto nem comprometer a consistência das análises.
+
+Esta é uma proposta de arquitetura e roadmap, não uma decisão de integração imediata, contratação de planos pagos ou substituição do motor atual. A seleção final de modelos deve considerar disponibilidade, limites gratuitos, preços vigentes, privacidade, retenção de dados, termos de uso, estabilidade e qualidade medida em testes reais.
+
+### Papéis propostos
+
+1. **Gemini — processamento e distribuição de volume**
+   - Receber grandes volumes de feedbacks e executar análises rápidas/rotineiras.
+   - Preparar e distribuir resultados para módulos de volume e inteligência rápida.
+   - Priorizar tarefas escaláveis e de menor complexidade, encaminhando casos que exijam maior profundidade para a camada central.
+   - Produzir saídas estruturadas e rastreáveis, com evidências vinculadas aos feedbacks de origem.
+
+2. **Groq — camada central e parceiro interativo**
+   - Atuar como camada central de raciocínio refinado para feedbacks complexos e análises detalhadas.
+   - Alimentar o Chat IA como parceiro interativo do cliente, interpretando resultados, contexto e evidências do produto.
+   - Receber apoio de processamento e pré-organização de volume das demais IAs, sem delegar a elas a autoridade final sobre conclusões apresentadas ao cliente.
+   - Manter consistência entre as respostas do Chat IA e os dados efetivamente persistidos pelo Motor IA. Groq é o provedor/plataforma pretendido nesta ideia; o modelo servido e sua adequação deverão ser avaliados separadamente.
+
+3. **DeepSeek — contribuição de volume e geração textual**
+   - Apoiar o Gemini no processamento de volume e em tarefas complementares.
+   - Contribuir com elaboração/otimização de prompts e tratamento de entradas ou saídas longas, conforme limites e desempenho dos modelos disponíveis.
+   - Apoiar a geração de respostas recomendadas e respostas automáticas no Inbox, sempre sujeitas a evidências, contexto do tenant, regras de segurança e revisão/autorizações configuradas pelo cliente.
+   - Não enviar respostas automaticamente a usuários finais sem controles explícitos, rastreabilidade e salvaguardas contra conteúdo inventado ou inadequado.
+
+### Princípios de roteamento e economia
+- Encaminhar cada tarefa ao modelo de menor custo que atenda ao nível de qualidade, contexto e latência exigidos; escalar para modelos/camadas mais capazes quando a confiança ou a complexidade justificar.
+- Usar saídas estruturadas, limites de tokens, sumarização e processamento em lotes quando isso reduzir custo sem perder evidências relevantes.
+- Evitar chamadas redundantes entre provedores; definir claramente quem executa, quem revisa e quem responde em cada fluxo.
+- Medir custo por feedback, por análise, por conversa e por resposta sugerida, além de latência, taxa de erro, consistência e qualidade humana.
+- Manter fallback por indisponibilidade, limites de uso ou degradação de qualidade, sem bloquear o fluxo principal do SaaS.
+- Não tratar a resposta de uma IA como evidência. Toda conclusão apresentada deve apontar para feedbacks e trechos reais, preservando isolamento multi-tenant e minimização de dados.
+- Não compartilhar dados entre provedores sem avaliar privacidade, termos, retenção, região de processamento e necessidade de consentimento/configuração do cliente.
+- Manter o Motor IA como fonte canônica das análises persistidas e contratos de domínio; provedores externos devem ser adaptadores substituíveis, não dependências espalhadas pelo produto.
+
+### Etapas futuras de avaliação
+1. Consolidar e validar Motor IA e Chat IA atuais antes de ampliar a arquitetura multi-IA.
+2. Criar uma matriz de tarefas, volume, complexidade, qualidade mínima, latência e custo.
+3. Fazer benchmark com amostras anonimizadas/seguras e casos reais representativos, comparando qualidade e custo dos provedores/modelos.
+4. Validar se cada provedor oferece feedback suficiente e legítimo para produzir inteligência útil ao usuário, além de confirmar limites e condições de uso.
+5. Implementar um roteador de modelos com telemetria, limites, fallback e avaliação contínua, começando por uma tarefa isolada e reversível.
+6. Integrar gradualmente os fluxos de inteligência rápida, análise refinada, Chat IA e sugestões do Inbox; respostas automáticas devem começar em modo de rascunho/aprovação.
+7. Revisar periodicamente a distribuição, pois modelos, preços, limites e desempenho mudam.
+
+### Status
+Ideia registrada para estudo futuro. Não implementar integrações Gemini, Groq ou DeepSeek nesta etapa. Prioridade atual: consolidar Motor IA, Chat IA e a integração entre ambos; depois avaliar a inteligência coletiva e a arquitetura multi-provedor com dados e benchmarks suficientes.
