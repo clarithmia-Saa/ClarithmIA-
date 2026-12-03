@@ -10,7 +10,8 @@ const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
 
 type GroqLease = { id: string; url: string; key: string };
 
-async function acquireGroqLease(organizationId: string | undefined, deadlineAt: number): Promise<GroqLease> {
+async function acquireGroqLease(organizationId: string | undefined, deadlineAt: number): Promise<GroqLease | null> {
+  if (optionalEnv('AI_GROQ_SHARED_LIMITER_ENABLED') !== 'true') return null;
   const url = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
   const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) throw new AppError(503, 'AI_LIMITER_UNAVAILABLE', 'AI capacity control is not configured. Try again later.', { retryable: true });
@@ -198,7 +199,7 @@ async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, r
       if (provider !== 'groq') return await callProvider(provider, prompt, jsonMode, deadlineAt, options);
       const lease = await acquireGroqLease(organizationId, deadlineAt);
       try { return await callProvider(provider, prompt, jsonMode, deadlineAt, options); }
-      finally { await releaseGroqLease(lease); }
+      finally { if (lease) await releaseGroqLease(lease); }
     }
     catch (error) {
       lastError = error;
@@ -849,9 +850,9 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     : contextScope === 'single_verified_record' ? 1200
     : contextScope === 'recent_sample' ? 1600
     : 4500;
+  const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
   let result: ProviderResult;
   try {
-    const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
     result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: responseTokenBudget }, workspaceId);
   } catch (error) {
     // A token-limit response is never shown as a partial answer. If the request
@@ -1087,9 +1088,9 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Solicitação: ' + message.slice(0, 1600),
   ].join('\n\n');
 
+  const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
   let response: ProviderResult;
   try {
-    const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
     response = await generate(reportPrompt, false, deadlineAt, true, { maxCompletionTokens: 2100 }, workspaceId);
   } catch (error) {
     if (!(error instanceof AppError) || error.code !== 'AI_OUTPUT_TRUNCATED' || deadlineAt - Date.now() < 1800) throw error;
