@@ -287,7 +287,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
   assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Misto/i);
   assert.match(answer, /\|\s*4\s*\|[\s\S]{0,500}Neutro/i);
   assert.equal(body.evidenceCount, 0, 'Direct-text batches must not be contaminated by workspace records');
-  assert.equal(body.evidenceScope, 'none');
+  assert.equal(body.evidenceScope, 'none', 'Direct-text batch prompts must bypass workspace evidence');
   assert.equal(typeof body.model, 'string');
   assert.equal((body.model as string).startsWith('groq/'), true);
 });
@@ -308,7 +308,7 @@ test('Chat IA real Groq calibrates urgency independently from sentiment and work
   assert.match(answer, /\|\s*2\s*\|[\s\S]{0,600}Alta/i);
   assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Baixa/i);
   assert.equal(body.evidenceCount, 0);
-  assert.equal(body.evidenceScope, 'none');
+  assert.equal(body.evidenceScope, 'none', 'Direct-text urgency prompts must bypass workspace evidence');
   assert.equal(typeof body.model, 'string');
   assert.equal((body.model as string).startsWith('groq/'), true);
 });
