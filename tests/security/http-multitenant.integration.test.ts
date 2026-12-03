@@ -267,6 +267,7 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   assert.equal(body.evidenceCount, 1, 'Chat must retrieve exactly the requested tenant record');
   assert.equal(body.evidenceScope, 'single_verified_record');
   assert.match(body.answer as string, expectedSentiment!, 'Chat must preserve the sentiment stored by Motor IA');
+  assert.match(body.answer as string, /rapidez do atendimento|clareza das orientações recebidas/i, 'Chat must cite evidence that appears verbatim in the persisted feedback text');
 });
 
 test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async () => {
