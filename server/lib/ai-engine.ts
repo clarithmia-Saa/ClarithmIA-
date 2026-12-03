@@ -12,7 +12,7 @@ type GroqLease = { id: string; url: string; key: string };
 
 async function acquireGroqLease(organizationId: string | undefined, deadlineAt: number): Promise<GroqLease | null> {
   if (optionalEnv('AI_GROQ_SHARED_LIMITER_ENABLED') !== 'true') return null;
-  const url = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+  const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
   const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !key) throw new AppError(503, 'AI_LIMITER_UNAVAILABLE', 'AI capacity control is not configured. Try again later.', { retryable: true });
   const id = randomUUID();
