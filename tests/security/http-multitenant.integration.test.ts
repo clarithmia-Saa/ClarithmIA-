@@ -242,11 +242,10 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   const listedBody = await expectJson(listed);
   assert.ok(Array.isArray(listedBody.feedbacks), 'Feedback endpoint must return a feedbacks array');
   const records = listedBody.feedbacks as Array<Record<string, unknown>>;
-  const record = records.find((item) => typeof item.id === 'string' && typeof (item.sentiment ?? item.sentiment_label) === 'string');
-  if (!record) {
-    t.skip('Dedicated Preview tenant has no persisted analyzed feedback to verify; seed one before enabling this scenario.');
-    return;
-  }
+  const record = records.find((item) =>
+    (typeof item.id === 'string' || typeof item.id === 'number') &&
+    typeof (item.sentiment ?? item.sentiment_label) === 'string');
+  assert.ok(record, 'Dedicated Preview tenant must contain the synthetic analyzed QA fixture; do not silently skip persisted Motor IA fidelity verification.');
   const feedbackId = String(record.id);
   const storedSentiment = String(record.sentiment ?? record.sentiment_label).toLocaleLowerCase('pt-BR');
   const expectedSentiment = /negativ/.test(storedSentiment) ? /negativ/i
