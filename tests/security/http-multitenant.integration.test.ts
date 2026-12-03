@@ -204,7 +204,7 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
     tokenA,
     config.organizationA,
     'POST',
-    JSON.stringify({ action: 'chat', message: 'Explique em uma frase a diferença entre feedback e insight.' }),
+    JSON.stringify({ action: 'chat', message: 'Explique em uma frase a diferença entre uma opinião e uma conclusão.' }),
     'application/json',
   );
   assert.equal(response.status, 200, `Real Groq chat request failed: ${await responseDiagnostic(response)}`);
