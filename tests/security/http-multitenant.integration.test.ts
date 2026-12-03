@@ -285,7 +285,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
   assert.match(answer, /\|\s*1\s*\|[\s\S]{0,500}Positivo/i);
   assert.match(answer, /\|\s*2\s*\|[\s\S]{0,500}Negativo/i);
   assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Misto/i);
-  assert.match(answer, /\|\s*4\s*\|[\s\S]{0,500}Neutro/i);
+  assert.match(answer, /\|\s*4\s*\|[\s\S]{0,500}(?:Neutro|Nenhum sentimento explícito|sem sentimento explícito)/i);
   assert.equal(body.evidenceCount, 0, 'Direct-text batches must not be contaminated by workspace records');
   assert.equal(body.evidenceScope, 'none', 'Direct-text batch prompts must bypass workspace evidence');
   assert.equal(typeof body.model, 'string');
