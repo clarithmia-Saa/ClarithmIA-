@@ -267,7 +267,15 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   assert.equal(body.evidenceCount, 1, 'Chat must retrieve exactly the requested tenant record');
   assert.equal(body.evidenceScope, 'single_verified_record');
   assert.match(body.answer as string, expectedSentiment!, 'Chat must preserve the sentiment stored by Motor IA');
-  assert.match(body.answer as string, /rapidez do atendimento|clareza das orientações recebidas/i, 'Chat must cite evidence that appears verbatim in the persisted feedback text');
+  const persistedText = String(record.text ?? '').trim();
+  assert.ok(persistedText.length > 0, 'The selected QA fixture must expose its original persisted text');
+  const answerLower = (body.answer as string).toLocaleLowerCase('pt-BR');
+  const evidencePhrases = persistedText
+    .split(/\\s+e\\s+|[,.;:!?]\\s*/i)
+    .map((phrase) => phrase.trim())
+    .filter((phrase) => phrase.length >= 12);
+  assert.ok(evidencePhrases.some((phrase) => answerLower.includes(phrase.toLocaleLowerCase('pt-BR'))),
+    'Chat must quote at least one meaningful phrase verbatim from the exact persisted record it retrieved');
 });
 
 test('Chat IA real Groq analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async () => {
@@ -293,7 +301,7 @@ test('Chat IA real Groq distinguishes user-supplied text from an unverified work
   assert.equal((body.model as string).startsWith('groq/'), true);
   assert.equal(body.evidenceCount, 1);
   assert.equal(body.evidenceScope, 'single_user_supplied_text');
-  assert.match(body.answer as string, /não verificado|não corresponde a um registro verificado|não foi encontrado|não consta|não localizado/i,
+  assert.match(body.answer as string, /não verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não consta|não localizado/i,
     'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
 });
 
