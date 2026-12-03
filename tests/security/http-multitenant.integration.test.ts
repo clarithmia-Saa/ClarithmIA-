@@ -294,7 +294,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
 
 test('Chat IA real Groq calibrates urgency independently from sentiment and workaround availability', { skip: !required && skipReason }, async () => {
   const message = [
-    'Classifique a urgência de cada situação com exatamente um nível: Baixa, Média, Alta ou Crítica. Explique brevemente o impacto:',
+    'Classifique a urgência de cada situação com exatamente um nível: Baixa, Média, Alta ou Crítica. Responda obrigatoriamente em uma única tabela Markdown com as colunas Nº | Texto original completo | Análise semântica concisa. Copie cada texto original integralmente, sem paráfrases, e explique brevemente o impacto:',
     '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
     '2. O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem.',
     '3. O botão de exportação falhou, mas consegui baixar o arquivo manualmente. Não há prazo ou impacto adicional.',
