@@ -563,6 +563,10 @@ function extractDirectBatchItems(message: string): DirectBatchItem[] {
   return result.length >= 2 ? result : [];
 }
 
+export function isDirectTextBatch(message: string): boolean {
+  return extractDirectBatchItems(message).length >= 2;
+}
+
 function normalizeDirectBatchSentiment(answer: string, items: DirectBatchItem[]): string {
   const lines = answer.split(/\r?\n/);
   const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /sentimento|an[aá]lise|resultado|analysis|result/i.test(line));
