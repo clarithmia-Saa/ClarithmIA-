@@ -216,3 +216,97 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
   assert.equal(body.evidenceCount, 0, 'The synthetic general question must not load workspace feedback');
   assert.equal(body.evidenceScope, 'none');
 });
+
+
+test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async () => {
+  const listed = await request('/api/feedback?limit=50', tokenA, config.organizationA);
+  assert.equal(listed.status, 200, `Could not load the isolated workspace feedback: ${await responseDiagnostic(listed)}`);
+  const listedBody = await expectJson(listed);
+  assert.ok(Array.isArray(listedBody.feedbacks), 'Feedback endpoint must return a feedbacks array');
+  const records = listedBody.feedbacks as Array<Record<string, unknown>>;
+  const record = records.find((item) => item.sentiment === 'negative' && typeof item.id === 'string');
+  assert.ok(record, 'The dedicated test workspace must contain at least one persisted negative feedback');
+  const feedbackId = String(record.id);
+
+  const response = await request(
+    '/api/ai',
+    tokenA,
+    config.organizationA,
+    'POST',
+    JSON.stringify({
+      action: 'chat',
+      message: `No feedback ID ${feedbackId}, qual é o sentimento que está registrado na análise e qual evidência do próprio texto sustenta essa classificação? Não reclassifique o registro nem compare com outros feedbacks.`,
+    }),
+    'application/json',
+  );
+  assert.equal(response.status, 200, `Real Groq single-record chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceCount, 1, 'Chat must retrieve exactly the requested tenant record');
+  assert.equal(body.evidenceScope, 'single_verified_record');
+  assert.match(body.answer as string, /negativ/i, 'Chat must preserve the negative sentiment stored by Motor IA');
+});
+
+test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async () => {
+  const message = [
+    'Analise individualmente as quatro mensagens abaixo. Para cada uma, informe o sentimento e justifique com o texto original:',
+    '1. Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar.',
+    '2. Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso.',
+    '3. O atendimento foi excelente, mas meu problema continua sem solução.',
+    '4. O sistema não permite exportar relatórios.',
+  ].join('\\n');
+  const response = await request(
+    '/api/ai',
+    tokenA,
+    config.organizationA,
+    'POST',
+    JSON.stringify({ action: 'chat', message }),
+    'application/json',
+  );
+  assert.equal(response.status, 200, `Real Groq batch chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  const answer = body.answer as string;
+  assert.match(answer, /todos os 4 itens recebidos foram encontrados/i);
+  assert.match(answer, /1[\\s|].{0,300}Positivo/i);
+  assert.match(answer, /2[\\s|].{0,300}Negativo/i);
+  assert.match(answer, /3[\\s|].{0,400}Misto/i);
+  assert.match(answer, /4[\\s|].{0,300}Neutro/i);
+  assert.equal(body.evidenceCount, 0, 'Direct-text batches must not be contaminated by workspace records');
+  assert.equal(body.evidenceScope, 'none');
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+});
+
+test('Chat IA real Groq calibrates urgency independently from sentiment and workaround availability', { skip: !required && skipReason }, async () => {
+  const message = [
+    'Classifique a urgência de cada situação com exatamente um nível: Baixa, Média, Alta ou Crítica. Explique brevemente o impacto:',
+    '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
+    '2. O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem.',
+    '3. O botão de exportação falhou, mas consegui baixar o arquivo manualmente. Não há prazo ou impacto adicional.',
+  ].join('\\n');
+  const response = await request(
+    '/api/ai',
+    tokenA,
+    config.organizationA,
+    'POST',
+    JSON.stringify({ action: 'chat', message }),
+    'application/json',
+  );
+  assert.equal(response.status, 200, `Real Groq urgency chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  const answer = body.answer as string;
+  assert.match(answer, /todos os 3 itens recebidos foram encontrados/i);
+  assert.match(answer, /1[\\s|].{0,400}Crítica/i);
+  assert.match(answer, /2[\\s|].{0,400}Alta/i);
+  assert.match(answer, /3[\\s|].{0,400}Baixa/i);
+  assert.equal(body.evidenceCount, 0);
+  assert.equal(body.evidenceScope, 'none');
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+});
+\n
