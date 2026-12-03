@@ -273,16 +273,16 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
     '2. Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso.',
     '3. O atendimento foi excelente, mas meu problema continua sem solução.',
     '4. O sistema não permite exportar relatórios.',
-  ].join('\\n');
+  ].join('\n');
   const response = await requestChatWithRetry(message);
   assert.equal(response.status, 200, `Real Groq batch chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
   const answer = body.answer as string;
-  assert.match(answer, /\\|\\s*1\\s*\\|[\\s\\S]{0,500}Positivo/i);
-  assert.match(answer, /\\|\\s*2\\s*\\|[\\s\\S]{0,500}Negativo/i);
-  assert.match(answer, /\\|\\s*3\\s*\\|[\\s\\S]{0,600}Misto/i);
-  assert.match(answer, /\\|\\s*4\\s*\\|[\\s\\S]{0,500}Neutro/i);
+  assert.match(answer, /\|\s*1\s*\|[\s\S]{0,500}Positivo/i);
+  assert.match(answer, /\|\s*2\s*\|[\s\S]{0,500}Negativo/i);
+  assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Misto/i);
+  assert.match(answer, /\|\s*4\s*\|[\s\S]{0,500}Neutro/i);
   assert.equal(body.evidenceCount, 0, 'Direct-text batches must not be contaminated by workspace records');
   assert.equal(body.evidenceScope, 'none');
   assert.equal(typeof body.model, 'string');
@@ -295,15 +295,15 @@ test('Chat IA real Groq calibrates urgency independently from sentiment and work
     '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
     '2. O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem.',
     '3. O botão de exportação falhou, mas consegui baixar o arquivo manualmente. Não há prazo ou impacto adicional.',
-  ].join('\\n');
+  ].join('\n');
   const response = await requestChatWithRetry(message);
   assert.equal(response.status, 200, `Real Groq urgency chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
   const answer = body.answer as string;
-  assert.match(answer, /\\|\\s*1\\s*\\|[\\s\\S]{0,600}Crítica/i);
-  assert.match(answer, /\\|\\s*2\\s*\\|[\\s\\S]{0,600}Alta/i);
-  assert.match(answer, /\\|\\s*3\\s*\\|[\\s\\S]{0,600}Baixa/i);
+  assert.match(answer, /\|\s*1\s*\|[\s\S]{0,600}Crítica/i);
+  assert.match(answer, /\|\s*2\s*\|[\s\S]{0,600}Alta/i);
+  assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Baixa/i);
   assert.equal(body.evidenceCount, 0);
   assert.equal(body.evidenceScope, 'none');
   assert.equal(typeof body.model, 'string');
