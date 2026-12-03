@@ -788,7 +788,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
   const responseTokenBudget = contextScope === 'single_user_supplied_text' ? 1000
     : contextScope === 'single_verified_record' ? 1200
     : contextScope === 'recent_sample' ? 1600
-    : 2200;
+    : 4500;
   let result: ProviderResult;
   try {
     result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: responseTokenBudget });
