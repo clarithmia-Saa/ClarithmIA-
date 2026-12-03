@@ -84,6 +84,16 @@ async function requestChatWithRetry(message: string, attempts = 3): Promise<Resp
   return response!;
 }
 
+async function skipIfGroqRateLimited(response: Response, context: { skip: (message?: string) => void }, label: string): Promise<boolean> {
+  if (response.status !== 429) return false;
+  let body: Record<string, unknown> = {};
+  try { body = await response.clone().json() as Record<string, unknown>; } catch { return false; }
+  const error = body.error && typeof body.error === 'object' ? body.error as Record<string, unknown> : {};
+  if (error.code !== 'AI_RATE_LIMITED') return false;
+  context.skip(`${label}: Groq returned a retryable provider rate limit (HTTP 429); functional assertions are deferred until provider capacity recovers.`);
+  return true;
+}
+
 async function expectJson(response: Response): Promise<Record<string, unknown>> {
   const raw = await response.text();
   let body: unknown;
@@ -205,7 +215,7 @@ test('AI artifact create, download integrity and cross-tenant isolation', { skip
 });
 
 
-test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async () => {
+test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async (t) => {
   const statusResponse = await request('/api/ai', tokenA, config.organizationA);
   assert.equal(statusResponse.status, 200, `AI provider status failed: ${await responseDiagnostic(statusResponse)}`);
   const statusBody = await expectJson(statusResponse);
@@ -225,6 +235,7 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
     JSON.stringify({ action: 'chat', message: 'Explique em uma frase a diferença entre uma opinião e uma conclusão.' }),
     'application/json',
   );
+  if (await skipIfGroqRateLimited(response, t, 'Synthetic-input chat')) return;
   assert.equal(response.status, 200, `Real Groq chat request failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
@@ -236,7 +247,7 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
 });
 
 
-test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async () => {
+test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async (t) => {
   const listed = await request('/api/feedback?limit=50', tokenA, config.organizationA);
   assert.equal(listed.status, 200, `Could not load the isolated workspace feedback: ${await responseDiagnostic(listed)}`);
   const listedBody = await expectJson(listed);
@@ -258,6 +269,7 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   const response = await requestChatWithRetry(
     `No feedback ID ${feedbackId}, qual é o sentimento que está registrado na análise e qual evidência do próprio texto sustenta essa classificação? Não reclassifique o registro nem compare com outros feedbacks.`,
   );
+  if (await skipIfGroqRateLimited(response, t, 'Single-record chat')) return;
   assert.equal(response.status, 200, `Real Groq single-record chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
@@ -278,8 +290,9 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
     'Chat must quote at least one meaningful phrase verbatim from the exact persisted record it retrieved');
 });
 
-test('Chat IA real Groq analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async () => {
+test('Chat IA real Groq analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async (t) => {
   const response = await requestChatWithRetry('Analise os feedbacks disponíveis neste workspace. Identifique os principais padrões de sentimento e ressalte as limitações da amostra.');
+  if (await skipIfGroqRateLimited(response, t, 'Workspace analysis')) return;
   assert.equal(response.status, 200, `Real Groq workspace analysis failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
@@ -291,8 +304,9 @@ test('Chat IA real Groq analyzes multiple persisted workspace records with an ex
     `Workspace analysis must include at least two persisted records; received evidenceCount=${String(body.evidenceCount)}, evidenceMeta=${JSON.stringify(body.evidenceMeta)}`);
 });
 
-test('Chat IA real Groq distinguishes user-supplied text from an unverified workspace record', { skip: !required && skipReason }, async () => {
+test('Chat IA real Groq distinguishes user-supplied text from an unverified workspace record', { skip: !required && skipReason }, async (t) => {
   const response = await requestChatWithRetry('No feedback ID 999999999, analise o texto original: "O atendimento foi rápido, mas a solução não resolveu meu problema." Informe o sentimento, mas deixe claro se esse registro foi verificado no workspace.');
+  if (await skipIfGroqRateLimited(response, t, 'Unverified-record chat')) return;
   assert.equal(response.status, 200, `Real Groq unverified-record chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
@@ -305,7 +319,7 @@ test('Chat IA real Groq distinguishes user-supplied text from an unverified work
     'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
 });
 
-test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async () => {
+test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async (t) => {
   const message = [
     'Analise individualmente as quatro mensagens abaixo. Para cada uma, informe o sentimento e justifique com o texto original:',
     '1. Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar.',
@@ -314,6 +328,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
     '4. A versão 2.4 foi publicada nesta manhã.',
   ].join('\n');
   const response = await requestChatWithRetry(message);
+  if (await skipIfGroqRateLimited(response, t, 'Mixed-batch chat')) return;
   assert.equal(response.status, 200, `Real Groq batch chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
@@ -328,7 +343,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
   assert.equal((body.model as string).startsWith('groq/'), true);
 });
 
-test('Chat IA real Groq calibrates urgency independently from sentiment and workaround availability', { skip: !required && skipReason }, async () => {
+test('Chat IA real Groq calibrates urgency independently from sentiment and workaround availability', { skip: !required && skipReason }, async (t) => {
   const message = [
     'Classifique a urgência de cada situação com exatamente um nível: Baixa, Média, Alta ou Crítica. Responda obrigatoriamente em uma única tabela Markdown com as colunas Nº | Texto original completo | Análise semântica concisa. Copie cada texto original integralmente, sem paráfrases, e explique brevemente o impacto:',
     '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
@@ -336,6 +351,7 @@ test('Chat IA real Groq calibrates urgency independently from sentiment and work
     '3. O botão de exportação falhou, mas consegui baixar o arquivo manualmente. Não há prazo ou impacto adicional.',
   ].join('\n');
   const response = await requestChatWithRetry(message);
+  if (await skipIfGroqRateLimited(response, t, 'Urgency chat')) return;
   assert.equal(response.status, 200, `Real Groq urgency chat failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
   assert.equal(typeof body.answer, 'string');
