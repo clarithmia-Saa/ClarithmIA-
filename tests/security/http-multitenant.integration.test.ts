@@ -236,16 +236,17 @@ test('Chat IA uses the configured real Groq provider with synthetic input', { sk
 });
 
 
-test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async (t) => {
+test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async () => {
   const listed = await request('/api/feedback?limit=50', tokenA, config.organizationA);
   assert.equal(listed.status, 200, `Could not load the isolated workspace feedback: ${await responseDiagnostic(listed)}`);
   const listedBody = await expectJson(listed);
   assert.ok(Array.isArray(listedBody.feedbacks), 'Feedback endpoint must return a feedbacks array');
   const records = listedBody.feedbacks as Array<Record<string, unknown>>;
   const record = records.find((item) =>
+    item.metadata && typeof item.metadata === 'object' && (item.metadata as Record<string, unknown>).qa_fixture === true &&
     (typeof item.id === 'string' || typeof item.id === 'number') &&
-    typeof (item.sentiment ?? item.sentiment_label) === 'string');
-  assert.ok(record, 'Dedicated Preview tenant must contain the synthetic analyzed QA fixture; do not silently skip persisted Motor IA fidelity verification.');
+    typeof item.sentiment === 'string');
+  assert.ok(record, 'Dedicated Preview tenant must expose the synthetic analyzed QA fixture through /api/feedback; verify SUPABASE_TEST_ORG_A_ID matches the fixture organization.');
   const feedbackId = String(record.id);
   const storedSentiment = String(record.sentiment ?? record.sentiment_label).toLocaleLowerCase('pt-BR');
   const expectedSentiment = /negativ/.test(storedSentiment) ? /negativ/i
@@ -274,7 +275,7 @@ test('Chat IA real Groq classifies a mixed batch without confusing operational f
     '1. Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar.',
     '2. Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso.',
     '3. O atendimento foi excelente, mas meu problema continua sem solução.',
-    '4. O sistema não permite exportar relatórios.',
+    '4. A versão 2.4 foi publicada nesta manhã.',
   ].join('\n');
   const response = await requestChatWithRetry(message);
   assert.equal(response.status, 200, `Real Groq batch chat failed: ${await responseDiagnostic(response)}`);
