@@ -271,7 +271,7 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   assert.ok(persistedText.length > 0, 'The selected QA fixture must expose its original persisted text');
   const answerLower = (body.answer as string).toLocaleLowerCase('pt-BR');
   const evidencePhrases = persistedText
-    .split(/\\s+e\\s+|[,.;:!?]\\s*/i)
+    .split(/\s+e\s+|[,.;:!?]\s*/i)
     .map((phrase) => phrase.trim())
     .filter((phrase) => phrase.length >= 12);
   assert.ok(evidencePhrases.some((phrase) => answerLower.includes(phrase.toLocaleLowerCase('pt-BR'))),
