@@ -780,9 +780,17 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     STRICT_BATCH_JUSTIFICATION_RULE,
     'User message: ' + (isDirectBatch ? message : message.slice(0, 3000)),
     'Relevant workspace evidence (complete JSON; may be empty when the question is general): ' + workspaceEvidencePromptJson(isDirectBatch ? { scope: 'none', feedbacks: [] } : context),  ].join('\n\n');
+  const contextScope = context && typeof context === 'object' && 'scope' in context
+    ? (context as { scope?: unknown }).scope
+    : undefined;
+  // Keep narrow evidence scopes concise to reduce provider token pressure without
+  // reducing the budget for general conversations or direct multi-item batches.
+  const responseTokenBudget = contextScope === 'single_user_supplied_text' ? 1400
+    : contextScope === 'recent_sample' ? 2200
+    : 4500;
   let result: ProviderResult;
   try {
-    result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: 4500 });
+    result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: responseTokenBudget });
   } catch (error) {
     // A token-limit response is never shown as a partial answer. If the request
     // still has time, regenerate from the same evidence with a strict concise format.
