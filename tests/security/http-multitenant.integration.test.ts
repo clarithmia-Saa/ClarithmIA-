@@ -270,6 +270,33 @@ test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA
   assert.match(body.answer as string, /rapidez do atendimento|clareza das orientações recebidas/i, 'Chat must cite evidence that appears verbatim in the persisted feedback text');
 });
 
+test('Chat IA real Groq analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async () => {
+  const response = await requestChatWithRetry('Analise os feedbacks disponíveis neste workspace. Identifique os principais padrões de sentimento e ressalte as limitações da amostra.');
+  assert.equal(response.status, 200, `Real Groq workspace analysis failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceScope, 'recent_sample');
+  assert.ok(typeof body.evidenceCount === 'number' && body.evidenceCount >= 2,
+    'Workspace analysis must be based on at least two persisted records, not a single-record context');
+});
+
+test('Chat IA real Groq distinguishes user-supplied text from an unverified workspace record', { skip: !required && skipReason }, async () => {
+  const response = await requestChatWithRetry('No feedback ID 999999999, analise o texto original: "O atendimento foi rápido, mas a solução não resolveu meu problema." Informe o sentimento, mas deixe claro se esse registro foi verificado no workspace.');
+  assert.equal(response.status, 200, `Real Groq unverified-record chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceCount, 1);
+  assert.equal(body.evidenceScope, 'single_user_supplied_text');
+  assert.match(body.answer as string, /não verificado|não foi encontrado|não consta|não localizado/i,
+    'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
+});
+
 test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async () => {
   const message = [
     'Analise individualmente as quatro mensagens abaixo. Para cada uma, informe o sentimento e justifique com o texto original:',
