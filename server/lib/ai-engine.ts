@@ -785,9 +785,10 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     : undefined;
   // Keep narrow evidence scopes concise to reduce provider token pressure without
   // reducing the budget for general conversations or direct multi-item batches.
-  const responseTokenBudget = contextScope === 'single_user_supplied_text' ? 1400
-    : contextScope === 'recent_sample' ? 2200
-    : 4500;
+  const responseTokenBudget = contextScope === 'single_user_supplied_text' ? 1000
+    : contextScope === 'single_verified_record' ? 1200
+    : contextScope === 'recent_sample' ? 1600
+    : 2200;
   let result: ProviderResult;
   try {
     result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: responseTokenBudget });
