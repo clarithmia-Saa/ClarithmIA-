@@ -309,4 +309,4 @@ test('Chat IA real Groq calibrates urgency independently from sentiment and work
   assert.equal(typeof body.model, 'string');
   assert.equal((body.model as string).startsWith('groq/'), true);
 });
-\n
+
