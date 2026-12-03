@@ -280,7 +280,7 @@ test('Chat IA real Groq analyzes multiple persisted workspace records with an ex
   assert.equal((body.model as string).startsWith('groq/'), true);
   assert.equal(body.evidenceScope, 'recent_sample');
   assert.ok(typeof body.evidenceCount === 'number' && body.evidenceCount >= 2,
-    'Workspace analysis must be based on at least two persisted records, not a single-record context');
+    `Workspace analysis must include at least two persisted records; received evidenceCount=${String(body.evidenceCount)}, evidenceMeta=${JSON.stringify(body.evidenceMeta)}`);
 });
 
 test('Chat IA real Groq distinguishes user-supplied text from an unverified workspace record', { skip: !required && skipReason }, async () => {
@@ -293,7 +293,7 @@ test('Chat IA real Groq distinguishes user-supplied text from an unverified work
   assert.equal((body.model as string).startsWith('groq/'), true);
   assert.equal(body.evidenceCount, 1);
   assert.equal(body.evidenceScope, 'single_user_supplied_text');
-  assert.match(body.answer as string, /não verificado|não foi encontrado|não consta|não localizado/i,
+  assert.match(body.answer as string, /não verificado|não corresponde a um registro verificado|não foi encontrado|não consta|não localizado/i,
     'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
 });
 
