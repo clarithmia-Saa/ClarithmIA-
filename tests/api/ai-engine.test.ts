@@ -55,6 +55,57 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('acquires and releases a shared Groq lease around provider calls', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_GROQ_SHARED_LIMITER_ENABLED: 'true',
+      SUPABASE_URL: 'https://test-project.supabase.co/', SUPABASE_SERVICE_ROLE_KEY: 'service-test-key',
+    });
+    const mock = mockFetch((url, init) => {
+      if (url.pathname.endsWith('/rpc/try_acquire_ai_provider_lease')) {
+        assert.equal(url.origin, 'https://test-project.supabase.co');
+        assert.equal(init.method, 'POST');
+        const body = JSON.parse(String(init.body)) as { p_organization_id: string | null; p_max_global: number; p_max_per_org: number };
+        assert.equal(body.p_organization_id, '6209f8cd-0fe5-4a12-9d9e-980b3018c25b');
+        assert.equal(body.p_max_global, 12);
+        assert.equal(body.p_max_per_org, 2);
+        return new Response('true', { status: 200 });
+      }
+      if (url.hostname === 'api.groq.com') {
+        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(validAnalysis) } }] }), { status: 200 });
+      }
+      if (url.pathname.endsWith('/rpc/release_ai_provider_lease')) return new Response('true', { status: 200 });
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000, '6209f8cd-0fe5-4a12-9d9e-980b3018c25b');
+    assert.equal(result.sentiment.label, 'negative');
+    assert.deepEqual(mock.calls.map((call) => new URL(call.url).pathname.split('/').pop()), [
+      'try_acquire_ai_provider_lease', 'chat/completions', 'release_ai_provider_lease',
+    ]);
+    assert.equal(mock.calls[0]?.headers.authorization, 'Bearer service-test-key');
+  });
+
+  it('fails closed and does not call Groq when shared capacity is unavailable', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_GROQ_SHARED_LIMITER_ENABLED: 'true',
+      SUPABASE_URL: 'https://test-project.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-test-key',
+    });
+    const mock = mockFetch((url) => {
+      assert.ok(url.pathname.endsWith('/rpc/try_acquire_ai_provider_lease'));
+      return new Response('false', { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    await assert.rejects(
+      analyzeFeedbackWithAI(feedback, Date.now() + 7000, '6209f8cd-0fe5-4a12-9d9e-980b3018c25b'),
+      (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_CAPACITY_EXCEEDED',
+    );
+    assert.equal(mock.calls.length, 1);
+    assert.equal(new URL(mock.calls[0]!.url).hostname, 'test-project.supabase.co');
+  });
   it('never sends real workspace data to Gemini, even if the legacy opt-in flag is true', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', AI_GEMINI_REAL_DATA_ENABLED: 'true',
