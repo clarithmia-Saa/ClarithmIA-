@@ -82,7 +82,7 @@ describe('central AI provider engine', () => {
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000, '6209f8cd-0fe5-4a12-9d9e-980b3018c25b');
     assert.equal(result.sentiment.label, 'negative');
     assert.deepEqual(mock.calls.map((call) => new URL(call.url).pathname.split('/').pop()), [
-      'try_acquire_ai_provider_lease', 'chat/completions', 'release_ai_provider_lease',
+      'try_acquire_ai_provider_lease', 'completions', 'release_ai_provider_lease',
     ]);
     assert.equal(mock.calls[0]?.headers.authorization, 'Bearer service-test-key');
   });
