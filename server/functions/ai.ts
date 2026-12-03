@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
 type FeedbackRow = {
@@ -159,7 +159,7 @@ export default createHandler({
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
       let totalFeedbackCount: number | null = null;
-      const workspaceQuery = isWorkspaceFeedbackIntent(message);
+      const workspaceQuery = !isDirectTextBatch(message) && isWorkspaceFeedbackIntent(message);
       const targetFeedbackId = requestedFeedbackId(message);
       if (targetFeedbackId !== null) {
         try {
