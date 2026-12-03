@@ -130,7 +130,7 @@ export default createHandler({
       const id = typeof input.feedbackId === 'string' ? Number(input.feedbackId) : input.feedbackId;
       if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw badRequest('INVALID_FEEDBACK_ID', 'A valid feedbackId is required.');
       const row = await loadFeedback(identity.orgId, Number(id), deadlineAt, log);
-      const analysis = await analyzeFeedbackWithAI(normalize(row), deadlineAt);
+      const analysis = await analyzeFeedbackWithAI(normalize(row), deadlineAt, identity.orgId);
       const { url, key } = backendConfig();
       const query = new URLSearchParams({ id: 'eq.' + row.id, organization_id: 'eq.' + identity.orgId });
       await fetchJson({
