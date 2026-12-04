@@ -103,3 +103,10 @@ The endpoint remains within the centralized `api/index.ts` dispatcher; no Vercel
 **Activation boundary:** GitHub scheduled workflows run only from the repository's default branch. This implementation is on `test/vercel-multitenant` and is not yet active on the recurring schedule. It must be merged to `main`; the OIDC verifier intentionally accepts only that pinned main-branch workflow. The first manual run should be observed before relying on the recurring schedule. The Preview call also depends on the existing `VERCEL_AUTOMATION_BYPASS_SECRET` repository secret; the workflow fails closed if it is missing. No secrets were displayed or changed in this work.
 
 **Data quality limitation:** OpenAlex and Crossref currently contribute bibliographic metadata only. We still need abstracts/full-text rights review and chunk ingestion before describing the warehouse as a substantive evidence corpus. The integration acceptance question remains: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
+
+
+## Scheduler diagnostics correction (2026-12-04)
+- The ingestion response now includes an explicit deferred-provider count and a sanitized completion log with per-provider status only; it does not log tokens, credentials, response bodies, or source URLs.
+- The GitHub workflow prints the test/primary provider status summary before applying the gate. Unknown statuses, provider failures, and `deferred_deadline` remain failures; only configured providers with `succeeded` or `not_due` permit progression.
+- A failed test gate still prevents the primary database step from running. This is intentional: a deadline-deferred provider is not treated as a successful collection.
+- The collector retains its existing 8-second request deadline and sequential provider processing. This correction improves diagnosis and safe gating without increasing serverless duration or concurrency; provider parallelization is a separate optimization requiring its own bounded-request and shared-storage review.
