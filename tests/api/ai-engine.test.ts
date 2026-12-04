@@ -187,6 +187,29 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('scales direct-batch response tokens down for small batches while preserving all rows', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { max_completion_tokens: number };
+      assert.ok(request.max_completion_tokens >= 900);
+      assert.ok(request.max_completion_tokens < 4500);
+      return new Response(JSON.stringify({ choices: [{ message: { content:
+        '| Nº | Texto original completo | Resultado |\\n|---|---|---|\\n| 1 | "Gostei do suporte." | Positivo |\\n| 2 | "O prazo foi longo." | Neutro |'
+      }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(
+      'Analise estas mensagens:\\n1. "Gostei do suporte."\\n2. "O prazo foi longo."',
+      { scope: 'none', feedbacks: [] }, Date.now() + 7000,
+    );
+    assert.match(result.answer, /Gostei do suporte/);
+    assert.match(result.answer, /O prazo foi longo/);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('normalizes direct-batch sentiment labels using explicit source evidence', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
