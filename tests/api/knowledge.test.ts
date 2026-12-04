@@ -36,7 +36,10 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
   assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
   assert.match(source, /reuse_policy: 'metadata_only'/);
   assert.match(source, /abstract: null, full_text: null/);
-  assert.match(source, /provider of \['openalex', 'crossref'\]/);\n  const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');\n  assert.match(schedulerAuth, /requireInternalAuth/);\n  assert.match(schedulerAuth, /verifyGitHubActionsToken/);
+  assert.match(source, /provider of \['openalex', 'crossref'\]/);
+  const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');
+  assert.match(schedulerAuth, /requireInternalAuth/);
+  assert.match(schedulerAuth, /verifyGitHubActionsToken/);
 });
 
 test('chat receives external references without modifying provider routing', async () => {
