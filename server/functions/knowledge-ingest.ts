@@ -1,4 +1,4 @@
-import { requireInternalAuth } from '../lib/auth.ts';
+import { requireKnowledgeSchedulerAuth } from '../lib/knowledge-scheduler-auth.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
@@ -43,7 +43,7 @@ export default createHandler({
   methods: ['POST'],
   auth: 'none',
   async handle({ req, deadlineAt, log }) {
-    await requireInternalAuth(req);
+    await requireKnowledgeSchedulerAuth(req);
     const { url, key } = (() => {
       const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
       const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
