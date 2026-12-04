@@ -169,6 +169,34 @@ describe("PDF file integrity and narrative", () => {
 });
 
 
+
+  it("excludes explicitly synthetic QA rows from metrics but preserves and labels them in raw data", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "QA isolation",
+      columns: [
+        { key: "id", label: "ID" },
+        { key: "sentiment", label: "Sentimento" },
+        { key: "category", label: "Categoria" },
+        { key: "urgency", label: "Urgência" },
+        { key: "source", label: "Origem" },
+        { key: "summary", label: "Resumo do feedback" },
+      ],
+      rows: [
+        { id: 1, sentiment: "Negativo", category: "Geral", urgency: "Alta", source: "YouTube", summary: "Feedback legítimo" },
+        { id: 2, sentiment: "Positivo", category: "Atendimento", urgency: "Baixa", source: "qa", summary: "Feedback sintético positivo de teste" },
+      ],
+    }));
+    assert.ok(raw.includes("Feedbacks legítimos analisados"));
+    assert.ok(raw.includes("<v>1</v>"));
+    assert.ok(raw.includes("Registros QA sintéticos excluídos das métricas"));
+    assert.ok(raw.includes("QA sintético — fora das métricas"));
+    assert.ok(raw.includes("Feedback incluído nas métricas"));
+    assert.ok(raw.includes("Feedback sintético positivo de teste"));
+    assert.ok(raw.includes("A quantidade exportada representa somente os registros incluídos nesta consulta"));
+    assert.ok(raw.includes("Classificação do registro"));
+    assert.ok(raw.includes('fitToHeight="1"'));
+  });
+
 describe("Excel business workbook structure", () => {
   it("exports native percentages, date serials, real IDs and parsed analysis tables", () => {
     const bytes = renderXlsx({
@@ -204,7 +232,7 @@ describe("Excel business workbook structure", () => {
       ],
     });
     const raw = new TextDecoder().decode(bytes);
-    assert.ok(raw.includes('<c r="C8" s="5"><v>0.5</v></c>'));
+    assert.ok(raw.includes('<c r="C9" s="5"><v>0.5</v></c>'));
     assert.ok(raw.includes('<c r="B2" s="8"><v>'));
     assert.ok(raw.includes("1040"));
     assert.ok(raw.includes("O registro 1040 exige investigação."));
