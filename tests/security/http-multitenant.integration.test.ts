@@ -67,7 +67,7 @@ async function responseDiagnostic(response: Response): Promise<string> {
 }
 
 
-async function requestChatWithRetry(message: string, attempts = 3): Promise<Response> {
+async function requestChatWithRetry(message: string, attempts = 2): Promise<Response> {
   let response: Response | undefined;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     response = await request(
@@ -79,7 +79,9 @@ async function requestChatWithRetry(message: string, attempts = 3): Promise<Resp
       'application/json',
     );
     if (response.status !== 429 || attempt === attempts - 1) return response;
-    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    // A short retry catches transient provider throttling without adding 20s
+    // of repeated wait time to every live-Groq test when TPM is exhausted.
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
   }
   return response!;
 }
