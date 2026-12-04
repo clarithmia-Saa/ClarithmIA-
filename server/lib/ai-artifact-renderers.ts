@@ -225,7 +225,10 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     ...distribution(sourceColumn),
     ["NAVEGAÇÃO", "Análise: conclusões e recomendações | Dados: registros filtráveis | Metodologia: escopo e limitações", "", "", ""],
   ];
-  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], { freeze: false, percentColumns: [2] });
+  // Keep the full executive dashboard (including the four native charts) on one
+  // printed page; Excel remains fully zoomable/editable on screen.
+  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], { freeze: false, percentColumns: [2] })
+    .replace('fitToHeight="0"', 'fitToHeight="1"');
 
   const idColumn = document.columns.find((column) => /(^|[_. -])id($|[_. -])|identificador/i.test(column.key + " " + column.label));
   const recordById = new Map<string, Record<string, unknown>>();
@@ -262,6 +265,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       ? "A amostra exportada contém " + analyticalRows.length + " feedbacks legítimos e " + qaRows.length + " registros QA sintéticos excluídos das métricas. A cobertura total do workspace não foi comprovada por este arquivo."
       : line)
     .join("\n")
+    // Never silently invent an ID when model-generated prose contains a duplicated conjunction.
+    .replace(/\be\s+e\s+(?=(?:duas|dois|uma|um)\b)/gi, "e [ID não informado]; ")
     .replace(/\bR0?\d{1,4}\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
   const analysisRows: unknown[][] = [];
   const analysisSectionRows = new Set<number>();
