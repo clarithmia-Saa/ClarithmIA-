@@ -5,6 +5,7 @@ import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
+import { retrieveKnowledgeEvidence } from '../lib/knowledge.ts';
 
 type FeedbackRow = {
   id: number; organization_id: string; source: string; channel: string; external_id: string;
@@ -207,8 +208,10 @@ export default createHandler({
       const scope = verifiedSingleRecord ? 'single_verified_record'
         : userSuppliedSingleRecord ? 'single_user_supplied_text'
         : workspaceQuery ? 'recent_sample' : 'none';
+      const knowledgeEvidence = await retrieveKnowledgeEvidence(message, identity.orgId, deadlineAt, log);
       const context = {
         workspaceId: identity.orgId,
+        knowledgeEvidence,
         scope,
         feedbackCountInContext: feedbacks.length,
         totalFeedbackCount: workspaceQuery ? totalFeedbackCount : null,
