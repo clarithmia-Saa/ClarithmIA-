@@ -353,9 +353,8 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  // Safe scope disclaimers are not claims about other records. Remove explicit
-  // negations before checking for cross-record language, including conjugated
-  // Portuguese forms commonly returned by the model (e.g. "não comparei").
+  // Remove explicit scope disclaimers and negated cross-record verbs before
+  // checking for actual claims. Keep affirmative cross-record assertions guarded.
   const claimText = value
     .replace(
       /para preservar a confiabilidade,?\s*n[aã]o vou apresentar afirma[cç][oõ]es sobre outros registros ou hist[oó]rico que n[aã]o fazem parte desta an[aá]lise[.!]?/gi,
