@@ -26,7 +26,7 @@ create table public.knowledge_sources (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint knowledge_sources_scope_org_check check ((scope = 'tenant' and organization_id is not null) or (scope <> 'tenant' and organization_id is null)),
-  constraint knowledge_sources_provider_external_unique unique (provider, external_source_id),
+  constraint knowledge_sources_provider_external_unique unique (provider, external_source_id, scope, organization_scope_key),
   constraint knowledge_sources_id_scope_org_unique unique (id, scope, organization_scope_key)
 );
 
