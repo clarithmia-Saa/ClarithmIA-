@@ -1117,4 +1117,42 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+
+  it('uses a compact prompt for verified single-record chat without batch/report rules', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const feedback = {
+      id: 2003,
+      text: 'O checkout demora para carregar.',
+      sentiment: 'negative',
+      recordVerified: true,
+    };
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((entry) => entry.role === 'user')?.content ?? '';
+      assert.match(prompt, /"scope":"single_verified_record"/);
+      assert.match(prompt, /"sentiment":"negative"/);
+      assert.match(prompt, /O checkout demora para carregar/);
+      assert.match(prompt, /persisted sentiment field/i);
+      assert.doesNotMatch(prompt, /Direct-text and batch-analysis rules/);
+      assert.doesNotMatch(prompt, /Report integrity rules/);
+      assert.ok(prompt.length < 5000, 'single-record prompt should stay compact');
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: 'O sentimento persistido é negative. Evidência: “O checkout demora para carregar.”' }, finish_reason: 'stop' }],
+      }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Qual o sentimento do feedback 2003?', {
+      scope: 'single_verified_record',
+      feedbackCountInContext: 1,
+      note: 'Exactly one record was retrieved from this organization by ID and is verified.',
+      feedbacks: [feedback],
+    }, Date.now() + 7000);
+    assert.match(result.answer, /sentimento persistido é negative/i);
+    assert.match(result.answer, /O checkout demora para carregar/);
+    assert.equal(mock.calls.length, 1);
+  });
+
 });
