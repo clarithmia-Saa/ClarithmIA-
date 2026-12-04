@@ -535,6 +535,36 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('answers a verified single-record question from persisted sentiment and exact source evidence', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /"sentiment":"negative"/);
+      assert.match(prompt, /"text":"O aplicativo trava sempre que tento salvar"/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'O sentimento registrado pelo Motor IA é Negativo. A evidência textual é: “O aplicativo trava sempre que tento salvar”.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Qual sentimento foi registrado no feedback ID 2002? Cite a evidência.', {
+      scope: 'single_verified_record',
+      feedbackCountInContext: 1,
+      note: 'Exactly one record was retrieved from this organization by ID and is verified.',
+      feedbacks: [{
+        id: 2002,
+        text: 'O aplicativo trava sempre que tento salvar',
+        sentiment: 'negative',
+        recordVerified: true,
+      }],
+    }, Date.now() + 7000);
+    assert.match(result.answer, /sentimento registrado.*Negativo/i);
+    assert.match(result.answer, /O aplicativo trava sempre que tento salvar/);
+    assert.doesNotMatch(result.answer, /não vou apresentar afirmações sobre outros registros/i);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('does not describe a recent sample as the full workspace history', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
