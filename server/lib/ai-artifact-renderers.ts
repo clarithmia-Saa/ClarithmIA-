@@ -391,12 +391,15 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 
 
   const headerCounts = new Map<string, number>();
-  const headers = document.columns.map((column) => {
-    const base = column.label.trim() || column.key;
-    const count = (headerCounts.get(base) ?? 0) + 1;
-    headerCounts.set(base, count);
-    return count === 1 ? base : base + " (" + count + ")";
-  });
+  const headers = [
+    ...document.columns.map((column) => {
+      const base = column.label.trim() || column.key;
+      const count = (headerCounts.get(base) ?? 0) + 1;
+      headerCounts.set(base, count);
+      return count === 1 ? base : base + " (" + count + ")";
+    }),
+    "Classificação do registro",
+  ];
   const dataRows = document.rows.map((row) => [
     ...document.columns.map((column) => {
       const value = row?.[column.key] ?? "";
@@ -418,7 +421,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     if (/id$/.test(key)) return 12;
     return Math.min(34, Math.max(16, column.label.length + 5));
   });
-  const dataSheetBase = makeSheet([[...headers, "Classificação do registro"], ...dataRows], [...widths, 34], { header: true });
+  const dataSheetBase = makeSheet([headers, ...dataRows], [...widths, 34], { header: true });
   const dataLastRow = Math.max(1, dataRows.length + 1);
   const dataLastColumn = excelColumn(headers.length - 1);
   const dataSheet = dataSheetBase
