@@ -11,13 +11,24 @@ test('knowledge collector is routed through the centralized API function', async
   assert.match(api, /\/api\/knowledge\/ingest/);
 });
 
-test('knowledge retrieval queries shared and tenant scopes independently', async () => {
+test('knowledge retrieval uses the ranked PostgreSQL full-text RPC with tenant context', async () => {
   const source = await read('server/lib/knowledge.ts');
-  assert.match(source, /buildQuery\('shared'\)/);
-  assert.match(source, /buildQuery\('tenant'\)/);
-  assert.match(source, /organization_id/);
-  assert.match(source, /scope', 'in\.\(global,operational\)/);
-  assert.match(source, /scope', 'eq\.tenant/);
+  assert.match(source, /\/rpc\/search_knowledge_evidence/);
+  assert.match(source, /p_query: queryText/);
+  assert.match(source, /p_organization_id: organizationId/);
+  assert.match(source, /p_limit: 8/);
+  assert.match(source, /postgres_full_text/);
+  assert.doesNotMatch(source, /buildQuery\('shared'\)|buildQuery\('tenant'\)/);
+});
+
+test('full-text RPC is service-role-only and enforces explicit scope filtering', async () => {
+  const migration = await read('supabase/migrations/20261204170000_knowledge_metadata_full_text_search.sql');
+  assert.match(migration, /security invoker/i);
+  assert.match(migration, /d\.scope in \('global', 'operational'\)/);
+  assert.match(migration, /d\.organization_id = p_organization_id/);
+  assert.match(migration, /revoke all on function public\.search_knowledge_evidence/);
+  assert.match(migration, /to service_role/);
+  assert.match(migration, /using gin \(search_vector\)/i);
 });
 
 test('knowledge collector is internal-authenticated and metadata-only', async () => {
