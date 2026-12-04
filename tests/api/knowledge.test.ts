@@ -84,3 +84,13 @@ test('scheduler diagnostics report deferred providers and keep incomplete collec
   assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
   assert.match(workflow, /primary collection was blocked/);
 });
+
+
+test('provider failures expose sanitized status codes instead of raw upstream messages', async () => {
+  const collector = await read('server/functions/knowledge-ingest.ts');
+  assert.match(collector, /errorCode: failure\.code/);
+  assert.match(collector, /upstreamStatus/);
+  assert.match(collector, /retryable: failure\.retryable/);
+  assert.match(collector, /KNOWLEDGE_PROVIDER_UNEXPECTED_ERROR/);
+  assert.doesNotMatch(collector, /reason: error instanceof Error \? error\.message/);
+});
