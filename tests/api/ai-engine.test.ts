@@ -172,7 +172,7 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /reproduce the complete source text verbatim/i);
       assert.match(prompt, /one result for every source message/i);
       assert.match(prompt, /Do not invent a domain/i);
-      assert.match(prompt, /Never complete a truncated sentence/i);
+      assert.match(prompt, /never use placeholders, paraphrase, truncate or complete it/i);
       assert.match(prompt, /Strict separation of evaluation from operational facts/i);
       assert.match(prompt, /“consegui baixar por CSV manual” is not praise/i);
       assert.match(prompt, /“consigo encontrar tudo” does not cancel “não gostei”/i);
