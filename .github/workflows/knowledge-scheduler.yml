@@ -52,19 +52,25 @@ jobs:
           let body;
           try { body = JSON.parse(raw); } catch { throw new Error(`Test collector returned non-JSON (HTTP ${response.status}).`); }
           if (!response.ok || body.ok !== true || !body.summary?.providers) {
+            console.error(JSON.stringify({ environment: 'test', httpStatus: response.status, responseOk: body?.ok === true, errorCode: body?.error?.code ?? 'invalid_response' }));
             throw new Error(`Test collection failed (HTTP ${response.status}); primary collection was blocked.`);
           }
-          const providers = Object.values(body.summary.providers);
-          const configured = providers.filter(item => item.status !== 'not_configured');
-          if (configured.length === 0 || configured.some(item => !['succeeded', 'not_due'].includes(item.status))) {
-            throw new Error('Test collection did not pass provider validation; primary collection was blocked.');
-          }
-          console.log(JSON.stringify({
+
+          const providers = Object.entries(body.summary.providers);
+          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_configured', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
+          const configured = providers.filter(([, item]) => item?.status !== 'not_configured');
+          const diagnostic = {
             environment: 'test',
-            inserted: body.summary.inserted ?? 0,
-            skipped: body.summary.skipped ?? 0,
-            providers: Object.fromEntries(Object.entries(body.summary.providers).map(([name, item]) => [name, item.status])),
-          }));
+            inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
+            skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
+            deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
+            providers: statuses,
+          };
+          console.log(JSON.stringify(diagnostic));
+          if (configured.length === 0 || configured.some(([, item]) => !['succeeded', 'not_due'].includes(item?.status))) {
+            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name, item]) => `${name}:${statuses[name]}`);
+            throw new Error(`Test provider validation failed (${invalid.join(', ') || 'no configured providers'}); primary collection was blocked.`);
+          }
           NODE
 
       - name: Collect the primary database only after test validation
@@ -93,17 +99,22 @@ jobs:
           let body;
           try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
           if (!response.ok || body.ok !== true || !body.summary?.providers) {
+            console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, responseOk: body?.ok === true, errorCode: body?.error?.code ?? 'invalid_response' }));
             throw new Error(`Primary collection failed (HTTP ${response.status}).`);
           }
-          const providers = Object.values(body.summary.providers);
-          const configured = providers.filter(item => item.status !== 'not_configured');
-          if (configured.length === 0 || configured.some(item => !['succeeded', 'not_due'].includes(item.status))) {
-            throw new Error('Primary collection did not pass provider validation.');
-          }
+
+          const providers = Object.entries(body.summary.providers);
+          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_configured', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
+          const configured = providers.filter(([, item]) => item?.status !== 'not_configured');
           console.log(JSON.stringify({
             environment: 'primary',
-            inserted: body.summary.inserted ?? 0,
-            skipped: body.summary.skipped ?? 0,
-            providers: Object.fromEntries(Object.entries(body.summary.providers).map(([name, item]) => [name, item.status])),
+            inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
+            skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
+            deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
+            providers: statuses,
           }));
+          if (configured.length === 0 || configured.some(([, item]) => !['succeeded', 'not_due'].includes(item?.status))) {
+            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name]) => `${name}:${statuses[name]}`);
+            throw new Error(`Primary provider validation failed (${invalid.join(', ') || 'no configured providers'}).`);
+          }
           NODE
