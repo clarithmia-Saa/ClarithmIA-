@@ -1,0 +1,109 @@
+name: ClarithmIA Knowledge Warehouse Scheduler
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: knowledge-warehouse-scheduler
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect test database, validate, then collect primary
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Collect and validate the isolated test database
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const audience = 'clarithmia-knowledge-scheduler';
+          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+          if (!requestUrl || !requestToken) throw new Error('GitHub OIDC is unavailable for this workflow.');
+          if (!process.env.VERCEL_AUTOMATION_BYPASS_SECRET) throw new Error('The existing Vercel Preview bypass secret is not configured.');
+          const oidcUrl = new URL(requestUrl);
+          oidcUrl.searchParams.set('audience', audience);
+          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
+          if (!oidcResponse.ok) throw new Error(`GitHub OIDC token request failed (HTTP ${oidcResponse.status}).`);
+          const { value: oidcToken } = await oidcResponse.json();
+          if (typeof oidcToken !== 'string' || !oidcToken) throw new Error('GitHub did not return an OIDC token.');
+
+          const endpoint = 'https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest';
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${oidcToken}`,
+              'content-type': 'application/json',
+              'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+            },
+            body: JSON.stringify({ topic: 'customer experience' }),
+            signal: AbortSignal.timeout(30000),
+          });
+          const raw = await response.text();
+          let body;
+          try { body = JSON.parse(raw); } catch { throw new Error(`Test collector returned non-JSON (HTTP ${response.status}).`); }
+          if (!response.ok || body.ok !== true || !body.summary?.providers) {
+            throw new Error(`Test collection failed (HTTP ${response.status}); primary collection was blocked.`);
+          }
+          const providers = Object.values(body.summary.providers);
+          const configured = providers.filter(item => item.status !== 'not_configured');
+          if (configured.length === 0 || configured.some(item => !['succeeded', 'not_due'].includes(item.status))) {
+            throw new Error('Test collection did not pass provider validation; primary collection was blocked.');
+          }
+          console.log(JSON.stringify({
+            environment: 'test',
+            inserted: body.summary.inserted ?? 0,
+            skipped: body.summary.skipped ?? 0,
+            providers: Object.fromEntries(Object.entries(body.summary.providers).map(([name, item]) => [name, item.status])),
+          }));
+          NODE
+
+      - name: Collect the primary database only after test validation
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const audience = 'clarithmia-knowledge-scheduler';
+          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+          if (!requestUrl || !requestToken) throw new Error('GitHub OIDC is unavailable for this workflow.');
+          const oidcUrl = new URL(requestUrl);
+          oidcUrl.searchParams.set('audience', audience);
+          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
+          if (!oidcResponse.ok) throw new Error(`GitHub OIDC token request failed (HTTP ${oidcResponse.status}).`);
+          const { value: oidcToken } = await oidcResponse.json();
+          if (typeof oidcToken !== 'string' || !oidcToken) throw new Error('GitHub did not return an OIDC token.');
+
+          const endpoint = 'https://clarithm-ia.vercel.app/api/knowledge/ingest';
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ topic: 'customer experience' }),
+            signal: AbortSignal.timeout(30000),
+          });
+          const raw = await response.text();
+          let body;
+          try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
+          if (!response.ok || body.ok !== true || !body.summary?.providers) {
+            throw new Error(`Primary collection failed (HTTP ${response.status}).`);
+          }
+          const providers = Object.values(body.summary.providers);
+          const configured = providers.filter(item => item.status !== 'not_configured');
+          if (configured.length === 0 || configured.some(item => !['succeeded', 'not_due'].includes(item.status))) {
+            throw new Error('Primary collection did not pass provider validation.');
+          }
+          console.log(JSON.stringify({
+            environment: 'primary',
+            inserted: body.summary.inserted ?? 0,
+            skipped: body.summary.skipped ?? 0,
+            providers: Object.fromEntries(Object.entries(body.summary.providers).map(([name, item]) => [name, item.status])),
+          }));
+          NODE
