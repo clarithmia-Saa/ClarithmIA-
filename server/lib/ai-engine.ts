@@ -882,7 +882,8 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
         'Missing source items: ' + JSON.stringify(missingItems),
       ].join('\n\n');
       try {
-        const repair = await generate(repairPrompt, false, deadlineAt, true, { maxCompletionTokens: 2200 }, workspaceId);
+        const repairTokenBudget = Math.min(2200, Math.max(500, Math.ceil(missingItems.reduce((total, item) => total + item.text.length, 0) / 2.5) + missingItems.length * 180));
+        const repair = await generate(repairPrompt, false, deadlineAt, true, { maxCompletionTokens: repairTokenBudget }, workspaceId);
         result = { ...result, text: normalizeDirectBatchTable(result.text + '\n\n' + repair.text, directBatchItems) };
         missingItems = missingDirectBatchItems(result.text, directBatchItems);
       } catch {
