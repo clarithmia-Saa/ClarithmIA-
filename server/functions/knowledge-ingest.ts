@@ -45,7 +45,7 @@ export default createHandler({
   async handle({ req, deadlineAt, log }) {
     await requireInternalAuth(req);
     const { url, key } = (() => {
-      const url = optionalEnv('SUPABASE_URL')?.replace(/\\/+$/, '');
+      const url = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
       const key = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
       if (!url || !key) throw new AppError(503, 'KNOWLEDGE_STORAGE_UNAVAILABLE', 'Knowledge storage is not configured.', { retryable: false });
       return { url, key };
@@ -73,7 +73,7 @@ export default createHandler({
           const payload = await fetchPublic<{ results?: OpenAlexWork[] }>(api.toString(), deadlineAt, mailto);
           records = (payload.results ?? []).flatMap((work) => {
             if (!work.id || !work.title) return [];
-            const doi = work.doi?.replace(/^https?:\\/\\/doi.org\\//i, '') ?? null;
+            const doi = work.doi?.replace(/^https?:\/\/doi\.org\//i, '') ?? null;
             return [{
               externalId: work.id.split('/').pop()!, doi, title: work.title,
               url: work.primary_location?.landing_page_url || work.id,
