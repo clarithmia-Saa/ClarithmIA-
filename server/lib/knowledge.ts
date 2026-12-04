@@ -47,16 +47,23 @@ export async function retrieveKnowledgeEvidence(
   const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!baseUrl || !serviceKey) return [];
 
-  const terms = queryText.split(' ').slice(0, 5);
-  const filters = terms.map((term) => 'title.ilike.*' + term.replace(/[(),.*]/g, '') + '*');
+  const terms = queryText.split(' ').slice(0, 4);
+  if (terms.length === 0) return [];
+  const scopedTermFilters = terms.flatMap((term) => {
+    const safe = term.replace(/[(),.*]/g, '');
+    const title = 'title.ilike.*' + safe + '*';
+    return [
+      'and(scope.eq.global,' + title + ',status.eq.active)',
+      'and(scope.eq.operational,' + title + ',status.eq.active)',
+      'and(scope.eq.tenant,organization_id.eq.' + organizationId + ',' + title + ',status.eq.active)',
+    ];
+  });
   const query = new URLSearchParams({
     select: 'title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,source:knowledge_sources(provider,name)',
-    status: 'eq.active',
-    or: '(' + filters.join(',') + ')',
+    or: '(' + scopedTermFilters.join(',') + ')',
     order: 'published_at.desc.nullslast',
     limit: '5',
   });
-  query.set('or', '(and(scope.eq.global,status.eq.active),and(scope.eq.operational,status.eq.active),and(scope.eq.tenant,organization_id.eq.' + organizationId + ',status.eq.active))');
   try {
     const result = await fetchJson<KnowledgeRow[]>({
       upstream: 'Supabase knowledge retrieval',
