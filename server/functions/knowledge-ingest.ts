@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 
-type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number };
+type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null };
 type OpenAlexWork = {
   id?: string; doi?: string | null; title?: string | null; publication_date?: string | null;
   authorships?: Array<{ author?: { display_name?: string } }>;
@@ -52,7 +52,7 @@ export default createHandler({
     })();
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
-    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
+    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
@@ -60,7 +60,20 @@ export default createHandler({
     const summary: Record<string, unknown> = { topic, inserted: 0, skipped: 0, providers: {} };
     for (const provider of ['openalex', 'crossref'] as const) {
       const source = sources.find((item) => item.provider === provider);
-      if (!source || deadlineAt - Date.now() < 1800) continue;
+      if (!source) {
+        (summary.providers as Record<string, unknown>)[provider] = { status: 'not_configured' };
+        continue;
+      }
+      const dueAt = source.next_check_at ? Date.parse(source.next_check_at) : 0;
+      if (Number.isFinite(dueAt) && dueAt > Date.now()) {
+        summary.skipped = Number(summary.skipped) + 1;
+        (summary.providers as Record<string, unknown>)[provider] = { status: 'not_due', nextCheckAt: source.next_check_at };
+        continue;
+      }
+      if (deadlineAt - Date.now() < 1800) {
+        (summary.providers as Record<string, unknown>)[provider] = { status: 'deferred_deadline' };
+        continue;
+      }
       let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; metadata: Record<string, unknown> }> = [];
       try {
         if (provider === 'openalex') {
