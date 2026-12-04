@@ -55,3 +55,14 @@ The first implementation uses PostgreSQL full-text search (GIN + `tsvector`). Th
 4. Connect retrieval to chat as an independent evidence provider; do not modify the Groq integration in this workstream.
 5. Add official integration documentation sources after inventorying the integrations actually enabled.
 6. Add ingestion health monitoring and freshness checks.
+
+
+## Initial catalog seed (2026-12-04)
+The source registry is populated in both Supabase projects with OpenAlex and Crossref as global metadata-only sources. Two verified bibliographic records were seeded in both projects:
+- OpenAlex W2601230726 — *Customer experience – a review and research agenda* (Jain, Aagja, Bagdare; DOI 10.1108/jstp-03-2015-0064; 2017-05-08). Closed access; metadata only.
+- Crossref DOI 10.1111/ijcs.12966 — *Exploring online customer experience: A systematic literature review and research agenda* (Kacprzak & Hensel; 2023-06-26). Publisher presents a full-access page, but no reusable license was verified; metadata only.
+
+This is a curated initial seed, not yet an automated recurring harvester. Each provider has an ingestion-run record. No abstracts, full text or chunks were stored because reuse permission has not been confirmed. The first automated ingestion worker and scheduled refresh remain follow-up work.
+
+## Embedding candidate (not yet approved)
+Candidate for PT/EN evaluation: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (Apache-2.0, 50 languages, 384-dimensional vectors). It remains a benchmark candidate, not a production decision. The Hugging Face hosted inference service is not a required dependency; local/self-hosted inference is preferred where feasible.
