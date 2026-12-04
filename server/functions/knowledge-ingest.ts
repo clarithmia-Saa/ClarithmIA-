@@ -87,7 +87,8 @@ export default createHandler({
           api.searchParams.set('query.title', topic);
           api.searchParams.set('rows', '12');
           api.searchParams.set('select', 'DOI,title,URL,published,author,publisher,type,is-referenced-by-count');
-          api.searchParams.set('mailto', optionalEnv('CROSSREF_MAILTO') ?? optionalEnv('OPENALEX_MAILTO') ?? 'support@clarithmia.com');
+          const mailto = optionalEnv('CROSSREF_MAILTO') ?? optionalEnv('OPENALEX_MAILTO');
+          if (mailto) api.searchParams.set('mailto', mailto);
           const payload = await fetchPublic<{ message?: { items?: CrossrefWork[] } }>(api.toString(), deadlineAt);
           records = (payload.message?.items ?? []).flatMap((work) => {
             const doi = work.DOI?.toLowerCase();
