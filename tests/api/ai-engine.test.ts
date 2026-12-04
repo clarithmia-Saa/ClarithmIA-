@@ -1140,7 +1140,7 @@ describe('central AI provider engine', () => {
       assert.doesNotMatch(prompt, /Report integrity rules/);
       assert.ok(prompt.length < 5000, 'single-record prompt should stay compact');
       return new Response(JSON.stringify({
-        choices: [{ message: { content: 'O sentimento persistido é negative. Evidência: “O checkout demora para carregar.”' }, finish_reason: 'stop' }],
+        choices: [{ message: { content: 'O sentimento persistido é negative. Não comparei com outros feedbacks, conforme solicitado. Evidência: “O checkout demora para carregar.”' }, finish_reason: 'stop' }],
       }), { status: 200 });
     });
     restoreFetch = mock.restore;
