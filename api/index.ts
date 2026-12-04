@@ -23,6 +23,7 @@ import webhookVerifyHandler from '../server/functions/webhooks-verify.ts';
 import accountDeletionHandler from '../server/functions/account-deletion.ts';
 import aiHandler from '../server/functions/ai.ts';
 import aiArtifactsHandler from '../server/functions/ai-artifacts.ts';
+import { runLeaseConcurrencyProbe } from '../server/functions/lease-concurrency-probe.ts';
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 type WebHandler = (request: Request) => Promise<Response>;
@@ -52,6 +53,7 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   const pathname = resolveApiPath(req.url || '/');
   let handler: WebHandler | null = null;
 
+  if (pathname === '/api/internal/ai-lease-probe') handler = runLeaseConcurrencyProbe;
   if (pathname === '/api/account/delete') handler = accountDeletionHandler;
   else if (pathname === '/api/ai') handler = aiHandler;
   else if (pathname === '/api/ai/artifacts') handler = aiArtifactsHandler;
