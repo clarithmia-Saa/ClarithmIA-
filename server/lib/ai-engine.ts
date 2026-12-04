@@ -778,7 +778,7 @@ export function isWorkspaceFeedbackIntent(message: string): boolean {
   // Users naturally describe the audience/source rather than naming the data
   // object. Cover the product's main audiences and common ways they express needs.
   const audience = /\b(customers?|clients?|users?|audience|viewers?|subscribers?|followers?|community|communities|members?|players?|readers?|buyers?|people|consumidores?|clientes?|usuarios?|publico|audiencia|espectadores?|inscritos?|seguidores?|membros?|jogadores?|leitores?)\b/.test(text);
-  const audienceSignal = /\b(think|thinking|say|saying|tell|telling|want|wants|need|needs|expect|expects|like|likes|dislike|dislikes|prefer|prefers|ask|asks|request|requests|complain|complains|feel|feels|react|reacts|respond|responds|perceive|perceives|acham|pensam|diz\w*|fal\w*|cont\w*|quer\w*|precis\w*|esper\w*|gost\w*|prefer\w*|ped\w*|solicit\w*|reclam\w*|sent\w*|reag\w*|respond\w*|avali\w*|perceb\w*|coment\w*)\b/.test(text);
+  const audienceSignal = /\b(think|thinking|say|saying|tell|telling|want|wants|need|needs|expect|expects|like|likes|dislike|dislikes|prefer|prefers|ask\\w*|request\\w*|complain|complains|feel|feels|react|reacts|respond|responds|perceive|perceives|acham|pensam|diz\w*|fal\w*|cont\w*|quer\w*|precis\w*|esper\w*|gost\w*|prefer\w*|ped\w*|solicit\w*|reclam\w*|sent\w*|reag\w*|respond\w*|avali\w*|perceb\w*|coment\w*)\b/.test(text);
   const audienceTopic = /\b(reaction|reactions|response|responses|perception|perceptions|topics?|themes?|patterns?|pain points|frustrations?|needs?|expectations?|priorities|reacoes?|respostas?|percepcao|percepcoes|assuntos|temas|padroes|dores|frustracoes|necessidades|expectativas|prioridades)\b/.test(text);
   if (audience && (audienceSignal || audienceTopic)) return true;
 
