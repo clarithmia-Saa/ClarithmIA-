@@ -33,10 +33,10 @@ test('full-text RPC is service-role-only and enforces explicit scope filtering',
 
 test('knowledge collector is internal-authenticated and metadata-only', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
-  assert.match(source, /requireInternalAuth\(req\)/);
+  assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
   assert.match(source, /reuse_policy: 'metadata_only'/);
   assert.match(source, /abstract: null, full_text: null/);
-  assert.match(source, /provider of \['openalex', 'crossref'\]/);
+  assert.match(source, /provider of \['openalex', 'crossref'\]/);\n  const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');\n  assert.match(schedulerAuth, /requireInternalAuth/);\n  assert.match(schedulerAuth, /verifyGitHubActionsToken/);
 });
 
 test('chat receives external references without modifying provider routing', async () => {
