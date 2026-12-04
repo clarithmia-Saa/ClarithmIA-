@@ -32,7 +32,8 @@ describe('central AI provider engine', () => {
     });
     const mock = mockFetch((url, init) => {
       assert.equal(url.hostname, 'api.groq.com');
-      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }>; max_completion_tokens: number };
+      assert.ok(request.max_completion_tokens >= 2600 && request.max_completion_tokens < 3600, 'short single-record analysis should reserve less than the full structured-output ceiling');
       const serialized = JSON.stringify(request.messages);
       assert.match(serialized, /Single-record isolation/);
       assert.match(serialized, /does not prove lag caused a loss/);
