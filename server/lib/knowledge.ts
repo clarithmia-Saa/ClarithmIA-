@@ -1,5 +1,6 @@
 import { optionalEnv } from './env.ts';
 import { fetchJson } from './http-client.ts';
+import type { Logger } from './logger.ts';
 
 export type KnowledgeEvidence = {
   title: string;
@@ -39,7 +40,7 @@ export async function retrieveKnowledgeEvidence(
   message: string,
   organizationId: string,
   deadlineAt: number,
-  log: { warn: (event: string, data?: Record<string, unknown>) => void; info: (event: string, data?: Record<string, unknown>) => void },
+  log: Logger,
 ): Promise<KnowledgeEvidence[]> {
   const queryText = lexicalQuery(message);
   if (queryText.length < 3 || deadlineAt - Date.now() < 900) return [];
