@@ -846,7 +846,13 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     : undefined;
   // Keep narrow evidence scopes concise to reduce provider token pressure without
   // reducing the budget for general conversations or direct multi-item batches.
-  const responseTokenBudget = contextScope === 'single_user_supplied_text' ? 1000
+  // Direct batches need output space for every verbatim source row, but small batches
+  // should not reserve the full 4,500-token ceiling and consume shared TPM capacity.
+  const directBatchSourceChars = directBatchItems.reduce((total, item) => total + item.text.length, 0);
+  const directBatchResponseBudget = Math.min(4500, Math.max(900,
+    Math.ceil(directBatchSourceChars / 2.5) + directBatchItems.length * 340 + 500));
+  const responseTokenBudget = isDirectBatch ? directBatchResponseBudget
+    : contextScope === 'single_user_supplied_text' ? 1000
     : contextScope === 'single_verified_record' ? 1200
     : contextScope === 'recent_sample' ? 1600
     : 4500;
