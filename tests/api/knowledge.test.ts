@@ -57,3 +57,13 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
   assert.match(source, /const retryAt = new Date\(Date\.now\(\) \+ 6 \* 60 \* 60 \* 1000\)/);
   assert.match(source, /status: 'failed', finished_at: failedAt/);
 });
+
+test('knowledge collector skips sources until next_check_at is due', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /next_check_at\?: string \| null/);
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at/);
+  assert.match(source, /Date\.parse\(source\.next_check_at\)/);
+  assert.match(source, /dueAt > Date\.now\(\)/);
+  assert.match(source, /status: 'not_due'/);
+  assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
+});
