@@ -772,18 +772,23 @@ function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): Dire
 
 export function isWorkspaceFeedbackIntent(message: string): boolean {
   const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // Explicit data language always selects the tenant-scoped workspace evidence.
+  // Explicit data language always selects tenant-scoped workspace evidence.
   if (/\b(feedbacks?|comentarios?|comments?|avaliacoes?|reviews?|resenhas?|opinioes?|sentimento|sentimentos|sentiment|urgencia|urgency|reclamacoes?|complaints?|elogios?|sugestoes?|dados do workspace|workspace|inbox|fontes conectadas|connected sources|feedback recebido|feedbacks recebidos)\b/.test(text)) return true;
 
-  // In the ClarithmIA analytical chat, broad diagnostic requests are about the
-  // collected audience/customer signals by default. Users should not need to
-  // know product-specific keywords to retrieve their own workspace data.
-  const analyticalRequest = /\b(analise|analisar|diagnostique|diagnosticar|identifique|identificar|identify|analyze|analyse|diagnose|review|evaluate|avalie|liste|list|quais|what are|what is|show|mostre|find|encontre|summarize|resuma|explique|explain|compare|compare|como estamos|how are we doing|what is happening|o que esta acontecendo)\b/.test(text);
-  const problemFocus = /\b(problemas?|issues?|pain points|pontos fracos|pontos fortes|fraquezas|weaknesses|strengths|melhorias?|improvements?|oportunidades?|opportunities|recomendacoes?|recommendations?|prioridades?|priorities|tendencias?|trends|principais desafios|main challenges|o que devemos melhorar|what should we improve|o que precisa melhorar|what needs improvement|atencao|attention|desempenho|performance|resultados|results|desafios|challenges)\b/.test(text);
+  // Users naturally describe the audience/source rather than naming the data
+  // object. Cover the product's main audiences and common ways they express needs.
+  const audience = /\b(customers?|clients?|users?|audience|viewers?|subscribers?|followers?|community|communities|members?|players?|readers?|buyers?|people|consumidores?|clientes?|usuarios?|publico|audiencia|espectadores?|inscritos?|seguidores?|membros?|jogadores?|leitores?)\b/.test(text);
+  const audienceSignal = /\b(think|thinking|say|saying|tell|telling|want|wants|need|needs|expect|expects|like|likes|dislike|dislikes|prefer|prefers|ask|asks|request|requests|complain|complains|feel|feels|react|reacts|respond|responds|perceive|perceives|acham|pensam|dizem|falam|contam|querem|precisam|esperam|gostam|preferem|pedem|solicitam|reclamam|sentem|reagem|respondem|avaliam|percebem|comentam)\b/.test(text);
+  const audienceTopic = /\b(reaction|reactions|response|responses|perception|perceptions|topics?|themes?|patterns?|pain points|frustrations?|needs?|expectations?|priorities|reacoes?|respostas?|percepcao|percepcoes|assuntos|temas|padroes|dores|frustracoes|necessidades|expectativas|prioridades)\b/.test(text);
+  if (audience && (audienceSignal || audienceTopic)) return true;
+
+  // Broad diagnostic requests in an analytical workspace also imply analysis
+  // of collected audience signals, even when no audience noun is present.
+  const analyticalRequest = /\b(analise|analisar|diagnostique|diagnosticar|identifique|identificar|identify|analyze|analyse|diagnose|review|evaluate|avalie|liste|list|quais|what are|what is|show|mostre|find|encontre|summarize|resuma|explique|explain|compare|como estamos|how are we doing|what is happening|o que esta acontecendo)\b/.test(text);
+  const problemFocus = /\b(problemas?|issues?|pain points|pontos fracos|pontos fortes|fraquezas|weaknesses|strengths|melhorias?|improvements?|oportunidades?|opportunities|recomendacoes?|recommendations?|prioridades?|priorities|tendencias?|trends|principais desafios|main challenges|o que devemos melhorar|what should we improve|o que precisa melhorar|what needs improvement|atencao|attention|desempenho|performance|resultados|results|desafios|challenges|dores|frustracoes)\b/.test(text);
   const clearlyExternalSubject = /\b(codigo|code|programacao|programming|typescript|javascript|python|html|css|carro|automovel|receita|recipe|matematica|mathematics|fisica|physics|quimica|chemistry|redacao|essay|livro|book|filme|movie|viagem|travel|treino|workout)\b/.test(text);
   return analyticalRequest && problemFocus && !clearlyExternalSubject;
 }
-
 function workspaceEvidencePromptJson(context: unknown, maxChars = 24000): string {
   if (!context || typeof context !== 'object' || Array.isArray(context)) return JSON.stringify(context ?? {});
   const source = context as Record<string, unknown>;
