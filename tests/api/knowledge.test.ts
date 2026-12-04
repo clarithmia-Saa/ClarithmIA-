@@ -70,3 +70,17 @@ test('knowledge collector skips sources until next_check_at is due', async () =>
   assert.match(source, /status: 'not_due'/);
   assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
 });
+
+
+test('scheduler diagnostics report deferred providers and keep incomplete collections out of the success gate', async () => {
+  const collector = await read('server/functions/knowledge-ingest.ts');
+  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  assert.match(collector, /deferred: 0/);
+  assert.match(collector, /summary\.deferred = Number\(summary\.deferred\) \+ 1/);
+  assert.match(collector, /knowledge\.ingestion\.completed/);
+  assert.match(collector, /providers: providerStatuses/);
+  assert.match(workflow, /providers: statuses/);
+  assert.match(workflow, /deferred: Number\.isSafeInteger\(body\.summary\.deferred\)/);
+  assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
+  assert.match(workflow, /primary collection was blocked/);
+});
