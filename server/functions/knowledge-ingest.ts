@@ -168,18 +168,6 @@ export default createHandler({
       } catch (error) {
         const failedAt = new Date().toISOString();
         const retryAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
-        await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + source.id, {
-          method: 'PATCH',
-          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: JSON.stringify({ last_checked_at: failedAt, next_check_at: retryAt, updated_at: failedAt }),
-          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
-        }).catch(() => undefined);
-        await fetch(url + '/rest/v1/knowledge_ingestion_runs', {
-          method: 'POST',
-          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: JSON.stringify({ source_id: source.id, provider, status: 'failed', finished_at: failedAt, error_count: 1, error_details: [{ message: error instanceof Error ? error.message.slice(0, 180) : 'unknown' }], summary: { topic, retryAt } }),
-          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
-        }).catch(() => undefined);
         const appError = error instanceof AppError ? error : null;
         const upstreamStatus = typeof appError?.details?.status === 'number' ? appError.details.status : undefined;
         const failure = {
@@ -190,6 +178,18 @@ export default createHandler({
           ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
           retryable: appError?.retryable ?? false,
         };
+        await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + source.id, {
+          method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ last_checked_at: failedAt, next_check_at: retryAt, updated_at: failedAt }),
+          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
+        }).catch(() => undefined);
+        await fetch(url + '/rest/v1/knowledge_ingestion_runs', {
+          method: 'POST',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ source_id: source.id, provider, status: 'failed', finished_at: failedAt, error_count: 1, error_details: [{ code: failure.code, httpStatus: failure.httpStatus ?? null, upstreamStatus: failure.upstreamStatus ?? null, retryable: failure.retryable }], summary: { topic, retryAt } }),
+          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
+        }).catch(() => undefined);
         (summary.providers as Record<string, unknown>)[provider] = failure;
         log.warn('knowledge.ingestion.provider_failed', {
           provider,
