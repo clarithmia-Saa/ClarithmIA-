@@ -265,8 +265,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       ? "A amostra exportada contém " + analyticalRows.length + " feedbacks legítimos e " + qaRows.length + " registros QA sintéticos excluídos das métricas. A cobertura total do workspace não foi comprovada por este arquivo."
       : line)
     .join("\n")
-    // Never silently invent an ID when model-generated prose contains a duplicated conjunction.
-    .replace(/\be\s+e\s+(?=(?:duas|dois|uma|um)\b)/gi, "e [ID não informado]; ")
+    .replace(/^.*Apenas duas observa[cç][oõ]es positivas.*$/gim,
+      "A narrativa informa duas observações positivas, mas a referência dos IDs está incompleta; consulte a aba Dados para validar os registros.")
     .replace(/\bR0?\d{1,4}\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
   const analysisRows: unknown[][] = [];
   const analysisSectionRows = new Set<number>();
