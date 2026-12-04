@@ -19,7 +19,10 @@ Build a traceable knowledge layer for the ClarithmIA assistant using free, relia
 For every new integration/source ask: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”**
 
 ## Database foundation
-Migration: `20261204150000_knowledge_warehouse_foundation.sql`
+Migrations:
+- `20261204150000_knowledge_warehouse_foundation.sql`
+- `20261204160000_seed_initial_knowledge_sources.sql`
+- `20261204170000_knowledge_metadata_full_text_search.sql`
 
 Tables:
 - `knowledge_sources`: provider registry, scope, trust level, licensing/reuse policy, cadence and status.
@@ -38,31 +41,52 @@ The database enforces that tenant sources/documents carry an organization ID and
 - Keep a trust score from 1 to 5 and retain provenance for every chunk.
 
 ## Search and embeddings
-The first implementation uses PostgreSQL full-text search (GIN + `tsvector`). The `vector` extension is available in both Supabase projects but intentionally not enabled yet. Select embedding model and vector dimension only after a Portuguese/English relevance benchmark. This avoids a premature schema lock-in and avoids paid inference dependencies.
+The current retrieval baseline is PostgreSQL full-text search: weighted generated `tsvector` on bibliographic metadata, GIN index, and the service-role-only RPC `search_knowledge_evidence`. The RPC searches global/operational sources and the explicitly supplied tenant organization, ranks matches, and includes licensed chunks if/when they exist. The chat retrieval client calls this RPC and fails open: a knowledge-store outage never blocks chat.
+
+The `vector` extension was absent in the initial inspection of both Supabase projects and remains intentionally uninstalled. Select an embedding model and vector dimension only after a Portuguese/English relevance benchmark. This avoids a premature schema lock-in and avoids paid inference dependencies.
+
+**Current corpus limitation:** the bootstrap catalog contains only two active metadata records per database (OpenAlex and Crossref). There are currently zero chunks, zero embeddings and no scheduled ingestion job. Full-text retrieval is operational over metadata, but it is not yet a broad scientific knowledge corpus and does not provide semantic retrieval.
 
 ## Operations
 - Ingestion runs separately from chat requests.
 - Incremental sync uses source cursors, ETag/Last-Modified where available, content hashes, bounded batches, backoff and 429 handling.
 - Never store API secrets in source config or documents.
 - Failed ingestion must not interrupt chat.
-- No additional Vercel Serverless Function is introduced by this foundation.
-- Apply the same schema migration to test and primary projects; migration-history timestamp differences are not normalized.
+- No additional Vercel Serverless Function is introduced by this foundation; the endpoint remains inside the centralized API dispatcher.
+- Apply schema migrations to the test project first and the primary project nearly simultaneously; verify both. Migration-history timestamp differences are not normalized.
+- Keep the two projects synchronized in functional schema and seed content.
+
+## Verified implementation status (2026-12-04)
+- OpenAlex and Crossref are registered as global metadata-only sources in both Supabase projects.
+- The metadata full-text migration was applied successfully to test project `gzxvyfhaxeyurdkqdvwm` and primary project `tawvmtfqvcniaoqovpzq`.
+- Verification confirmed the generated search column, GIN index and RPC exist in both databases; a live RPC query for “customer satisfaction” returned the same OpenAlex bibliographic title in both.
+- The server retrieval client now calls the ranked RPC and passes the tenant organization ID. A regression test covers RPC use, scope conditions and service-role-only grants.
+- The commit that introduced the RPC and retrieval client: `77fa6ed` and `0ecd355`; test coverage: `9d17bd0`. CI is running for the latest test commit at the time of this note.
+- No vector extension, embeddings, chunks, or scheduled refresh have been enabled. No Groq routing/provider code was modified in this workstream.
 
 ## Follow-up implementation
-1. Benchmark open multilingual embedding models in PT/EN.
-2. Implement ingestion workers for OpenAlex and Crossref with free public API limits, backoff and cache.
-3. Add hybrid semantic + lexical retrieval only after benchmark.
-4. Connect retrieval to chat as an independent evidence provider; do not modify the Groq integration in this workstream.
-5. Add official integration documentation sources after inventorying the integrations actually enabled.
-6. Add ingestion health monitoring and freshness checks.
+1. Make CI pass for the full knowledge RPC/retrieval regression tests and verify the Preview HTTP suite after latest changes.
+2. Implement chunk generation only for sources/content whose license explicitly permits it; do not turn bibliographic metadata into invented excerpts.
+3. Benchmark open multilingual embedding models in PT/EN before enabling vector support.
+4. Implement a bounded ingestion scheduler for OpenAlex and Crossref with free public API limits, backoff and cache.
+5. Add hybrid semantic + lexical retrieval only after benchmark and vector support validation in both projects.
+6. Connect official integration documentation sources after inventorying the integrations actually enabled.
+7. Add ingestion health monitoring and freshness checks.
 
+## Commercial opportunities to evaluate (not committed product promises)
+- **Evidence-backed insight:** offer a traceable “why this insight?” trail with bibliographic references and source freshness.
+- **Industry/role playbooks:** curated, licensed operational guidance for support, creators, product and customer experience teams.
+- **Workspace knowledge layer:** tenant-private policies, manuals and approved internal documents searchable alongside public methods, with strict separation.
+- **Knowledge freshness indicator:** distinguish current official guidance, dated research and unverified material.
 
-## Initial catalog seed (2026-12-04)
-The source registry is populated in both Supabase projects with OpenAlex and Crossref as global metadata-only sources. Two verified bibliographic records were seeded in both projects:
-- OpenAlex W2601230726 — *Customer experience – a review and research agenda* (Jain, Aagja, Bagdare; DOI 10.1108/jstp-03-2015-0064; 2017-05-08). Closed access; metadata only.
-- Crossref DOI 10.1111/ijcs.12966 — *Exploring online customer experience: A systematic literature review and research agenda* (Kacprzak & Hensel; 2023-06-26). Publisher presents a full-access page, but no reusable license was verified; metadata only.
+## Pending ideas
+- Portuguese/English relevance benchmark with a small human-reviewed query set and metrics (precision@k / nDCG@k).
+- Source quality score combining authority, recency, relevance, license clarity and retrieval success.
+- Explicit UI note when a result is metadata-only and no abstract/full text was read.
+- Automated source pause when repeated 429/5xx or stale data exceeds thresholds.
+- Per-tenant knowledge upload with malware/type validation, ownership checks and retention controls.
 
-This is a curated initial seed, not yet an automated recurring harvester. Each provider has an ingestion-run record. No abstracts, full text or chunks were stored because reuse permission has not been confirmed. The first automated ingestion worker and scheduled refresh remain follow-up work.
-
-## Embedding candidate (not yet approved)
-Candidate for PT/EN evaluation: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (Apache-2.0, 50 languages, 384-dimensional vectors). It remains a benchmark candidate, not a production decision. The Hugging Face hosted inference service is not a required dependency; local/self-hosted inference is preferred where feasible.
+## Product phrases
+- “Insights com evidências. Decisões com contexto.”
+- “Do feedback à inteligência — com fontes que você pode conferir.”
+- “Conhecimento confiável, separado por contexto e conectado ao que importa.”
