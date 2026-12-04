@@ -83,8 +83,10 @@ async function verifyGitHubActionsToken(token: string): Promise<void> {
       ['verify'],
     );
     const signedContent = new TextEncoder().encode(parts[0] + '.' + parts[1]);
-    const signature = decodeBase64Url(parts[2]!);
-    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, signature, signedContent);
+    const signatureBytes = decodeBase64Url(parts[2]!);
+    const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
+    new Uint8Array(signatureBuffer).set(signatureBytes);
+    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, signatureBuffer, signedContent);
     if (!valid) throw unauthorized('Scheduler signature is invalid.');
   } catch (error) {
     if (error && typeof error === 'object' && 'status' in error && (error as { status?: unknown }).status === 401) throw error;
