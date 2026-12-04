@@ -178,17 +178,29 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const categoryColumn = findColumn(/category|categoria|topic|tema/);
   const urgencyColumn = findColumn(/urgency|urg[eê]ncia/);
   const sourceColumn = findColumn(/source|origem|channel|canal/);
+  // QA rows remain visible in the raw-data sheet, but synthetic records must not
+  // contaminate customer-feedback metrics. Require both an explicit QA source
+  // and a textual synthetic/test marker to avoid excluding legitimate sources.
+  const isSyntheticQaRow = (row: Record<string, unknown>) => {
+    if (!sourceColumn || !/^qa$/i.test(String(row?.[sourceColumn.key] ?? "").trim())) return false;
+    return document.columns.some((column) =>
+      /summary|resumo|feedback|comment|coment|detail|detalh|description|descri|message|mensagem/i.test(column.key + " " + column.label)
+      && /sint[eé]tico|synthetic|fixture|test record|registro de teste/i.test(String(row?.[column.key] ?? ""))
+    );
+  };
+  const qaRows = document.rows.filter(isSyntheticQaRow);
+  const analyticalRows = document.rows.filter((row) => !isSyntheticQaRow(row));
   const distribution = (column: CsvColumn | undefined) => {
     if (!column) return [] as Array<[string, number, number]>;
     const counts = new Map<string, number>();
-    for (const row of document.rows) {
+    for (const row of analyticalRows) {
       const label = String(row?.[column.key] ?? "Não classificado").trim() || "Não classificado";
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => [label, count, document.rows.length ? count / document.rows.length : 0]);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => [label, count, analyticalRows.length ? count / analyticalRows.length : 0]);
   };
   const countLabel = (column: CsvColumn | undefined, expected: RegExp) => column
-    ? document.rows.filter((row) => expected.test(String(row?.[column.key] ?? ""))).length : null;
+    ? analyticalRows.filter((row) => expected.test(String(row?.[column.key] ?? ""))).length : null;
   const negativeCount = countLabel(sentimentColumn, /negative|negativo/i);
   const positiveCount = countLabel(sentimentColumn, /positive|positivo/i);
   const highUrgency = countLabel(urgencyColumn, /high|critical|alta|cr[ií]tica/i);
@@ -199,8 +211,9 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     ["CLARITHMIA | PAINEL EXECUTIVO", "", "", "", ""],
     ["Relatório", document.title || "Análise de feedbacks", "Gerado em", generatedAtValue, ""],
     ["INDICADORES-CHAVE", "", "", "", ""],
-    ["Registros analisados", document.rows.length, "Sentimento negativo", negativeCount ?? "Não disponível", "Urgência alta/crítica: " + (highUrgency ?? "Não disponível")],
-    ["Sentimento positivo", positiveCount ?? "Não disponível", "Campos exportados", document.columns.length, ""],
+    ["Feedbacks legítimos analisados", analyticalRows.length, "Sentimento negativo", negativeCount ?? "Não disponível", "Urgência alta/crítica: " + (highUrgency ?? "Não disponível")],
+    ["Registros QA sintéticos excluídos das métricas", qaRows.length, "Sentimento positivo", positiveCount ?? "Não disponível", ""],
+    ["Campos exportados", document.columns.length, "Registros preservados na aba Dados", document.rows.length, ""],
     ["LEITURA EXECUTIVA", document.summary || "Consulte a aba Análise para a interpretação completa.", "", "", ""],
     ["DISTRIBUIÇÃO DE SENTIMENTO", "Quantidade", "% da amostra", "", ""],
     ...distribution(sentimentColumn),
@@ -244,6 +257,11 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     filteredNarrativeLines.push(narrativeLine);
   }
   const narrative = filteredNarrativeLines.join("\n").trim()
+    .split("\n")
+    .map((line) => /amostra completa.{0,80}workspace|100% dos dados|escopo completo foi confirmado/i.test(line)
+      ? "A amostra exportada contém " + analyticalRows.length + " feedbacks legítimos e " + qaRows.length + " registros QA sintéticos excluídos das métricas. A cobertura total do workspace não foi comprovada por este arquivo."
+      : line)
+    .join("\n")
     .replace(/\bR0?\d{1,4}\b/g, (reference) => recordById.has(reference) ? reference : "ID não identificado (referência " + reference + " não validada)");
   const analysisRows: unknown[][] = [];
   const analysisSectionRows = new Set<number>();
@@ -379,15 +397,18 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     headerCounts.set(base, count);
     return count === 1 ? base : base + " (" + count + ")";
   });
-  const dataRows = document.rows.map((row) => document.columns.map((column) => {
-    const value = row?.[column.key] ?? "";
-    const isDateColumn = /date|data|created_at|received_at|timestamp|per[ií]odo/i.test(column.key + " " + column.label);
-    if (isDateColumn && typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) {
-      const parsed = new Date(value);
-      if (!Number.isNaN(parsed.getTime())) return parsed;
-    }
-    return value;
-  }));
+  const dataRows = document.rows.map((row) => [
+    ...document.columns.map((column) => {
+      const value = row?.[column.key] ?? "";
+      const isDateColumn = /date|data|created_at|received_at|timestamp|per[ií]odo/i.test(column.key + " " + column.label);
+      if (isDateColumn && typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) {
+        const parsed = new Date(value);
+        if (!Number.isNaN(parsed.getTime())) return parsed;
+      }
+      return value;
+    }),
+    isSyntheticQaRow(row) ? "QA sintético — fora das métricas" : "Feedback incluído nas métricas",
+  ]);
   const widths = document.columns.map((column) => {
     const key = (column.key + " " + column.label).toLowerCase();
     if (/summary|resumo|feedback|comment|coment|detail|detalh|text|texto/.test(key)) return 48;
@@ -397,7 +418,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     if (/id$/.test(key)) return 12;
     return Math.min(34, Math.max(16, column.label.length + 5));
   });
-  const dataSheetBase = makeSheet([headers, ...dataRows], widths, { header: true });
+  const dataSheetBase = makeSheet([[...headers, "Classificação do registro"], ...dataRows], [...widths, 34], { header: true });
   const dataLastRow = Math.max(1, dataRows.length + 1);
   const dataLastColumn = excelColumn(headers.length - 1);
   const dataSheet = dataSheetBase
@@ -408,12 +429,15 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 
   const methodologyRows: unknown[][] = [
     ["METODOLOGIA E CONFIABILIDADE"],
-    ["Registros incluídos", document.rows.length],
-    ["Colunas exportadas", document.columns.length],
+    ["Registros preservados na aba Dados", document.rows.length],
+    ["Feedbacks legítimos nas métricas", analyticalRows.length],
+    ["Registros QA sintéticos fora das métricas", qaRows.length],
+    ["Colunas originais exportadas", document.columns.length],
     ["Data de geração", generatedAtValue],
     ["Escopo", document.summary || "Este arquivo apresenta os registros efetivamente incluídos na exportação."],
     ["Interpretação", "Indicadores e distribuições são calculados diretamente sobre as linhas exportadas."],
-    ["Limitação", "A quantidade exportada não deve ser interpretada como total do workspace sem confirmação explícita do escopo da consulta."],
+    ["Limitação", "A quantidade exportada representa somente os registros incluídos nesta consulta; não comprova o total do workspace nem cobertura de 100%."],
+    ["Tratamento de QA", "Registros com origem QA e marcador textual explícito de conteúdo sintético/teste permanecem na aba Dados, identificados como QA, mas são excluídos dos indicadores e distribuições de feedback legítimo."],
     ["Power BI", "Estrutura inspirada em práticas de BI: indicadores, dimensões, distribuições e exploração da base. Não requer Power BI Service, licença ou conexão externa."],
     ["Atualização", "O arquivo é uma fotografia dos dados no momento da geração; não possui atualização automática do workspace."],
   ];
