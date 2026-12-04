@@ -116,7 +116,16 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 ## Correções dos renderers — 29/11/2026
 
 - PDF passa a usar A4 retrato em todos os relatórios, inclusive quando há seis colunas. Colunas recebem larguras proporcionais ao tipo de informação; cabeçalhos e células quebram texto sem alternar automaticamente para paisagem.
-- XLSX passa a conter três abas: Visão geral com contagens e distribuições derivadas das colunas existentes; Análise com a narrativa completa da IA; Dados com todos os registros, filtros, cabeçalho congelado, quebra de texto, alturas calculadas por linha, larguras semânticas e bordas.
+- XLSX contém quatro abas: Painel executivo com indicadores, distribuições e gráficos nativos; Análise com a narrativa; Dados com todos os registros, filtros, cabeçalho congelado, quebra de texto, alturas calculadas por linha, larguras semânticas e bordas; Metodologia com escopo e limitações.
 - As métricas do workbook são calculadas somente a partir dos dados estruturados recebidos. Quando uma coluna analítica não existe, sua distribuição não é inventada.
 - A planilha mantém os dados brutos e a análise em abas separadas para não misturar interpretação com registros.
 - Limitação: PDF usa Helvetica/WinAnsi; emojis são convertidos em alternativas textuais para preservar compatibilidade entre leitores. XLSX é o formato recomendado para explorar tabelas extensas.
+
+
+## Confiabilidade analítica e apresentação XLSX — 04/12/2026
+
+- Registros com origem `qa` só são classificados como QA sintético quando também possuem marcador textual explícito (sintético/synthetic/fixture/test record/registro de teste) em campo descritivo. A regra conservadora evita excluir fontes legítimas chamadas QA sem evidência de que sejam testes.
+- Registros QA sintéticos permanecem na aba Dados e recebem uma coluna de classificação; são excluídos dos indicadores-chave, distribuições e gráficos de feedback legítimo.
+- A metodologia informa a quantidade de feedbacks legítimos, a quantidade de QA excluída das métricas e esclarece que o volume exportado não comprova cobertura de 100% do workspace.
+- Referências incompletas a IDs na narrativa são sinalizadas para validação na aba Dados; o renderer não inventa identificadores.
+- O painel executivo solicita ajuste para uma página impressa. O zoom e a edição no Excel permanecem disponíveis; validar legibilidade em leitores reais antes de considerar o acabamento visual final.
