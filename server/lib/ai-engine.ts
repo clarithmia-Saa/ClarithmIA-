@@ -353,18 +353,16 @@ function hasSentimentCue(value: string, sentiment: 'positive' | 'negative'): boo
 }
 
 function hasCrossRecordClaim(value: string): boolean {
-  // Safe scope disclaimers are not claims about other records. Avoid turning a
-  // useful single-record answer into a generic refusal merely because the model
-  // explicitly says it will not infer workspace history.
+  // Safe scope disclaimers are not claims about other records. Remove explicit
+  // negations before checking for cross-record language, including conjugated
+  // Portuguese forms commonly returned by the model (e.g. "não comparei").
   const claimText = value
     .replace(
-      /para preservar a confiabilidade,?\\s*n[aã]o vou apresentar afirma[cç][oõ]es sobre outros registros ou hist[oó]rico que n[aã]o fazem parte desta an[aá]lise[.!]?/gi,
+      /para preservar a confiabilidade,?\s*n[aã]o vou apresentar afirma[cç][oõ]es sobre outros registros ou hist[oó]rico que n[aã]o fazem parte desta an[aá]lise[.!]?/gi,
       ' ',
     )
-    // Models can echo a user's explicit non-comparison request. Such a
-    // negated mention is not evidence of an actual cross-record assertion.
     .replace(
-      /\\b(?:n[aã]o|sem|never|without)\\s+(?:preciso\\s+)?(?:compar(?:ar|ando)|infer(?:ir|indo)|afirm(?:ar|ando)|consult(?:ar|ando)|analis(?:ar|ando)|mencion(?:ar|ando))\\s+(?:com\\s+)?(?:os?\\s+)?(?:outros?\\s+feedbacks?|demais\\s+feedbacks?|outros?\\s+registros?|demais\\s+registros?|hist[oó]rico(?:\\s+do\\s+workspace)?)[^.!?]*(?:[.!?]|$)/gi,
+      /\b(?:n[aã]o|sem|never|without)\s+(?:preciso\s+)?(?:compar(?:ar|ando|ei|ou|amos|aram|ado|ada)|infer(?:ir|indo|i|iu|imos|iram)|afirm(?:ar|ando|ei|ou|amos|aram)|consult(?:ar|ando|ei|ou|amos|aram)|analis(?:ar|ando|ei|ou|amos|aram)|mencion(?:ar|ando|ei|ou|amos|aram))\s+(?:com\s+)?(?:os?\s+)?(?:outros?\s+feedbacks?|demais\s+feedbacks?|outros?\s+registros?|demais\s+registros?|hist[oó]rico(?:\s+do\s+workspace)?)[^.!?]*(?:[.!?]|$)/gi,
       ' ',
     );
   return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|\bids?\s*(?:de\s*)?\d+\s*(?:a|ate|to|-)\s*\d+\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(claimText);
