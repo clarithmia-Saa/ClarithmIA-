@@ -53,6 +53,19 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("&amp;") === false);
   });
 
+  it("omits drawing content types when no native charts are generated", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Exportação sem dimensões analíticas",
+      columns: [{ key: "message", label: "Mensagem" }],
+      rows: [{ message: "Feedback sem classificação" }],
+    }));
+    assert.ok(!raw.includes("/xl/drawings/drawing1.xml"));
+    assert.ok(!raw.includes("xl/drawings/drawing1.xml"));
+    assert.ok(!raw.includes("xl/charts/chart1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet3.xml"));
+  });
+
   it("creates a valid PDF header and cross-reference trailer", () => {
     const pdf = new TextDecoder().decode(renderPdf(document));
     assert.ok(pdf.startsWith("%PDF-1.4"));
