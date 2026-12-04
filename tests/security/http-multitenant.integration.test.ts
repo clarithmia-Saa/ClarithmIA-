@@ -317,7 +317,7 @@ test('Chat IA real Groq distinguishes user-supplied text from an unverified work
   assert.equal((body.model as string).startsWith('groq/'), true);
   assert.equal(body.evidenceCount, 1);
   assert.equal(body.evidenceScope, 'single_user_supplied_text');
-  assert.match(body.answer as string, /não verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não consta|não localizado/i,
+  assert.match(body.answer as string, /não verificado|não está verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não consta|não localizado/i,
     'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
 });
 
