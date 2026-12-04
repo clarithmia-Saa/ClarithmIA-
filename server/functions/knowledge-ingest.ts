@@ -180,8 +180,24 @@ export default createHandler({
           body: JSON.stringify({ source_id: source.id, provider, status: 'failed', finished_at: failedAt, error_count: 1, error_details: [{ message: error instanceof Error ? error.message.slice(0, 180) : 'unknown' }], summary: { topic, retryAt } }),
           signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
         }).catch(() => undefined);
-        (summary.providers as Record<string, unknown>)[provider] = { status: 'failed', retryAt, reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown' };
-        log.warn('knowledge.ingestion.provider_failed', { provider });
+        const appError = error instanceof AppError ? error : null;
+        const upstreamStatus = typeof appError?.details?.status === 'number' ? appError.details.status : undefined;
+        const failure = {
+          status: 'failed',
+          retryAt,
+          code: appError?.code ?? 'KNOWLEDGE_PROVIDER_UNEXPECTED_ERROR',
+          httpStatus: appError?.status,
+          ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
+          retryable: appError?.retryable ?? false,
+        };
+        (summary.providers as Record<string, unknown>)[provider] = failure;
+        log.warn('knowledge.ingestion.provider_failed', {
+          provider,
+          errorCode: failure.code,
+          httpStatus: failure.httpStatus,
+          ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
+          retryable: failure.retryable,
+        });
       }
     }
     const providerStatuses = Object.fromEntries(Object.entries(summary.providers as Record<string, { status?: string }>).map(([provider, result]) => [provider, result.status ?? 'unknown']));
