@@ -48,10 +48,10 @@ export async function retrieveKnowledgeEvidence(
   if (!baseUrl || !serviceKey) return [];
 
   const query = new URLSearchParams({
-    select: 'title,canonical_url,doi,published_at,authors,metadata,source:knowledge_sources(provider,name)',
-    status: 'eq.active',
+    select: 'content,document:knowledge_documents!inner(title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,status,source:knowledge_sources(provider,name))',
+    'document.status': 'eq.active',
+    'document.or': '(scope.eq.global,scope.eq.operational,and(scope.eq.tenant,organization_id.eq.' + organizationId + '))',
     search_vector: 'fts(simple).' + queryText,
-    or: '(scope.eq.global,scope.eq.operational,and(scope.eq.tenant,organization_id.eq.' + organizationId + '))',
     order: 'published_at.desc.nullslast',
     limit: '5',
   });
@@ -65,16 +65,18 @@ export async function retrieveKnowledgeEvidence(
     });
     const rows = Array.isArray(result.data) ? result.data : [];
     const evidence = rows.flatMap((row): KnowledgeEvidence[] => {
-      const source = Array.isArray(row.source) ? row.source[0] : row.source;
-      if (!row.title || !row.canonical_url || !source?.provider) return [];
-      const authors = Array.isArray(row.authors)
-        ? row.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
+      const document = Array.isArray(row.document) ? row.document[0] : row.document;
+      const sourceValue = document?.source;
+      const source = Array.isArray(sourceValue) ? sourceValue[0] : sourceValue;
+      if (!document?.title || !document.canonical_url || !source?.provider) return [];
+      const authors = Array.isArray(document.authors)
+        ? document.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
         : [];
       return [{
-        title: row.title.slice(0, 240),
-        url: row.canonical_url,
-        doi: typeof row.doi === 'string' ? row.doi : null,
-        publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
+        title: document.title.slice(0, 240),
+        url: document.canonical_url,
+        doi: typeof document.doi === 'string' ? document.doi : null,
+        publishedAt: typeof document.published_at === 'string' ? document.published_at : null,
         provider: source.provider,
         sourceName: source.name ?? source.provider,
         authors,
