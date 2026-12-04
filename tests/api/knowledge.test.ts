@@ -46,3 +46,14 @@ test('chat receives external references without modifying provider routing', asy
   assert.match(engine, /External knowledge evidence:/);
   assert.match(engine, /Never use external literature as evidence/);
 });
+
+test('knowledge ingestion tracks inserts, updates, next checks and retry failures', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours/);
+  assert.match(source, /records_inserted: insertedCount/);
+  assert.match(source, /records_updated: updatedCount/);
+  assert.match(source, /last_success_at: finishedAt/);
+  assert.match(source, /next_check_at: nextCheckAt/);
+  assert.match(source, /const retryAt = new Date\(Date\.now\(\) \+ 6 \* 60 \* 60 \* 1000\)/);
+  assert.match(source, /status: 'failed', finished_at: failedAt/);
+});
