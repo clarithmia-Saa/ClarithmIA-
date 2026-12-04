@@ -231,7 +231,7 @@ describe('central AI provider engine', () => {
     const inputItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."').join('\n');
     let call = 0;
     const mock = mockFetch((_url, init) => {
-      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens?: number };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
       call++;
       if (call === 1) {
@@ -242,6 +242,7 @@ describe('central AI provider engine', () => {
       }
       assert.match(prompt, /Missing source items/);
       assert.match(prompt, /Texto original completo 12/);
+      assert.ok((request.max_completion_tokens ?? 2200) < 2200, 'repair token cap should scale with the missing rows instead of reserving the full maximum');
       const rows = Array.from({ length: 5 }, (_, index) => '| ' + (index + 8) + ' | "Texto original completo ' + (index + 8) + '." | Análise complementar |');
       return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
