@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 
-type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string };
+type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number };
 type OpenAlexWork = {
   id?: string; doi?: string | null; title?: string | null; publication_date?: string | null;
   authorships?: Array<{ author?: { display_name?: string } }>;
@@ -52,7 +52,7 @@ export default createHandler({
     })();
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
-    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
+    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
@@ -110,26 +110,64 @@ export default createHandler({
           content_hash: item.externalId + ':' + item.title,
           metadata: { ...item.metadata, collectedTopic: topic, collectedAt: new Date().toISOString() }, status: 'active',
         }));
+        let insertedCount = 0;
+        let updatedCount = 0;
         if (documents.length) {
+          const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
+          existingUrl.searchParams.set('select', 'external_id');
+          existingUrl.searchParams.set('source_id', 'eq.' + source.id);
+          existingUrl.searchParams.set('external_id', 'in.(' + documents.map((item) => item.external_id).join(',') + ')');
+          const existingResponse = await fetch(existingUrl, {
+            headers: { apikey: key, authorization: 'Bearer ' + key },
+            signal: AbortSignal.timeout(Math.min(3000, Math.max(700, deadlineAt - Date.now()))),
+          });
+          if (!existingResponse.ok) throw new Error('existing document lookup failed: ' + existingResponse.status);
+          const existingRows = await existingResponse.json() as Array<{ external_id: string }>;
+          const existingIds = new Set(existingRows.map((row) => row.external_id));
+          insertedCount = documents.filter((item) => !existingIds.has(item.external_id)).length;
+          updatedCount = documents.length - insertedCount;
           const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
             method: 'POST',
-            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=representation' },
+            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
             body: JSON.stringify(documents),
             signal: AbortSignal.timeout(Math.min(7000, Math.max(700, deadlineAt - Date.now()))),
           });
           if (!upsert.ok) throw new Error('document upsert failed: ' + upsert.status);
-          const saved = await upsert.json() as unknown[];
-          summary.inserted = Number(summary.inserted) + saved.length;
+          summary.inserted = Number(summary.inserted) + insertedCount;
         }
-        (summary.providers as Record<string, unknown>)[provider] = { fetched: records.length, saved: documents.length, status: 'succeeded' };
+        const finishedAt = new Date().toISOString();
+        const intervalHours = Math.max(1, Math.min(8760, source.fetch_interval_hours ?? 168));
+        const nextCheckAt = new Date(Date.now() + intervalHours * 60 * 60 * 1000).toISOString();
+        const sourceUpdate = await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + source.id, {
+          method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ last_checked_at: finishedAt, last_success_at: finishedAt, next_check_at: nextCheckAt, updated_at: finishedAt }),
+          signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!sourceUpdate.ok) log.warn('knowledge.ingestion.source_schedule_update_failed', { provider, status: sourceUpdate.status });
+        (summary.providers as Record<string, unknown>)[provider] = { fetched: records.length, inserted: insertedCount, updated: updatedCount, status: 'succeeded', nextCheckAt };
         const run = await fetch(url + '/rest/v1/knowledge_ingestion_runs', {
           method: 'POST', headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: JSON.stringify({ source_id: source.id, provider, status: 'succeeded', finished_at: new Date().toISOString(), records_seen: records.length, records_inserted: documents.length, summary: { topic, mode: 'incremental_metadata_only' } }),
+          body: JSON.stringify({ source_id: source.id, provider, status: 'succeeded', finished_at: finishedAt, records_seen: records.length, records_inserted: insertedCount, records_updated: updatedCount, summary: { topic, mode: 'incremental_metadata_only' } }),
           signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
         });
         if (!run.ok) log.warn('knowledge.ingestion.run_log_failed', { provider, status: run.status });
       } catch (error) {
-        (summary.providers as Record<string, unknown>)[provider] = { status: 'failed', reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown' };
+        const failedAt = new Date().toISOString();
+        const retryAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+        await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + source.id, {
+          method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ last_checked_at: failedAt, next_check_at: retryAt, updated_at: failedAt }),
+          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
+        }).catch(() => undefined);
+        await fetch(url + '/rest/v1/knowledge_ingestion_runs', {
+          method: 'POST',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ source_id: source.id, provider, status: 'failed', finished_at: failedAt, error_count: 1, error_details: [{ message: error instanceof Error ? error.message.slice(0, 180) : 'unknown' }], summary: { topic, retryAt } }),
+          signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
+        }).catch(() => undefined);
+        (summary.providers as Record<string, unknown>)[provider] = { status: 'failed', retryAt, reason: error instanceof Error ? error.message.slice(0, 180) : 'unknown' };
         log.warn('knowledge.ingestion.provider_failed', { provider });
       }
     }
