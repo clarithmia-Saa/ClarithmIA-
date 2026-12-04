@@ -361,7 +361,7 @@ function hasCrossRecordClaim(value: string): boolean {
       ' ',
     )
     .replace(
-      /\b(?:n[aã]o|sem|never|without)\s+(?:preciso\s+)?(?:compar(?:ar|ando|ei|ou|amos|aram|ado|ada)|infer(?:ir|indo|i|iu|imos|iram)|afirm(?:ar|ando|ei|ou|amos|aram)|consult(?:ar|ando|ei|ou|amos|aram)|analis(?:ar|ando|ei|ou|amos|aram)|mencion(?:ar|ando|ei|ou|amos|aram))\s+(?:com\s+)?(?:os?\s+)?(?:outros?\s+feedbacks?|demais\s+feedbacks?|outros?\s+registros?|demais\s+registros?|hist[oó]rico(?:\s+do\s+workspace)?)[^.!?]*(?:[.!?]|$)/gi,
+      /\b(?:n[aã]o|sem|never|without)\s+(?:preciso\s+)?(?:compar(?:ar|ando|ei|ou|amos|aram|ado|ada)|infer(?:ir|indo|i|iu|imos|iram)|afirm(?:ar|ando|ei|ou|amos|aram)|consult(?:ar|ando|ei|ou|amos|aram)|analis(?:ar|ando|ei|ou|amos|aram)|mencion(?:ar|ando|ei|ou|amos|aram))\s+(?:com\s+)?(?:os?\s+)?(?:outros?\s+feedbacks?|demais\s+feedbacks?|outros?\s+registros?|demais\s+registros?|hist[oó]rico(?:\s+do\s+workspace)?)/gi,
       ' ',
     );
   return /\b(?:feedback\s*)?ids?\s*[:#-]?\s*\d+\b|\bids?\s*(?:de\s*)?\d+\s*(?:a|ate|to|-)\s*\d+\b|workspace history|historico do workspace|outros? feedbacks?|demais feedbacks?|registros? (?:recentes|anteriores)|outros registros?|demais registros?|feedback identico|comentario identico|padrao de feedbacks?|frequencia (?:total|desses|dos)|conjunto de evidencias fornecido|nos ultimos? \d+ feedbacks?|last \d+ feedbacks?|previous \d+ feedbacks?|other feedbacks?/i.test(claimText);
