@@ -106,7 +106,7 @@ The endpoint remains within the centralized `api/index.ts` dispatcher; no Vercel
 
 
 ## Scheduler diagnostics correction (2026-12-04)
-- The ingestion response now includes an explicit deferred-provider count and a sanitized completion log with per-provider status only; it does not log tokens, credentials, response bodies, or source URLs.
+- The ingestion response now includes an explicit deferred-provider count and sanitized provider status/error codes (HTTP class, upstream HTTP status and retryability); it does not log raw upstream messages, tokens, credentials, response bodies, or source URLs.
 - The GitHub workflow prints the test/primary provider status summary before applying the gate. Unknown statuses, provider failures, and `deferred_deadline` remain failures; only configured providers with `succeeded` or `not_due` permit progression.
 - A failed test gate still prevents the primary database step from running. This is intentional: a deadline-deferred provider is not treated as a successful collection.
 - The collector retains its existing 8-second request deadline and sequential provider processing. This correction improves diagnosis and safe gating without increasing serverless duration or concurrency; provider parallelization is a separate optimization requiring its own bounded-request and shared-storage review.
