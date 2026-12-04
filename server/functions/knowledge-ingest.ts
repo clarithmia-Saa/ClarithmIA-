@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 
-type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_success_at?: string | null };
+type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
 type OpenAlexWork = {
   id?: string; doi?: string | null; title?: string | null; publication_date?: string | null;
   authorships?: Array<{ author?: { display_name?: string } }>;
@@ -52,7 +52,7 @@ export default createHandler({
     })();
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
-    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_success_at&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
+    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
@@ -67,12 +67,18 @@ export default createHandler({
       const dueAt = source.next_check_at ? Date.parse(source.next_check_at) : 0;
       if (Number.isFinite(dueAt) && dueAt > Date.now()) {
         summary.skipped = Number(summary.skipped) + 1;
-        if (source.last_success_at) {
+        const lastSuccessAt = source.last_success_at ? Date.parse(source.last_success_at) : Number.NaN;
+        const lastCheckedAt = source.last_checked_at ? Date.parse(source.last_checked_at) : null;
+        const hasSuccessfulHistory = Number.isFinite(lastSuccessAt);
+        const latestAttemptIsSuccessful = hasSuccessfulHistory && (
+          lastCheckedAt === null || (Number.isFinite(lastCheckedAt) && lastCheckedAt <= lastSuccessAt)
+        );
+        if (latestAttemptIsSuccessful) {
           (summary.providers as Record<string, unknown>)[provider] = { status: 'not_due', nextCheckAt: source.next_check_at };
         } else {
           (summary.providers as Record<string, unknown>)[provider] = {
             status: 'not_ready',
-            reason: 'no_successful_ingestion',
+            reason: hasSuccessfulHistory ? 'latest_ingestion_failed' : 'no_successful_ingestion',
             nextCheckAt: source.next_check_at,
           };
         }
