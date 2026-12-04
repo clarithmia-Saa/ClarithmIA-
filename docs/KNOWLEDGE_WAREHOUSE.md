@@ -90,3 +90,12 @@ The `vector` extension was absent in the initial inspection of both Supabase pro
 - “Insights com evidências. Decisões com contexto.”
 - “Do feedback à inteligência — com fontes que você pode conferir.”
 - “Conhecimento confiável, separado por contexto e conectado ao que importa.”
+
+
+## Incremental scheduling update (2026-12-04)
+
+The collector now reads `next_check_at` and skips each active provider whose scheduled check is still in the future. Sources with a null schedule remain immediately eligible; overdue sources proceed through the existing metadata-only ingestion path. The response distinguishes `not_due`, `not_configured`, and deadline-deferred providers, and increments the skipped count for not-yet-due sources.
+
+**Automation status:** this is due-time enforcement, not an active scheduler. No recurring job is enabled yet. A scheduler must call the existing authenticated `/api/knowledge/ingest` endpoint and target the test and primary Supabase environments independently; do not assume one Vercel deployment writes to both databases. Before enabling automation, confirm the separate deployment URLs, internal-auth secrets and preview protection requirements. This preserves the single centralized Vercel API function and avoids consuming another serverless function.
+
+**Data quality note:** OpenAlex and Crossref currently contribute bibliographic metadata only. We still need abstracts/full-text rights review and chunk ingestion before describing the warehouse as a substantive evidence corpus. The integration acceptance question remains: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
