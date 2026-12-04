@@ -47,14 +47,16 @@ export async function retrieveKnowledgeEvidence(
   const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!baseUrl || !serviceKey) return [];
 
+  const terms = queryText.split(' ').slice(0, 5);
+  const filters = terms.map((term) => 'title.ilike.*' + term.replace(/[(),.*]/g, '') + '*');
   const query = new URLSearchParams({
-    select: 'content,document:knowledge_documents!inner(title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,status,source:knowledge_sources(provider,name))',
-    'document.status': 'eq.active',
-    'document.or': '(scope.eq.global,scope.eq.operational,and(scope.eq.tenant,organization_id.eq.' + organizationId + '))',
-    search_vector: 'fts(simple).' + queryText,
+    select: 'title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,source:knowledge_sources(provider,name)',
+    status: 'eq.active',
+    or: '(' + filters.join(',') + ')',
     order: 'published_at.desc.nullslast',
     limit: '5',
   });
+  query.set('or', '(and(scope.eq.global,status.eq.active),and(scope.eq.operational,status.eq.active),and(scope.eq.tenant,organization_id.eq.' + organizationId + ',status.eq.active))');
   try {
     const result = await fetchJson<KnowledgeRow[]>({
       upstream: 'Supabase knowledge retrieval',
@@ -65,18 +67,17 @@ export async function retrieveKnowledgeEvidence(
     });
     const rows = Array.isArray(result.data) ? result.data : [];
     const evidence = rows.flatMap((row): KnowledgeEvidence[] => {
-      const document = Array.isArray(row.document) ? row.document[0] : row.document;
-      const sourceValue = document?.source;
+      const sourceValue = row.source;
       const source = Array.isArray(sourceValue) ? sourceValue[0] : sourceValue;
-      if (!document?.title || !document.canonical_url || !source?.provider) return [];
-      const authors = Array.isArray(document.authors)
-        ? document.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
+      if (!row.title || !row.canonical_url || !source?.provider) return [];
+      const authors = Array.isArray(row.authors)
+        ? row.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
         : [];
       return [{
-        title: document.title.slice(0, 240),
-        url: document.canonical_url,
-        doi: typeof document.doi === 'string' ? document.doi : null,
-        publishedAt: typeof document.published_at === 'string' ? document.published_at : null,
+        title: row.title.slice(0, 240),
+        url: row.canonical_url,
+        doi: typeof row.doi === 'string' ? row.doi : null,
+        publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
         provider: source.provider,
         sourceName: source.name ?? source.provider,
         authors,
