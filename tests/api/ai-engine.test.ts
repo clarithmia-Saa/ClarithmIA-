@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -23,6 +23,33 @@ const validAnalysis = {
   sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I was dissatisfied with the three-day wait'] }],
   details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['three-day wait'] }, confidenceNotes: [] },
 };
+
+describe('Chat IA workspace intent detection', () => {
+  it('loads workspace evidence for natural audience questions without feedback keywords', () => {
+    const prompts = [
+      'O que nossos clientes estão dizendo sobre o atendimento?',
+      'Como nossa audiência reagiu ao último vídeo?',
+      'Quais são as maiores dores dos usuários?',
+      'O que os seguidores mais pedem?',
+      'What do customers think about the new pricing?',
+      'What are viewers asking for?',
+      'Which topics keep coming up in our community?',
+      'How are subscribers responding to the new format?',
+      'What should we prioritize based on what users want?',
+    ];
+    for (const prompt of prompts) assert.equal(isWorkspaceFeedbackIntent(prompt), true, prompt);
+  });
+
+  it('does not load workspace evidence for unrelated general questions', () => {
+    const prompts = [
+      'How do I write better TypeScript code?',
+      'Qual é uma boa receita de pão?',
+      'What do you think about this movie?',
+      'Explain the rules of virtual motorsport.',
+    ];
+    for (const prompt of prompts) assert.equal(isWorkspaceFeedbackIntent(prompt), false, prompt);
+  });
+});
 
 describe('central AI provider engine', () => {
   it('uses Groq for real workspace data and redacts contact data before sending', async () => {
