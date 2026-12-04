@@ -57,7 +57,7 @@ export default createHandler({
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
     const sources = await rowsResponse.json() as Source[];
-    const summary: Record<string, unknown> = { topic, inserted: 0, skipped: 0, providers: {} };
+    const summary: Record<string, unknown> = { topic, inserted: 0, skipped: 0, deferred: 0, providers: {} };
     for (const provider of ['openalex', 'crossref'] as const) {
       const source = sources.find((item) => item.provider === provider);
       if (!source) {
@@ -71,7 +71,8 @@ export default createHandler({
         continue;
       }
       if (deadlineAt - Date.now() < 1800) {
-        (summary.providers as Record<string, unknown>)[provider] = { status: 'deferred_deadline' };
+        summary.deferred = Number(summary.deferred) + 1;
+        (summary.providers as Record<string, unknown>)[provider] = { status: 'deferred_deadline', reason: 'insufficient_request_time' };
         continue;
       }
       let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; metadata: Record<string, unknown> }> = [];
@@ -183,6 +184,13 @@ export default createHandler({
         log.warn('knowledge.ingestion.provider_failed', { provider });
       }
     }
+    const providerStatuses = Object.fromEntries(Object.entries(summary.providers as Record<string, { status?: string }>).map(([provider, result]) => [provider, result.status ?? 'unknown']));
+    log.info('knowledge.ingestion.completed', {
+      inserted: summary.inserted,
+      skipped: summary.skipped,
+      deferred: summary.deferred,
+      providers: providerStatuses,
+    });
     return { body: { ok: true, summary, note: 'Only bibliographic metadata was stored. Abstracts and full text require independent license verification.' } };
   },
 });
