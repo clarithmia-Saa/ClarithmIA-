@@ -47,32 +47,30 @@ export async function retrieveKnowledgeEvidence(
   const serviceKey = optionalEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!baseUrl || !serviceKey) return [];
 
-  const terms = queryText.split(' ').slice(0, 4);
+  const terms = queryText.split(' ').slice(0, 4).map((term) => term.replace(/[(),.*]/g, '')).filter(Boolean);
   if (terms.length === 0) return [];
-  const scopedTermFilters = terms.flatMap((term) => {
-    const safe = term.replace(/[(),.*]/g, '');
-    const title = 'title.ilike.*' + safe + '*';
-    return [
-      'and(scope.eq.global,' + title + ',status.eq.active)',
-      'and(scope.eq.operational,' + title + ',status.eq.active)',
-      'and(scope.eq.tenant,organization_id.eq.' + organizationId + ',' + title + ',status.eq.active)',
-    ];
-  });
-  const query = new URLSearchParams({
-    select: 'title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,source:knowledge_sources(provider,name)',
-    or: '(' + scopedTermFilters.join(',') + ')',
-    order: 'published_at.desc.nullslast',
-    limit: '5',
-  });
-  try {
-    const result = await fetchJson<KnowledgeRow[]>({
-      upstream: 'Supabase knowledge retrieval',
-      url: baseUrl + '/rest/v1/knowledge_documents?' + query.toString(),
-      headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey },
-      deadlineAt,
-      log,
+  const buildQuery = (scope: 'shared' | 'tenant') => {
+    const params = new URLSearchParams({
+      select: 'title,canonical_url,doi,published_at,authors,metadata,scope,organization_id,source:knowledge_sources(provider,name)',
+      status: 'eq.active',
+      order: 'published_at.desc.nullslast',
+      limit: '5',
     });
-    const rows = Array.isArray(result.data) ? result.data : [];
+    params.set('or', '(' + terms.map((term) => 'title.ilike.*' + term + '*').join(',') + ')');
+    if (scope === 'shared') params.set('scope', 'in.(global,operational)');
+    else {
+      params.set('scope', 'eq.tenant');
+      params.set('organization_id', 'eq.' + organizationId);
+    }
+    return params;
+  };
+  try {
+    const headers = { apikey: serviceKey, authorization: 'Bearer ' + serviceKey };
+    const [shared, tenant] = await Promise.all([
+      fetchJson<KnowledgeRow[]>({ upstream: 'Supabase shared knowledge retrieval', url: baseUrl + '/rest/v1/knowledge_documents?' + buildQuery('shared').toString(), headers, deadlineAt, log }),
+      fetchJson<KnowledgeRow[]>({ upstream: 'Supabase tenant knowledge retrieval', url: baseUrl + '/rest/v1/knowledge_documents?' + buildQuery('tenant').toString(), headers, deadlineAt, log }),
+    ]);
+    const rows = [...(Array.isArray(shared.data) ? shared.data : []), ...(Array.isArray(tenant.data) ? tenant.data : [])];
     const evidence = rows.flatMap((row): KnowledgeEvidence[] => {
       const sourceValue = row.source;
       const source = Array.isArray(sourceValue) ? sourceValue[0] : sourceValue;
