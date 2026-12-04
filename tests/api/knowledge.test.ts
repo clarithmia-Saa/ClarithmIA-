@@ -64,10 +64,13 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
 test('knowledge collector skips sources until next_check_at is due', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /next_check_at\?: string \| null/);
-  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at/);
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_success_at/);
   assert.match(source, /Date\.parse\(source\.next_check_at\)/);
   assert.match(source, /dueAt > Date\.now\(\)/);
   assert.match(source, /status: 'not_due'/);
+  assert.match(source, /status: 'not_ready'/);
+  assert.match(source, /no_successful_ingestion/);
+  assert.match(source, /source\.last_success_at/);
   assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
 });
 
@@ -82,6 +85,7 @@ test('scheduler diagnostics report deferred providers and keep incomplete collec
   assert.match(workflow, /providers: statuses/);
   assert.match(workflow, /deferred: Number\.isSafeInteger\(body\.summary\.deferred\)/);
   assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
+  assert.match(workflow, /'not_ready'/);
   assert.match(workflow, /primary collection was blocked/);
 });
 

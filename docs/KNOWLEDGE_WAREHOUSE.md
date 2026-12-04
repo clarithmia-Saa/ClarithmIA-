@@ -94,7 +94,7 @@ The `vector` extension was absent in the initial inspection of both Supabase pro
 
 ## Incremental scheduling and GitHub OIDC update (2026-12-04)
 
-The collector reads `next_check_at` and skips each active provider whose scheduled check is still in the future. Sources with a null schedule remain immediately eligible; overdue sources proceed through the existing metadata-only ingestion path. The response distinguishes `not_due`, `not_configured`, and deadline-deferred providers, and increments the skipped count for not-yet-due sources.
+The collector reads `next_check_at` and skips each active provider whose scheduled check is still in the future. Sources with a null schedule remain immediately eligible; overdue sources proceed through the existing metadata-only ingestion path. The response distinguishes `not_due`, `not_ready`, `not_configured`, and deadline-deferred providers, and increments the skipped count for not-yet-due sources. A source is `not_due` only after at least one successful ingestion (`last_success_at` is present); a source waiting for retry without any successful history is `not_ready` and must block promotion.
 
 A recurring GitHub Actions workflow now exists at `.github/workflows/knowledge-scheduler.yml` on the test branch. It is configured for every six hours at minute 17, and for manual dispatch. It serializes executions and runs test first; the primary request is reached only after the test response reports valid provider outcomes (`succeeded` or `not_due`). It targets the isolated Preview alias and the Production project domain separately, so each invocation uses that deployment's own Supabase environment variables.
 
@@ -110,3 +110,8 @@ The endpoint remains within the centralized `api/index.ts` dispatcher; no Vercel
 - The GitHub workflow prints the test/primary provider status summary before applying the gate. Unknown statuses, provider failures, and `deferred_deadline` remain failures; only configured providers with `succeeded` or `not_due` permit progression.
 - A failed test gate still prevents the primary database step from running. This is intentional: a deadline-deferred provider is not treated as a successful collection.
 - The collector retains its existing 8-second request deadline and sequential provider processing. This correction improves diagnosis and safe gating without increasing serverless duration or concurrency; provider parallelization is a separate optimization requiring its own bounded-request and shared-storage review.
+
+
+## Retry safety gate correction (2026-12-04)
+
+A future `next_check_at` is not, by itself, evidence that a provider is healthy: it can be a backoff timestamp written after a failed first collection. The collector now reads `last_success_at` from the source registry. Future-scheduled providers with a prior success return `not_due`; providers with no successful ingestion history return `not_ready`. The scheduler recognizes and prints `not_ready` but does not accept it in the test-to-primary gate. This prevents a failed first attempt from being mistaken for a healthy, merely not-due source during its retry delay.
