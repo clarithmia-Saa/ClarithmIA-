@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { Translation } from '@/i18n';
+import { supabase } from '@/lib/supabase';
+import MetalSelect from '@/components/MetalSelect';
 
 type Role = 'admin' | 'editor' | 'viewer';
 type Status = 'active' | 'pending' | 'inactive';
@@ -7,7 +9,7 @@ type InviteError = 'email' | 'corporate' | 'duplicate' | null;
 type IconName = 'plus' | 'search' | 'trash' | 'check' | 'x' | 'chevron' | 'refresh';
 
 export type Member = {
-  id: number;
+  id: string | number;
   name: string;
   email: string;
   role: Role;
@@ -23,21 +25,20 @@ export type WorkspaceSettings = {
   digest: boolean;
   alerts: boolean;
   autoTag: boolean;
+  aiReplyDefault: boolean;
 };
 
 const WS_ROLES: Role[] = ['admin', 'editor', 'viewer'];
 
-const WS_FREE_DOMAINS = [
-  'gmail.com',
-  'hotmail.com',
-  'outlook.com',
-  'yahoo.com',
-  'icloud.com',
-  'live.com',
-  'aol.com',
-  'proton.me',
-  'protonmail.com',
-];
+function wsNameFromEmail(email: string): string {
+  const localPart = email.split('@')[0] || email;
+  return localPart
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+
+
 
 const WS_TIMEZONES = [
   { value: 'America/Sao_Paulo', label: '(GMT-03:00) São Paulo' },
@@ -55,16 +56,10 @@ export const WS_DEFAULTS: WorkspaceSettings = {
   digest: true,
   alerts: true,
   autoTag: false,
+  aiReplyDefault: false,
 };
 
-export const WS_MEMBERS: Member[] = [
-  { id: 1, name: 'Marina Costa', email: 'marina.costa@novalabs.com', role: 'admin', status: 'active', isYou: true },
-  { id: 2, name: 'Rafael Almeida', email: 'rafael.almeida@novalabs.com', role: 'admin', status: 'active' },
-  { id: 3, name: 'Camila Souza', email: 'camila.souza@novalabs.com', role: 'editor', status: 'active' },
-  { id: 4, name: 'Diego Martins', email: 'diego.martins@novalabs.com', role: 'editor', status: 'pending' },
-  { id: 5, name: 'Lucas Ferreira', email: 'lucas.ferreira@novalabs.com', role: 'viewer', status: 'active' },
-  { id: 6, name: 'Ana Beatriz Lima', email: 'ana.lima@novalabs.com', role: 'viewer', status: 'inactive' },
-];
+
 
 function wsInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -74,12 +69,6 @@ function wsInitials(name: string) {
   return (first + last).toUpperCase();
 }
 
-function wsNameFromEmail(email: string) {
-  const local = email.split('@')[0] ?? '';
-  const words = local.split(/[._-]+/).filter(Boolean);
-  if (words.length === 0) return email;
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-}
 
 const WS_ICONS: Record<IconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -170,7 +159,11 @@ function WorkspaceView({
   // ---------- Team ----------
   const setMembers = onMembersChange;
   const [query, setQuery] = useState('');
-  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [confirmId, setConfirmId] = useState<string | number | null>(null);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [teamLoading, setTeamLoading] = useState(true);
+  const [teamError, setTeamError] = useState<string | null>(null);
 
   // ---------- Invite modal ----------
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -196,6 +189,79 @@ function WorkspaceView({
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWorkspaceTeam() {
+      setTeamLoading(true);
+      setTeamError(null);
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        if (!cancelled) { setTeamError('Your session could not be verified.'); setTeamLoading(false); }
+        return;
+      }
+      const userId = authData.user.id;
+      const { data: memberships, error: membershipError } = await supabase
+        .from('organization_members')
+        .select('organization_id, role')
+        .eq('user_id', userId);
+      if (membershipError || !memberships || memberships.length !== 1) {
+        if (!cancelled) { setTeamError(membershipError?.message || 'A single active organization is required.'); setTeamLoading(false); }
+        return;
+      }
+      const orgId = memberships[0].organization_id as string;
+      if (cancelled) return;
+      setOrganizationId(orgId);
+      setCurrentUserId(userId);
+
+      const [{ data: org, error: orgError }, { data: prefs, error: prefsError }, { data: team, error: teamErrorResult }] = await Promise.all([
+        supabase.from('organizations').select('name, slug').eq('id', orgId).single(),
+        supabase.from('organization_settings').select('timezone, language, weekly_digest, activity_alerts, automatic_tagging').eq('organization_id', orgId).maybeSingle(),
+        supabase.rpc('list_organization_members', { p_organization_id: orgId }),
+      ]);
+      if (cancelled) return;
+      if (orgError || teamErrorResult) {
+        setTeamError(orgError?.message || teamErrorResult?.message || 'Workspace data could not be loaded.');
+        setTeamLoading(false);
+        return;
+      }
+      const { data: inboxPrefs, error: inboxPrefsError } = await supabase.from('inbox_workspace_settings').select('default_ai_reply_enabled').eq('organization_id', orgId).maybeSingle();
+      if (inboxPrefsError) setTeamError(inboxPrefsError.message);
+      if (org) {
+        const nextSettings: WorkspaceSettings = {
+          ...saved,
+          name: org.name,
+          slug: org.slug,
+          aiReplyDefault: inboxPrefs?.default_ai_reply_enabled === true,
+          ...(prefs ? {
+            timezone: prefs.timezone,
+            language: prefs.language,
+            digest: prefs.weekly_digest,
+            alerts: prefs.activity_alerts,
+            autoTag: prefs.automatic_tagging,
+          } : {}),
+        };
+        onSettingsSave(nextSettings);
+        setForm(nextSettings);
+      }
+      if (prefsError && prefsError.code !== 'PGRST116') {
+        setTeamError(prefsError.message);
+      }
+      const mapped: Member[] = (team || []).map((row: { member_id: string; full_name: string | null; email: string | null; role: Role; user_id: string }) => ({
+        id: row.member_id,
+        name: row.full_name || wsNameFromEmail(row.email || ''),
+        email: row.email || '',
+        role: row.role,
+        status: 'active',
+        isYou: row.user_id === userId,
+      }));
+      onMembersChange(mapped);
+      setTeamLoading(false);
+    }
+    void loadWorkspaceTeam();
+    return () => { cancelled = true; };
+  }, []);
+
 
   useEffect(() => {
     if (!inviteOpen) return;
@@ -227,19 +293,43 @@ function WorkspaceView({
     return value.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 32);
   }
 
-  function saveSettings() {
+  async function saveSettings() {
     const nameInvalid = form.name.trim().length < 2;
     const slugInvalid = !/^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/.test(form.slug);
     setErrors({ name: nameInvalid, slug: slugInvalid });
-    if (nameInvalid || slugInvalid || saving) return;
+    if (nameInvalid || slugInvalid || saving || !organizationId) return;
     setSaving(true);
-    saveTimer.current = window.setTimeout(() => {
-      const next = { ...form, name: form.name.trim() };
-      onSettingsSave(next);
-      setForm(next);
+    const next = { ...form, name: form.name.trim() };
+    const { error } = await supabase.rpc('update_workspace_settings', {
+      p_organization_id: organizationId,
+      p_name: next.name,
+      p_slug: next.slug,
+      p_timezone: next.timezone,
+      p_language: next.language,
+      p_weekly_digest: next.digest,
+      p_activity_alerts: next.alerts,
+      p_automatic_tagging: next.autoTag,
+    });
+    if (error) {
       setSaving(false);
-      showToast(w.saved);
-    }, 700);
+      showToast(error.message);
+      return;
+    }
+    const { error: inboxPrefsError } = await supabase.from('inbox_workspace_settings').upsert({
+      organization_id: organizationId,
+      default_ai_reply_enabled: next.aiReplyDefault,
+      updated_by: currentUserId,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'organization_id' });
+    if (inboxPrefsError) {
+      setSaving(false);
+      showToast(inboxPrefsError.message);
+      return;
+    }
+    onSettingsSave(next);
+    setForm(next);
+    setSaving(false);
+    showToast(w.saved);
   }
 
   function discardSettings() {
@@ -247,18 +337,28 @@ function WorkspaceView({
     setErrors({ name: false, slug: false });
   }
 
-  function changeRole(id: number, role: Role) {
+  async function changeRole(id: string | number, role: Role) {
+    if (!organizationId) return;
+    const { error } = await supabase.from('organization_members')
+      .update({ role }).eq('id', id).eq('organization_id', organizationId);
+    if (error) { showToast(error.message); return; }
     setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role } : m)));
     showToast(w.toastRole);
   }
 
-  function removeMember(id: number) {
+  async function removeMember(id: string | number) {
+    if (!organizationId) return;
+    const { error } = await supabase.rpc('archive_organization_member', {
+      p_organization_id: organizationId,
+      p_member_id: String(id),
+    });
+    if (error) { showToast(error.message); setConfirmId(null); return; }
     setMembers((prev) => prev.filter((m) => m.id !== id));
     setConfirmId(null);
     showToast(w.toastRemoved);
   }
 
-  function resendInvite(id: number) {
+  function resendInvite(id: string | number) {
     const member = members.find((m) => m.id === id);
     if (member) showToast(`${w.toastResent} ${member.email}`);
   }
@@ -275,30 +375,10 @@ function WorkspaceView({
   }
 
   function submitInvite() {
-    const email = inviteEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setInviteError('email');
-      return;
-    }
-    const domain = email.split('@')[1];
-    if (WS_FREE_DOMAINS.includes(domain)) {
-      setInviteError('corporate');
-      return;
-    }
-    if (members.some((m) => m.email.toLowerCase() === email)) {
-      setInviteError('duplicate');
-      return;
-    }
-    const member: Member = {
-      id: members.reduce((max, m) => Math.max(max, m.id), 0) + 1,
-      name: wsNameFromEmail(email),
-      email,
-      role: inviteRole,
-      status: 'pending',
-    };
-    setMembers((prev) => [...prev, member]);
+    // Invitation records are prepared in the database, but delivery/acceptance
+    // is intentionally not simulated until a verified mail sender is configured.
+    showToast('Email invitation delivery is not configured yet.');
     setInviteOpen(false);
-    showToast(`${w.toastInvite} ${email}`);
   }
 
   const inviteErrorMessage =
@@ -364,29 +444,12 @@ function WorkspaceView({
 
             <div className="ws-field">
               <label htmlFor="ws-timezone">{w.timezone}</label>
-              <div className="ws-select">
-                <select id="ws-timezone" value={form.timezone} onChange={(e) => updateForm('timezone', e.target.value)}>
-                  {WS_TIMEZONES.map((tz) => (
-                    <option key={tz.value} value={tz.value}>{tz.label}</option>
-                  ))}
-                </select>
-                <WsIcon name="chevron" size={16} />
-              </div>
+              <MetalSelect className="ws-metal-select" ariaLabel={w.timezone} value={form.timezone} onChange={(value) => updateForm('timezone', value)} options={WS_TIMEZONES} />
             </div>
 
             <div className="ws-field">
               <label htmlFor="ws-language">{w.language}</label>
-              <div className="ws-select">
-                <select
-                  id="ws-language"
-                  value={form.language}
-                  onChange={(e) => updateForm('language', e.target.value as 'en' | 'pt')}
-                >
-                  <option value="en">English</option>
-                  <option value="pt">Português</option>
-                </select>
-                <WsIcon name="chevron" size={16} />
-              </div>
+              <MetalSelect className="ws-metal-select" ariaLabel={w.language} value={form.language} onChange={(value) => updateForm('language', value as 'en' | 'pt')} options={[{ value: 'en', label: 'English' }, { value: 'pt', label: 'Português' }]} />
             </div>
           </div>
 
@@ -395,6 +458,7 @@ function WorkspaceView({
             <WsToggle checked={form.digest} onChange={(v) => updateForm('digest', v)} label={w.prefDigest} description={w.prefDigestDesc} />
             <WsToggle checked={form.alerts} onChange={(v) => updateForm('alerts', v)} label={w.prefAlerts} description={w.prefAlertsDesc} />
             <WsToggle checked={form.autoTag} onChange={(v) => updateForm('autoTag', v)} label={w.prefAutoTag} description={w.prefAutoTagDesc} />
+            <WsToggle checked={form.aiReplyDefault} onChange={(v) => updateForm('aiReplyDefault', v)} label={t.language === 'PT' ? 'Resposta automática com IA' : 'AI automatic replies'} description={t.language === 'PT' ? 'Padrão para todas as integrações. Ative também cada integração desejada em Sources. Fluxo: ativar aqui → habilitar na integração → configurar as regras de resposta quando a IA estiver disponível. Nenhuma resposta será enviada nesta etapa.' : 'Default for all integrations. Also enable each desired integration in Sources. Flow: enable here → enable the integration → configure reply rules when AI is available. No replies are sent in this phase.'} />
           </div>
 
           <div className="ws-form-actions">
@@ -443,12 +507,14 @@ function WorkspaceView({
             <span role="columnheader" className="ws-col-actions">{w.colActions}</span>
           </div>
 
-          {filtered.length === 0 && <div className="ws-empty">{w.empty}</div>}
+          {teamLoading && <div className="ws-empty">Loading team…</div>}
+          {!teamLoading && teamError && <div className="ws-empty">{teamError}</div>}
+          {!teamLoading && !teamError && filtered.length === 0 && <div className="ws-empty">{w.empty}</div>}
 
           {filtered.map((m) => (
             <div className="ws-row" role="row" key={m.id}>
               <div className="ws-member" role="cell">
-                <span className={`ws-avatar tone-${m.id % 4}`} aria-hidden="true">{wsInitials(m.name)}</span>
+                <span className={`ws-avatar tone-${String(m.id).length % 4}`} aria-hidden="true">{wsInitials(m.name)}</span>
                 <div className="ws-member-info">
                   <strong>
                     {m.name}
@@ -462,18 +528,7 @@ function WorkspaceView({
                 {m.isYou ? (
                   <span className={`ws-badge ${m.role}`}>{w.roles[m.role]}</span>
                 ) : (
-                  <label className={`ws-badge select ${m.role}`}>
-                    <select
-                      value={m.role}
-                      aria-label={`${w.colRole}: ${m.name}`}
-                      onChange={(e) => changeRole(m.id, e.target.value as Role)}
-                    >
-                      {WS_ROLES.map((r) => (
-                        <option key={r} value={r}>{w.roles[r]}</option>
-                      ))}
-                    </select>
-                    <WsIcon name="chevron" size={13} />
-                  </label>
+                  <MetalSelect className={`ws-metal-select ws-role-select ${m.role}`} ariaLabel={`${w.colRole}: ${m.name}`} value={m.role} onChange={(value) => changeRole(m.id, value as Role)} options={WS_ROLES.map((role) => ({ value: role, label: w.roles[role] }))} />
                 )}
               </div>
 

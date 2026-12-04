@@ -175,7 +175,7 @@ export async function normalizeZendeskTicket(
 
 /* --------------------------------- X ------------------------------------ */
 
-export interface TweetV2 {
+export interface XPostV2 {
   id?: string;
   text?: string;
   author_id?: string;
@@ -187,7 +187,7 @@ export interface TweetV2 {
   public_metrics?: Record<string, number>;
 }
 
-export interface TwitterUserV2 {
+export interface XUserV2 {
   id?: string;
   username?: string;
   name?: string;
@@ -195,13 +195,12 @@ export interface TwitterUserV2 {
   public_metrics?: Record<string, number>;
 }
 
-export async function normalizeTweet(
-  tweet: TweetV2,
-  users: Map<string, TwitterUserV2>,
+export async function normalizeXPost(
+  tweet: XPostV2,
+  users: Map<string, XUserV2>,
   ctx: { ownUserId: string; receivedAt: string },
 ): Promise<NormalizedFeedback | { skip: string }> {
   if (!tweet.id) return { skip: 'missing_id' };
-  if (tweet.author_id && tweet.author_id === ctx.ownUserId) return { skip: 'own_tweet' };
   const text = cleanText(tweet.text);
   if (text.length < 2) return { skip: 'empty_text' };
   const createdAt = toIso(tweet.created_at);
@@ -210,8 +209,8 @@ export async function normalizeTweet(
   const handle = author?.username ? `@${author.username}` : undefined;
 
   return build({
-    source: 'twitter',
-    channel: 'twitter',
+    source: 'x',
+    channel: 'x',
     externalId: tweet.id,
     author: {
       ...(tweet.author_id ? { id: tweet.author_id } : {}),
@@ -228,8 +227,133 @@ export async function normalizeTweet(
       referencedTypes: (tweet.referenced_tweets ?? []).map((ref) => ref.type ?? 'unknown').slice(0, 5),
       ...(tweet.public_metrics ? { publicMetrics: tweet.public_metrics } : {}),
       verifiedAuthor: author?.verified ?? false,
+      isOwnPost: tweet.author_id === ctx.ownUserId,
       authorFollowers: author?.public_metrics?.followers_count ?? null,
     },
+  });
+}
+
+
+/* ------------------------------ Instagram ------------------------------ */
+
+export interface InstagramComment {
+  id?: string;
+  text?: string;
+  timestamp?: string;
+  username?: string;
+  from?: { id?: string; username?: string };
+}
+
+export interface InstagramMedia {
+  id?: string;
+  caption?: string;
+  media_type?: string;
+  media_product_type?: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  timestamp?: string;
+  comments?: { data?: InstagramComment[] };
+}
+
+function safeInstagramUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function instagramContentType(media: InstagramMedia): string {
+  const product = (media.media_product_type ?? '').toUpperCase();
+  const type = (media.media_type ?? '').toUpperCase();
+  if (product === 'REELS') return 'Reel';
+  if (product === 'STORY') return 'Story';
+  if (type === 'CAROUSEL_ALBUM') return 'Carrossel';
+  if (type === 'VIDEO') return 'Vídeo';
+  if (type === 'IMAGE') return 'Publicação';
+  return 'Conteúdo do Instagram';
+}
+
+export async function normalizeInstagramComment(
+  comment: InstagramComment,
+  media: InstagramMedia,
+  ctx: { accountId: string; receivedAt: string },
+): Promise<NormalizedFeedback | { skip: string }> {
+  if (!comment.id) return { skip: 'missing_id' };
+  const text = cleanText(comment.text);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(comment.timestamp);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const username = cleanText(comment.username ?? comment.from?.username, 80);
+  const permalink = safeInstagramUrl(media.permalink);
+  const thumbnailUrl = safeInstagramUrl(media.thumbnail_url) ?? safeInstagramUrl(media.media_url);
+  const caption = cleanText(media.caption, MAX_SUBJECT);
+  const contentType = instagramContentType(media);
+  return build({
+    source: 'instagram',
+    channel: 'instagram',
+    externalId: comment.id,
+    author: {
+      name: username ? `@${username}` : 'Instagram user',
+      ...(comment.from?.id ? { id: cleanText(comment.from.id, 100) } : {}),
+      ...(username ? { handle: `@${username}` } : {}),
+    },
+    text,
+    ...(permalink ? { url: permalink } : {}),
+    createdAt,
+    receivedAt: ctx.receivedAt,
+    metadata: {
+      accountId: ctx.accountId,
+      mediaId: media.id ?? null,
+      contentId: media.id ?? null,
+      ...(caption ? { contentTitle: caption } : {}),
+      contentType,
+      ...(permalink ? { contentUrl: permalink } : {}),
+      ...(thumbnailUrl ? { thumbnailUrl } : {}),
+      ...(toIso(media.timestamp) ? { contentPublishedAt: toIso(media.timestamp) } : {}),
+      mediaType: media.media_type ?? null,
+      mediaProductType: media.media_product_type ?? null,
+      commentId: comment.id,
+    },
+  });
+}
+
+/* -------------------------------- Facebook ----------------------------- */
+
+export interface FacebookComment {
+  id?: string;
+  message?: string;
+  created_time?: string;
+  from?: { id?: string; name?: string };
+  permalink_url?: string;
+}
+export interface FacebookPost {
+  id?: string;
+  message?: string;
+  created_time?: string;
+  permalink_url?: string;
+}
+export async function normalizeFacebookComment(
+  comment: FacebookComment,
+  post: FacebookPost,
+  ctx: { pageId: string; receivedAt: string },
+): Promise<NormalizedFeedback | { skip: string }> {
+  if (!comment.id) return { skip: 'missing_id' };
+  const text = cleanText(comment.message);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(comment.created_time);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const permalink = typeof comment.permalink_url === 'string' && /^https:\/\//.test(comment.permalink_url) ? comment.permalink_url : post.permalink_url;
+  const subject = cleanText(post.message, MAX_SUBJECT);
+  return build({
+    source: 'facebook', channel: 'facebook', externalId: comment.id,
+    author: { name: cleanText(comment.from?.name, 120) || 'Facebook user', ...(comment.from?.id ? { id: cleanText(comment.from.id, 100) } : {}) },
+    text, ...(subject ? { subject } : {}), ...(permalink ? { url: permalink } : {}),
+    createdAt, receivedAt: ctx.receivedAt,
+    metadata: { pageId: ctx.pageId, postId: post.id ?? null, commentId: comment.id, contentType: 'Facebook post' },
   });
 }
 
@@ -323,4 +447,63 @@ export async function normalizeWebhookItem(
       metadata: shallowMetadata(item.metadata),
     }),
   };
+}
+
+/* ------------------------------ YouTube --------------------------------- */
+
+export interface YouTubeComment {
+  id?: string;
+  snippet?: {
+    authorDisplayName?: string;
+    authorChannelId?: { value?: string };
+    textDisplay?: string;
+    textOriginal?: string;
+    publishedAt?: string;
+    updatedAt?: string;
+  };
+}
+export interface YouTubeCommentThread {
+  id?: string;
+  snippet?: {
+    channelId?: string;
+    videoId?: string;
+    topLevelComment?: YouTubeComment;
+  };
+  replies?: { comments?: YouTubeComment[] };
+}
+
+export async function normalizeYouTubeComment(
+  thread: YouTubeCommentThread,
+  ctx: { channelId: string; receivedAt: string },
+  comment: YouTubeComment = thread.snippet?.topLevelComment ?? {},
+  commentLevel: 'top_level' | 'reply' = 'top_level',
+): Promise<NormalizedFeedback | { skip: string }> {
+  const snippet = comment.snippet;
+  const id = comment?.id ?? thread.id;
+  if (!id) return { skip: 'missing_id' };
+  const text = cleanText(snippet?.textOriginal ?? snippet?.textDisplay);
+  if (text.length < 2) return { skip: 'empty_text' };
+  const createdAt = toIso(snippet?.publishedAt);
+  if (!createdAt) return { skip: 'invalid_date' };
+  const videoId = thread.snippet?.videoId;
+  return build({
+    source: 'youtube',
+    channel: 'youtube',
+    externalId: id,
+    author: {
+      name: cleanText(snippet?.authorDisplayName, 120) || 'YouTube user',
+      ...(snippet?.authorChannelId?.value ? { id: snippet.authorChannelId.value } : {}),
+    },
+    text,
+    ...(videoId ? { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&lc=${encodeURIComponent(id)}` } : {}),
+    createdAt,
+    receivedAt: ctx.receivedAt,
+    metadata: {
+      channelId: ctx.channelId,
+      videoId: videoId ?? null,
+      parentCommentId: commentLevel === 'reply' ? (thread.snippet?.topLevelComment?.id ?? null) : null,
+      updatedAt: toIso(snippet?.updatedAt) ?? null,
+      commentLevel,
+    },
+  });
 }

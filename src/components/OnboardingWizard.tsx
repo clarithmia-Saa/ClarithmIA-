@@ -13,7 +13,8 @@ export type OnboardingResult = {
   autoTag: boolean;
 };
 
-const OB_CHANNELS: ChannelId[] = ['appstore', 'playstore', 'zendesk', 'x', 'instagram', 'youtube'];
+type FeaturedChannelId = 'appstore' | 'playstore' | 'zendesk' | 'instagram';
+const OB_CHANNELS: FeaturedChannelId[] = ['appstore', 'playstore', 'zendesk', 'instagram'];
 const OB_STEP_KEYS = ['profile', 'channels', 'ai'] as const;
 const OB_TOTAL = OB_STEP_KEYS.length;
 
@@ -141,7 +142,8 @@ function OnboardingWizard({
   const [slug, setSlug] = useState(obSlugify(defaultName ?? ''));
   const [slugTouched, setSlugTouched] = useState(false);
   const [errors, setErrors] = useState<{ name: boolean; slug: boolean }>({ name: false, slug: false });
-  const [channels, setChannels] = useState<ChannelId[]>([]);
+  const channels: ChannelId[] = [];
+  const [expandedChannel, setExpandedChannel] = useState<ChannelId | null>(null);
   const [alerts, setAlerts] = useState(true);
   const [digest, setDigest] = useState(true);
   const [autoTag, setAutoTag] = useState(true);
@@ -172,10 +174,6 @@ function OnboardingWizard({
     setSlugTouched(true);
     setSlug(obSanitizeSlug(value));
     if (errors.slug) setErrors((prev) => ({ ...prev, slug: false }));
-  }
-
-  function toggleChannel(id: ChannelId) {
-    setChannels((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
   }
 
   function goBack() {
@@ -212,12 +210,9 @@ function OnboardingWizard({
   }
 
   const isLast = step === OB_TOTAL - 1;
-  const selectedLabel = channels.length === 0 ? o.channels.none : o.channels.selected.replace('{count}', String(channels.length));
-  const channelNames = channels.map((id) => o.channels.items[id].name).join(', ');
-
   const tasks = [
     o.finishing.taskWorkspace,
-    channels.length > 0 ? o.finishing.taskChannels.replace('{count}', String(channels.length)) : o.finishing.taskChannelsNone,
+    o.finishing.taskChannelsNone,
     o.finishing.taskAi,
     o.finishing.taskDashboard,
   ];
@@ -334,29 +329,36 @@ function OnboardingWizard({
                 <>
                   <h1>{o.channels.title}</h1>
                   <p className="ob-sub">{o.channels.subtitle}</p>
-                  <div className="ob-channels" role="group" aria-label={o.channels.title}>
+                  <div className="ob-channels" aria-label={o.channels.title}>
                     {OB_CHANNELS.map((id) => {
-                      const on = channels.includes(id);
+                      const expanded = expandedChannel === id;
                       return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={on}
-                          className={`ob-channel ${on ? 'selected' : ''}`}
-                          onClick={() => toggleChannel(id)}
-                        >
-                          <span className="ob-channel-icon"><ObIcon name={id} size={20} /></span>
-                          <strong>{o.channels.items[id].name}</strong>
-                          <small>{o.channels.items[id].desc}</small>
-                          <span className="ob-channel-check" aria-hidden="true"><ObIcon name="check" size={12} /></span>
-                        </button>
+                        <article key={id} className={`ob-channel-card ${expanded ? 'expanded' : ''}`}>
+                          <button
+                            type="button"
+                            className="ob-channel"
+                            aria-expanded={expanded}
+                            aria-controls={`ob-channel-detail-${id}`}
+                            onClick={() => setExpandedChannel(expanded ? null : id)}
+                          >
+                            <span className="ob-channel-icon"><ObIcon name={id} size={20} /></span>
+                            <strong>{o.channels.items[id].name}</strong>
+                            <small>{o.channels.items[id].desc}</small>
+                            <span className="ob-channel-more">{expanded ? o.channels.hideDetails : o.channels.showDetails}</span>
+                          </button>
+                          {expanded && (
+                            <div className="ob-channel-detail" id={`ob-channel-detail-${id}`}>
+                              <p>{o.channels.items[id].detail}</p>
+                              <span><ObIcon name="check" size={13} /> {o.channels.connectAfterSetup}</span>
+                            </div>
+                          )}
+                        </article>
                       );
                     })}
                   </div>
-                  <p className="ob-count" aria-live="polite">
-                    <b>{selectedLabel}</b>
-                    <span>{o.channels.hint}</span>
+                  <p className="ob-count">
+                    <b>{o.channels.connectTitle}</b>
+                    <span>{o.channels.connectHint}</span>
                   </p>
                 </>
               )}
@@ -373,7 +375,7 @@ function OnboardingWizard({
                   <dl className="ob-recap">
                     <h2>{o.ai.recapTitle}</h2>
                     <div><dt>{o.ai.recapCompany}</dt><dd>{name.trim()} <em>clarithmia.app/{slug}</em></dd></div>
-                    <div><dt>{o.ai.recapChannels}</dt><dd>{channelNames || o.ai.recapNone}</dd></div>
+                    <div><dt>{o.ai.recapChannels}</dt><dd>{o.ai.recapNone}</dd></div>
                   </dl>
                 </>
               )}

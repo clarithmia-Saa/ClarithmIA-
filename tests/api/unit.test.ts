@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { analyze } from '../../server/lib/ai.ts';
-import { cleanText, normalizeRating, normalizeWebhookItem, toIso } from '../../server/lib/normalize.ts';
+import { cleanText, normalizeRating, normalizeWebhookItem, normalizeYouTubeComment, toIso } from '../../server/lib/normalize.ts';
 import { redact } from '../../server/lib/logger.ts';
 import { retryAfterMs } from '../../server/lib/http-client.ts';
 import { constantTimeEqual, hmacSha256Hex, verifySignature } from '../../server/lib/auth.ts';
@@ -75,6 +75,47 @@ describe('normalize helpers', () => {
     assert.equal(normalizeRating(80), 4);
     assert.equal(normalizeRating(-1), undefined);
     assert.equal(normalizeRating('abc'), undefined);
+  });
+  it('normalizes YouTube top-level comments and replies as separate feedback records', async () => {
+    const thread = {
+      id: 'thread-1',
+      snippet: {
+        videoId: 'video-1',
+        topLevelComment: {
+          id: 'comment-1',
+          snippet: {
+            authorDisplayName: 'Channel viewer',
+            authorChannelId: { value: 'UCviewer' },
+            textOriginal: 'Great video!',
+            publishedAt: '2026-11-16T20:00:00Z',
+          },
+        },
+      },
+      replies: {
+        comments: [{
+          id: 'reply-1',
+          snippet: {
+            authorDisplayName: 'Creator',
+            textOriginal: 'Thank you!',
+            publishedAt: '2026-11-16T20:05:00Z',
+          },
+        }],
+      },
+    };
+    const ctx = { channelId: 'UCowner', receivedAt: '2026-11-16T21:00:00.000Z' };
+    const top = await normalizeYouTubeComment(thread, ctx);
+    const reply = await normalizeYouTubeComment(thread, ctx, thread.replies.comments[0], 'reply');
+    assert.equal('skip' in top, false);
+    assert.equal('skip' in reply, false);
+    if (!('skip' in top) && !('skip' in reply)) {
+      assert.equal(top.source, 'youtube');
+      assert.equal(top.externalId, 'comment-1');
+      assert.equal(top.url, 'https://www.youtube.com/watch?v=video-1&lc=comment-1');
+      assert.equal(top.metadata.commentLevel, 'top_level');
+      assert.equal(reply.externalId, 'reply-1');
+      assert.equal(reply.metadata.commentLevel, 'reply');
+      assert.equal(reply.metadata.parentCommentId, 'comment-1');
+    }
   });
   it('maps free-form webhook payloads and generates stable ids', async () => {
     const ctx = { defaultSource: 'webhook', receivedAt: '2026-10-01T10:00:00.000Z' };

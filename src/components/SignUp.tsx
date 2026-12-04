@@ -104,6 +104,7 @@ function SignUp({
           emailRedirectTo: window.location.origin,
           data: {
             full_name: fullName.trim(),
+            clarithmia_first_chat_completed: false,
           },
         },
       });
@@ -320,6 +321,12 @@ function SignUp({
                 <span>{a.terms}</span>
               </label>
               {errors.terms && <small className="ws-error">{errors.terms}</small>}
+              <p className="au-legal-footnote">
+                {language === 'pt' ? 'Ao criar uma conta, você concorda com nossos' : 'By creating an account, you agree to our'}{' '}
+                <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
+                {' '}{language === 'pt' ? 'e confirma que leu nossa' : 'and acknowledge our'}{' '}
+                <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>.
+              </p>
             </div>
 
             <button type="submit" className="ws-btn primary glow au-submit" disabled={loading}>

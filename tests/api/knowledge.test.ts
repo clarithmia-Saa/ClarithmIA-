@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const root = new URL('../../', import.meta.url);
+const read = (path: string) => readFile(new URL(path, root), 'utf8');
+
+test('knowledge collector is routed through the centralized API function', async () => {
+  const api = await read('api/index.ts');
+  assert.match(api, /knowledgeIngestHandler/);
+  assert.match(api, /\/api\/knowledge\/ingest/);
+});
+
+test('knowledge retrieval uses the ranked PostgreSQL full-text RPC with tenant context', async () => {
+  const source = await read('server/lib/knowledge.ts');
+  assert.match(source, /\/rpc\/search_knowledge_evidence/);
+  assert.match(source, /p_query: queryText/);
+  assert.match(source, /p_organization_id: organizationId/);
+  assert.match(source, /p_limit: 8/);
+  assert.match(source, /postgres_full_text/);
+  assert.doesNotMatch(source, /buildQuery\('shared'\)|buildQuery\('tenant'\)/);
+});
+
+test('full-text RPC is service-role-only and enforces explicit scope filtering', async () => {
+  const migration = await read('supabase/migrations/20261204170000_knowledge_metadata_full_text_search.sql');
+  assert.match(migration, /security invoker/i);
+  assert.match(migration, /d\.scope in \('global', 'operational'\)/);
+  assert.match(migration, /d\.organization_id = p_organization_id/);
+  assert.match(migration, /revoke all on function public\.search_knowledge_evidence/);
+  assert.match(migration, /to service_role/);
+  assert.match(migration, /using gin \(search_vector\)/i);
+});
+
+test('knowledge collector is internal-authenticated and metadata-only', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
+  assert.match(source, /reuse_policy: 'metadata_only'/);
+  assert.match(source, /abstract: null, full_text: null/);
+  assert.match(source, /provider of \['openalex', 'crossref'\]/);
+  const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');
+  assert.match(schedulerAuth, /requireInternalAuth/);
+  assert.match(schedulerAuth, /verifyGitHubActionsToken/);
+});
+
+test('chat receives external references without modifying provider routing', async () => {
+  const handler = await read('server/functions/ai.ts');
+  const engine = await read('server/lib/ai-engine.ts');
+  assert.match(handler, /retrieveKnowledgeEvidence\(message, identity\.orgId/);
+  assert.match(engine, /External knowledge evidence:/);
+  assert.match(engine, /Never use external literature as evidence/);
+});
+
+test('knowledge ingestion tracks inserts, updates, next checks and retry failures', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours/);
+  assert.match(source, /records_inserted: insertedCount/);
+  assert.match(source, /records_updated: updatedCount/);
+  assert.match(source, /last_success_at: finishedAt/);
+  assert.match(source, /next_check_at: nextCheckAt/);
+  assert.match(source, /const retryAt = new Date\(Date\.now\(\) \+ 6 \* 60 \* 60 \* 1000\)/);
+  assert.match(source, /status: 'failed', finished_at: failedAt/);
+});
+
+test('knowledge collector skips sources until next_check_at is due', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /next_check_at\?: string \| null/);
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at/);
+  assert.match(source, /Date\.parse\(source\.next_check_at\)/);
+  assert.match(source, /dueAt > Date\.now\(\)/);
+  assert.match(source, /status: 'not_due'/);
+  assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
+});

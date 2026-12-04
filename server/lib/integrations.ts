@@ -99,6 +99,38 @@ export function sanitizeIntegrationConfig(value: unknown): Record<string, unknow
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (key === 'ai_reply_enabled' && typeof item === 'boolean') {
+      result.ai_reply_enabled = item;
+      continue;
+    }
+    // OAuth metadata and X cursors are non-secret operational state stored beside
+    // encrypted credentials. Preserve only explicit allow-listed fields.
+    if (key === 'oauth' && item && typeof item === 'object' && !Array.isArray(item)) {
+      const oauth = item as Record<string, unknown>;
+      const safe: Record<string, unknown> = {};
+      for (const field of ['token_type', 'expires_at', 'scope', 'refreshed_at']) {
+        const fieldValue = oauth[field];
+        if (typeof fieldValue === 'string' || fieldValue === null) safe[field] = fieldValue;
+      }
+      result.oauth = safe;
+      continue;
+    }
+    if (key === 'x_sync_cursor' && item && typeof item === 'object' && !Array.isArray(item)) {
+      const cursors = item as Record<string, unknown>;
+      const safeCursors: Record<string, unknown> = {};
+      for (const endpoint of ['mentions', 'posts']) {
+        const cursor = cursors[endpoint];
+        if (!cursor || typeof cursor !== 'object' || Array.isArray(cursor)) continue;
+        const fields = cursor as Record<string, unknown>;
+        safeCursors[endpoint] = {
+          sinceId: typeof fields.sinceId === 'string' && /^\d{1,25}$/.test(fields.sinceId) ? fields.sinceId : null,
+          paginationToken: typeof fields.paginationToken === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(fields.paginationToken) ? fields.paginationToken : null,
+          startTime: typeof fields.startTime === 'string' && Number.isFinite(Date.parse(fields.startTime)) ? fields.startTime : null,
+        };
+      }
+      result.x_sync_cursor = safeCursors;
+      continue;
+    }
     if (/(token|secret|password|authorization|api[-_]?key|credential|private|signature)/i.test(key)) continue;
     if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item === null) result[key] = item;
   }
@@ -145,20 +177,156 @@ export async function saveIntegrationSecrets(integrationId: string, organization
   });
 }
 export async function updateIntegration(organizationId: string, id: string, patch: {
-  displayName?: string; config?: Record<string, unknown>;
+  displayName?: string; externalAccountId?: string | null; config?: Record<string, unknown>;
   secrets?: Array<{ type: string; ciphertext: string; keyVersion: number }>;
 }): Promise<IntegrationRecord | null> {
   return manageIntegration<IntegrationRecord>({
     p_operation: 'update', p_organization_id: organizationId, p_integration_id: id,
-    p_display_name: patch.displayName ?? null, p_config: patch.config ?? null,
+    p_display_name: patch.displayName ?? null, p_external_account_id: patch.externalAccountId === undefined ? undefined : patch.externalAccountId, p_config: patch.config ?? null,
     p_secrets: rpcSecrets(patch.secrets ?? []),
   });
 }
-export async function deleteIntegration(organizationId: string, id: string): Promise<boolean> {
-  const result = await manageIntegration<{ deleted?: boolean }>({
-    p_operation: 'delete', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
+export async function setIntegrationStatus(
+  organizationId: string,
+  id: string,
+  status: IntegrationRecord['status'],
+): Promise<void> {
+  const query = new URLSearchParams({
+    id: 'eq.' + id,
+    organization_id: 'eq.' + organizationId,
   });
-  return result?.deleted === true;
+  const rows = await request<Array<{ id: string }>>('organization_integrations?' + query, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== id) {
+    throw new AppError(502, 'INTEGRATION_STATUS_UPDATE_FAILED', 'Integration status could not be updated.', { retryable: true });
+  }
+}
+
+export async function disconnectIntegration(organizationId: string, id: string): Promise<{ disconnected: boolean; sourceDisconnected: boolean }> {
+  const result = await manageIntegration<{ id?: string; organization_id?: string; source_disconnected?: boolean }>({
+    p_operation: 'disconnect', p_organization_id: organizationId, p_integration_id: id, p_secrets: [],
+  });
+  return {
+    disconnected: result?.id === id && result?.organization_id === organizationId,
+    sourceDisconnected: result?.source_disconnected === true,
+  };
+}
+
+export interface IntegrationSyncRunRecord {
+  id: string;
+  status: 'running' | 'success' | 'partial' | 'failed';
+  started_at: string;
+  finished_at: string | null;
+  records_fetched: number;
+  records_persisted: number;
+  error_code: string | null;
+  error_message: string | null;
+}
+export async function listIntegrationSyncRuns(
+  organizationId: string,
+  integrationId: string,
+  limit: number,
+  offset: number,
+): Promise<{ runs: IntegrationSyncRunRecord[]; hasMore: boolean }> {
+  const query = new URLSearchParams({
+    select: 'id,status,started_at,finished_at,records_fetched,records_persisted,error_code,error_message',
+    organization_id: 'eq.' + organizationId,
+    integration_id: 'eq.' + integrationId,
+    order: 'started_at.desc,id.desc',
+    limit: String(limit + 1),
+    offset: String(offset),
+  });
+  const rows = await request<IntegrationSyncRunRecord[]>('integration_sync_runs?' + query);
+  if (!Array.isArray(rows)) {
+    throw new AppError(502, 'SYNC_RUN_LIST_FAILED', 'Synchronization history could not be loaded.', { retryable: true });
+  }
+  return { runs: rows.slice(0, limit), hasMore: rows.length > limit };
+}
+
+export interface IntegrationSyncRunInput {
+  organizationId: string;
+  integrationId: string;
+  runId: string;
+  startedAt: string;
+}
+export interface IntegrationSyncRunResult {
+  status: 'success' | 'partial' | 'failed';
+  finishedAt: string;
+  recordsFetched: number;
+  recordsPersisted: number;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+/** Create a tenant-scoped durable record before contacting the external provider. */
+export async function createIntegrationSyncRun(input: IntegrationSyncRunInput): Promise<void> {
+  const rows = await request<Array<{ id: string }>>('integration_sync_runs?select=id', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      id: input.runId,
+      integration_id: input.integrationId,
+      organization_id: input.organizationId,
+      status: 'running',
+      started_at: input.startedAt,
+      records_fetched: 0,
+      records_persisted: 0,
+      metadata: {},
+    }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== input.runId) {
+    throw new AppError(502, 'SYNC_RUN_CREATE_FAILED', 'The synchronization run could not be recorded.', { retryable: true });
+  }
+}
+
+/** Finish a run and update only the integration owned by the same organization. */
+export async function finishIntegrationSyncRun(
+  input: IntegrationSyncRunInput,
+  result: IntegrationSyncRunResult,
+): Promise<void> {
+  const metadata = result.metadata ?? {};
+  const runQuery = new URLSearchParams({
+    id: 'eq.' + input.runId,
+    integration_id: 'eq.' + input.integrationId,
+    organization_id: 'eq.' + input.organizationId,
+  });
+  const rows = await request<Array<{ id: string }>>('integration_sync_runs?' + runQuery, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      status: result.status,
+      finished_at: result.finishedAt,
+      records_fetched: Math.max(0, Math.trunc(result.recordsFetched)),
+      records_persisted: Math.max(0, Math.trunc(result.recordsPersisted)),
+      error_code: result.errorCode ?? null,
+      error_message: result.errorMessage?.slice(0, 500) ?? null,
+      metadata,
+    }),
+  });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== input.runId) {
+    throw new AppError(502, 'SYNC_RUN_UPDATE_FAILED', 'The synchronization run could not be finalized.', { retryable: true });
+  }
+
+  const integrationQuery = new URLSearchParams({
+    id: 'eq.' + input.integrationId,
+    organization_id: 'eq.' + input.organizationId,
+  });
+  const updated = await request<Array<{ id: string }>>('organization_integrations?' + integrationQuery, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+    body: JSON.stringify({
+      status: result.status === 'failed' ? 'error' : 'connected',
+      ...(result.status === 'failed' ? {} : { last_sync_at: result.finishedAt }),
+      updated_at: result.finishedAt,
+    }),
+  });
+  if (!Array.isArray(updated) || updated.length !== 1 || updated[0]?.id !== input.integrationId) {
+    throw new AppError(502, 'INTEGRATION_STATUS_UPDATE_FAILED', 'The integration status could not be updated.', { retryable: true });
+  }
 }
 
 export async function getIntegrationSecret(organizationId: string, integrationId: string, secretType: string): Promise<string | null> {

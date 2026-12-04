@@ -1,9 +1,9 @@
-import { requireSourcesAuth } from '../lib/auth.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, toAppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { isPersistenceConfigured } from '../lib/sink.ts';
+import { listIntegrations } from '../lib/integrations.ts';
 
 
 export const VALID_PLATFORMS = [
@@ -53,6 +53,8 @@ export interface SourceRowDto {
   lastSyncAt: string | null;
   configMetadata: Record<string, unknown>;
   organizationId: string;
+  integrationId?: string;
+  integrationCount?: number;
 }
 
 const DEFAULT_CATALOG: readonly Omit<SourceRowDto, 'id' | 'organizationId'>[] = [
@@ -81,8 +83,8 @@ export default createHandler({
   methods: ['GET', 'POST', 'PATCH'],
   auth: 'sources',
   cors: true,
-  async handle({ req, log, deadlineAt }) {
-    const authIdentity = await requireSourcesAuth(req);
+  async handle({ req, authIdentity, log, deadlineAt }) {
+    if (!authIdentity) throw new AppError(500, 'SOURCE_AUTH_CONTEXT_MISSING', 'Authenticated organization context is missing.');
     const orgId = authIdentity.orgId;
 
     const supabaseUrl = optionalEnv('SUPABASE_URL')?.replace(/\/+$/, '');
@@ -131,26 +133,85 @@ export default createHandler({
         });
       }
 
+      // Resolve integration IDs from the tenant-scoped integration registry.
+      // A platform card can safely target a single integration only; multiple
+      // accounts must be selected explicitly by the future account manager.
+      let integrations: Awaited<ReturnType<typeof listIntegrations>>;
+      try {
+        integrations = await listIntegrations(orgId, log);
+      } catch (err) {
+        const appError = toAppError(err);
+        log.error('sources.integration_links.fetch_failed', { code: appError.code });
+        throw new AppError(502, 'INTEGRATION_LINK_READ_FAILED', 'Integration links could not be resolved safely.', {
+          retryable: true,
+          details: { cause: appError.code },
+        });
+      }
+      const integrationsByPlatform = new Map<ValidPlatform, typeof integrations>();
+      for (const integration of integrations) {
+        if (integration.status === 'disconnected') continue;
+        const platform: ValidPlatform = integration.provider === 'zendesk' ? 'support' : integration.provider;
+        const matches = integrationsByPlatform.get(platform) ?? [];
+        matches.push(integration);
+        integrationsByPlatform.set(platform, matches);
+      }
+
       // Map DB rows to SourceRowDto
       const dbMap = new Map<ValidPlatform, SourceRowDto>();
       for (const row of dbRows) {
         if (isAllowedPlatform(row.platform)) {
+          const platformIntegrations = integrationsByPlatform.get(row.platform) ?? [];
           dbMap.set(row.platform, {
             id: String(row.id),
             platform: row.platform,
-            status: isAllowedStatus(row.status) ? row.status : 'disconnected',
-            connected: Boolean(row.connected),
+            status: platformIntegrations.some((item) => item.status === 'connected')
+              ? 'operational'
+              : platformIntegrations.some((item) => item.status === 'error')
+                ? 'error'
+                : isAllowedStatus(row.status) ? row.status : 'disconnected',
+            connected: platformIntegrations.some((item) => item.status === 'connected') || Boolean(row.connected),
             displayName: String(row.display_name ?? row.platform),
             feedbacksCount: Number(row.feedbacks_count ?? 0),
             lastSyncAt: row.last_sync_at ? String(row.last_sync_at) : null,
             configMetadata: sanitizeConfigMetadata(row.config_metadata),
             organizationId: String(row.organization_id ?? orgId),
+            ...(platformIntegrations.length === 1
+              ? { integrationId: platformIntegrations[0]!.id, integrationCount: 1 }
+              : { integrationCount: platformIntegrations.length }),
           });
         }
       }
 
-      // Persistent mode is authoritative: never fabricate connected sources or metrics
-      // when the organization has no rows. Demo catalog is restricted to local mode above.
+      // OAuth integrations are persisted independently from provider-level source rows.
+      // Surface real integration records even when the tenant has not created a
+      // corresponding sources row yet; never invent feedback metrics.
+      for (const [platform, platformIntegrations] of integrationsByPlatform) {
+        if (dbMap.has(platform) || platformIntegrations.length === 0) continue;
+        const active = platformIntegrations.filter((item) => item.status !== 'disconnected');
+        if (active.length === 0) continue;
+        const primary = active[0]!;
+        const status: ValidStatus = active.some((item) => item.status === 'error')
+          ? 'error'
+          : active.some((item) => item.status === 'connected')
+            ? 'operational'
+            : 'disconnected';
+        dbMap.set(platform, {
+          id: `integration-${primary.id}`,
+          platform,
+          status,
+          connected: active.some((item) => item.status === 'connected'),
+          displayName: primary.display_name || platform,
+          feedbacksCount: 0,
+          lastSyncAt: primary.last_sync_at,
+          configMetadata: {},
+          organizationId: orgId,
+          ...(active.length === 1
+            ? { integrationId: primary.id, integrationCount: 1 }
+            : { integrationCount: active.length }),
+        });
+      }
+
+      // Persistent mode is authoritative: never fabricate connected sources or metrics.
       const persistedSources = [...dbMap.values()];
 
       log.info('sources.list.success', { orgId, count: persistedSources.length, fromDb: dbMap.size });

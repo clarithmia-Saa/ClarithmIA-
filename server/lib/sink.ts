@@ -40,6 +40,8 @@ function toRow(item: ProcessedFeedback, organizationId: string): Record<string, 
     confidence: item.analysis.confidence,
     summary: item.analysis.summary,
     analysis_model: item.analysis.model,
+    analysis_schema_version: item.analysis.schemaVersion ?? null,
+    analysis_details: item.analysis.details ?? null,
     metadata: item.metadata,
   };
 }

@@ -1,5 +1,5 @@
 export type FeedbackSource = string;
-export type Sentiment = 'positive' | 'neutral' | 'negative';
+export type Sentiment = 'positive' | 'neutral' | 'negative' | 'mixed';
 export type UrgencyLevel = 'low' | 'medium' | 'high' | 'critical';
 
 export interface FeedbackAuthor {
@@ -30,8 +30,54 @@ export interface NormalizedFeedback {
   metadata: Record<string, unknown>;
 }
 
+export interface AiAnalysisDetails {
+  /** Contextual interpretation performed before sentiment and intent classification. */
+  semanticContext?: {
+    domain: string;
+    interpretation: string;
+    ambiguousTerms?: string[];
+    confidence?: number;
+  };
+  intent?: {
+    label: 'complaint' | 'question' | 'praise' | 'feature_request' | 'cancellation' | 'other';
+    confidence?: number;
+    evidence?: string[];
+  };
+  emotionalIntensity?: number;
+  sentimentEvidence?: string[];
+  sentimentAspects?: Array<{ aspect: string; sentiment: 'positive' | 'negative' | 'neutral'; evidence: string[] }>;
+  rootCause?: {
+    hypothesis: string;
+    contributingFactors?: string[];
+    evidence?: string[];
+    needsInvestigation?: boolean;
+  };
+  impact?: {
+    experience?: string;
+    retention?: string;
+    reputation?: string;
+    operations?: string;
+    confidence?: number;
+    evidence?: string[];
+  };
+  recommendations?: Array<{
+    action: 'create_ticket' | 'assign_team' | 'escalate' | 'add_to_roadmap' | 'draft_reply' | 'investigate' | 'monitor';
+    title: string;
+    rationale: string;
+    evidence?: string[];
+  }>;
+  relatedPatterns?: {
+    matchCount?: number;
+    summary?: string;
+    feedbackIds?: string[];
+  };
+  confidenceNotes?: string[];
+}
+
 export interface AiAnalysis {
   model: string;
+  schemaVersion?: string;
+  details?: AiAnalysisDetails;
   sentiment: { label: Sentiment; score: number };
   category: string;
   topics: string[];

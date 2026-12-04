@@ -2,14 +2,13 @@ import { useEffect } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 
-export const MENU_DESTINATIONS = ['main', 'sources', 'reports', 'settings', 'billing'] as const;
+export const MENU_DESTINATIONS = ['sources', 'inbox', 'reports', 'billing'] as const;
 type MenuDestination = (typeof MENU_DESTINATIONS)[number];
 
 const MENU_ICONS: Record<MenuDestination, IconName> = {
-  main: 'layout',
-  sources: 'database',
+  sources: 'plug',
+  inbox: 'inbox',
   reports: 'fileText',
-  settings: 'building',
   billing: 'card',
 };
 
@@ -31,12 +30,12 @@ export function MobileNav({
     <nav className="mn-bar" aria-label={t.appNav.navLabel}>
       <button
         type="button"
-        className={`mn-item ${active === 'inbox' && !menuOpen ? 'active' : ''}`}
-        aria-current={active === 'inbox' ? 'page' : undefined}
-        onClick={() => onSelect('inbox')}
+        className={`mn-item ${active === 'main' && !menuOpen ? 'active' : ''}`}
+        aria-current={active === 'main' ? 'page' : undefined}
+        onClick={() => onSelect('main')}
       >
-        <Icon name="inbox" size={22} />
-        <span>{t.appNav.inbox}</span>
+        <Icon name="layout" size={22} />
+        <span>{t.dashboard.mainDashboard}</span>
       </button>
 
       <button
@@ -125,8 +124,8 @@ export function MenuDrawer({
               >
                 <span className="mn-link-icon"><Icon name={MENU_ICONS[id]} size={20} /></span>
                 <span className="mn-link-text">
-                  <strong>{t.appNav.items[id].title}</strong>
-                  <small>{t.appNav.items[id].desc}</small>
+                  <strong>{id === 'inbox' ? t.inbox.title : t.appNav.items[id as Exclude<MenuDestination, 'inbox'>].title}</strong>
+                  <small>{id === 'inbox' ? (t.language === 'PT' ? 'Gerencie e responda feedbacks' : 'Manage and respond to feedback') : t.appNav.items[id as Exclude<MenuDestination, 'inbox'>].desc}</small>
                 </span>
                 <Icon name="chevronRight" size={18} />
               </button>

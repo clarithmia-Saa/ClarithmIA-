@@ -51,18 +51,49 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.access_token as string;
 }
 
-async function request(path: string, token?: string, organizationId?: string): Promise<Response> {
+async function request(path: string, token?: string, organizationId?: string, method = 'GET', body?: string, contentType?: string): Promise<Response> {
   const headers = new Headers({ accept: 'application/json' });
   headers.set('x-vercel-protection-bypass', config.bypassSecret!);
   if (token) headers.set('authorization', `Bearer ${token}`);
   if (organizationId) headers.set('x-organization-id', organizationId);
+  if (contentType) headers.set('content-type', contentType);
   assert.ok(baseUrl, 'Preview URL configuration must be validated before requests');
-  return fetch(new URL(path, baseUrl), { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+  return fetch(new URL(path, baseUrl), { method, headers, ...(body === undefined ? {} : { body }), redirect: 'error', signal: AbortSignal.timeout(15_000) });
 }
 
 async function responseDiagnostic(response: Response): Promise<string> {
   const body = (await response.clone().text()).slice(0, 1200);
   return `HTTP ${response.status}; content-type=${response.headers.get('content-type') ?? 'none'}; server=${response.headers.get('server') ?? 'none'}; x-vercel-id=${response.headers.get('x-vercel-id') ?? 'none'}; body=${body}`;
+}
+
+
+async function requestChatWithRetry(message: string, attempts = 2): Promise<Response> {
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    response = await request(
+      '/api/ai',
+      tokenA,
+      config.organizationA,
+      'POST',
+      JSON.stringify({ action: 'chat', message }),
+      'application/json',
+    );
+    if (response.status !== 429 || attempt === attempts - 1) return response;
+    // A short retry catches transient provider throttling without adding 20s
+    // of repeated wait time to every live-Groq test when TPM is exhausted.
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+  }
+  return response!;
+}
+
+async function skipIfGroqRateLimited(response: Response, context: { skip: (message?: string) => void }, label: string): Promise<boolean> {
+  if (response.status !== 429) return false;
+  let body: Record<string, unknown> = {};
+  try { body = await response.clone().json() as Record<string, unknown>; } catch { return false; }
+  const error = body.error && typeof body.error === 'object' ? body.error as Record<string, unknown> : {};
+  if (error.code !== 'AI_RATE_LIMITED') return false;
+  context.skip(`${label}: Groq returned a retryable provider rate limit (HTTP 429); functional assertions are deferred until provider capacity recovers.`);
+  return true;
 }
 
 async function expectJson(response: Response): Promise<Record<string, unknown>> {
@@ -113,3 +144,226 @@ for (const [label, ownToken, ownOrg, otherOrg] of [
     assert.equal(cross.status, 403, 'Cross-tenant integration access must be denied');
   });
 }
+
+
+const reportsQuery = '?from=2026-01-01T00%3A00%3A00.000Z&to=2026-01-02T00%3A00%3A00.000Z';
+
+test('Reports endpoint rejects missing and invalid Supabase sessions', { skip: !required && skipReason }, async () => {
+  const missing = await request('/api/reports' + reportsQuery);
+  assert.equal(missing.status, 401);
+  const invalid = await request('/api/reports' + reportsQuery, 'invalid.test.token', config.organizationA);
+  assert.equal(invalid.status, 401);
+});
+
+for (const [label, ownToken, ownOrg, otherOrg] of [
+  ['A', () => tokenA, config.organizationA, config.organizationB],
+  ['B', () => tokenB, config.organizationB, config.organizationA],
+] as const) {
+  test(`user ${label} can query Reports for its own tenant`, { skip: !required && skipReason }, async () => {
+    const response = await request('/api/reports' + reportsQuery, ownToken(), ownOrg);
+    assert.equal(response.status, 200, `Own tenant Reports request failed: ${await responseDiagnostic(response)}`);
+    const body = await expectJson(response);
+    assert.ok(body.reports && typeof body.reports === 'object' && !Array.isArray(body.reports));
+    const reports = body.reports as Record<string, unknown>;
+    assert.ok(reports.kpis && typeof reports.kpis === 'object');
+    assert.ok(Array.isArray(reports.trend));
+    assert.ok(Array.isArray(reports.channel_distribution));
+    assert.ok(Array.isArray(reports.urgency_distribution));
+    assert.ok(reports.sentiment_distribution && typeof reports.sentiment_distribution === 'object');
+  });
+
+  test(`user ${label} cannot query Reports for the other tenant`, { skip: !required && skipReason }, async () => {
+    const response = await request('/api/reports' + reportsQuery, ownToken(), otherOrg);
+    assert.equal(response.status, 403, `Cross-tenant Reports access must be denied: ${await responseDiagnostic(response)}`);
+  });
+}
+
+
+test('AI artifact create, download integrity and cross-tenant isolation', { skip: !required && skipReason }, async () => {
+  const csv = 'Metric;Value\r\nFeedback count;3\r\n';
+  let artifactId = '';
+  try {
+    const created = await request(
+      '/api/ai/artifacts?format=csv',
+      tokenA,
+      config.organizationA,
+      'POST',
+      JSON.stringify({ title: 'Multi-tenant artifact verification', source: 'chat', document: { title: 'Multi-tenant artifact verification', columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Value' }], rows: [{ metric: 'Feedback count', value: 3 }] } }),
+      'application/json',
+    );
+    assert.equal(created.status, 201, `Artifact creation failed: ${await responseDiagnostic(created)}`);
+    const createdBody = await expectJson(created);
+    assert.ok(createdBody.artifact && typeof createdBody.artifact === 'object');
+    const artifact = createdBody.artifact as Record<string, unknown>;
+    assert.equal(artifact.format, 'csv');
+    assert.equal(artifact.source_module, 'chat');
+    assert.equal(typeof artifact.id, 'string');
+    artifactId = artifact.id as string;
+
+    const downloaded = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenA, config.organizationA);
+    assert.equal(downloaded.status, 200, `Artifact download failed: ${await responseDiagnostic(downloaded)}`);
+    assert.equal(downloaded.headers.get('content-type'), 'text/csv');
+    assert.equal(downloaded.headers.get('x-artifact-id'), artifactId);
+    assert.equal(await downloaded.text(), csv);
+
+    const crossTenant = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenB, config.organizationB);
+    assert.equal(crossTenant.status, 404, 'An artifact from another tenant must not be discoverable or downloadable');
+  } finally {
+    if (artifactId) {
+      const removed = await request('/api/ai/artifacts?id=' + encodeURIComponent(artifactId), tokenA, config.organizationA, 'DELETE');
+      assert.ok(removed.status === 200 || removed.status === 204, `Artifact cleanup failed with HTTP ${removed.status}`);
+    }
+  }
+});
+
+
+test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async (t) => {
+  const statusResponse = await request('/api/ai', tokenA, config.organizationA);
+  assert.equal(statusResponse.status, 200, `AI provider status failed: ${await responseDiagnostic(statusResponse)}`);
+  const statusBody = await expectJson(statusResponse);
+  assert.ok(statusBody.providers && typeof statusBody.providers === 'object');
+  const providers = statusBody.providers as Record<string, unknown>;
+  assert.ok(providers.groq && typeof providers.groq === 'object');
+  const groq = providers.groq as Record<string, unknown>;
+  assert.equal(groq.configured, true, 'Preview runtime must have GROQ_API_KEY configured');
+  assert.equal(groq.realWorkspaceDataEnabled, true);
+  assert.equal(groq.zeroDataRetentionConfirmed, true);
+
+  const response = await request(
+    '/api/ai',
+    tokenA,
+    config.organizationA,
+    'POST',
+    JSON.stringify({ action: 'chat', message: 'Explique em uma frase a diferença entre uma opinião e uma conclusão.' }),
+    'application/json',
+  );
+  if (await skipIfGroqRateLimited(response, t, 'Synthetic-input chat')) return;
+  assert.equal(response.status, 200, `Real Groq chat request failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0, 'Groq must return a non-empty answer');
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true, 'The response must identify Groq as the provider');
+  assert.equal(body.evidenceCount, 0, 'The synthetic general question must not load workspace feedback');
+  assert.equal(body.evidenceScope, 'none');
+});
+
+
+test('Chat IA real Groq preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async (t) => {
+  const listed = await request('/api/feedback?limit=50', tokenA, config.organizationA);
+  assert.equal(listed.status, 200, `Could not load the isolated workspace feedback: ${await responseDiagnostic(listed)}`);
+  const listedBody = await expectJson(listed);
+  assert.ok(Array.isArray(listedBody.feedbacks), 'Feedback endpoint must return a feedbacks array');
+  const records = listedBody.feedbacks as Array<Record<string, unknown>>;
+  const record = records.find((item) =>
+    item.metadata && typeof item.metadata === 'object' && (item.metadata as Record<string, unknown>).qa_fixture === true &&
+    (typeof item.id === 'string' || typeof item.id === 'number') &&
+    typeof item.sentiment === 'string');
+  assert.ok(record, 'Dedicated Preview tenant must expose the synthetic analyzed QA fixture through /api/feedback; verify SUPABASE_TEST_ORG_A_ID matches the fixture organization.');
+  const feedbackId = String(record.id);
+  const storedSentiment = String(record.sentiment ?? record.sentiment_label).toLocaleLowerCase('pt-BR');
+  const expectedSentiment = /negativ/.test(storedSentiment) ? /negativ/i
+    : /positiv/.test(storedSentiment) ? /positiv/i
+      : /misto|mixed/.test(storedSentiment) ? /misto|mixed/i
+        : /neutr/.test(storedSentiment) ? /neutr/i : undefined;
+  assert.ok(expectedSentiment, `Unsupported persisted sentiment value: ${storedSentiment}`);
+
+  const response = await requestChatWithRetry(
+    `No feedback ID ${feedbackId}, qual é o sentimento que está registrado na análise e qual evidência do próprio texto sustenta essa classificação? Não reclassifique o registro nem compare com outros feedbacks.`,
+  );
+  if (await skipIfGroqRateLimited(response, t, 'Single-record chat')) return;
+  assert.equal(response.status, 200, `Real Groq single-record chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceCount, 1, 'Chat must retrieve exactly the requested tenant record');
+  assert.equal(body.evidenceScope, 'single_verified_record');
+  assert.match(body.answer as string, expectedSentiment!, 'Chat must preserve the sentiment stored by Motor IA');
+  const persistedText = String(record.text ?? '').trim();
+  assert.ok(persistedText.length > 0, 'The selected QA fixture must expose its original persisted text');
+  const answerLower = (body.answer as string).toLocaleLowerCase('pt-BR');
+  const evidencePhrases = persistedText
+    .split(/\s+e\s+|[,.;:!?]\s*/i)
+    .map((phrase) => phrase.trim())
+    .filter((phrase) => phrase.length >= 12);
+  assert.ok(evidencePhrases.some((phrase) => answerLower.includes(phrase.toLocaleLowerCase('pt-BR'))),
+    'Chat must quote at least one meaningful phrase verbatim from the exact persisted record it retrieved');
+});
+
+test('Chat IA real Groq analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async (t) => {
+  const response = await requestChatWithRetry('Analise os feedbacks disponíveis neste workspace. Identifique os principais padrões de sentimento e ressalte as limitações da amostra.');
+  if (await skipIfGroqRateLimited(response, t, 'Workspace analysis')) return;
+  assert.equal(response.status, 200, `Real Groq workspace analysis failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceScope, 'recent_sample');
+  assert.ok(typeof body.evidenceCount === 'number' && body.evidenceCount >= 2,
+    `Workspace analysis must include at least two persisted records; received evidenceCount=${String(body.evidenceCount)}, evidenceMeta=${JSON.stringify(body.evidenceMeta)}`);
+});
+
+test('Chat IA real Groq distinguishes user-supplied text from an unverified workspace record', { skip: !required && skipReason }, async (t) => {
+  const response = await requestChatWithRetry('No feedback ID 999999999, analise o texto original: "O atendimento foi rápido, mas a solução não resolveu meu problema." Informe o sentimento, mas deixe claro se esse registro foi verificado no workspace.');
+  if (await skipIfGroqRateLimited(response, t, 'Unverified-record chat')) return;
+  assert.equal(response.status, 200, `Real Groq unverified-record chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  assert.ok((body.answer as string).trim().length > 0);
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+  assert.equal(body.evidenceCount, 1);
+  assert.equal(body.evidenceScope, 'single_user_supplied_text');
+  assert.match(body.answer as string, /não verificado|não está verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não consta|não localizado/i,
+    'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
+});
+
+test('Chat IA real Groq classifies a mixed batch without confusing operational facts with sentiment', { skip: !required && skipReason }, async (t) => {
+  const message = [
+    'Analise individualmente as quatro mensagens abaixo. Para cada uma, informe o sentimento e justifique com o texto original:',
+    '1. Gostei muito da nova interface. Ficou mais organizada e fácil de utilizar.',
+    '2. Não gostei da atualização. Antes eu encontrava as ferramentas rapidamente, agora está tudo confuso.',
+    '3. O atendimento foi excelente, mas meu problema continua sem solução.',
+    '4. A versão 2.4 foi publicada nesta manhã.',
+  ].join('\n');
+  const response = await requestChatWithRetry(message);
+  if (await skipIfGroqRateLimited(response, t, 'Mixed-batch chat')) return;
+  assert.equal(response.status, 200, `Real Groq batch chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  const answer = body.answer as string;
+  assert.match(answer, /\|\s*1\s*\|[\s\S]{0,500}Positivo/i);
+  assert.match(answer, /\|\s*2\s*\|[\s\S]{0,500}Negativo/i);
+  assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Misto/i);
+  assert.match(answer, /\|\s*4\s*\|[\s\S]{0,500}(?:Neutro|Nenhum sentimento explícito|sem sentimento explícito)/i);
+  assert.equal(body.evidenceCount, 0, 'Direct-text batches must not be contaminated by workspace records');
+  assert.equal(body.evidenceScope, 'none', 'Direct-text batch prompts must bypass workspace evidence');
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+});
+
+test('Chat IA real Groq calibrates urgency independently from sentiment and workaround availability', { skip: !required && skipReason }, async (t) => {
+  const message = [
+    'Classifique a urgência de cada situação com exatamente um nível: Baixa, Média, Alta ou Crítica. Responda obrigatoriamente em uma única tabela Markdown com as colunas Nº | Texto original completo | Análise semântica concisa. Copie cada texto original integralmente, sem paráfrases, e explique brevemente o impacto:',
+    '1. Desde ontem, toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.',
+    '2. O aplicativo fecha ao abrir relatórios. A falha acontece desde ontem.',
+    '3. O botão de exportação falhou, mas consegui baixar o arquivo manualmente. Não há prazo ou impacto adicional.',
+  ].join('\n');
+  const response = await requestChatWithRetry(message);
+  if (await skipIfGroqRateLimited(response, t, 'Urgency chat')) return;
+  assert.equal(response.status, 200, `Real Groq urgency chat failed: ${await responseDiagnostic(response)}`);
+  const body = await expectJson(response);
+  assert.equal(typeof body.answer, 'string');
+  const answer = body.answer as string;
+  assert.match(answer, /\|\s*1\s*\|[\s\S]{0,600}Crítica/i);
+  assert.match(answer, /\|\s*2\s*\|[\s\S]{0,600}Alta/i);
+  assert.match(answer, /\|\s*3\s*\|[\s\S]{0,600}Baixa/i);
+  assert.equal(body.evidenceCount, 0);
+  assert.equal(body.evidenceScope, 'none', 'Direct-text urgency prompts must bypass workspace evidence');
+  assert.equal(typeof body.model, 'string');
+  assert.equal((body.model as string).startsWith('groq/'), true);
+});
+

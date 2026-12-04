@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { intEnv } from '../../server/lib/env.ts';
 
 type VercelRequest = IncomingMessage & { body?: unknown };
 
@@ -18,12 +19,36 @@ export async function runWebHandler(
   }
   let body: BodyInit | undefined;
   if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
+    const maxBytes = intEnv('API_MAX_BODY_BYTES', 1_048_576, 1024, 10_000_000);
+    const declared = Number(req.headers['content-length']);
+    const rejectLargeBody = () => {
+      res.statusCode = 413;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ ok: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds the configured limit.' } }));
+    };
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      rejectLargeBody();
+      return;
+    }
     if (req.body !== undefined) {
-      body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+      const serialized = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+      if (Buffer.byteLength(serialized) > maxBytes) {
+        rejectLargeBody();
+        return;
+      }
+      body = serialized;
     } else {
       const chunks: Uint8Array[] = [];
-      for await (const chunk of req) chunks.push(typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk);
-      const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+      let size = 0;
+      for await (const chunk of req) {
+        const bytes = typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk;
+        size += bytes.byteLength;
+        if (size > maxBytes) {
+          rejectLargeBody();
+          return;
+        }
+        chunks.push(bytes);
+      }
       const bytes = new Uint8Array(size);
       let offset = 0;
       for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }

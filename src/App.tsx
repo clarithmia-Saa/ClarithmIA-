@@ -1,53 +1,49 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import '@/metal-select.css';
 import {
-  Activity,
   ArrowRight,
+  Plug,
   Bell,
   BrainCircuit,
-  Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  Cloud,
   Database,
   FileText,
-  Globe2,
   Inbox,
   Instagram,
   LayoutDashboard,
-  Lightbulb,
-  LifeBuoy,
   LogOut,
   Menu,
-  MessageSquare,
-  MoreHorizontal,
-  Plus,
   Search,
   Settings,
-  ShieldCheck,
+  Building2,
   Sparkles,
-  Star,
-  Tag,
   TrendingUp,
   X,
-  Zap,
 } from 'lucide-react';
 import { getTranslation, type Language, type Translation } from '@/i18n';
-import InboxView from '@/components/InboxView';
-import SourcesView from '@/components/SourcesView';
-import ReportsView from '@/components/ReportsView';
-import AIChatView from '@/components/AIChatView';
+const InboxView = lazy(() => import('@/components/InboxView'));
+const SourcesView = lazy(() => import('@/components/SourcesView'));
+const ReportsView = lazy(() => import('@/components/ReportsView'));
+const AIChatView = lazy(() => import('@/components/AIChatView'));
+const DashboardAnalytics = lazy(() => import('@/components/DashboardAnalytics'));
 import ErrorBoundary from '@/components/ErrorBoundary';
-import WorkspaceView, { WS_DEFAULTS, WS_MEMBERS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
+import WorkspaceView, { WS_DEFAULTS, type Member, type WorkspaceSettings } from '@/components/WorkspaceView';
+import SettingsCenter from '@/components/SettingsCenter';
 import type { FeedbackActionState } from '@/components/FeedbackDetailModal';
 import { MenuDrawer, MobileNav } from '@/components/AppNav';
 import SignIn from '@/components/SignIn';
+import LegalPage from '@/components/LegalPage';
 import ResetPassword from '@/components/ResetPassword';
 import SignUp, { type SignUpResult } from '@/components/SignUp';
 import OnboardingWizard, { type OnboardingResult } from '@/components/OnboardingWizard';
-import BillingView, { BILLING_DEFAULT, type BillingState, type PendingPlan } from '@/components/BillingView';
+import type { PendingPlan } from '@/components/BillingView';
+const BillingView = lazy(() => import('@/components/BillingView'));
 import PricingPage from '@/components/PricingPage';
+import type { PlatformId } from '@/components/platforms';
+import { getAuthToken } from '@/lib/supabase';
+import MetalSelect from '@/components/MetalSelect';
 import { PlanGrid, type Cycle, type PlanId } from '@/components/PlanGrid';
 import { authRecovery, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { canAccessProtected } from '@/lib/auth-recovery';
@@ -69,16 +65,7 @@ function Brand({ compact = false, loading = false }: { compact?: boolean; loadin
 }
 
 function LanguageSwitcher({ language, onChange }: { language: Language; onChange: (language: Language) => void }) {
-  return (
-    <label className="language-switcher">
-      <Globe2 size={14} aria-hidden="true" />
-      <select aria-label="Language" value={language} onChange={(event) => onChange(event.target.value as Language)}>
-        <option value="en">EN</option>
-        <option value="pt">PT</option>
-      </select>
-      <ChevronDown size={12} aria-hidden="true" />
-    </label>
-  );
+  return <MetalSelect className="landing-language-select" ariaLabel={language === 'pt' ? 'Idioma' : 'Language'} value={language} onChange={(value) => onChange(value as Language)} options={[{ value: 'en', label: 'English' }, { value: 'pt', label: 'Português' }]} />;
 }
 
 function LandingPage({
@@ -109,6 +96,7 @@ function LandingPage({
     return () => { document.removeEventListener('pointerdown', closeOnOutside); document.removeEventListener('keydown', closeOnEscape); };
   }, [menuOpen]);
   const [planCycle, setPlanCycle] = useState<Cycle>('monthly');
+  const [activeDemo, setActiveDemo] = useState<number | null>(null);
   const navItems: { label: string; href: string; action?: () => void }[] = [
     { label: t.nav.features, href: '#recursos' },
     { label: t.nav.method, href: '#como-funciona' },
@@ -136,7 +124,11 @@ function LandingPage({
                   const target = document.getElementById(targetId);
                   if (target) {
                     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+                    const isMobileDocumentScroller = window.matchMedia('(max-width: 760px)').matches;
+                    const scroller = isMobileDocumentScroller ? document.body : document.documentElement;
+                    const currentTop = scroller.scrollTop || window.scrollY;
+                    const destination = Math.max(0, currentTop + target.getBoundingClientRect().top - 88);
+                    scroller.scrollTo({ top: destination, behavior: reduceMotion ? 'auto' : 'smooth' });
                     window.history.replaceState(null, '', item.href);
                   }
                 }
@@ -213,7 +205,7 @@ function LandingPage({
             <div className="orbit orbit-b" />
             <div className="signal-card signal-main">
               <div className="signal-header">
-                <span className="live-dot" /> {t.landing.signalLive} <span>•••</span>
+                <span className="live-dot" /> {t.landing.signalLive} <span>{t.landing.demoBadge}</span>
               </div>
               <div className="signal-wave">
                 {Array.from({ length: 12 }, (_, index) => (
@@ -222,9 +214,9 @@ function LandingPage({
               </div>
               <div className="signal-foot">
                 <span>
-                  +24.8% <small>{t.landing.positiveSentiment}</small>
+                  {t.landing.demoMetric} <small>{t.landing.positiveSentiment}</small>
                 </span>
-                <span className="signal-period">{t.landing.lastSevenDays}</span>
+                <span className="signal-period">{t.landing.demoLabel}</span>
               </div>
             </div>
             <div className="floating-card card-sentiment">
@@ -234,7 +226,7 @@ function LandingPage({
               <div>
                 <small>{t.landing.overallSentiment}</small>
                 <strong>
-                  84.6 <i>+6.2%</i>
+                  {t.landing.demoScore} <i>{t.landing.demoChange}</i>
                 </strong>
               </div>
             </div>
@@ -245,7 +237,7 @@ function LandingPage({
                 <span>JL</span>
               </div>
               <div>
-                <strong>1,248</strong>
+                <strong>{t.landing.demoVolume}</strong>
                 <small>{t.landing.newFeedback}</small>
               </div>
               <TrendingUp size={18} />
@@ -287,14 +279,49 @@ function LandingPage({
                   </div>
                   <h3>{label}</h3>
                   <p>{t.landing.featureTexts[index]}</p>
-                  <a href="#dashboard">
+                  <button type="button" className="feature-explore" onClick={() => setActiveDemo(index)}>
                     {t.actions.explore} <ArrowUpRightIcon />
-                  </a>
+                  </button>
                 </article>
               );
             })}
           </div>
         </section>
+        {activeDemo !== null && (
+          <div className="landing-demo-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveDemo(null); }}>
+            <section className="landing-demo-modal" role="dialog" aria-modal="true" aria-labelledby="landing-demo-title">
+              <button type="button" className="landing-demo-close" onClick={() => setActiveDemo(null)} aria-label={t.landing.demoClose}>
+                <X size={18} />
+              </button>
+              <span className="landing-demo-kicker">{t.landing.demoEyebrow}</span>
+              <h2 id="landing-demo-title">{t.landing.demos[activeDemo].title}</h2>
+              <p className="landing-demo-intro">{t.landing.demos[activeDemo].intro}</p>
+              <div className="landing-demo-content">
+                <div className="landing-demo-steps">
+                  {t.landing.demos[activeDemo].steps.map((step, stepIndex) => (
+                    <div className="landing-demo-step" key={step}>
+                      <span>0{stepIndex + 1}</span><p>{step}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="landing-demo-example">
+                  <span className="landing-demo-example-label">{t.landing.demoExample}</span>
+                  <strong>{t.landing.demos[activeDemo].exampleTitle}</strong>
+                  {t.landing.demos[activeDemo].examples.map((example) => (
+                    <div className="landing-demo-example-row" key={example}><i />{example}</div>
+                  ))}
+                  <small>{t.landing.demoDisclaimer}</small>
+                </div>
+              </div>
+              <div className="landing-demo-footer">
+                <p>{t.landing.demos[activeDemo].footnote}</p>
+                <button type="button" className="button button-primary" onClick={onEnter}>
+                  {t.landing.demoCta} <ArrowRight size={16} />
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         <section className="section method-section" id="como-funciona">
           <div className="method-copy">
             <span className="kicker">{t.landing.methodKicker}</span>
@@ -377,7 +404,8 @@ function LandingPage({
               <span>{t.landing.footerGroups.company}</span>
               <a href="#como-funciona">{t.landing.footerLinks[3]}</a>
               <a href="mailto:clarithmia@gmail.com">{t.landing.footerLinks[4]}</a>
-              <a href="#contato">{t.landing.footerLinks[5]}</a>
+              <a href="/terms-of-service">{language === 'pt' ? 'Termos de Serviço' : 'Terms of Service'}</a>
+              <a href="/privacy-policy">{language === 'pt' ? 'Política de Privacidade' : 'Privacy Policy'}</a>
             </div>
             <div>
               <span>{t.landing.footerGroups.connect}</span>
@@ -396,6 +424,8 @@ function LandingPage({
     </div>
   );
 }
+
+function PlugSearchIcon() { return <Plug size={15}/>; }
 
 function BillingNavIcon({ size = 18 }: { size?: number }) {
   return (
@@ -420,26 +450,28 @@ function Sidebar({
   collapsed,
   setCollapsed,
   active,
-  setActive,
   t,
-  workspaceName,
   account,
   onSignOut,
+  onExit,
+  attention,
+  onNavigate,
 }: {
   collapsed: boolean;
   setCollapsed: (value: boolean) => void;
   active: string;
-  setActive: (value: string) => void;
   t: Translation;
-  workspaceName: string;
   account?: SignUpResult | null;
   onSignOut?: () => void;
+  onExit: () => void;
+  attention: Record<string, boolean>;
+  onNavigate: (id: string) => void;
 }) {
   const items = [
-    { id: 'insights', label: t.dashboard.aiInsights, icon: Sparkles },
-    { id: 'inbox', label: t.inbox.title, icon: Inbox },
     { id: 'main', label: t.dashboard.mainDashboard, icon: LayoutDashboard },
+    { id: 'insights', label: t.dashboard.aiInsights, icon: Sparkles },
     { id: 'sources', label: t.dashboard.dataSources, icon: Database },
+    { id: 'inbox', label: t.inbox.title, icon: Inbox },
     { id: 'reports', label: t.dashboard.reports, icon: FileText },
     { id: 'billing', label: t.billing.title, icon: BillingNavIcon },
   ];
@@ -456,32 +488,20 @@ function Sidebar({
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>
       </div>
-      <div className="workspace-switch">
-        <div className="workspace-logo">{(workspaceName.trim().charAt(0) || 'N').toUpperCase()}</div>
-        {!collapsed && (
-          <>
-            <div>
-              <strong>{workspaceName.trim() || t.dashboard.workspaceName}</strong>
-              <small>{t.dashboard.workspaceType}</small>
-            </div>
-            <ChevronDown size={15} />
-          </>
-        )}
-      </div>
       <nav className="dash-nav">
-        <span className="nav-label">{t.dashboard.workspace}</span>
+        <span className="nav-label">{t.appNav.menu}</span>
         {items.map(({ id, label, icon: IconComponent }) => (
-          <button className={active === id ? 'active' : ''} onClick={() => setActive(id)} key={id}>
+          <button className={active === id ? 'active' : ''} onClick={() => onNavigate(id)} key={id}>
             <IconComponent size={18} />
             {!collapsed && <span>{label}</span>}
-            {!collapsed && id === 'insights' && <i className="nav-badge">3</i>}
+            {attention[id] && <i className="nav-attention-dot" aria-label="Precisa de atenção"/>}
           </button>
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <button onClick={() => setActive('settings')}>
-          <Settings size={18} />
-          {!collapsed && <span>{t.dashboard.settings}</span>}
+        <button className="sidebar-exit-site" type="button" onClick={onExit} title={t.actions.backToSite} aria-label={t.actions.backToSite}>
+          <ChevronLeft size={18} />
+          {!collapsed && <span>{t.actions.backToSite}</span>}
         </button>
         <button>
           <CircleHelp size={18} />
@@ -512,67 +532,13 @@ function Sidebar({
   );
 }
 
-function SentimentChart({ t }: { t: Translation }) {
-  return (
-    <div className="chart-wrap">
-      <div className="chart-y">
-        <span>100%</span>
-        <span>75%</span>
-        <span>50%</span>
-        <span>25%</span>
-        <span>0%</span>
-      </div>
-      <svg className="chart" viewBox="0 0 700 220" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="positiveFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#8ce3d0" stopOpacity=".24" />
-            <stop offset="1" stopColor="#8ce3d0" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="negativeFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#ef8585" stopOpacity=".16" />
-            <stop offset="1" stopColor="#ef8585" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0,123 C45,112 60,135 100,108 S160,96 200,112 S260,74 300,89 S360,64 400,80 S460,50 500,66 S560,42 600,48 S665,27 700,34 L700,220 L0,220Z"
-          fill="url(#positiveFill)"
-        />
-        <path
-          d="M0,173 C50,165 67,178 100,160 S160,174 200,154 S260,171 300,157 S360,168 400,140 S460,159 500,136 S560,150 600,128 S665,143 700,121 L700,220 L0,220Z"
-          fill="url(#negativeFill)"
-        />
-        <path
-          className="line-positive"
-          d="M0,123 C45,112 60,135 100,108 S160,96 200,112 S260,74 300,89 S360,64 400,80 S460,50 500,66 S560,42 600,48 S665,27 700,34"
-        />
-        <path
-          className="line-neutral"
-          d="M0,145 C50,140 67,145 100,138 S160,130 200,142 S260,119 300,132 S360,112 400,123 S460,106 500,119 S560,95 600,106 S665,82 700,90"
-        />
-        <path
-          className="line-negative"
-          d="M0,173 C50,165 67,178 100,160 S160,174 200,154 S260,171 300,157 S360,168 400,140 S460,159 500,136 S560,150 600,128 S665,143 700,121"
-        />
-        <circle cx="600" cy="48" r="4" className="point-positive" />
-        <circle cx="600" cy="106" r="4" className="point-neutral" />
-        <circle cx="600" cy="128" r="4" className="point-negative" />
-      </svg>
-      <div className="chart-x">
-        {t.dashboard.allDays.map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Dashboard({
   onExit,
   initialWorkspace,
   initialTab,
-  initialBilling,
-  checkout,
-  onCheckoutHandled,
+  organizationId,
+  userId,
+  requestedPlan,
   language,
   onLanguageChange,
   t,
@@ -582,9 +548,9 @@ function Dashboard({
   onExit: () => void;
   initialWorkspace?: WorkspaceSettings;
   initialTab?: string;
-  initialBilling?: BillingState;
-  checkout?: PendingPlan | null;
-  onCheckoutHandled?: () => void;
+  organizationId: string | null;
+  userId: string | null;
+  requestedPlan: PendingPlan | null;
   language: Language;
   onLanguageChange: (language: Language) => void;
   t: Translation;
@@ -592,13 +558,143 @@ function Dashboard({
   onSignOut: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [active, setActive] = useState(initialTab ?? 'insights');
+  const [active, setActive] = useState(() => {
+    try { return sessionStorage.getItem('clarithmia:dashboard-tab') || initialTab || 'insights'; }
+    catch { return initialTab || 'insights'; }
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem('clarithmia:dashboard-tab', active); } catch { /* Storage may be unavailable in private browsing. */ }
+  }, [active]);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [range, setRange] = useState('7d');
   const [workspace, setWorkspace] = useState<WorkspaceSettings>(initialWorkspace ?? WS_DEFAULTS);
-  const [members, setMembers] = useState<Member[]>(WS_MEMBERS);
-  const [billing, setBilling] = useState<BillingState>(initialBilling ?? BILLING_DEFAULT);
-  const [feedbackActions, setFeedbackActions] = useState<Record<number, FeedbackActionState>>({});
+  const [members, setMembers] = useState<Member[]>([]);
+  const [feedbackActions, setFeedbackActions] = useState<Record<string, FeedbackActionState>>({});
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState<'all' | 'customer_service' | 'social_networks' | 'reviews'>('all');
+  const [searchCatalogPlatforms, setSearchCatalogPlatforms] = useState<string[] | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [mobileHeaderMenuOpen, setMobileHeaderMenuOpen] = useState(false);
+  type NotificationRow = { id: string; category: string; event_type: string; title: string; body: string; metadata: Record<string, unknown>; read_at: string | null; created_at: string };
+  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState<string | null>(null);
+  const [notificationRefresh, setNotificationRefresh] = useState(0);
+  const unreadNotifications = notifications.filter((item) => !item.read_at).length;
+
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    const loadNotifications = async () => {
+      if (!organizationId) { setNotifications([]); return; }
+      setNotificationsLoading(true);
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        if (active) { setNotifications([]); setNotificationError(true); setNotificationsLoading(false); }
+        return;
+      }
+      const { data, error } = await supabase.from('notifications')
+        .select('id,category,event_type,title,body,metadata,read_at,created_at')
+        .eq('user_id', user.id).order('created_at', { ascending: false }).limit(40);
+      if (!active) return;
+      if (error) {
+        console.error('[ClarithmIA Notifications] Load failed:', error.message);
+        setNotificationError(true);
+      } else {
+        setNotifications((data ?? []) as NotificationRow[]);
+        setNotificationError(false);
+      }
+      setNotificationsLoading(false);
+      channel = supabase.channel('user-notifications-' + user.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + user.id }, (payload) => {
+          if (!active) return;
+          if (payload.eventType === 'DELETE') {
+            const removed = payload.old as { id?: string };
+            if (removed.id) setNotifications((current) => current.filter((item) => item.id !== removed.id));
+            return;
+          }
+          const row = payload.new as NotificationRow;
+          if (!row?.id) return;
+          setNotifications((current) => [row, ...current.filter((item) => item.id !== row.id)].slice(0, 40));
+        }).subscribe();
+    };
+    void loadNotifications();
+    return () => {
+      active = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [organizationId, notificationRefresh]);
+
+  const markNotificationRead = async (id: string) => {
+    setNotificationBusy(id);
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', id);
+    if (error) console.error('[ClarithmIA Notifications] Mark read failed:', error.message);
+    else setNotifications((current) => current.map((item) => item.id === id ? { ...item, read_at: readAt } : item));
+    setNotificationBusy(null);
+  };
+  const markAllNotificationsRead = async () => {
+    const unreadIds = notifications.filter((item) => !item.read_at).map((item) => item.id);
+    if (!unreadIds.length) return;
+    setNotificationBusy('all');
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).in('id', unreadIds);
+    if (error) console.error('[ClarithmIA Notifications] Mark all read failed:', error.message);
+    else setNotifications((current) => current.map((item) => item.read_at ? item : { ...item, read_at: readAt }));
+    setNotificationBusy(null);
+  };
+  const deleteNotification = async (id: string) => {
+    setNotificationBusy(id);
+    const { error } = await supabase.from('notifications').delete().eq('id', id);
+    if (error) console.error('[ClarithmIA Notifications] Delete failed:', error.message);
+    else setNotifications((current) => current.filter((item) => item.id !== id));
+    setNotificationBusy(null);
+  };
+  useEffect(() => {
+    if (!searchOpen) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getAuthToken();
+        const params = new URLSearchParams({ q: searchQuery, category: searchCategory });
+        const response = await fetch(`/api/search?${params.toString()}`, { headers: { authorization: `Bearer ${token}` }, signal: controller.signal });
+        if (!response.ok) throw new Error(`Search API failed: ${response.status}`);
+        const data = await response.json() as { integrations?: Array<{ platform: string }> };
+        if (!controller.signal.aborted) setSearchCatalogPlatforms(Array.isArray(data.integrations) ? data.integrations.map((item) => item.platform) : []);
+      } catch (error) {
+        if (!controller.signal.aborted) { console.error('[ClarithmIA Search] Integration catalogue unavailable', error); setSearchCatalogPlatforms([]); }
+      }
+    })();
+    return () => controller.abort();
+  }, [searchOpen, searchQuery, searchCategory]);
+
+  const [integrationSearchTarget, setIntegrationSearchTarget] = useState<PlatformId | null>(null);
+  const [integrationPickerRequest, setIntegrationPickerRequest] = useState(false);
+  const [returnToChatAfterConnect, setReturnToChatAfterConnect] = useState(false);
+  const [attention, setAttention] = useState<Record<string, boolean>>({ insights: true, sources: true, reports: true, workspace: true });
+  const clearAttention = (id: string) => setAttention((current) => ({ ...current, [id]: false }));
+  const navigateTo = async (id: string) => {
+    // Prepare lazy route chunks before switching the visible page, avoiding a blank Suspense frame.
+    try {
+      if (id === 'inbox') await import('@/components/InboxView');
+      else if (id === 'sources') await import('@/components/SourcesView');
+      else if (id === 'reports') await import('@/components/ReportsView');
+      else if (id === 'insights') await import('@/components/AIChatView');
+      else if (id === 'main') await import('@/components/DashboardAnalytics');
+      else if (id === 'billing') await import('@/components/BillingView');
+    } catch (error) {
+      console.error('[navigation] Failed to prepare route:', id, error);
+      // Let the route ErrorBoundary present the recoverable error instead of trapping navigation.
+    }
+    setActive(id);
+    clearAttention(id);
+    setSearchOpen(false);
+    setNotificationsOpen(false);
+    setSearchQuery('');
+    setSearchCategory('all');
+    setSearchCatalogPlatforms(null);
+  };
   const activeLabels: Record<string, string> = {
     main: t.dashboard.mainDashboard,
     inbox: t.inbox.title,
@@ -606,17 +702,28 @@ function Dashboard({
     insights: t.dashboard.aiInsights,
     reports: t.dashboard.reports,
     settings: t.dashboard.settings,
+    workspace: 'Workspace',
     billing: t.billing.title,
   };
-  const rangeOptions = [
-    { id: '7d', label: t.dashboard.allRanges[0] },
-    { id: '30d', label: t.dashboard.allRanges[1] },
-    { id: 'quarter', label: t.dashboard.allRanges[2] },
+  const globalSearchItems = [
+    {id:'insights',label:'AI Insights',desc:'Análises, tendências e inteligência',terms:'insights ia análise sentimento',kind:'section' as const},
+    {id:'sources',label:'Sources',desc:'Integrações e fontes conectadas',terms:'sources integrações conexões aplicativos',kind:'section' as const},
+    {id:'reports',label:'Relatórios',desc:'Relatórios, métricas e exportações',terms:'relatórios métricas exportações',kind:'section' as const},
+    {id:'workspace',label:'Workspace',desc:'Organização, membros e preferências',terms:'workspace equipe membros organização',kind:'section' as const},
+    {id:'settings',label:'Configurações',desc:'Conta, notificações e privacidade',terms:'configurações conta privacidade idioma notificações',kind:'section' as const},
+    {id:'billing',label:'Plano e faturamento',desc:'Plano, uso e cobrança',terms:'billing plano faturamento cobrança',kind:'section' as const},
+    {id:'integration-instagram',platform:'instagram' as const,label:'Instagram',desc:'Conectar conta do Instagram',terms:'instagram meta social',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-tiktok',platform:'tiktok' as const,label:'TikTok',desc:'Conectar conta do TikTok',terms:'tiktok vídeos social',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-x',platform:'x' as const,label:'X',desc:'Conectar conta do X',terms:'twitter x social',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-youtube',platform:'youtube' as const,label:'YouTube',desc:'Conectar canal do YouTube',terms:'youtube vídeos canal',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-support',platform:'support' as const,label:'Zendesk',desc:'Conectar atendimento Zendesk',terms:'zendesk suporte atendimento helpdesk',category:'customer_service' as const,kind:'integration' as const},
+    {id:'integration-appstore',platform:'appstore' as const,label:'App Store',desc:'Conectar avaliações da App Store',terms:'app store apple avaliações',category:'reviews' as const,kind:'integration' as const},
+    {id:'integration-playstore',platform:'playstore' as const,label:'Google Play',desc:'Conectar avaliações do Google Play',terms:'google play android avaliações',category:'reviews' as const,kind:'integration' as const},
+    {id:'integration-facebook',platform:'facebook' as const,label:'Facebook',desc:'Conectar página do Facebook',terms:'facebook meta social',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-linkedin',platform:'linkedin' as const,label:'LinkedIn',desc:'Conectar página do LinkedIn',terms:'linkedin social empresa',category:'social_networks' as const,kind:'integration' as const},
+    {id:'integration-webhook',platform:'webhook' as const,label:'Webhook',desc:'Configurar integração via Webhook',terms:'webhook api endpoint',category:'customer_service' as const,kind:'integration' as const}
   ];
-  const insightColors = ['red', 'cyan', 'green'];
-  const sourceColors = ['blue', 'sky', 'gold', 'green'];
 
-  const initials = userInitials(account?.name, account?.email);
 
   return (
     <div className="dashboard-shell">
@@ -624,17 +731,18 @@ function Dashboard({
         collapsed={collapsed}
         setCollapsed={setCollapsed}
         active={active}
-        setActive={setActive}
         t={t}
-        workspaceName={workspace.name}
         account={account}
         onSignOut={onSignOut}
+        onExit={onExit}
+        attention={attention}
+        onNavigate={navigateTo}
       />
       <MobileNav
         t={t}
         active={active}
         menuOpen={menuOpen}
-        onSelect={setActive}
+        onSelect={navigateTo}
         onOpenMenu={() => setMenuOpen(true)}
       />
       {menuOpen && (
@@ -643,7 +751,7 @@ function Dashboard({
           active={active}
           workspaceName={workspace.name}
           onSelect={(id) => {
-            setActive(id);
+            navigateTo(id);
             setMenuOpen(false);
           }}
           onClose={() => setMenuOpen(false)}
@@ -653,6 +761,32 @@ function Dashboard({
           }}
         />
       )}
+      <div className="mobile-utility-menu-wrap">
+        <button
+          type="button"
+          className="mobile-utility-menu-trigger"
+          aria-label={mobileHeaderMenuOpen ? 'Fechar menu de ferramentas' : 'Abrir menu de ferramentas'}
+          aria-expanded={mobileHeaderMenuOpen}
+          onClick={() => setMobileHeaderMenuOpen((open) => !open)}
+        >
+          {mobileHeaderMenuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+        {mobileHeaderMenuOpen && (
+          <>
+            <button className="mobile-utility-menu-backdrop" aria-label="Fechar menu" onClick={() => setMobileHeaderMenuOpen(false)} />
+            <nav className="mobile-utility-drawer" aria-label="Ferramentas rápidas">
+              <div className="mobile-utility-drawer-heading">
+                <span>ACESSO RÁPIDO</span>
+                <button type="button" onClick={() => setMobileHeaderMenuOpen(false)} aria-label="Fechar menu"><X size={18}/></button>
+              </div>
+              <button type="button" onClick={() => { navigateTo('workspace'); setMobileHeaderMenuOpen(false); }}><Building2 size={19}/><span>Workspace</span>{attention.workspace && <i className="header-attention-dot"/>}</button>
+              <button type="button" onClick={() => { setSearchOpen(true); setNotificationsOpen(false); setSearchCategory('all'); setSearchCatalogPlatforms(null); setMobileHeaderMenuOpen(false); }}><Search size={19}/><span>{t.dashboard.search}</span></button>
+              <button type="button" onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); setMobileHeaderMenuOpen(false); }}><Bell size={19}/><span>Notificações</span>{unreadNotifications > 0 && <em>{unreadNotifications > 99 ? '99+' : unreadNotifications}</em>}</button>
+              <button type="button" onClick={() => { navigateTo('settings'); setMobileHeaderMenuOpen(false); }}><Settings size={19}/><span>Configurações</span></button>
+            </nav>
+          </>
+        )}
+      </div>
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="dash-breadcrumb">
@@ -661,47 +795,89 @@ function Dashboard({
             <strong>{activeLabels[active]}</strong>
           </div>
           <div className="dash-header-actions">
-            <LanguageSwitcher language={language} onChange={onLanguageChange} />
-            <button className="search-button">
-              <Search size={17} />
+            <button className="header-workspace-button" onClick={() => navigateTo('workspace')} aria-label="Workspace" title="Workspace"><Building2 size={19}/><span>Workspace</span>{attention.workspace && <i className="header-attention-dot"/>}</button>
+            <button className="search-button header-icon-action" aria-label={t.dashboard.search} title={t.dashboard.search} onClick={() => { setSearchOpen(true); setNotificationsOpen(false); setSearchCategory('all'); setSearchCatalogPlatforms(null); }}>
+              <Search size={20} />
               <span>{t.dashboard.search}</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button className="icon-button">
-              <Bell size={18} />
-              <i />
+            <button className="icon-button header-icon-action notification-trigger" aria-label={`Notificações${unreadNotifications ? `: ${unreadNotifications} não lidas` : ''}`} title="Notificações" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((v) => !v); setSearchOpen(false); }}>
+              <Bell size={19} />
+              {unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
             </button>
-            <button className="top-avatar" onClick={() => setActive('settings')} aria-label={t.dashboard.settings}>
-              {initials}
-            </button>
+            <button className="header-settings-button" onClick={() => navigateTo('settings')} aria-label="Configurações" title="Configurações"><Settings size={19}/></button>
           </div>
         </header>
+        {searchOpen && <div className="global-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
+          <section className="global-search-panel" role="dialog" aria-modal="true" aria-label="Pesquisa global">
+
+            <div className="global-search-input"><Search size={19}/><input autoFocus value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Pesquisar páginas, áreas e recursos..." onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }}/><kbd>ESC</kbd><button onClick={() => setSearchOpen(false)} aria-label="Fechar pesquisa"><X size={17}/></button></div>
+            <p className="global-panel-label">{searchQuery.trim() ? 'RESULTADOS' : 'ACESSO RÁPIDO'}</p>
+            <div className="global-search-results">
+              {globalSearchItems.filter((item) => item.kind === 'section' && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => navigateTo(item.id)}><span className="global-result-icon"><Search size={15}/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span>{attention[item.id] && <i className="global-result-dot"/>}<ChevronRight size={16}/></button>)}
+              <div className="global-search-category-filters" role="group" aria-label="Filtrar integrações por função">
+                {[{id:'customer_service',label:'Integração de atendimento ao cliente'},{id:'social_networks',label:'Integração redes sociais'},{id:'reviews',label:'Integrações de avaliação'}].map((category) => <button type="button" key={category.id} aria-pressed={searchCategory === category.id} className={searchCategory === category.id ? 'active' : ''} onClick={() => setSearchCategory(searchCategory === category.id ? 'all' : category.id as typeof searchCategory)}>{category.label}</button>)}
+              </div>
+              {globalSearchItems.filter((item) => item.kind === 'integration' && (searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform)) && (searchCategory === 'all' || item.category === searchCategory) && (!searchQuery.trim() || (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()))).map((item) => <button className="global-result" key={item.id} onClick={() => { if (!item.platform) return; setIntegrationSearchTarget(item.platform); navigateTo('sources'); }}><span className="global-result-icon"><PlugSearchIcon/></span><span><strong>{item.label}</strong><small>{item.desc}</small></span><ChevronRight size={16}/></button>)}
+              {searchQuery.trim() && !globalSearchItems.some((item) => (item.label+' '+item.desc+' '+item.terms).toLocaleLowerCase().includes(searchQuery.toLocaleLowerCase()) && (item.kind === 'section' || (searchCategory === 'all' || item.category === searchCategory)) && (item.kind !== 'integration' || searchCatalogPlatforms === null || searchCatalogPlatforms.includes(item.platform))) && <div className="global-search-empty">Nenhuma área ou integração encontrada. Feedbacks individuais são pesquisados exclusivamente no Inbox.</div>}
+            </div>
+            <p className="global-search-footnote">A pesquisa global não inclui feedbacks individuais. Para isso, utilize o Inbox.</p>
+          </section>
+        </div>}
+        {notificationsOpen && <div className="notification-popover" role="dialog" aria-label="Central de notificações">
+          <div className="notification-head">
+            <div><strong>Notificações {unreadNotifications > 0 && <span className="notification-unread-label">{unreadNotifications} não lidas</span>}</strong><small>Alertas importantes do ClarithmIA</small></div>
+            <div className="notification-head-actions">
+              {unreadNotifications > 0 && <button className="notification-mark-all" disabled={notificationBusy === 'all'} onClick={() => void markAllNotificationsRead()}>Marcar todas como lidas</button>}
+              <button onClick={() => setNotificationsOpen(false)} aria-label="Fechar"><X size={16}/></button>
+            </div>
+          </div>
+          <div className="notification-list" aria-live="polite">
+            {notificationsLoading ? <div className="notification-state"><span className="notification-spinner"/>Carregando notificações...</div>
+              : notificationError ? <div className="notification-state"><strong>Não foi possível carregar</strong><span>Verifique sua conexão e tente novamente.</span><button onClick={() => { setNotificationError(false); setNotificationRefresh((current) => current + 1); }}>Tentar novamente</button></div>
+              : notifications.length === 0 ? <div className="notification-empty"><Bell size={24}/><strong>Nenhuma notificação</strong><span>Quando houver algo que precise da sua atenção, aparecerá aqui.</span></div>
+              : notifications.map((item) => <article className={`notification-item ${item.read_at ? 'is-read' : 'is-unread'}`} key={item.id}>
+                <span className={`notification-item-icon category-${item.category}`}>{item.category === 'integrations' ? <Plug size={15}/> : item.category === 'sentiment' ? <BrainCircuit size={15}/> : item.category === 'workspace' ? <Building2 size={15}/> : <Bell size={15}/>}</span>
+                <div className="notification-item-content">
+                  <div className="notification-item-title"><strong>{item.title}</strong>{!item.read_at && <i aria-label="Não lida"/>}</div>
+                  <p>{item.body}</p>
+                  <time dateTime={item.created_at}>{new Intl.DateTimeFormat(language === 'pt' ? 'pt-BR' : 'en', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.created_at))}</time>
+                  <div className="notification-item-actions">
+                    {!item.read_at && <button disabled={notificationBusy === item.id} onClick={() => void markNotificationRead(item.id)}>Marcar como lida</button>}
+                    <button disabled={notificationBusy === item.id} onClick={() => void deleteNotification(item.id)}>Excluir</button>
+                  </div>
+                </div>
+              </article>)}
+          </div>
+          <div className="notification-foot"><span>As notificações são pessoais e respeitam suas preferências.</span><button onClick={() => navigateTo('settings')}>Configurar <ChevronRight size={14}/></button></div>
+        </div>}
+        <Suspense fallback={<div className="dashboard-content" role="status" aria-live="polite">{language === 'pt' ? 'Carregando área…' : 'Loading section…'}</div>}>
         {active === 'inbox' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="InboxView" label={activeLabels[active]}>
               <InboxView t={t} actions={feedbackActions} onActionsChange={setFeedbackActions} />
             </ErrorBoundary>
           </div>
         ) : active === 'sources' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="SourcesView" label={activeLabels[active]}>
-              <SourcesView t={t} />
+              <SourcesView t={t} connectPlatform={integrationSearchTarget} openPickerRequest={integrationPickerRequest} onPickerRequestHandled={() => setIntegrationPickerRequest(false)} onConnectRequestHandled={() => setIntegrationSearchTarget(null)} onIntegrationConnected={() => { if (returnToChatAfterConnect) { setReturnToChatAfterConnect(false); navigateTo('insights'); } }} onIntegrationFlowCancelled={() => setReturnToChatAfterConnect(false)} />
             </ErrorBoundary>
           </div>
         ) : active === 'reports' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="ReportsView" label={activeLabels[active]}>
               <ReportsView t={t} />
             </ErrorBoundary>
           </div>
         ) : active === 'insights' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="AIChatView" label={activeLabels[active]}>
-              <AIChatView t={t} onNavigate={setActive} />
+              <AIChatView t={t} storageKey={userId && organizationId ? 'clarithmia:chat:v1:' + userId + ':' + organizationId : null} organizationId={organizationId} onNavigate={navigateTo} onConnectIntegration={() => { setReturnToChatAfterConnect(true); setIntegrationPickerRequest(true); navigateTo('sources'); }} />
             </ErrorBoundary>
           </div>
-        ) : active === 'settings' ? (
-          <div className="dashboard-content">
+        ) : active === 'workspace' ? (
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="WorkspaceView" label={activeLabels[active]}>
               <WorkspaceView
                 t={t}
@@ -712,245 +888,28 @@ function Dashboard({
               />
             </ErrorBoundary>
           </div>
+        ) : active === 'settings' ? (
+          <div className="dashboard-content" key={active}>
+            <ErrorBoundary key="SettingsCenter" label={activeLabels[active]}>
+              <SettingsCenter language={language} onLanguageChange={onLanguageChange} email={account?.email} onSignOut={onSignOut} onOpenWorkspace={() => setActive('workspace')} />
+            </ErrorBoundary>
+          </div>
         ) : active === 'billing' ? (
-          <div className="dashboard-content">
+          <div className="dashboard-content" key={active}>
             <ErrorBoundary key="BillingView" label={activeLabels[active]}>
               <BillingView
                 t={t}
-                billing={billing}
-                onBillingChange={setBilling}
                 workspaceName={workspace.name}
+                organizationId={organizationId}
                 seatsUsed={members.length}
-                checkout={checkout}
-                onCheckoutHandled={onCheckoutHandled}
+                requestedPlan={requestedPlan}
               />
             </ErrorBoundary>
           </div>
         ) : (
-          <div className="dashboard-content">
-            <div className="welcome-row">
-              <div>
-                <p className="date-label">{t.dashboard.date}</p>
-                <h1>
-                  {t.dashboard.greeting} <span>✦</span>
-                </h1>
-                <p className="muted">{t.dashboard.welcome}</p>
-              </div>
-              <button className="button button-dark">
-                <Plus size={17} /> {t.actions.connectSource}
-              </button>
-            </div>
-            <div className="metric-grid">
-              <MetricCard
-                label={t.dashboard.processedFeedback}
-                value="12,842"
-                change="+18.4%"
-                icon={MessageSquare}
-                tone="cyan"
-                note={t.dashboard.previousPeriod}
-              />
-              <MetricCard
-                label={t.dashboard.satisfaction}
-                value="84.6"
-                suffix="/100"
-                change="+6.2%"
-                icon={Star}
-                tone="gold"
-                note={t.dashboard.lastSevenDaysAverage}
-              />
-              <MetricCard
-                label={t.dashboard.criticalAlerts}
-                value="07"
-                change="-12.5%"
-                icon={ShieldCheck}
-                tone="red"
-                note={t.dashboard.requireAttention}
-              />
-            </div>
-            <div className="dashboard-grid">
-              <section className="panel sentiment-panel">
-                <div className="panel-header">
-                  <div>
-                    <span className="panel-kicker">{t.dashboard.overview}</span>
-                    <h2>{t.dashboard.sentimentAnalysis}</h2>
-                  </div>
-                  <div className="panel-controls">
-                    <div className="legend">
-                      <span>
-                        <i className="legend-dot positive" /> {t.dashboard.positive}
-                      </span>
-                      <span>
-                        <i className="legend-dot neutral" /> {t.dashboard.neutral}
-                      </span>
-                      <span>
-                        <i className="legend-dot negative" /> {t.dashboard.negative}
-                      </span>
-                    </div>
-                    <select value={range} onChange={(event) => setRange(event.target.value)}>
-                      {rangeOptions.map((option) => (
-                        <option value={option.id} key={option.id}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="chart-summary">
-                  <div>
-                    <strong>84.6%</strong>
-                    <span>
-                      <TrendingUp size={14} /> 6.2% {t.dashboard.previousPeriod}
-                    </span>
-                  </div>
-                  <div className="summary-caption">{t.dashboard.sentimentDistribution}</div>
-                </div>
-                <SentimentChart t={t} />
-              </section>
-              <section className="panel sources-panel">
-                <div className="panel-header">
-                  <div>
-                    <span className="panel-kicker">{t.dashboard.connectivity}</span>
-                    <h2>{t.dashboard.activeSources}</h2>
-                  </div>
-                  <button className="more-button">
-                    <MoreHorizontal size={18} />
-                  </button>
-                </div>
-                <div className="source-total">
-                  <strong>08</strong>
-                  <span>{t.dashboard.connectedSources}</span>
-                  <div className="source-health">
-                    <span /> {t.dashboard.operational}
-                  </div>
-                </div>
-                <div className="sources-list">
-                  {t.dashboard.sourceNames.map((name, index) => (
-                    <SourceRow
-                      key={name}
-                      icon={([Cloud, Star, Tag, LifeBuoy][index] ?? Cloud) as typeof Cloud}
-                      label={name}
-                      count={['4,823', '2,194', '3,605', '2,220'][index]}
-                      color={sourceColors[index]}
-                    />
-                  ))}
-                </div>
-                <button className="see-all">
-                  {t.actions.seeAllSources} <ArrowRight size={15} />
-                </button>
-              </section>
-            </div>
-            <section className="panel insights-panel">
-              <div className="panel-header">
-                <div>
-                  <span className="panel-kicker">
-                    <Sparkles size={13} /> {t.dashboard.artificialIntelligence}
-                  </span>
-                  <h2>{t.dashboard.actionableInsights}</h2>
-                </div>
-                <button className="see-all">
-                  {t.actions.seeAll} <ArrowRight size={15} />
-                </button>
-              </div>
-              <div className="insights-list">
-                {t.dashboard.insightTitles.map((title, index) => (
-                  <article className="insight-row" key={title}>
-                    <div className={`insight-icon ${insightColors[index]}`}>
-                      {insightColors[index] === 'red' ? (
-                        <Zap size={18} />
-                      ) : insightColors[index] === 'green' ? (
-                        <Check size={18} />
-                      ) : (
-                        <Lightbulb size={18} />
-                      )}
-                    </div>
-                    <div className="insight-copy">
-                      <div>
-                        <span className={`priority ${insightColors[index]}`}>{t.dashboard.insightTypes[index]}</span>
-                        <span className="insight-time">{t.dashboard.hoursAgo}</span>
-                      </div>
-                      <h3>{title}</h3>
-                      <p>{t.dashboard.insightTexts[index]}</p>
-                    </div>
-                    <div className="insight-side">
-                      <span className="insight-trend">{['+18%', '+9%', '+14 pts'][index]}</span>
-                      <span className="insight-tag">{t.dashboard.insightTags[index]}</span>
-                      <button>
-                        <ArrowRight size={16} />
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          </div>
+          <DashboardAnalytics key={active} language={language} onNavigate={setActive} />
         )}
-      </main>
-      <button className="exit-demo" onClick={onExit}>
-        <ChevronLeft size={15} /> {t.actions.backToSite}
-      </button>
-    </div>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  suffix,
-  change,
-  icon: IconComponent,
-  tone,
-  note,
-}: {
-  label: string;
-  value: string;
-  suffix?: string;
-  change: string;
-  icon: typeof Activity;
-  tone: string;
-  note: string;
-}) {
-  return (
-    <article className="metric-card">
-      <div className={`metric-icon ${tone}`}>
-        <IconComponent size={19} />
-      </div>
-      <div className="metric-content">
-        <span>{label}</span>
-        <div>
-          <strong>{value}</strong>
-          {suffix && <small>{suffix}</small>}
-          <i className={tone === 'red' ? 'down' : ''}>{change}</i>
-        </div>
-        <small className="metric-note">{note}</small>
-      </div>
-      <div className="metric-spark">
-        {Array.from({ length: 7 }, (_, index) => (
-          <span key={index} />
-        ))}
-      </div>
-    </article>
-  );
-}
-
-function SourceRow({
-  icon: IconComponent,
-  label,
-  count,
-  color,
-}: {
-  icon: (props: { size?: number }) => React.ReactNode;
-  label: string;
-  count: string;
-  color: string;
-}) {
-  return (
-    <div className="source-row">
-      <span className={`source-icon ${color}`}>
-        <IconComponent size={15} />
-      </span>
-      <span>{label}</span>
-      <strong>{count}</strong>
-      <span className="source-status" />
+        </Suspense>    </main>
     </div>
   );
 }
@@ -972,14 +931,6 @@ function ArrowUpRightIcon() {
   );
 }
 
-function XBrandIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M17.5 3h3l-7.1 8.1L21.7 21h-6l-4.7-6.1L5.6 21H2.5l7.6-8.7L2.3 3h6.1l4.3 5.6L17.5 3zm-1 16h1.7L7.5 4.7H5.7L16.5 19z" />
-    </svg>
-  );
-}
-
 function App() {
   const auth = useSyncExternalStore(authRecovery.subscribe, authRecovery.getSnapshot, authRecovery.getSnapshot);
   const [view, setView] = useState<'landing' | 'pricing' | 'signin' | 'signup' | 'onboarding' | 'dashboard'>('landing');
@@ -988,11 +939,23 @@ function App() {
   const [onboardingDone, setOnboardingDone] = useState(false);
   const [initialWorkspace, setInitialWorkspace] = useState<WorkspaceSettings | undefined>(undefined);
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
-  const [dashboardTab, setDashboardTab] = useState('insights');
-  const [initialBilling, setInitialBilling] = useState<BillingState | undefined>(undefined);
+  const [dashboardTab, setDashboardTab] = useState('main');
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [organizationReady, setOrganizationReady] = useState(!isSupabaseConfigured());
   const [organizationError, setOrganizationError] = useState<string | null>(null);
   const t = getTranslation(language);
+
+  useEffect(() => {
+    const userId = auth.session?.user?.id;
+    if (!userId) return;
+    let active = true;
+    void supabase.from('user_preferences').select('language').eq('user_id', userId).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) { console.warn('[ClarithmIA] Could not restore account language preference:', error.message); return; }
+      if (data?.language === 'pt' || data?.language === 'en') setLanguage(data.language);
+    });
+    return () => { active = false; };
+  }, [auth.session?.user?.id]);
 
   // The singleton controller subscribes before SDK initialization and survives StrictMode.
   useEffect(() => {
@@ -1005,12 +968,23 @@ function App() {
       void (async () => {
         const { data, error } = await supabase.from('organization_members').select('organization_id, role').eq('user_id', user.id);
         if (error) { setOrganizationError('Não foi possível verificar sua organização. Tente novamente.'); return; }
-        if (!data || data.length === 0) { setOnboardingDone(false); setView('onboarding'); setOrganizationReady(true); return; }
+        if (!data || data.length === 0) {
+          setOnboardingDone(false);
+          const workspaceName = `Workspace - ${fullName}`;
+          const workspaceSlug = `${fullName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'workspace'}-${user.id.slice(0, 8)}`;
+          await provisionAndEnter(workspaceName, workspaceSlug);
+          return;
+        }
         if (data.length > 1) { setOrganizationError('Esta conta pertence a mais de uma organização. A seleção de organização precisa ser configurada antes de continuar.'); return; }
         const { data: org, error: orgError } = await supabase.from('organizations').select('name, slug').eq('id', data[0].organization_id).single();
         if (orgError || !org) { setOrganizationError('Não foi possível carregar os dados da organização.'); return; }
+        setOrganizationId(data[0].organization_id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: org.name, slug: org.slug });
-        setOnboardingDone(true); setOrganizationReady(true);
+        setOnboardingDone(true);
+        let restoredTab: string | null = null;
+        try { restoredTab = sessionStorage.getItem('clarithmia:dashboard-tab'); } catch { /* Session storage may be unavailable. */ }
+        setDashboardTab(restoredTab || (user.user_metadata?.clarithmia_first_chat_completed === false ? 'insights' : 'main'));
+        setOrganizationReady(true);
         setView((previous) => ['landing', 'signin', 'signup', 'onboarding'].includes(previous) ? 'dashboard' : previous);
       })();
     } else {
@@ -1030,25 +1004,33 @@ function App() {
     setView('dashboard');
   }
 
+  // This is a navigation preference only (never an authorization claim).
+  // Persist it on the authenticated user so first-visit routing follows the account
+  // across browsers and devices.
+  useEffect(() => {
+    const user = auth.session?.user;
+    if (!user || view !== 'dashboard' || dashboardTab !== 'insights' ||
+      user.user_metadata?.clarithmia_first_chat_completed !== false) return;
+    let cancelled = false;
+    void supabase.auth.updateUser({
+      data: { ...user.user_metadata, clarithmia_first_chat_completed: true },
+    }).then(({ error }) => {
+      if (error && !cancelled) console.warn('[ClarithmIA] Could not persist first Chat IA visit:', error.message);
+    });
+    return () => { cancelled = true; };
+  }, [auth.session?.user?.id, auth.session?.user?.user_metadata?.clarithmia_first_chat_completed, view, dashboardTab]);
+
   function enterFromLanding() {
     setPendingPlan(null);
     if (!account) return setView('signup');
     if (!onboardingDone) return setView('onboarding');
-    openDashboard('insights');
+    openDashboard('main');
   }
 
   function signInFromLanding() {
     setPendingPlan(null);
-    if (account) return openDashboard('insights');
+    if (account) return openDashboard('main');
     setView('signin');
-  }
-
-  function openPricing() {
-    if (account) {
-      setPendingPlan(null);
-      return openDashboard('billing');
-    }
-    setView('pricing');
   }
 
   function subscribeToPlan(plan: PlanId, cycle: Cycle) {
@@ -1063,15 +1045,17 @@ function App() {
   }
 
   function completeSignUp(result: SignUpResult) {
+    // Auth restoration owns workspace provisioning. Starting it here as well
+    // could race the auth listener and create duplicate organizations.
     setAccount(result);
-    if (pendingPlan) setInitialBilling({ plan: 'free', cycle: 'monthly', status: 'active' });
-    setView('onboarding');
   }
 
-  function completeSignIn(email: string) {
+  async function completeSignIn(email: string) {
     setAccount((prev) => prev ?? { name: email.split('@')[0] ?? email, email });
     setOnboardingDone(true);
-    openDashboard(pendingPlan ? 'billing' : 'insights');
+    const { data } = await supabase.auth.getSession();
+    const firstChatPending = data.session?.user.user_metadata?.clarithmia_first_chat_completed === false;
+    openDashboard(pendingPlan ? 'billing' : firstChatPending ? 'insights' : 'main');
   }
 
   async function provisionAndEnter(name: string, slug: string, preferences?: OnboardingResult) {
@@ -1088,8 +1072,9 @@ function App() {
         }
         const payload = await response.json() as { organization?: { id: string; name: string; slug: string }; error?: { message?: string } };
         if (!response.ok || !payload.organization) throw new Error(payload.error?.message || 'Não foi possível criar sua organização.');
+        setOrganizationId(payload.organization.id);
         setInitialWorkspace({ ...WS_DEFAULTS, name: payload.organization.name, slug: payload.organization.slug, ...(preferences ? { alerts: preferences.alerts, digest: preferences.digest, autoTag: preferences.autoTag } : {}) });
-      } else setInitialWorkspace({ ...WS_DEFAULTS, name, slug });
+      } else { setOrganizationId(null); setInitialWorkspace({ ...WS_DEFAULTS, name, slug }); }
       setOnboardingDone(true); setOrganizationReady(true); openDashboard(pendingPlan ? 'billing' : 'insights');
     } catch (error) { setOrganizationError(error instanceof Error ? error.message : 'Falha ao configurar a organização.'); setOrganizationReady(true); }
   }
@@ -1107,9 +1092,20 @@ function App() {
   async function handleSignOut() {
     if (isSupabaseConfigured() && !await authRecovery.signOut()) return;
     setAccount(null);
+    setOrganizationId(null);
     setOnboardingDone(false);
     setPendingPlan(null);
     setView('signin');
+  }
+
+  function handleReturnToSite() {
+    // Navigation only: preserve the authenticated Supabase session and account state.
+    setView('landing');
+  }
+
+  const legalPath = window.location.pathname.replace(/\/$/, '');
+  if (legalPath === '/privacy-policy' || legalPath === '/terms-of-service') {
+    return <LegalPage document={legalPath === '/privacy-policy' ? 'privacy' : 'terms'} language={language} />;
   }
 
   const noticePlan = pendingPlan ? t.billing.plans[pendingPlan.plan].name : null;
@@ -1117,11 +1113,19 @@ function App() {
   // Initial loading state while restoring session and tenant membership.
   if (isSupabaseConfigured() && (auth.status === 'checking' || (canAccessProtected(auth) && !organizationReady && !organizationError))) {
     return (
-      <div className="landing flex items-center justify-center min-h-screen bg-black text-neutral-300">
-        <div className="flex flex-col items-center gap-3">
-          <Brand compact />
-          <div className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+      <div className="clarithmia-loading-screen" role="status" aria-live="polite">
+        <div className="clarithmia-loading-orbit clarithmia-loading-orbit-one" />
+        <div className="clarithmia-loading-orbit clarithmia-loading-orbit-two" />
+        <div className="clarithmia-loading-content">
+          <Brand compact loading />
+          <div className="clarithmia-loading-mark" aria-hidden="true">
+            <span /><span /><span /><span /><span />
+          </div>
+          <strong>ClarithmIA</strong>
+          <p>Preparando seu workspace</p>
+          <div className="clarithmia-loading-track"><span /></div>
         </div>
+        <span className="clarithmia-loading-caption">FEEDBACK INTELLIGENCE</span>
       </div>
     );
   }
@@ -1237,12 +1241,12 @@ function App() {
   return (
     <ErrorBoundary label="Dashboard">
       <Dashboard
-        onExit={handleSignOut}
+        onExit={handleReturnToSite}
         initialWorkspace={initialWorkspace}
         initialTab={dashboardTab}
-        initialBilling={initialBilling}
-        checkout={pendingPlan}
-        onCheckoutHandled={() => setPendingPlan(null)}
+        organizationId={organizationId}
+        userId={auth.session?.user?.id ?? null}
+        requestedPlan={pendingPlan}
         language={language}
         onLanguageChange={setLanguage}
         t={t}

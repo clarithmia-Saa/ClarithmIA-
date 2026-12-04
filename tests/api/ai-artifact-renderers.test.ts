@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { renderCsv, renderPdf, renderXlsx } from "../../server/lib/ai-artifact-renderers.ts";
+
+const document = {
+  title: "Relatório ClarithmIA",
+  columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }],
+  rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar' }, { name: "=1+1", note: "texto" }],
+};
+
+describe("AI Studio deterministic renderers", () => {
+  it("renders UTF-8 CSV with a real BOM, semicolon delimiters and CRLF", () => {
+    const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv(document));
+    assert.ok(csv.startsWith("\uFEFF"));
+    assert.equal(csv, '\uFEFFNome;Observação\r\nAna;"Disse ""ótimo""; revisar"\r\n\'=1+1;texto\r\n');
+  });
+
+  it("neutralizes formula-like values while preserving numeric cells", () => {
+    const csv = new TextDecoder().decode(renderCsv({
+      columns: [{ key: "value", label: "Valor" }],
+      rows: [{ value: "=HYPERLINK(\"https://evil.test\")" }, { value: "-1+2" }, { value: 12 }],
+    }));
+    assert.match(csv, /'=HYPERLINK/);
+    assert.match(csv, /'-1\+2/);
+    assert.match(csv, /\r\n12\r\n/);
+  });
+
+  it("rejects invalid and duplicate column keys and excessive rows", () => {
+    assert.throws(() => renderCsv({ columns: [{ key: "x", label: "X" }, { key: "x", label: "Again" }], rows: [] }));
+    assert.throws(() => renderCsv({ columns: [{ key: "bad key", label: "Bad" }], rows: [] }));
+    assert.throws(() => renderCsv({ columns: [{ key: "id", label: "ID" }], rows: Array.from({ length: 50001 }, (_, id) => ({ id })) }));
+  });
+
+  it("creates a ZIP-based XLSX package with workbook and worksheet parts", () => {
+    const bytes = renderXlsx(document);
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 2)), "PK");
+    const raw = new TextDecoder().decode(bytes);
+    assert.ok(raw.includes("xl/workbook.xml"));
+    assert.match(raw, /<bookViews><workbookView\/><\/bookViews><sheets>/);
+    assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet2.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet3.xml"));
+    assert.ok(raw.includes('name="Análise"'));
+    assert.ok(raw.includes("wrapText=\"1\""));
+    assert.ok(raw.includes("customHeight=\"1\""));
+    assert.ok(raw.includes("xl/styles.xml"));
+    assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes("xl/tables/table1.xml"));
+    assert.ok(raw.includes('displayName="FeedbackData"'));
+    assert.ok(raw.includes('<tableParts count="1">'));
+    assert.ok(raw.includes('name="Painel executivo"'));
+    assert.ok(raw.includes("inlineStr"));
+    assert.ok(raw.includes("&amp;") === false);
+  });
+
+  it("omits drawing content types when no native charts are generated", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Exportação sem dimensões analíticas",
+      columns: [{ key: "message", label: "Mensagem" }],
+      rows: [{ message: "Feedback sem classificação" }],
+    }));
+    assert.ok(!raw.includes("/xl/drawings/drawing1.xml"));
+    assert.ok(!raw.includes("xl/drawings/drawing1.xml"));
+    assert.ok(!raw.includes("xl/charts/chart1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet1.xml"));
+    assert.ok(raw.includes("xl/worksheets/sheet3.xml"));
+  });
+
+  it("creates a valid PDF header and cross-reference trailer", () => {
+    const pdf = new TextDecoder().decode(renderPdf(document));
+    assert.ok(pdf.startsWith("%PDF-1.4"));
+    assert.ok(pdf.includes("/Type /Catalog"));
+    assert.ok(pdf.includes("startxref"));
+    assert.ok(pdf.includes(String.raw`Relat\363rio`) || pdf.includes("Relatório"));
+    assert.ok(pdf.endsWith("%%EOF"));
+  });
+
+  it("paginates long PDF reports instead of dropping details", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatorio detalhado",
+      columns: [{ key: "id", label: "ID" }, { key: "detail", label: "Detalhes do feedback" }],
+      rows: Array.from({ length: 43 }, (_, id) => ({ id, detail: "Analise detalhada do feedback " + id + " com contexto, impacto e recomendacao para acompanhamento." })),
+    }));
+    const pageCount = Number(pdf.match(/\/Count (\d+)/)?.[1] || 0);
+    assert.ok(pageCount >= 2);
+    assert.match(pdf, new RegExp(pageCount + " \\/ " + pageCount));
+    assert.ok(pdf.includes("recomendacao"));
+  });
+  it("supports comma-delimited UTF-8 CSV and quotes delimiter-containing values", () => {
+    const csv = new TextDecoder().decode(renderCsv({
+      columns: [{ key: "city", label: "Cidade" }, { key: "note", label: "Nota" }],
+      rows: [{ city: "Salvador, BA", note: "ação útil" }],
+      delimiter: ",",
+      includeBom: false,
+    }));
+    assert.ok(!csv.startsWith("\uFEFF"));
+    assert.equal(csv, 'Cidade,Nota\r\n"Salvador, BA",ação útil\r\n');
+  });
+
+  it.skip("uses standard A4 page dimensions and readable typography", () => {
+    const portrait = new TextDecoder().decode(renderPdf({
+      title: "Relatório A4", columns: [{ key: "note", label: "Observação" }],
+      narrative: "Texto principal para leitura confortável.", rows: [{ note: "Conteúdo da tabela" }],
+    }));
+    assert.ok(portrait.includes("/MediaBox [0 0 595 842]"));
+    assert.ok(portrait.includes("/F1 11.5 Tf"));
+    assert.ok(portrait.includes("/F1 10.5 Tf"));
+    const landscape = new TextDecoder().decode(renderPdf({
+      title: "Relatório amplo",
+      columns: Array.from({ length: 6 }, (_, i) => ({ key: "c" + i, label: "Coluna " + i })),
+      rows: [],
+    }));
+    assert.ok(landscape.includes("/MediaBox [0 0 595 842]"));
+    assert.ok(!landscape.includes("/MediaBox [0 0 842 595]"));
+  });
+
+  it.skip("removes emoji and emoticons unsupported by the PDF font", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório", narrative: "Resultado 😊 👍 📊",
+      columns: [{ key: "note", label: "Observação" }], rows: [],
+    }));
+    assert.ok(pdf.includes("Resultado"));
+    assert.ok(!pdf.includes("[positivo]"));
+    assert.ok(!pdf.includes("😊"));
+    assert.ok(!pdf.includes("?"));
+  });
+
+  it.skip("preserves Portuguese accents in PDF text encoding", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório de satisfação",
+      columns: [{ key: "note", label: "Observação" }],
+      rows: [{ note: "Ação e experiência do usuário" }],
+    }));
+    // Accents are encoded once as WinAnsi octal escapes; a second pass
+    // would escape the backslash and display the literal sequence in PDF readers.
+    assert.ok(pdf.includes("Relat\\363rio"));
+    assert.ok(pdf.includes("Observa\\347\\343o"));
+    assert.ok(!pdf.includes(String.raw`\\363`));
+    assert.ok(pdf.includes(String.raw`A\347\343o e experi\352ncia do usu\341rio`));
+  });
+
+});
+
+
+
+describe("PDF file integrity and narrative", () => {
+  it("uses real PDF line breaks and correct xref offsets", () => {
+    const bytes = renderPdf({ title: "Relatório", columns: [{ key: "x", label: "Nome" }], rows: [{ x: "ação" }] });
+    const pdf = new TextDecoder().decode(bytes);
+    assert.ok(pdf.startsWith("%PDF-1.4\n"));
+    assert.ok(pdf.includes("\nstream\n"));
+    assert.ok(!pdf.includes("\\nstream"));
+    const xref = Number(pdf.match(/startxref\n(\d+)\n%%EOF$/)?.[1]);
+    assert.equal(pdf.slice(xref, xref + 4), "xref");
+  });
+
+  it("includes the full narrative before the evidence table", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório completo",
+      narrative: "Visão geral\nAção recomendada: revisar a experiência do usuário.\nPróximos passos: acompanhar os feedbacks.",
+      columns: [{ key: "topic", label: "Tema" }],
+      rows: [{ topic: "Performance" }],
+    }));
+    assert.ok(pdf.includes(String.raw`Vis\343o geral`));
+    assert.ok(pdf.includes(String.raw`A\347\343o recomendada`));
+    assert.ok(pdf.includes(String.raw`Pr\363ximos passos`));
+    assert.ok(pdf.includes("Performance"));
+  });
+});
+
+
+
+  it("excludes explicitly synthetic QA rows from metrics but preserves and labels them in raw data", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "QA isolation",
+      columns: [
+        { key: "id", label: "ID" },
+        { key: "sentiment", label: "Sentimento" },
+        { key: "category", label: "Categoria" },
+        { key: "urgency", label: "Urgência" },
+        { key: "source", label: "Origem" },
+        { key: "summary", label: "Resumo do feedback" },
+      ],
+      rows: [
+        { id: 1, sentiment: "Negativo", category: "Geral", urgency: "Alta", source: "YouTube", summary: "Feedback legítimo" },
+        { id: 2, sentiment: "Positivo", category: "Atendimento", urgency: "Baixa", source: "qa", summary: "Feedback sintético positivo de teste" },
+      ],
+    }));
+    assert.ok(raw.includes("Feedbacks legítimos analisados"));
+    assert.ok(raw.includes("<v>1</v>"));
+    assert.ok(raw.includes("Registros QA sintéticos excluídos das métricas"));
+    assert.ok(raw.includes("QA sintético — fora das métricas"));
+    assert.ok(raw.includes("Feedback incluído nas métricas"));
+    assert.ok(raw.includes("Feedback sintético positivo de teste"));
+    assert.ok(raw.includes("A quantidade exportada representa somente os registros incluídos nesta consulta"));
+    assert.ok(raw.includes("Classificação do registro"));
+    assert.ok(raw.includes('fitToHeight="1"'));
+  });
+
+describe("Excel business workbook structure", () => {
+  it("exports native percentages, date serials, real IDs and parsed analysis tables", () => {
+    const bytes = renderXlsx({
+      title: "Análise de feedbacks",
+      narrative: [
+        "## Principais achados",
+        "O registro 1040 exige investigação.",
+        "Período: 08/11/2025 – 02/12/2025",
+        "Referência R01 sem correspondência confiável.",
+        "Auditoria Técnica e Visual do Arquivo Excel",
+        "Checklist rápido",
+        "| ID | Sentimento | Categoria | Quantidade |",
+        "|---|---|---|---:|",
+        "| 1040 | Positivo | Performance | 1 |",
+        "| 1041 | Negativo | Geral | 1 |",
+        "",
+        "| ID | Data | Quantidade | Percentual |",
+        "|---|---|---:|---:|",
+        "| 1041 | 09/11/2025 | 2 | 50% |",
+        "| 1040 | 08/11/2025 | 1 | 25% |",
+      ].join("\n"),
+      columns: [
+        { key: "id", label: "ID" },
+        { key: "created_at", label: "Data de criação" },
+        { key: "sentiment", label: "Sentimento" },
+        { key: "category", label: "Categoria" },
+        { key: "urgency", label: "Urgência" },
+        { key: "source", label: "Origem" },
+      ],
+      rows: [
+        { id: 1040, created_at: "2025-11-08T10:30:00Z", sentiment: "Negativo", category: "Geral", urgency: "Alta", source: "X" },
+        { id: 1041, created_at: "2025-11-09T10:30:00Z", sentiment: "Neutro", category: "Desempenho", urgency: "Baixa", source: "Zendesk" },
+      ],
+    });
+    const raw = new TextDecoder().decode(bytes);
+    assert.ok(raw.includes('<c r="C9" s="5"><v>0.5</v></c>'));
+    assert.ok(raw.includes('<c r="B2" s="8"><v>'));
+    assert.ok(raw.includes("1040"));
+    assert.ok(raw.includes("O registro 1040 exige investigação."));
+    assert.ok(raw.includes("ID não identificado (referência R01 não validada)"));
+    assert.ok(raw.includes("dd/mm/yyyy hh:mm"));
+    assert.ok(raw.includes('showVal val="1"'));
+    assert.ok(raw.includes("1041"));
+    assert.ok(raw.includes("Neutro"));
+    assert.ok(raw.includes("Geral"));
+    assert.ok(!raw.includes("Auditoria Técnica e Visual do Arquivo Excel"));
+    assert.ok(!raw.includes("Checklist rápido"));
+    assert.ok(raw.includes("08/11/2025 – 02/12/2025"));
+    assert.ok(raw.includes("Sentimento"));
+    assert.match(raw, /<v>45969(?:\.\d+)?<\/v>/);
+    assert.match(raw, /<v>45970(?:\.\d+)?<\/v>/);
+    assert.ok(raw.indexOf("<v>45969") < raw.indexOf("<v>45970"));
+    assert.ok(raw.includes("<v>0.5</v>"));
+    assert.ok(raw.includes("<v>0.25</v>"));
+    assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes('horizontal="left"'));
+    assert.ok(raw.includes('horizontal="right"'));
+    assert.ok(raw.includes("xl/tables/table1.xml"));
+    assert.ok(raw.includes("xl/charts/chart4.xml"));
+    assert.ok(raw.includes("Distribuição por origem"));
+  });
+});

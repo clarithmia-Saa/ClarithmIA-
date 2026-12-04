@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
-    "build": "vite build",
+    "build": "npm run typecheck && npm run check:vercel-functions && npm run typecheck:api && vite build",
     "lint": "eslint .",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
@@ -17,7 +17,8 @@
     "test:security:integration": "node --experimental-strip-types --test tests/security/*.test.ts",
     "test:security:http": "node --experimental-strip-types --test tests/security/http-multitenant.integration.test.ts",
     "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts",
-    "typecheck:vercel": "tsc --noEmit -p tsconfig.json"
+    "typecheck:vercel": "tsc --noEmit -p tsconfig.json",
+    "check:vercel-functions": "node scripts/check-vercel-functions.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
@@ -44,5 +45,8 @@
   },
   "engines": {
     "node": "22.x"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0"
   }
 }

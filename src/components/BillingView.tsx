@@ -1,48 +1,43 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState } from 'react';
 import type { Translation } from '@/i18n';
+import { getAuthToken, supabase } from '@/lib/supabase';
 import {
   BL_FEEDBACK,
   BL_PRICE,
-  BL_RANK,
-  BL_RECOMMENDED,
   BL_SEATS,
   BlIcon,
   PlanGrid,
   blMoney,
   type Cycle,
   type PlanId,
+  type PlanAction,
 } from '@/components/PlanGrid';
 
 export type { Cycle, PlanId };
-export type SubscriptionStatus = 'active' | 'canceling';
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceling' | 'canceled' | 'expired';
 export type BillingState = { plan: PlanId; cycle: Cycle; status: SubscriptionStatus };
 export type PendingPlan = { plan: PlanId; cycle: Cycle };
 
-type ModalState = { kind: 'change'; plan: PlanId } | { kind: 'manage' } | null;
+type PlanRecord = {
+  code: PlanId;
+  display_name: string;
+  monthly_price_cents: number;
+  annual_monthly_equivalent_cents: number;
+  seat_limit: number | null;
+  feedback_limit: number | null;
+};
+type SubscriptionRecord = {
+  plan_code: PlanId;
+  billing_cycle: Cycle;
+  status: SubscriptionStatus;
+  provider: 'internal' | 'creem';
+  current_period_start: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+};
 
-export const BILLING_DEFAULT: BillingState = { plan: 'pro', cycle: 'monthly', status: 'active' };
-
-const BL_FEEDBACK_USED = 12842;
-const BL_RENEWAL = new Date(2026, 10, 14);
-
-function blDate(locale: string, date: Date) {
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
-}
-
-function BlMeter({
-  label,
-  used,
-  limit,
-  locale,
-  unlimitedText,
-  limitText,
-}: {
-  label: string;
-  used: number;
-  limit: number | null;
-  locale: string;
-  unlimitedText: string;
-  limitText: string;
+function BlMeter({ label, used, limit, locale, unlimitedText, limitText }: {
+  label: string; used: number; limit: number | null; locale: string; unlimitedText: string; limitText: string;
 }) {
   const nf = new Intl.NumberFormat(locale);
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -51,136 +46,120 @@ function BlMeter({
     <div className="bl-meter">
       <div className="bl-meter-head">
         <span>{label}</span>
-        <strong>{limit ? `${nf.format(used)} / ${nf.format(limit)}` : `${nf.format(used)} · ${unlimitedText}`}</strong>
+        <strong>{limit !== null ? `${nf.format(used)} / ${nf.format(limit)}` : `${nf.format(used)} · ${unlimitedText}`}</strong>
       </div>
-      {limit ? (
+      {limit !== null ? (
         <div className="bl-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
           <i className={over ? 'over' : ''} style={{ width: `${pct}%` }} />
         </div>
-      ) : (
-        <div className="bl-track unlimited" aria-hidden="true"><i /></div>
-      )}
+      ) : <div className="bl-track unlimited" aria-hidden="true"><i /></div>}
       {over && <small className="bl-meter-warn">{limitText}</small>}
     </div>
   );
 }
 
-function BillingView({
-  t,
-  billing,
-  onBillingChange,
-  workspaceName,
-  seatsUsed,
-  checkout,
-  onCheckoutHandled,
-}: {
-  t: Translation;
-  billing: BillingState;
-  onBillingChange: Dispatch<SetStateAction<BillingState>>;
-  workspaceName: string;
-  seatsUsed: number;
-  checkout?: PendingPlan | null;
-  onCheckoutHandled?: () => void;
+function BillingView({ t, workspaceName, organizationId, seatsUsed, requestedPlan }: {
+  t: Translation; workspaceName: string; organizationId: string | null; seatsUsed: number; requestedPlan?: PendingPlan | null;
 }) {
   const b = t.billing;
   const locale = b.locale;
+  const isPt = locale.toLowerCase().startsWith('pt');
+  const simulationEnabled = import.meta.env.VITE_BILLING_SIMULATION_UI === 'true';
+  const copy = isPt
+    ? { loading: 'Carregando dados de cobrança…', loadError: 'Não foi possível carregar os dados de cobrança.', unavailable: 'A alteração de planos e o checkout ainda não estão disponíveis. Sua assinatura não foi modificada.', free: 'Plano gratuito', active: 'Ativo', trialing: 'Período de avaliação', past_due: 'Pagamento pendente', canceling: 'Cancelamento agendado', canceled: 'Cancelado', expired: 'Expirado', provider: 'Provedor', internal: 'ClarithmIA (sem gateway)', period: 'Início do período', end: 'Fim do período', noPeriod: 'Sem período de cobrança definido', noInvoices: 'Nenhuma fatura disponível.', noCard: 'Nenhum método de pagamento cadastrado.', demoNotice: 'O checkout ainda não está conectado. Nenhuma cobrança será realizada nesta etapa.', simulationSuccess: 'Simulação concluída. Os dados da assinatura foram atualizados.', simulationCancel: 'Cancelar assinatura simulada?', simulationResume: 'Retomar assinatura simulada?', cancel: 'Simular cancelamento', resume: 'Retomar assinatura' }
+    : { loading: 'Loading billing data…', loadError: 'Billing data could not be loaded.', unavailable: 'Plan changes and checkout are not available yet. Your subscription was not changed.', free: 'Free plan', active: 'Active', trialing: 'Trialing', past_due: 'Payment pending', canceling: 'Cancellation scheduled', canceled: 'Canceled', expired: 'Expired', provider: 'Provider', internal: 'ClarithmIA (no gateway)', period: 'Period started', end: 'Period ends', noPeriod: 'No billing period defined', noInvoices: 'No invoices available.', noCard: 'No payment method registered.', demoNotice: 'Checkout is not connected yet. No charge will be made at this stage.', simulationSuccess: 'Simulation completed. Subscription data has been updated.', simulationCancel: 'Cancel the simulated subscription?', simulationResume: 'Resume the simulated subscription?', cancel: 'Simulate cancellation', resume: 'Resume subscription' };
 
-  const [viewCycle, setViewCycle] = useState<Cycle>(billing.cycle);
-  const [modal, setModal] = useState<ModalState>(null);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<number | null>(null);
-
-  const current = billing.plan;
-  const isPaid = current !== 'free';
-  const currentPrice = BL_PRICE[current][billing.cycle];
-  const renewalDate = blDate(locale, BL_RENEWAL);
-  const invoiceAmount = billing.cycle === 'annual' ? currentPrice * 12 : currentPrice;
-
-  function showToast(message: string) {
-    setToast(message);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
-  }
+  const [cycle, setCycle] = useState<Cycle>('monthly');
+  const [plans, setPlans] = useState<PlanRecord[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionRecord | null>(null);
+  const [feedbackUsed, setFeedbackUsed] = useState(0);
+  const [memberCount, setMemberCount] = useState(seatsUsed);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
-    return () => {
-      if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!checkout) return;
-    setViewCycle(checkout.cycle);
-    if (checkout.plan !== billing.plan) {
-      setModal({ kind: 'change', plan: checkout.plan });
-    } else {
-      showToast(b.alreadyOnPlan.replace('{plan}', b.plans[checkout.plan].name));
+    let active = true;
+    async function load() {
+      if (!organizationId) {
+        setError(copy.loadError);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      // Match the database enforcement window: feedback usage is counted per UTC calendar month.
+      const now = new Date();
+      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+      const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+      const [planResult, subscriptionResult, feedbackResult, memberResult] = await Promise.all([
+        supabase.from('billing_plans').select('code,display_name,monthly_price_cents,annual_monthly_equivalent_cents,seat_limit,feedback_limit').eq('is_active', true).order('monthly_price_cents'),
+        supabase.from('organization_subscriptions').select('plan_code,billing_cycle,status,provider,current_period_start,current_period_end,cancel_at_period_end').eq('organization_id', organizationId).maybeSingle(),
+        supabase.from('feedback').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).gte('received_at', monthStart).lt('received_at', nextMonthStart),
+        supabase.from('organization_members').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId),
+      ]);
+      if (!active) return;
+      if (planResult.error || subscriptionResult.error || feedbackResult.error || memberResult.error) {
+        setError(copy.loadError);
+      } else {
+        setPlans((planResult.data ?? []) as PlanRecord[]);
+        setSubscription((subscriptionResult.data ?? null) as SubscriptionRecord | null);
+        setFeedbackUsed(feedbackResult.count ?? 0);
+        setMemberCount(memberResult.count ?? 0);
+        if (subscriptionResult.data?.billing_cycle) setCycle(subscriptionResult.data.billing_cycle as Cycle);
+      }
+      setLoading(false);
     }
-    onCheckoutHandled?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void load();
+    return () => { active = false; };
+  }, [organizationId, copy.loadError, refreshToken]);
 
-  useEffect(() => {
-    if (!modal) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') closeModal();
+  const priceOverrides = Object.fromEntries(plans.map((plan) => [plan.code, {
+    monthly: plan.monthly_price_cents / 100,
+    annual: plan.annual_monthly_equivalent_cents / 100,
+  }])) as Partial<Record<PlanId, Record<Cycle, number>>>;
+  const current = subscription?.plan_code ?? 'free';
+  const currentPlan = plans.find((plan) => plan.code === current);
+  const status = subscription?.status ?? 'active';
+  const statusLabel = current === 'free' ? copy.free : copy[status];
+  const money = currentPlan
+    ? (subscription?.billing_cycle === 'annual' ? currentPlan.annual_monthly_equivalent_cents : currentPlan.monthly_price_cents) / 100
+    : BL_PRICE[current][subscription?.billing_cycle ?? 'monthly'];
+  const date = (value: string | null) => value
+    ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
+    : copy.noPeriod;
+
+  async function runSimulation(action: 'change_plan' | 'cancel' | 'resume', plan?: PlanId) {
+    if (!simulationEnabled || saving) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error(isPt ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const response = await fetch('/api/billing/simulate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+        body: JSON.stringify({ action, ...(action === 'change_plan' ? { plan, cycle } : {}) }),
+      });
+      const payload = await response.json() as { error?: { message?: string }; simulated?: boolean };
+      if (!response.ok || !payload.simulated) throw new Error(payload.error?.message || copy.unavailable);
+      setNotice(copy.simulationSuccess);
+      setRefreshToken((value) => value + 1);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : copy.unavailable);
+    } finally {
+      setSaving(false);
     }
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [modal]);
-
-  function closeModal() {
-    setModal(null);
-    setConfirmCancel(false);
   }
 
-  function openChange(plan: PlanId) {
-    setModal({ kind: 'change', plan });
+  function onPlanAction(plan: PlanId, action: PlanAction) {
+    if (action !== 'current' && action !== 'free') {
+      if (simulationEnabled) void runSimulation('change_plan', plan);
+      else setNotice(copy.unavailable);
+    }
   }
-
-  function openManage() {
-    setConfirmCancel(false);
-    setModal({ kind: 'manage' });
-  }
-
-  function confirmChange(plan: PlanId) {
-    onBillingChange({ plan, cycle: viewCycle, status: 'active' });
-    closeModal();
-    showToast(b.toastChanged.replace('{plan}', b.plans[plan].name));
-  }
-
-  function cancelSubscription() {
-    onBillingChange((prev) => ({ ...prev, status: 'canceling' }));
-    closeModal();
-    showToast(b.toastCanceled.replace('{date}', renewalDate));
-  }
-
-  function resumeSubscription() {
-    onBillingChange((prev) => ({ ...prev, status: 'active' }));
-    closeModal();
-    showToast(b.toastResumed);
-  }
-
-  const statusKey = !isPaid ? 'free' : billing.status;
-  const statusText =
-    statusKey === 'free' ? b.status.free : statusKey === 'canceling' ? b.status.canceling.replace('{date}', renewalDate) : b.status.active;
-
-  const summaryLine = !isPaid
-    ? b.noPaymentRequired
-    : billing.status === 'canceling'
-      ? b.endsOn.replace('{date}', renewalDate)
-      : `${b.renewsOn.replace('{date}', renewalDate)} · ${blMoney(locale, currentPrice)}${b.perMonth} · ${billing.cycle === 'annual' ? b.billedAnnually : b.billedMonthly}`;
-
-  const changePlan = modal && modal.kind === 'change' ? modal.plan : null;
-  const isUpgrade = changePlan ? BL_RANK[changePlan] > BL_RANK[current] : false;
-  const newSeatLimit = changePlan ? BL_SEATS[changePlan] : null;
-  const seatWarning = changePlan && !isUpgrade && newSeatLimit !== null && seatsUsed > newSeatLimit;
 
   return (
     <div className="ws-view bl-view">
@@ -190,183 +169,66 @@ function BillingView({
         <p className="ws-sub">{b.subtitle}</p>
       </header>
 
-      {/* ===== Current plan ===== */}
-      <section className="ws-card bl-summary" aria-labelledby="bl-current-title">
-        <div className="bl-summary-main">
-          <p className="bl-label">{b.currentPlan} · {workspaceName}</p>
-          <div className="bl-summary-title">
-            <h2 id="bl-current-title">{b.plans[current].name}</h2>
-            <span className={`bl-status ${statusKey}`}>
-              <i />
-              {statusText}
-            </span>
-          </div>
-          <p className="bl-summary-sub">{summaryLine}</p>
-          <div className="bl-summary-actions">
-            {isPaid ? (
-              <button type="button" className="ws-btn outline" onClick={openManage}>{b.manage}</button>
-            ) : (
-              <button type="button" className="ws-btn primary glow" onClick={() => openChange(BL_RECOMMENDED)}>{b.upgrade}</button>
-            )}
-          </div>
-        </div>
-
-        <div className="bl-usage">
-          <h3>{b.usage}</h3>
-          <BlMeter
-            label={b.seats}
-            used={seatsUsed}
-            limit={BL_SEATS[current]}
-            locale={locale}
-            unlimitedText={b.unlimited}
-            limitText={b.limitReached}
-          />
-          <BlMeter
-            label={b.feedbackVolume}
-            used={BL_FEEDBACK_USED}
-            limit={BL_FEEDBACK[current]}
-            locale={locale}
-            unlimitedText={b.unlimited}
-            limitText={b.limitReached}
-          />
-        </div>
-      </section>
-
-      {/* ===== Plans ===== */}
-      <section aria-labelledby="bl-plans-title">
-        <PlanGrid
-          t={t}
-          cycle={viewCycle}
-          onCycleChange={setViewCycle}
-          current={current}
-          heading={
-            <div>
-              <h2 id="bl-plans-title">{b.comparePlans}</h2>
-              <p>{b.pricesNote}</p>
-            </div>
-          }
-          onAction={(plan, action) => {
-            if (action === 'manage') openManage();
-            else if (action !== 'current') openChange(plan);
-          }}
-        />
-      </section>
-
-      {/* ===== Change plan modal ===== */}
-      {changePlan && (
-        <div
-          className="ws-overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <div className="ws-modal" role="dialog" aria-modal="true" aria-labelledby="bl-change-title">
-            <div className="ws-modal-head">
-              <div>
-                <h2 id="bl-change-title">
-                  {(isUpgrade ? b.confirmUpgradeTitle : b.confirmDowngradeTitle).replace('{plan}', b.plans[changePlan].name)}
-                </h2>
-                <p>{isUpgrade ? b.confirmUpgradeDesc : b.confirmDowngradeDesc}</p>
+      {loading ? (
+        <section className="ws-card bl-summary"><p>{copy.loading}</p></section>
+      ) : error ? (
+        <section className="ws-card bl-summary" role="alert"><p>{error}</p></section>
+      ) : (
+        <>
+          <section className="ws-card bl-summary" aria-labelledby="bl-current-title">
+            <div className="bl-summary-main">
+              <p className="bl-label">{b.currentPlan} · {workspaceName}</p>
+              <div className="bl-summary-title">
+                <h2 id="bl-current-title">{b.plans[current].name}</h2>
+                <span className={`bl-status ${status}`}><i />{statusLabel}</span>
               </div>
-              <button type="button" className="ws-icon-btn" aria-label={b.close} onClick={closeModal}>
-                <BlIcon name="x" size={18} />
-              </button>
-            </div>
-
-            <dl className="bl-rows">
-              <div><dt>{b.rowNewPlan}</dt><dd>{b.plans[changePlan].name}</dd></div>
-              <div><dt>{b.cycle}</dt><dd>{viewCycle === 'annual' ? b.annual : b.monthly}</dd></div>
-              <div>
-                <dt>{b.rowPrice}</dt>
-                <dd>{blMoney(locale, BL_PRICE[changePlan][viewCycle])}{b.perMonth}</dd>
-              </div>
-              <div><dt>{b.rowEffective}</dt><dd>{b.immediately}</dd></div>
-            </dl>
-
-            {seatWarning && newSeatLimit !== null && (
-              <p className="bl-warning">
-                {b.seatWarning.replace('{count}', String(seatsUsed)).replace('{limit}', String(newSeatLimit)).replace('{plan}', b.plans[changePlan].name)}
+              <p className="bl-summary-sub">
+                {current === 'free' ? b.noPaymentRequired : `${blMoney(locale, money)}${b.perMonth} · ${subscription?.billing_cycle === 'annual' ? b.billedAnnually : b.billedMonthly}`}
               </p>
-            )}
-
-            <div className="ws-modal-actions">
-              <button type="button" className="ws-btn ghost" onClick={closeModal}>{b.cancel}</button>
-              <button type="button" className="ws-btn primary" onClick={() => confirmChange(changePlan)}>{b.confirm}</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== Manage subscription modal ===== */}
-      {modal && modal.kind === 'manage' && (
-        <div
-          className="ws-overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeModal();
-          }}
-        >
-          <div className="ws-modal" role="dialog" aria-modal="true" aria-labelledby="bl-manage-title">
-            <div className="ws-modal-head">
-              <div>
-                <h2 id="bl-manage-title">{b.manageTitle}</h2>
-                <p>{b.manageDesc}</p>
-              </div>
-              <button type="button" className="ws-icon-btn" aria-label={b.close} onClick={closeModal}>
-                <BlIcon name="x" size={18} />
-              </button>
-            </div>
-
-            <dl className="bl-rows">
-              <div>
-                <dt>{b.rowPlan}</dt>
-                <dd>{b.plans[current].name} · {billing.cycle === 'annual' ? b.annual : b.monthly}</dd>
-              </div>
-              <div>
-                <dt>{b.rowStatus}</dt>
-                <dd><span className={`bl-status ${statusKey}`}><i />{statusText}</span></dd>
-              </div>
-              <div>
-                <dt>{billing.status === 'canceling' ? b.rowAccessEnds : b.rowNextInvoice}</dt>
-                <dd>
-                  {billing.status === 'canceling' ? renewalDate : `${renewalDate} · ${blMoney(locale, invoiceAmount)}`}
-                </dd>
-              </div>
-              <div>
-                <dt>{b.rowPayment}</dt>
-                <dd className="bl-payment">
-                  <span><BlIcon name="card" size={16} /> Visa •••• 4242</span>
-                  <button type="button" className="bl-link" onClick={() => showToast(b.toastPayment)}>{b.updatePayment}</button>
-                </dd>
-              </div>
-            </dl>
-
-            {confirmCancel ? (
-              <div className="bl-cancel-box">
-                <p>{b.cancelConfirmText.replace('{date}', renewalDate)}</p>
-                <div className="ws-modal-actions">
-                  <button type="button" className="ws-btn ghost" onClick={() => setConfirmCancel(false)}>{b.keepPlan}</button>
-                  <button type="button" className="ws-btn danger" onClick={cancelSubscription}>{b.cancelConfirm}</button>
-                </div>
-              </div>
-            ) : (
-              <div className="ws-modal-actions">
-                {billing.status === 'canceling' ? (
-                  <button type="button" className="ws-btn primary" onClick={resumeSubscription}>{b.resume}</button>
-                ) : (
-                  <button type="button" className="ws-btn danger-ghost" onClick={() => setConfirmCancel(true)}>{b.cancelSub}</button>
+              <div className="bl-summary-actions">
+                <span className="bl-label">{copy.provider}: {subscription?.provider === 'creem' ? 'Creem' : copy.internal}</span>
+                {simulationEnabled && current !== 'free' && status === 'canceling' && (
+                  <button type="button" className="ws-btn primary" disabled={saving} onClick={() => { if (window.confirm(copy.simulationResume)) void runSimulation('resume'); }}>{copy.resume}</button>
                 )}
-                <button type="button" className="ws-btn ghost" onClick={closeModal}>{b.close}</button>
+                {simulationEnabled && current !== 'free' && status !== 'canceling' && (
+                  <button type="button" className="ws-btn danger-ghost" disabled={saving} onClick={() => { if (window.confirm(copy.simulationCancel)) void runSimulation('cancel'); }}>{copy.cancel}</button>
+                )}
               </div>
-            )}
-          </div>
-        </div>
-      )}
+              {subscription?.current_period_start && (
+                <p className="bl-summary-sub">{copy.period}: {date(subscription.current_period_start)}</p>
+              )}
+              {subscription?.current_period_end && (
+                <p className="bl-summary-sub">{copy.end}: {date(subscription.current_period_end)}</p>
+              )}
+            </div>
+            <div className="bl-usage">
+              <h3>{b.usage}</h3>
+              <BlMeter label={b.seats} used={memberCount} limit={currentPlan?.seat_limit ?? BL_SEATS[current]} locale={locale} unlimitedText={b.unlimited} limitText={b.limitReached} />
+              <BlMeter label={b.feedbackVolume} used={feedbackUsed} limit={currentPlan?.feedback_limit ?? BL_FEEDBACK[current]} locale={locale} unlimitedText={b.unlimited} limitText={b.limitReached} />
+            </div>
+          </section>
 
-      {toast && (
-        <div className="ws-toast" role="status" aria-live="polite">
-          <BlIcon name="check" size={15} />
-          <span>{toast}</span>
-        </div>
+          <section aria-labelledby="bl-plans-title">
+            <PlanGrid t={t} cycle={cycle} onCycleChange={setCycle} current={current} priceOverrides={priceOverrides}
+              heading={<div><h2 id="bl-plans-title">{b.comparePlans}</h2><p>{b.pricesNote}</p></div>}
+              onAction={onPlanAction} />
+          </section>
+
+          <section className="ws-card bl-summary" aria-label={isPt ? 'Histórico e pagamento' : 'Invoices and payment'}>
+            <div className="bl-summary-main">
+              <h3>{isPt ? 'Faturas e pagamentos' : 'Invoices & payments'}</h3>
+              <p className="bl-summary-sub">{copy.noInvoices}</p>
+              <p className="bl-summary-sub">{copy.noCard}</p>
+            </div>
+          </section>
+          <p className="bl-summary-sub" role="note">{simulationEnabled ? (isPt ? 'Modo de simulação ativo somente neste Preview. Nenhuma cobrança real será feita.' : 'Simulation mode is enabled only in this Preview. No real charges will be made.') : copy.demoNotice}</p>
+          {requestedPlan && requestedPlan.plan !== current && (
+            <p className="bl-summary-sub" role="status">
+              {isPt ? `Você selecionou o plano ${b.plans[requestedPlan.plan].name}, mas nenhuma assinatura foi alterada porque o checkout ainda não está disponível.` : `You selected the ${b.plans[requestedPlan.plan].name} plan, but no subscription was changed because checkout is not available yet.`}
+            </p>
+          )}
+          {notice && <div className="ws-toast" role="status" aria-live="polite"><BlIcon name="check" size={15} /><span>{notice}</span></div>}
+        </>
       )}
     </div>
   );

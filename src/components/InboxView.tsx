@@ -1,26 +1,90 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
+import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
+import { getAuthToken, supabase } from '@/lib/supabase';
 import FeedbackDetailModal, {
   type FeedbackActionState,
-  type FeedbackChannel,
   type FeedbackItem,
+  type FeedbackAnalysisDetails,
   type FeedbackSentiment,
+  type FeedbackChannel,
 } from '@/components/FeedbackDetailModal';
 
-type ActionsMap = Record<number, FeedbackActionState>;
-
-const CHANNEL_ICONS: Record<FeedbackChannel, IconName> = {
-  appstore: 'appWindow',
-  twitter: 'x',
-  support: 'lifeBuoy',
-};
+type ActionsMap = Record<string, FeedbackActionState>;
 
 const SENTIMENT_ICONS: Record<FeedbackSentiment, IconName> = {
   positive: 'heart',
   neutral: 'minus',
-  critical: 'zap',
+  negative: 'alert',
+  mixed: 'sparkles',
 };
+
+function IntegrationMark({ provider, size = 14 }: { provider: string; size?: number }) {
+  const normalized = provider.toLowerCase().replace(/[-_]/g, '');
+  const markProps = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true as const };
+  if (normalized === 'instagram') return (
+    <svg {...markProps} fill="none">
+      <defs><linearGradient id="inbox-instagram-brand" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop stopColor="#FFB13D"/><stop offset=".48" stopColor="#E1306C"/><stop offset="1" stopColor="#833AB4"/></linearGradient></defs>
+      <rect x="3" y="3" width="18" height="18" rx="5.5" stroke="url(#inbox-instagram-brand)" strokeWidth="2.4"/>
+      <circle cx="12" cy="12" r="4.1" stroke="#E1306C" strokeWidth="2.1"/>
+      <circle cx="17.6" cy="6.6" r="1.35" fill="#F77737"/>
+    </svg>
+  );
+  if (normalized === 'tiktok') return (
+    <svg {...markProps} fill="none">
+      <path d="M14.4 3.2v11.1a4.1 4.1 0 1 1-3.1-4" stroke="#25F4EE" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M17.2 5.4c.6 1.7 1.8 2.7 3.4 3" stroke="#FE2C55" strokeWidth="3.1" strokeLinecap="round"/>
+      <path d="M15.8 3.2v11.1a4.1 4.1 0 1 1-3.1-4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      <path d="M18.6 5.4c.6 1.7 1.8 2.7 3.4 3" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  if (normalized === 'youtube') return (
+    <svg {...markProps}>
+      <rect x="2" y="5" width="20" height="14" rx="4.2" fill="#FF0033"/>
+      <path d="m10 8.5 6 3.5-6 3.5v-7Z" fill="#fff"/>
+    </svg>
+  );
+  if (normalized === 'x' || normalized === 'twitter') return (
+    <svg {...markProps} fill="currentColor" style={{ color: '#fff' }}>
+      <path d="M17.5 3h3l-7.1 8.1L21.7 21h-6l-4.7-6.1L5.6 21H2.5l7.6-8.7L2.3 3h6.1l4.3 5.6L17.5 3zm-1 16h1.7L7.5 4.7H5.7L16.5 19z"/>
+    </svg>
+  );
+  if (normalized === 'appstore') return (
+    <svg {...markProps}>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#0A84FF"/>
+      <path d="m8 17 5.9-10M5.8 13.2h12.4M10.1 17l5.9-10" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  if (normalized === 'playstore' || normalized === 'googleplay') return (
+    <svg {...markProps}>
+      <path d="M4 2.8c-.6.3-1 1-1 1.9v14.6c0 .9.4 1.6 1 1.9l9-9.2L4 2.8Z" fill="#34A853"/>
+      <path d="m4 2.8 11.8 6.9-2.8 2.3-9-9.2Z" fill="#4285F4"/>
+      <path d="m4 21.2 11.8-6.9-2.8-2.3-9 9.2Z" fill="#EA4335"/>
+      <path d="m13 12 2.8-2.3 4.1 2.4c.9.5.9 1.3 0 1.8l-4.1 2.4L13 12Z" fill="#FBBC04"/>
+    </svg>
+  );
+  if (normalized === 'facebook') return (
+    <svg {...markProps}>
+      <circle cx="12" cy="12" r="10" fill="#0866FF"/>
+      <path d="M13.5 21v-7.7h2.6l.4-3h-3V8.4c0-.9.3-1.5 1.5-1.5h1.6V4.2c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1Z" fill="#fff"/>
+    </svg>
+  );
+  if (normalized === 'linkedin') return (
+    <svg {...markProps}>
+      <rect x="2" y="2" width="20" height="20" rx="3" fill="#0A66C2"/>
+      <path d="M7.1 9.5v7.7M7.1 6.8v.1M11 17.2v-7.7m0 3.3c.5-2.6 5.9-3 5.9.6v3.8" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+    </svg>
+  );
+  const normalizedPlatform = (normalized === 'zendesk' ? 'support' : normalized) as PlatformId;
+  const BrandIcon = PLATFORM_ICONS[normalizedPlatform];
+  const brandColor: Record<string, string> = {
+    support: '#20A88A', zendesk: '#20A88A', webhook: '#AAB5BC',
+  };
+  return BrandIcon
+    ? <span style={{ color: brandColor[normalized] ?? '#AAB5BC', display: 'inline-flex' }}><BrandIcon size={size} /></span>
+    : <Icon name="plug" size={size} />;
+}
 
 function initials(name: string): string {
   return name.split(' ').slice(0, 2).map((part) => part[0]).join('');
@@ -36,10 +100,66 @@ function InboxView({
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
-  const [channelFilter, setChannelFilter] = useState<FeedbackChannel | 'all'>('all');
+  const [channelFilter, setChannelFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
+  const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
 
-  const feedbacks = t.inbox.feedbacks as readonly FeedbackItem[];
+  const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
+    if (offset === 0) setLoading(true); else setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
+      const response = await fetch('/api/feedback?limit=50&offset=' + offset, {
+        headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
+      });
+      const payload = await response.json() as {
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
+        pagination?: { nextOffset: number | null }; error?: { message?: string };
+      };
+      if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
+      const rows = (payload.feedbacks ?? []).map((item) => ({
+        author: item.author.name || 'Unknown', handle: item.author.handle || '',
+        channel: (item.channel || item.source || 'support') as FeedbackChannel,
+        sentiment: item.sentiment === 'critical' ? 'negative' : item.sentiment, category: item.category,
+        urgency: item.urgency,
+        time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
+        text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
+        analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons, model: item.analysisModel, schemaVersion: item.analysisSchemaVersion, details: item.analysisDetails },
+      } as FeedbackItem));
+      setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
+      setNextOffset(payload.pagination?.nextOffset ?? null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Falha ao carregar feedbacks.');
+      if (!append) setFeedbacks([]);
+    } finally { setLoading(false); setLoadingMore(false); }
+  }, [t.language]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
+      if (!active || error || !memberships || memberships.length !== 1) return;
+      const orgId = memberships[0].organization_id as string;
+      setOrganizationId(orgId);
+      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state').select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved').eq('organization_id', orgId);
+      if (!active || stateError || !rows) return;
+      const restored: ActionsMap = {};
+      for (const row of rows) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
+      onActionsChange(() => restored);
+    })();
+    return () => { active = false; };
+  }, [onActionsChange]);
+
+  useEffect(() => { void loadFeedbacks(); }, [loadFeedbacks]);
 
   const filtered = useMemo(
     () =>
@@ -48,23 +168,37 @@ function InboxView({
         .filter(
           ({ fb }) =>
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.channel === channelFilter),
+            (channelFilter === 'all' || fb.source === channelFilter) &&
+            (!searchQuery.trim() || [fb.author, fb.handle, fb.text, fb.category, fb.source, fb.channel, fb.analysis?.summary, ...(fb.analysis?.topics ?? [])]
+              .some((value) => String(value ?? '').toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
         ),
-    [feedbacks, sentimentFilter, channelFilter],
+    [feedbacks, sentimentFilter, channelFilter, searchQuery],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
     { id: 'positive', label: t.inbox.sentimentPositive },
     { id: 'neutral', label: t.inbox.sentimentNeutral },
-    { id: 'critical', label: t.inbox.sentimentCritical },
+    { id: 'negative', label: t.inbox.sentimentNegative },
+    { id: 'mixed', label: t.inbox.sentimentMixed },
   ];
 
-  const channelOptions: { id: FeedbackChannel | 'all'; label: string }[] = [
+  const channelLabels: Record<string, string> = {
+    appstore: t.inbox.channelAppStore,
+    x: t.inbox.channelX,
+    support: t.inbox.channelSupport,
+    zendesk: t.inbox.channelSupport,
+    youtube: 'YouTube',
+    instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn',
+    playstore: 'Google Play', webhook: 'Webhook',
+  };
+  const discoveredChannels = Array.from(new Set(feedbacks.map((fb) => String(fb.source || fb.channel || 'support'))));
+  const channelOptions: { id: string; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
-    { id: 'appstore', label: t.inbox.channelAppStore },
-    { id: 'twitter', label: t.inbox.channelTwitter },
-    { id: 'support', label: t.inbox.channelSupport },
+    ...discoveredChannels.map((id) => ({
+      id,
+      label: channelLabels[id.toLowerCase()] ?? id.replace(/[-_]/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    })),
   ];
 
   const closeDetail = useCallback(() => setSelected(null), []);
@@ -74,8 +208,16 @@ function InboxView({
   const nextEntry = selectedPos >= 0 && selectedPos < filtered.length - 1 ? filtered[selectedPos + 1] : null;
   const selectedItem = selected !== null ? feedbacks[selected] : null;
 
-  function patchActions(index: number, patch: Partial<FeedbackActionState>) {
-    onActionsChange((prev) => ({ ...prev, [index]: { ...(prev[index] ?? {}), ...patch } }));
+  async function patchActions(feedbackId: string, patch: Partial<FeedbackActionState>) {
+    const current = actions[feedbackId] ?? {};
+    const next = { ...current, ...patch };
+    onActionsChange((prev) => ({ ...prev, [feedbackId]: next }));
+    if (!organizationId || !/^\\d+$/.test(feedbackId)) return;
+    const { data: auth } = await supabase.auth.getUser();
+    const { error } = await supabase.from('inbox_feedback_state').upsert({ organization_id: organizationId, feedback_id: Number(feedbackId), assigned_team: next.team ?? null, ticket_reference: next.ticket ?? null, is_escalated: next.escalated === true, is_roadmap: next.roadmap === true, is_resolved: next.resolved === true, resolved_at: next.resolved ? new Date().toISOString() : null, created_by: auth.user?.id ?? null, updated_by: auth.user?.id ?? null, updated_at: new Date().toISOString() }, { onConflict: 'organization_id,feedback_id' });
+    if (error) { console.error('[ClarithmIA Inbox] Could not persist feedback state:', error.message); setLoadError(t.language === 'PT' ? 'Não foi possível salvar a ação do Inbox. Tente novamente.' : 'Could not save the Inbox action. Please try again.'); return; }
+    const changedFields = Object.keys(patch);
+    await supabase.from('inbox_activity').insert({ organization_id: organizationId, feedback_id: Number(feedbackId), actor_id: auth.user?.id ?? null, event_type: 'state_updated', details: { fields: changedFields } });
   }
 
   return (
@@ -114,24 +256,36 @@ function InboxView({
                 className={`filter-pill ${channelFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
                 onClick={() => setChannelFilter(opt.id)}
               >
-                {opt.id !== 'all' && <Icon name={CHANNEL_ICONS[opt.id]} size={11} />}
+                {opt.id !== 'all' && <IntegrationMark provider={opt.id} size={12} />}
                 {opt.label}
               </button>
             ))}
           </div>
         </div>
+        <label className="inbox-search">
+          <Icon name="sliders" size={15} />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t.language === 'PT' ? 'Pesquisar feedback, autor ou integração…' : 'Search feedback, author or integration…'}
+            aria-label={t.language === 'PT' ? 'Pesquisar feedbacks' : 'Search feedback'}
+          />
+          {searchQuery && <button type="button" onClick={() => setSearchQuery('')} aria-label={t.language === 'PT' ? 'Limpar pesquisa' : 'Clear search'}><Icon name="x" size={13} /></button>}
+        </label>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks()}>Tentar novamente</button></div>}
+      {loading ? <div className="inbox-empty" role="status"><p>Carregando feedbacks reais…</p></div> : filtered.length === 0 && !loadError ? (
         <div className="inbox-empty"><Icon name="inbox" size={32} /><p>{t.inbox.noResults}</p></div>
       ) : (
         <div className="feedback-list">
           {filtered.map(({ fb, originalIndex }) => {
-            const state = actions[originalIndex] ?? {};
+            const state = actions[String(fb.id)] ?? {};
             return (
               <article
                 className={`feedback-card clickable ${state.resolved ? 'resolved' : ''}`}
-                key={originalIndex}
+                key={fb.id ?? originalIndex}
                 role="button"
                 tabIndex={0}
                 onClick={() => setSelected(originalIndex)}
@@ -147,14 +301,15 @@ function InboxView({
                   <div className="feedback-body">
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
+                      {fb.id && <span className="feedback-id" title={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}>ID {fb.id}</span>}
                       <span className="feedback-handle">{fb.handle}</span>
-                      <span className={`feedback-channel ${fb.channel}`}><Icon name={CHANNEL_ICONS[fb.channel]} size={11} /> {fb.channel === 'appstore' ? t.inbox.channelAppStore : fb.channel === 'twitter' ? t.inbox.channelTwitter : t.inbox.channelSupport}</span>
+                      <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {(fb.source ? channelLabels[fb.source] : undefined) ?? channelLabels[fb.channel] ?? fb.source}</span>
                       <span className="feedback-time">{fb.time}</span>
                     </div>
                     <p className="feedback-text">{fb.text}</p>
                     <div className="feedback-tags">
                       <span className="ai-label">{t.inbox.aiTags}</span>
-                      <span className={`tag-sentiment ${fb.sentiment}`}><Icon name={SENTIMENT_ICONS[fb.sentiment]} size={10} /> {fb.sentiment === 'positive' ? t.inbox.sentimentPositive : fb.sentiment === 'neutral' ? t.inbox.sentimentNeutral : t.inbox.sentimentCritical}</span>
+                      <span className={`tag-sentiment ${fb.sentiment}`}><Icon name={SENTIMENT_ICONS[fb.sentiment]} size={10} /> {fb.sentiment === 'positive' ? t.inbox.sentimentPositive : fb.sentiment === 'neutral' ? t.inbox.sentimentNeutral : fb.sentiment === 'mixed' ? t.inbox.sentimentMixed : t.inbox.sentimentNegative}</span>
                       <span className="tag-category">{t.inbox.labelCategory}: {fb.category}</span>
                       <span className={`tag-urgency ${fb.urgency}`}>{t.inbox.labelUrgency}: {fb.urgency === 'high' ? t.inbox.urgencyHigh : fb.urgency === 'medium' ? t.inbox.urgencyMedium : t.inbox.urgencyLow}</span>
                       {state.ticket && <span className="tag-action"><Icon name="ticket" size={10} /> {state.ticket}</span>}
@@ -171,16 +326,16 @@ function InboxView({
         </div>
       )}
 
+      {nextOffset !== null && !loading && <div className="inbox-load-more"><button className="button button-secondary" disabled={loadingMore} onClick={() => void loadFeedbacks(nextOffset, true)}>{loadingMore ? 'Carregando…' : 'Carregar mais'}</button></div>}
       {selectedItem && selected !== null && selectedPos >= 0 && (
         <FeedbackDetailModal
           key={selected}
           t={t}
           item={selectedItem}
-          index={selected}
           position={selectedPos + 1}
           total={filtered.length}
-          actions={actions[selected] ?? {}}
-          onChange={(patch) => patchActions(selected, patch)}
+          actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
+          onChange={(patch) => { if (selectedItem.id) void patchActions(selectedItem.id, patch); }}
           onClose={closeDetail}
           onPrev={prevEntry ? () => setSelected(prevEntry.originalIndex) : null}
           onNext={nextEntry ? () => setSelected(nextEntry.originalIndex) : null}
