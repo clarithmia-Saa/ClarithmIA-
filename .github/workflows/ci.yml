@@ -96,7 +96,8 @@ jobs:
           import { appendFileSync } from 'node:fs';
           const base = new URL(process.env.SUPABASE_TEST_URL);
           if (base.protocol !== 'https:' || base.hostname !== 'gzxvyfhaxeyurdkqdvwm.supabase.co') {
-            throw new Error('RLS integration tests must use the dedicated secondary Supabase project.');
+            console.error('Configured SUPABASE_TEST_URL host:', base.hostname, 'protocol:', base.protocol);
+  throw new Error('RLS integration tests must use the dedicated secondary Supabase project.');
           }
           if (process.env.SUPABASE_TEST_ORG_A_ID === process.env.SUPABASE_TEST_ORG_B_ID) {
             throw new Error('RLS test organizations must be distinct.');
