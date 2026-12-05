@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh || false }}
+      FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh == true }}
       SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
       SUPABASE_PRIMARY_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_PRIMARY_SERVICE_ROLE_KEY }}
       SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
