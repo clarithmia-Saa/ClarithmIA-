@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import knowledgeIngest from '../server/functions/knowledge-ingest.ts';
 
 type ProviderResult = { status?: string; records?: number; chunks?: number };
+type KnowledgeSnapshot = { version?: number; generatedAt?: string; providers?: Record<string, { source?: Record<string, unknown> | null; documents?: Array<Record<string, unknown>>; chunks?: Array<Record<string, unknown>> }> };
 type IngestResponse = {
   ok?: boolean;
   error?: { code?: string };
@@ -11,9 +13,9 @@ type IngestResponse = {
     totalDocuments?: number;
     superseded?: number;
     providers?: Record<string, ProviderResult>;
-    snapshot?: { version?: number; providers?: Record<string, { documents?: unknown[] }> };
+    snapshot?: KnowledgeSnapshot;
   };
-  snapshot?: { version?: number; providers?: Record<string, { documents?: unknown[] }> };
+  snapshot?: KnowledgeSnapshot;
 };
 
 const audience = 'clarithmia-knowledge-scheduler';
@@ -123,10 +125,59 @@ for (const provider of providers) {
     throw new Error(`Test replication count mismatch for ${provider}.`);
   }
 }
+
+const testSnapshotResponse = await invoke(token, { mode: 'snapshot' });
+const testSnapshot = testSnapshotResponse.snapshot;
+if (testSnapshot?.version !== 1 || !testSnapshot.providers) {
+  throw new Error('Test database parity snapshot is missing or has an unsupported version.');
+}
+
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => key !== 'generatedAt')
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => [key, stableValue(item)]));
+  }
+  return value;
+}
+function canonicalProvider(snapshotValue: KnowledgeSnapshot, provider: string): string {
+  const value = snapshotValue.providers?.[provider];
+  if (!value || !Array.isArray(value.documents) || !Array.isArray(value.chunks)) {
+    throw new Error(`Parity snapshot is incomplete for ${provider} (documents/chunks missing).`);
+  }
+  const documents = [...value.documents].sort((a, b) => String(a.external_id).localeCompare(String(b.external_id)));
+  const chunks = [...value.chunks].sort((a, b) =>
+    String(a.external_id).localeCompare(String(b.external_id)) ||
+    Number(a.chunk_index) - Number(b.chunk_index)
+  );
+  return JSON.stringify(stableValue({ source: value.source ?? null, status: value.source?.status ?? null, documents, chunks }));
+}
+const parity = Object.fromEntries(providers.map((provider) => {
+  const primaryCanonical = canonicalProvider(snapshot as KnowledgeSnapshot, provider);
+  const testCanonical = canonicalProvider(testSnapshot as KnowledgeSnapshot, provider);
+  const primaryHash = createHash('sha256').update(primaryCanonical).digest('hex');
+  const testHash = createHash('sha256').update(testCanonical).digest('hex');
+  const equal = primaryHash === testHash;
+  if (!equal) {
+    const primaryData = snapshot.providers?.[provider];
+    const testData = testSnapshot.providers?.[provider];
+    throw new Error(`Primary/test content parity mismatch for ${provider}: primary docs=${primaryData?.documents?.length ?? 0}, test docs=${testData?.documents?.length ?? 0}, primary chunks=${primaryData?.chunks?.length ?? 0}, test chunks=${testData?.chunks?.length ?? 0}, primary sha256=${primaryHash}, test sha256=${testHash}.`);
+  }
+  return [provider, {
+    status: 'matched',
+    documents: snapshot.providers?.[provider]?.documents?.length ?? 0,
+    chunks: snapshot.providers?.[provider]?.chunks?.length ?? 0,
+    sha256: primaryHash,
+  }];
+}));
 console.log(JSON.stringify({
   phase: 'test_replication',
   totalDocuments: replication.totalDocuments,
   superseded: replication.superseded ?? 0,
   providers: replication.providers,
   replicationCountsValidated: true,
+  contentParityValidated: true,
+  parity,
 }));
