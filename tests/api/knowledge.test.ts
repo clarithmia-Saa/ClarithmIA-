@@ -47,9 +47,9 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
 
 test('OpenAlex uses a server-only API key and paused providers stay visible', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
-  assert.match(source, /status=in\\.\\(active,paused\\)/);
-  assert.match(source, /source\\.status === 'paused'/);
-  assert.match(source, /optionalEnv\\('OPENALEX_API_KEY'\\)/);
+  assert.match(source, /status=in\.\(active,paused\)/);
+  assert.match(source, /source\.status === 'paused'/);
+  assert.match(source, /optionalEnv\('OPENALEX_API_KEY'\)/);
   assert.ok(source.includes("authorization: `Bearer ${apiKey}`"));
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const runner = await read('scripts/knowledge-warehouse-runner.ts');
@@ -60,7 +60,7 @@ test('OpenAlex uses a server-only API key and paused providers stay visible', as
   assert.ok(runner.includes("setDatabaseEnvironment('TEST')"));
   assert.ok(runner.includes("mode: 'replicate'"));
   assert.ok(runner.includes('contentParityValidated: true'));
-  assert.doesNotMatch(workflow, /vercel\\.app\\/api\\/knowledge\\/ingest/);
+  assert.doesNotMatch(workflow, /vercel\.app\/api\/knowledge\/ingest/);
 });
 
 test('Knowledge Warehouse runner collects primary, replicates test, then verifies full parity', async () => {
@@ -134,8 +134,8 @@ test('scheduler runner blocks replication when primary providers are degraded', 
   const collector = await read('server/functions/knowledge-ingest.ts');
   const runner = await read('scripts/knowledge-warehouse-runner.ts');
   assert.match(collector, /deferred: 0/);
-  assert.match(collector, /summary\\.deferred = Number\\(summary\\.deferred\\) \\+ 1/);
-  assert.match(collector, /knowledge\\.ingestion\\.completed/);
+  assert.match(collector, /summary\.deferred = Number\(summary\.deferred\) \+ 1/);
+  assert.match(collector, /knowledge\.ingestion\.completed/);
   assert.ok(runner.includes('function validatePrimary'));
   assert.ok(runner.includes("const operational = providers.filter"));
   assert.ok(runner.includes("const degraded = providers.filter"));
@@ -280,8 +280,8 @@ test('manual scheduler refresh can bypass next_check_at only when explicitly req
   const source = await read('server/functions/knowledge-ingest.ts');
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const runner = await read('scripts/knowledge-warehouse-runner.ts');
-  assert.match(source, /const forceRefresh = body\\.forceRefresh === true/);
-  assert.match(source, /!forceRefresh && Number\\.isFinite\\(dueAt\\) && dueAt > Date\\.now\\(\\)/);
+  assert.match(source, /const forceRefresh = body\.forceRefresh === true/);
+  assert.match(source, /!forceRefresh && Number\.isFinite\(dueAt\) && dueAt > Date\.now\(\)/);
   assert.ok(workflow.includes('force_refresh:'));
   assert.ok(workflow.includes("github.event_name == 'workflow_dispatch' && inputs.force_refresh == true"));
   assert.ok(runner.includes("process.env.FORCE_REFRESH === 'true'"));
@@ -290,9 +290,9 @@ test('manual scheduler refresh can bypass next_check_at only when explicitly req
 test('Knowledge Warehouse scheduler authentication is restricted to the pinned main workflow', async () => {
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const auth = await read('server/lib/knowledge-scheduler-auth.ts');
-  assert.match(workflow, /permissions:\\s+contents: read\\s+id-token: write/);
-  assert.match(workflow, /concurrency:[\\s\\S]*cancel-in-progress: false/);
-  assert.match(auth, /GITHUB_WORKFLOW_REF = .*knowledge-scheduler\\.yml@refs\\/heads\\/main/);
+  assert.match(workflow, /permissions:\s+contents: read\s+id-token: write/);
+  assert.match(workflow, /concurrency:[\s\S]*cancel-in-progress: false/);
+  assert.match(auth, /GITHUB_WORKFLOW_REF = .*knowledge-scheduler\.yml@refs\/heads\/main/);
   assert.ok(auth.includes("['schedule', 'workflow_dispatch']"));
   assert.doesNotMatch(auth, /deployment_status/);
 });
