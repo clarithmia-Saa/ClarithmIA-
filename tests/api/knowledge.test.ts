@@ -127,7 +127,7 @@ test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', asyn
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
   assert.match(source, /abstractText\?: string; license\?: string/);
-  assert.match(source, /CC0\(\?: 1\\\\\.0\?\)\|CC BY/);
+  assert.ok(source.includes("CC BY(?: (?:2\\\\.0|2\\\\.5|3\\\\.0|4\\\\.0))?)$/.test(normalized)"));
   assert.match(source, /reusePolicy === 'abstract_allowed'/);
   assert.match(source, /abstract: item\.abstract/);
   assert.match(source, /license_name: item\.licenseName/);
