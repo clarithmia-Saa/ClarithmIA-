@@ -369,7 +369,7 @@ export default createHandler({
         });
         if (!chunksResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_READ_FAILED', 'Knowledge chunks could not be read for parity snapshot.', { retryable: true });
         const firstPage = await chunksResponse.json() as Array<Record<string, unknown>>;
-        const firstRange = chunksResponse.headers.get('content-range')?.match(/^(\\d+)-(\\d+)\\/(\\d+|\\*)$/);
+        const firstRange = chunksResponse.headers.get('content-range')?.match(/^(\d+)-(\d+)\/(\d+|\*)$/);
         if (!firstRange || firstRange[3] === '*') {
           throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNK_COUNT_UNKNOWN', 'Knowledge chunk count could not be verified; parity snapshot was stopped safely.', { retryable: true });
         }
@@ -392,7 +392,7 @@ export default createHandler({
             });
             if (!response.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_READ_FAILED', 'A knowledge chunk page could not be read for parity snapshot.', { retryable: true });
             const page = await response.json() as Array<Record<string, unknown>>;
-            const pageRange = response.headers.get('content-range')?.match(/^(\\d+)-(\\d+)\\/(\\d+|\\*)$/);
+            const pageRange = response.headers.get('content-range')?.match(/^(\d+)-(\d+)\/(\d+|\*)$/);
             if (page.length !== end - start + 1 || !pageRange || Number(pageRange[1]) !== start || Number(pageRange[3]) !== totalChunks) {
               throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNK_PAGE_INCOMPLETE', 'A knowledge chunk page was truncated or inconsistent; parity snapshot was stopped safely.', { retryable: true });
             }
