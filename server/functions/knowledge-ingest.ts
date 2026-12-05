@@ -2,6 +2,7 @@ import { requireKnowledgeSchedulerAuth } from '../lib/knowledge-scheduler-auth.t
 import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
+import { europePmcAbstractReusePolicy } from '../lib/knowledge-license.ts';
 
 type Source = { id: string; provider: 'openalex' | 'crossref' | 'europepmc'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
 type OpenAlexWork = {
@@ -35,13 +36,6 @@ function openAlexDate(value?: string | null): string | null {
   if (!value) return null;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
-function europePmcAbstractReusePolicy(license?: string): 'abstract_allowed' | 'metadata_only' {
-  const normalized = license?.trim().toUpperCase().replace(/-/g, ' ');
-  // Allow only explicit, commercial-use-compatible licenses. NC, ND, SA and unknown terms stay metadata-only.
-  return normalized && /^(CC0(?: 1\.0)?|CC BY(?: (?:2\.0|2\.5|3\.0|4\.0))?)$/.test(normalized)
-    ? 'abstract_allowed'
-    : 'metadata_only';
 }
 function retryAtFromHeader(value: string | null): string | null {
   if (!value) return null;
@@ -202,14 +196,36 @@ export default createHandler({
         let updatedCount = 0;
         if (documents.length) {
           const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
-          existingUrl.searchParams.set('select', 'external_id');
+          existingUrl.searchParams.set('select', 'external_id,abstract,license_name,reuse_policy');
           existingUrl.searchParams.set('source_id', 'eq.' + source.id);
           const existingResponse = await fetch(existingUrl, {
             headers: { apikey: key, authorization: 'Bearer ' + key },
             signal: AbortSignal.timeout(Math.min(3000, Math.max(700, deadlineAt - Date.now()))),
           });
           if (!existingResponse.ok) throw new Error('existing document lookup failed: ' + existingResponse.status);
-          const existingRows = await existingResponse.json() as Array<{ external_id: string }>;
+          const existingRows = await existingResponse.json() as Array<{ external_id: string; abstract: string | null; license_name: string | null; reuse_policy: string | null }>;
+          const existingById = new Map(existingRows.map((row) => [row.external_id, row]));
+          // Preserve a previously licensed abstract when an upstream response omits
+          // license/abstract fields. An explicit restrictive or unknown license
+          // always wins and clears the previously stored abstract.
+          for (const document of documents) {
+            const existing = existingById.get(document.external_id);
+            const existingLicenseAllowsReuse = Boolean(
+              existing?.abstract &&
+              existing.license_name &&
+              existing.reuse_policy === 'abstract_allowed' &&
+              europePmcAbstractReusePolicy(existing.license_name) === 'abstract_allowed'
+            );
+            const incomingLicenseIsMissing = document.license_name === null;
+            const incomingLicenseStillAllowsReuse = document.reuse_policy === 'abstract_allowed';
+            if (existingLicenseAllowsReuse && (incomingLicenseIsMissing || incomingLicenseStillAllowsReuse) && !document.abstract) {
+              document.abstract = existing!.abstract;
+              document.license_name = existing!.license_name;
+              document.reuse_policy = 'abstract_allowed';
+              document.content_hash = document.external_id + ':' + document.title + ':' + document.abstract;
+              document.metadata = { ...document.metadata, abstractPreservedFromPriorLicensedRecord: true };
+            }
+          }
           const existingIds = new Set(existingRows.map((row) => row.external_id));
           insertedCount = documents.filter((item) => !existingIds.has(item.external_id)).length;
           updatedCount = documents.length - insertedCount;
