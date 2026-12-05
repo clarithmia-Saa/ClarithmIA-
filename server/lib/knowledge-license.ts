@@ -7,7 +7,7 @@ export type EuropePmcReusePolicy = 'abstract_allowed' | 'metadata_only';
  */
 export function europePmcAbstractReusePolicy(license?: string | null): EuropePmcReusePolicy {
   const normalized = license?.trim().toUpperCase().replace(/-/g, ' ');
-  return normalized && /^(CC0(?: 1\\.0)?|CC BY(?: (?:2\\.0|2\\.5|3\\.0|4\\.0))?)$/.test(normalized)
+  return normalized && /^(CC0(?: 1\.0)?|CC BY(?: (?:2\.0|2\.5|3\.0|4\.0))?)$/.test(normalized)
     ? 'abstract_allowed'
     : 'metadata_only';
 }
