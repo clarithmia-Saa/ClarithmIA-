@@ -282,15 +282,14 @@ test('manual scheduler refresh can bypass next_check_at only when explicitly req
 });
 
 
-test('Vercel production deployment dispatches on main trigger a forced knowledge refresh', async () => {
+test('Vercel production deployment_status events on main trigger a forced knowledge refresh', async () => {
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const auth = await read('server/lib/knowledge-scheduler-auth.ts');
-  assert.match(workflow, /repository_dispatch:/);
-  assert.match(workflow, /vercel\.deployment\.succeeded/);
-  assert.match(workflow, /vercel\.deployment\.promoted/);
-  assert.match(workflow, /github\.event\.client_payload\.target == 'production'/);
-  assert.match(workflow, /github\.event\.client_payload\.deployment\.meta\.githubCommitRef == 'main'/);
-  assert.match(workflow, /github\.event\.client_payload\.projectId == 'prj_f5tiHw94eaFsiFKCCbJ4SdTymT9f'/);
-  assert.ok(workflow.includes("FORCE_REFRESH: ${{ github.event_name == 'repository_dispatch'"));
-  assert.match(auth, /'schedule', 'workflow_dispatch', 'repository_dispatch'/);
+  assert.match(workflow, /deployment_status:/);
+  assert.match(workflow, /types:\s*\n\s*- success/);
+  assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
+  assert.match(workflow, /github\.event\.deployment\.environment == 'Production'/);
+  assert.match(workflow, /github\.event\.deployment\.ref == 'main'/);
+  assert.ok(workflow.includes("FORCE_REFRESH: " + "$" + "{{ github.event_name == 'deployment_status'"));
+  assert.match(auth, /'schedule', 'workflow_dispatch', 'deployment_status'/);
 });
