@@ -52,8 +52,35 @@ test('OpenAlex uses a server-only API key and paused providers stay visible', as
   assert.match(source, /optionalEnv\('OPENALEX_API_KEY'\)/);
   assert.match(source, /authorization: `Bearer \$\{apiKey\}`/);
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
-  assert.match(workflow, /'not_configured', 'paused'/);
-  assert.match(workflow, /!\['not_configured', 'paused'\]\.includes/);
+  assert.match(workflow, /Collect and validate the primary database/);
+  assert.match(workflow, /clarithm-ia\.vercel\.app\/api\/knowledge\/ingest/);
+  assert.match(workflow, /includeSnapshot: true/);
+  assert.match(workflow, /Replicate the validated primary snapshot to the test database/);
+  assert.match(workflow, /Primary database remains authoritative/);
+  assert.doesNotMatch(workflow, /Collect test database, validate, then collect primary/);
+});
+
+test('knowledge scheduler collects primary first and treats test replication as best effort', async () => {
+  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  assert.ok(workflow.indexOf('https://clarithm-ia.vercel.app/api/knowledge/ingest') < workflow.indexOf('https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest'));
+  assert.match(workflow, /includeSnapshot: true/);
+  assert.match(workflow, /Primary OpenAlex validation failed/);
+  assert.match(workflow, /Primary provider validation failed/);
+  assert.match(workflow, /Test replication skipped/);
+  assert.match(workflow, /Primary database remains authoritative/);
+});
+
+test('primary snapshot replication validates provenance and reconciles removed documents', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /body\.mode === 'replicate'/);
+  assert.match(source, /snapshot\?\.version !== 1/);
+  assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
+  assert.match(source, /KNOWLEDGE_SNAPSHOT_DUPLICATE/);
+  assert.match(source, /KNOWLEDGE_REPLICATION_READ_FAILED/);
+  assert.match(source, /incomingIdsBySource/);
+  assert.match(source, /status: 'superseded'/);
+  assert.match(source, /includeSnapshot === true/);
+  assert.match(source, /KNOWLEDGE_SNAPSHOT_TOO_LARGE/);
 });
 
 test('chat receives external references without modifying provider routing', async () => {
