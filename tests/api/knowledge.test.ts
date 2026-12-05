@@ -111,3 +111,12 @@ test('Europe PMC is a public metadata provider and Retry-After is honored', asyn
   assert.match(source, /isOpenAccess/);
   assert.match(source, /Math\.min\(parsed, Date\.now\(\) \+ 24 \* 60 \* 60 \* 1000\)/);
 });
+
+
+test('Europe PMC uses patient-feedback terminology rather than generic CX queries', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /patient satisfaction/);
+  assert.match(source, /patient feedback/);
+  assert.match(source, /healthcare service quality/);
+  assert.match(source, /providerTopic/);
+});
