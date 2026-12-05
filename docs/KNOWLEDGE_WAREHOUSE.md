@@ -205,3 +205,14 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The six-hour cron and manual dispatch remain available. The cron still honors `next_check_at`; manual dispatch forces refresh only when explicitly requested.
 - The deployment event is only a trigger. Collection success, eligible licensed abstracts/chunks, and test parity must be verified from the resulting run. Existing pause, deadline, retry, and explicit CC0/CC BY reuse safeguards remain in force.
 - **Activation caveat:** GitHub must receive a production `deployment_status` success event from the Vercel Git integration for this trigger to run. The workflow subscribes directly to this native event and no longer depends on a manually configured Vercel webhook or `repository_dispatch`. Verify the first qualifying production deployment in Actions before treating the automation as operational.
+
+
+## Execução direta pelo GitHub Actions (2026-12-05)
+
+- A rotina agendada não depende mais de deployments, endpoints HTTP ou credenciais da Vercel. A Vercel continua hospedando o site; ela apenas deixa de participar da operação do Knowledge Warehouse nesta fase.
+- O workflow `.github/workflows/knowledge-scheduler.yml` executa `scripts/knowledge-warehouse-runner.ts` diretamente em Node.js 22, reutilizando o handler `server/functions/knowledge-ingest.ts`. Assim, coleta, validação de licenças, geração de chunks, snapshot e replicação continuam usando a mesma implementação do endpoint.
+- A autenticação do runner usa GitHub Actions OIDC com audience `clarithmia-knowledge-scheduler`, validada pelo mesmo verificador do handler. O token é de curta duração; nenhuma chave Supabase é enviada à Vercel.
+- Configurar nos GitHub Actions Secrets: `SUPABASE_PRIMARY_URL`, `SUPABASE_PRIMARY_SERVICE_ROLE_KEY`, `SUPABASE_TEST_URL`, `SUPABASE_TEST_SERVICE_ROLE_KEY` e `OPENALEX_API_KEY`. `CROSSREF_MAILTO` é opcional. As URLs devem apontar, respectivamente, para os projetos Supabase principal e teste. Nunca gravar os valores no repositório.
+- A rotina executa coleta no principal, valida o estado dos provedores, gera snapshot e replica para teste. Diferentemente do fluxo anterior, falhas de replicação ou divergências de contagem fazem o job falhar em vez de serem ignoradas como best effort.
+- A execução usa o mesmo handler da aplicação, não duplica regras de licenciamento e não cria novas Vercel Functions. O cron permanece a cada seis horas e o disparo manual mantém o controle `force_refresh`.
+- A primeira execução após configurar os secrets deve ser acompanhada em Actions. Confirmar sucesso do job e paridade dos documentos/chunks nas duas bases antes de considerar a operação independente plenamente validada.
