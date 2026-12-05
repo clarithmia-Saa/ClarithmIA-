@@ -187,3 +187,11 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The primary collector and test snapshot replication use the same helper, so test chunks are derived from the authoritative primary snapshot rather than independently generated.
 - No schema migration, new table, embedding/vector dependency, paid service, or additional Vercel function was introduced. Chunking runs inside the existing ingestion request and is bounded by existing document and request limits.
 - Limitation: only Europe PMC abstracts are eligible in this iteration; OpenAlex and Crossref remain metadata-only. Chunk generation does not imply that any new abstracts were actually found; the corpus must be rechecked after the next successful collection.
+
+
+## Controlled manual refresh (2026-12-05)
+
+- The scheduler's manual dispatch exposes an optional `force_refresh` boolean, defaulting to false. The recurring six-hour schedule always sends `forceRefresh: false` and continues honoring each provider's `next_check_at`.
+- When an operator explicitly enables the manual input, the primary collector may bypass `next_check_at` for active providers only. Paused providers remain paused; the override does not change provider status, interval configuration, retry history, license checks, or the primary-authoritative replication flow.
+- The force flag is emitted by the pinned `main` workflow only for `workflow_dispatch`; the normal scheduled path cannot request it. Provider-level request deadlines, existing retry/backoff handling, and Europe PMC's explicit CC0/CC BY allowlist remain in force.
+- This is an operational refresh control, not a license override or a guarantee that a provider will return reusable abstracts. Every run must still verify provider outcomes and database parity.
