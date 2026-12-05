@@ -202,6 +202,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Link da execução: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47566477778
 
 
+## Correção de lint na serialização dos chunks (2026-12-05)
+
+- O CI do commit `be8f593` interrompeu a validação no lint, antes dos typechecks: a variável `_documentId` da desestruturação era considerada não utilizada.
+- O código foi ajustado para remover `document_id` por filtragem das entradas do objeto, mantendo todos os demais campos do chunk e adicionando `external_id` como identidade entre projetos.
+- Commit corretivo: `43fa88e`.
+- A correção remove o erro de lint identificado; o CI completo e a execução operacional de paridade ainda precisam ser confirmados.
+
 ## Ajuste de tipagem na validação de paridade (2026-12-05)
 
 - O primeiro CI após a implementação da comparação determinística falhou no typecheck de `server/functions/knowledge-ingest.ts`: a propriedade `document_id` não era reconhecida após a inferência do objeto de chunk.
