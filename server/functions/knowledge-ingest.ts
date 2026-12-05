@@ -358,7 +358,7 @@ export default createHandler({
           if (!identity?.provider || !identity.externalId) {
             throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_CHUNK_ORPHANED', 'A knowledge chunk has no matching document in the snapshot.', { retryable: true });
           }
-          const { document_id: _documentId, ...chunkData } = chunk;
+          const chunkData = Object.fromEntries(Object.entries(chunk).filter(([field]) => field !== 'document_id'));
           const item = { ...chunkData, external_id: identity.externalId };
           const list = chunksByProvider.get(identity.provider) ?? [];
           list.push(item);
