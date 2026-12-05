@@ -82,6 +82,8 @@ test('primary snapshot replication validates provenance and reconciles removed d
   assert.match(source, /status: 'superseded'/);
   assert.match(source, /body\.mode === 'snapshot'/);
   assert.match(source, /KNOWLEDGE_SNAPSHOT_TOO_LARGE/);
+  assert.match(source, /KNOWLEDGE_SNAPSHOT_SOURCE_MISSING/);
+  assert.match(source, /new TextEncoder\(\)\.encode\(JSON\.stringify\(snapshot\)\)\.byteLength/);
 });
 
 test('chat receives external references without modifying provider routing', async () => {
