@@ -47,29 +47,35 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
 
 test('OpenAlex uses a server-only API key and paused providers stay visible', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
-  assert.match(source, /status=in\.\(active,paused\)/);
-  assert.match(source, /source\.status === 'paused'/);
-  assert.match(source, /optionalEnv\('OPENALEX_API_KEY'\)/);
-  assert.match(source, /authorization: `Bearer \$\{apiKey\}`/);
+  assert.match(source, /status=in\\.\\(active,paused\\)/);
+  assert.match(source, /source\\.status === 'paused'/);
+  assert.match(source, /optionalEnv\\('OPENALEX_API_KEY'\\)/);
+  assert.ok(source.includes("authorization: `Bearer ${apiKey}`"));
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
-  assert.match(workflow, /Collect and validate the primary database/);
-  assert.match(workflow, /clarithm-ia\.vercel\.app\/api\/knowledge\/ingest/);
-  assert.match(workflow, /body: JSON\.stringify\(\{ mode: 'snapshot' \}\)/);
-  assert.match(workflow, /Replicate the validated primary snapshot to the test database/);
-  assert.match(workflow, /Primary database remains authoritative/);
-  assert.doesNotMatch(workflow, /Collect test database, validate, then collect primary/);
+  const runner = await read('scripts/knowledge-warehouse-runner.ts');
+  assert.ok(workflow.includes("cron: '17 */6 * * *'"));
+  assert.ok(workflow.includes('node --experimental-strip-types scripts/knowledge-warehouse-runner.ts'));
+  assert.ok(runner.includes("setDatabaseEnvironment('PRIMARY')"));
+  assert.ok(runner.includes("mode: 'snapshot'"));
+  assert.ok(runner.includes("setDatabaseEnvironment('TEST')"));
+  assert.ok(runner.includes("mode: 'replicate'"));
+  assert.ok(runner.includes('contentParityValidated: true'));
+  assert.doesNotMatch(workflow, /vercel\\.app\\/api\\/knowledge\\/ingest/);
 });
 
-test('knowledge scheduler collects primary first and treats test replication as best effort', async () => {
-  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
-  assert.ok(workflow.indexOf('https://clarithm-ia.vercel.app/api/knowledge/ingest') < workflow.indexOf('https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest'));
-  assert.match(workflow, /body: JSON\.stringify\(\{ mode: 'snapshot' \}\)/);
-  assert.match(workflow, /No primary provider completed successfully or was not due/);
-  assert.match(workflow, /Some primary providers are degraded/);
-  assert.match(workflow, /continue-on-error: true/);
-  assert.match(workflow, /VERCEL_AUTOMATION_BYPASS_SECRET \? \{/);
-  assert.match(workflow, /Primary database remains authoritative/);
-  assert.match(workflow, /x-vercel-trusted-oidc-idp-token/);
+test('Knowledge Warehouse runner collects primary, replicates test, then verifies full parity', async () => {
+  const runner = await read('scripts/knowledge-warehouse-runner.ts');
+  const primary = runner.indexOf("setDatabaseEnvironment('PRIMARY')");
+  const collect = runner.indexOf('const primary = await invoke');
+  const snapshot = runner.indexOf("mode: 'snapshot'");
+  const test = runner.indexOf("setDatabaseEnvironment('TEST')");
+  const replicate = runner.indexOf("mode: 'replicate'");
+  const verify = runner.indexOf('const testSnapshotResponse = await invoke');
+  assert.ok(primary >= 0 && primary < collect);
+  assert.ok(collect < snapshot && snapshot < test && test < replicate && replicate < verify);
+  assert.ok(runner.includes("createHash('sha256')"));
+  assert.ok(runner.includes('contentParityValidated: true'));
+  assert.ok(runner.includes('Primary/test content parity mismatch'));
 });
 
 test('primary snapshot replication validates provenance and reconciles removed documents', async () => {
@@ -124,23 +130,17 @@ test('knowledge collector skips sources until next_check_at is due', async () =>
 });
 
 
-test('scheduler diagnostics report deferred providers and keep incomplete collections out of the success gate', async () => {
+test('scheduler runner blocks replication when primary providers are degraded', async () => {
   const collector = await read('server/functions/knowledge-ingest.ts');
-  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  const runner = await read('scripts/knowledge-warehouse-runner.ts');
   assert.match(collector, /deferred: 0/);
-  assert.match(collector, /summary\.deferred = Number\(summary\.deferred\) \+ 1/);
-  assert.match(collector, /knowledge\.ingestion\.completed/);
-  assert.match(collector, /providers: providerStatuses/);
-  assert.match(workflow, /providers: statuses/);
-  assert.match(workflow, /deferred: Number\.isSafeInteger\(body\.summary\.deferred\)/);
-  assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
-  assert.match(workflow, /'not_ready'/);
-  assert.match(workflow, /No primary provider completed successfully or was not due/);
-  assert.match(workflow, /Some primary providers are degraded/);
-  assert.match(workflow, /operationalProviders/);
-  assert.match(workflow, /degradedProviders/);
+  assert.match(collector, /summary\\.deferred = Number\\(summary\\.deferred\\) \\+ 1/);
+  assert.match(collector, /knowledge\\.ingestion\\.completed/);
+  assert.ok(runner.includes('function validatePrimary'));
+  assert.ok(runner.includes("const operational = providers.filter"));
+  assert.ok(runner.includes("const degraded = providers.filter"));
+  assert.ok(runner.includes('Primary provider health gate failed'));
 });
-
 
 test('provider failures expose sanitized status codes instead of raw upstream messages', async () => {
   const collector = await read('server/functions/knowledge-ingest.ts');
@@ -177,7 +177,7 @@ test('Europe PMC prioritizes explicitly reusable CC BY and CC0 records at discov
   assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
 });
 
-test('licensed Europe PMC abstracts are rebuilt into bounded chunks and restrictive content clears old chunks', async () => {
+test('licensed Europe PMC chunks are written before stale indexes are removed', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   for (const fragment of [
     'function splitLicensedAbstract',
@@ -186,10 +186,16 @@ test('licensed Europe PMC abstracts are rebuilt into bounded chunks and restrict
     "reuse_policy !== 'abstract_allowed'",
     "europePmcAbstractReusePolicy(doc.license_name ?? undefined)",
     'knowledge_chunks?on_conflict=document_id,chunk_index',
-    "method: 'DELETE'",
+    'replacement chunks before cleanup',
+    'Obsolete knowledge chunks could not be cleared',
     'syncLicensedAbstractChunks(url, key, source.id',
     'syncLicensedAbstractChunks(url, key, europePmcSourceId',
+    "'Range-Unit': 'items'",
+    'KNOWLEDGE_SNAPSHOT_CHUNK_PAGE_INCOMPLETE',
   ]) assert.ok(source.includes(fragment), 'missing chunking safeguard: ' + fragment);
+  const insertAt = source.indexOf("const insert = await fetch(url + '/rest/v1/knowledge_chunks");
+  const cleanupAt = source.indexOf('const cleanup = await fetch(cleanupUrl');
+  assert.ok(insertAt >= 0 && cleanupAt > insertAt, 'replacement chunks must be stored before stale chunks are deleted');
 });
 
 test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', async () => {
@@ -273,23 +279,20 @@ test('preserved abstract adopts a newly supplied permissive license', () => {
 test('manual scheduler refresh can bypass next_check_at only when explicitly requested', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
-  assert.match(source, /const forceRefresh = body\.forceRefresh === true/);
-  assert.match(source, /!forceRefresh && Number\.isFinite\(dueAt\) && dueAt > Date\.now\(\)/);
-  assert.match(workflow, /force_refresh:/);
-  assert.match(workflow, /github\.event_name == 'workflow_dispatch' && inputs\.force_refresh/);
-  assert.match(workflow, /body: JSON\.stringify\(\{ topic: 'customer experience', forceRefresh \}\)/);
-  assert.ok(workflow.includes('FORCE_REFRESH: ${{ github.event_name'));
+  const runner = await read('scripts/knowledge-warehouse-runner.ts');
+  assert.match(source, /const forceRefresh = body\\.forceRefresh === true/);
+  assert.match(source, /!forceRefresh && Number\\.isFinite\\(dueAt\\) && dueAt > Date\\.now\\(\\)/);
+  assert.ok(workflow.includes('force_refresh:'));
+  assert.ok(workflow.includes("github.event_name == 'workflow_dispatch' && inputs.force_refresh == true"));
+  assert.ok(runner.includes("process.env.FORCE_REFRESH === 'true'"));
 });
 
-
-test('Vercel production deployment_status events on main trigger a forced knowledge refresh', async () => {
+test('Knowledge Warehouse scheduler authentication is restricted to the pinned main workflow', async () => {
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const auth = await read('server/lib/knowledge-scheduler-auth.ts');
-  assert.match(workflow, /deployment_status:/);
-  assert.match(workflow, /types:\s*\n\s*- success/);
-  assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
-  assert.match(workflow, /github\.event\.deployment\.environment == 'Production'/);
-  assert.match(workflow, /github\.event\.deployment\.ref == 'main'/);
-  assert.ok(workflow.includes("FORCE_REFRESH: " + "$" + "{{ github.event_name == 'deployment_status'"));
-  assert.match(auth, /'schedule', 'workflow_dispatch', 'deployment_status'/);
+  assert.match(workflow, /permissions:\\s+contents: read\\s+id-token: write/);
+  assert.match(workflow, /concurrency:[\\s\\S]*cancel-in-progress: false/);
+  assert.match(auth, /GITHUB_WORKFLOW_REF = .*knowledge-scheduler\\.yml@refs\\/heads\\/main/);
+  assert.ok(auth.includes("['schedule', 'workflow_dispatch']"));
+  assert.doesNotMatch(auth, /deployment_status/);
 });
