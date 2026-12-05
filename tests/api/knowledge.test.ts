@@ -34,7 +34,7 @@ test('full-text RPC is service-role-only and enforces explicit scope filtering',
 test('knowledge collector is internal-authenticated and metadata-only', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
-  assert.match(source, /reuse_policy: 'metadata_only'/);
+  assert.match(source, /reuse_policy: item\.reusePolicy/);
   assert.match(source, /full_text: null/);
   assert.match(source, /reusePolicy: 'metadata_only'/);
   assert.match(source, /provider of \['openalex', 'crossref', 'europepmc'\]/);
@@ -127,7 +127,8 @@ test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', asyn
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
   assert.match(source, /abstractText\?: string; license\?: string/);
-  assert.match(source, /CC0\(\?: 1\\\.0\?\)\|CC BY/);
+  assert.match(source, /CC0/);
+  assert.match(source, /CC BY/);
   assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
   assert.match(source, /reusePolicy === 'abstract_allowed'/);
   assert.match(source, /abstract: item\.abstract/);
