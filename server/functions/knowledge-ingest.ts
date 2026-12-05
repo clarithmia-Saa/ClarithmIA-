@@ -88,22 +88,29 @@ export default createHandler({
         throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'A versioned primary knowledge snapshot is required.', { retryable: false });
       }
       const providerNames = ['openalex', 'crossref', 'europepmc'] as const;
-      const registryResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,status,fetch_interval_hours&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
+      const registryResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,status&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
         headers: { apikey: key, authorization: 'Bearer ' + key },
-        signal: AbortSignal.timeout(Math.min(3000, Math.max(700, deadlineAt - Date.now()))),
+        signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
       });
       if (!registryResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_REGISTRY_FAILED', 'Test knowledge source registry could not be loaded.', { retryable: true });
       const targetSources = await registryResponse.json() as Source[];
+      const targetByProvider = new Map(targetSources.map((source) => [source.provider, source]));
+      const sourceIds = providerNames.map((provider) => targetByProvider.get(provider)?.id).filter((id): id is string => Boolean(id));
+      if (sourceIds.length !== providerNames.length) {
+        throw new AppError(409, 'KNOWLEDGE_REPLICATION_SOURCE_MISSING', 'A matching global source is missing in the test database.', { retryable: false });
+      }
+
+      const documents: Array<Record<string, unknown>> = [];
+      const incomingIdsBySource = new Map<string, Set<string>>();
       const replication: Record<string, unknown> = {};
-      let totalDocuments = 0;
       for (const provider of providerNames) {
         const incoming = snapshot.providers[provider];
         if (!incoming || !Array.isArray(incoming.documents) || incoming.documents.length > 500) {
           throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Primary snapshot is incomplete or exceeds the supported document limit.', { retryable: false });
         }
-        const target = targetSources.find((item) => item.provider === provider);
-        if (!target) throw new AppError(409, 'KNOWLEDGE_REPLICATION_SOURCE_MISSING', 'A matching global source is missing in the test database.', { retryable: false, details: { provider } });
-        const documents = incoming.documents.map((raw) => {
+        const target = targetByProvider.get(provider)!;
+        const incomingIds = new Set<string>();
+        const providerDocuments = incoming.documents.map((raw) => {
           if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
             throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Snapshot contains an invalid document.', { retryable: false });
           }
@@ -116,6 +123,8 @@ export default createHandler({
           if (!externalId || externalId.length > 500 || !title || title.length > 2000 || parsedUrl.protocol !== 'https:') {
             throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Snapshot document identity or URL is invalid.', { retryable: false });
           }
+          if (incomingIds.has(externalId)) throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_DUPLICATE', 'Snapshot contains duplicate provider document IDs.', { retryable: false, details: { provider } });
+          incomingIds.add(externalId);
           const licenseName = typeof item.license_name === 'string' ? item.license_name.slice(0, 200) : null;
           const canStoreAbstract = provider === 'europepmc' &&
             item.reuse_policy === 'abstract_allowed' &&
@@ -142,62 +151,47 @@ export default createHandler({
             metadata, status: ['active', 'superseded', 'withdrawn', 'rejected'].includes(String(item.status)) ? item.status : 'active',
           };
         });
-        totalDocuments += documents.length;
-        if (totalDocuments > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the supported total document limit.', { retryable: false });
-        const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
-        existingUrl.searchParams.set('select', 'id,external_id');
-        existingUrl.searchParams.set('source_id', 'eq.' + target.id);
-        existingUrl.searchParams.set('scope', 'eq.global');
-        const existingResponse = await fetch(existingUrl, {
-          headers: { apikey: key, authorization: 'Bearer ' + key },
+        incomingIdsBySource.set(target.id, incomingIds);
+        documents.push(...providerDocuments);
+        replication[provider] = { status: 'validated', records: providerDocuments.length };
+      }
+      if (documents.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the supported total document limit.', { retryable: false });
+
+      const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
+      existingUrl.searchParams.set('select', 'id,source_id,external_id');
+      existingUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
+      existingUrl.searchParams.set('scope', 'eq.global');
+      const existingResponse = await fetch(existingUrl, {
+        headers: { apikey: key, authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+      });
+      if (!existingResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_READ_FAILED', 'Existing test documents could not be checked before replication.', { retryable: true, details: { status: existingResponse.status } });
+      const existingDocuments = await existingResponse.json() as Array<{ id: string; source_id: string; external_id: string }>;
+      const staleIds = existingDocuments.filter((item) => !incomingIdsBySource.get(item.source_id)?.has(item.external_id)).map((item) => item.id);
+
+      if (documents.length) {
+        const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
+          method: 'POST',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(documents),
+          signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'Primary snapshot could not be replicated to the test database.', { retryable: true, details: { status: upsert.status } });
+      }
+      if (staleIds.length) {
+        const staleUrl = new URL(url + '/rest/v1/knowledge_documents');
+        staleUrl.searchParams.set('id', 'in.(' + staleIds.join(',') + ')');
+        const staleUpdate = await fetch(staleUrl, {
+          method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify({ status: 'superseded', updated_at: new Date().toISOString() }),
           signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
         });
-        if (!existingResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_READ_FAILED', 'Existing test documents could not be checked before replication.', { retryable: true, details: { provider, status: existingResponse.status } });
-        const existingDocuments = await existingResponse.json() as Array<{ id: string; external_id: string }>;
-        const incomingIds = new Set(documents.map((item) => item.external_id));
-        const staleIds = existingDocuments.filter((item) => !incomingIds.has(item.external_id)).map((item) => item.id);
-
-        if (documents.length) {
-          const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
-            method: 'POST',
-            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
-            body: JSON.stringify(documents),
-            signal: AbortSignal.timeout(Math.min(5000, Math.max(700, deadlineAt - Date.now()))),
-          });
-          if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'A provider snapshot could not be replicated to the test database.', { retryable: true, details: { provider, status: upsert.status } });
-        }
-        if (staleIds.length) {
-          const staleUrl = new URL(url + '/rest/v1/knowledge_documents');
-          staleUrl.searchParams.set('id', 'in.(' + staleIds.join(',') + ')');
-          const staleUpdate = await fetch(staleUrl, {
-            method: 'PATCH',
-            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: JSON.stringify({ status: 'superseded', updated_at: new Date().toISOString() }),
-            signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
-          });
-          if (!staleUpdate.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_STALE_MARK_FAILED', 'Stale test documents could not be marked as superseded.', { retryable: true, details: { provider, status: staleUpdate.status } });
-        }
-        const sourceState = incoming.source;
-        if (sourceState && typeof sourceState === 'object') {
-          const scheduleUpdate: Record<string, unknown> = {};
-          for (const field of ['last_checked_at', 'last_success_at', 'next_check_at'] as const) {
-            const value = sourceState[field];
-            if (value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))) scheduleUpdate[field] = value;
-          }
-          if (sourceState.status === 'active' || sourceState.status === 'paused') scheduleUpdate.status = sourceState.status;
-          scheduleUpdate.updated_at = new Date().toISOString();
-          const update = await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + target.id, {
-            method: 'PATCH',
-            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: JSON.stringify(scheduleUpdate),
-            signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
-          });
-          if (!update.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_SCHEDULE_FAILED', 'Provider schedule state could not be mirrored to the test database.', { retryable: true, details: { provider, status: update.status } });
-        }
-        replication[provider] = { status: 'replicated', records: documents.length };
+        if (!staleUpdate.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_STALE_MARK_FAILED', 'Stale test documents could not be marked as superseded.', { retryable: true, details: { status: staleUpdate.status } });
       }
-      log.info('knowledge.snapshot.replicated', { totalDocuments, providers: replication });
-      return { body: { ok: true, mode: 'replicate', summary: { totalDocuments, providers: replication } } };
+      for (const provider of providerNames) replication[provider] = { status: 'replicated', records: (snapshot.providers[provider]!.documents ?? []).length };
+      log.info('knowledge.snapshot.replicated', { totalDocuments: documents.length, superseded: staleIds.length, providers: replication });
+      return { body: { ok: true, mode: 'replicate', summary: { totalDocuments: documents.length, superseded: staleIds.length, providers: replication } } };
     }
 
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
@@ -448,6 +442,9 @@ export default createHandler({
         };
       }
       snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
+      if (JSON.stringify(snapshot).length > 450 * 1024) {
+        throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the safe replication payload size.', { retryable: false });
+      }
     }
     return { body: { ok: true, summary, ...(snapshot ? { snapshot } : {}), note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
   },
