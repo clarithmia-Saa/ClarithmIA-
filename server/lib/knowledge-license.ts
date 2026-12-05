@@ -14,6 +14,7 @@ export function europePmcAbstractReusePolicy(license?: string | null): EuropePmc
 
 export type LicensedAbstractRecord = {
   external_id: string;
+  title: string;
   abstract: string | null;
   license_name: string | null;
   reuse_policy: EuropePmcReusePolicy;
@@ -48,7 +49,7 @@ export function preserveLicensedAbstract<T extends LicensedAbstractRecord>(
     abstract: existing!.abstract,
     license_name: licenseName,
     reuse_policy: 'abstract_allowed',
-    content_hash: incoming.content_hash + ':' + existing!.abstract,
+    content_hash: incoming.external_id + ':' + incoming.title + ':' + existing!.abstract,
     metadata: { ...incoming.metadata, abstractPreservedFromPriorLicensedRecord: true },
   };
 }
