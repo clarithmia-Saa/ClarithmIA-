@@ -198,6 +198,7 @@ export default createHandler({
           const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
           existingUrl.searchParams.set('select', 'external_id,abstract,license_name,reuse_policy');
           existingUrl.searchParams.set('source_id', 'eq.' + source.id);
+          existingUrl.searchParams.set('external_id', 'in.(' + documents.map((item) => item.external_id).join(',') + ')');
           const existingResponse = await fetch(existingUrl, {
             headers: { apikey: key, authorization: 'Bearer ' + key },
             signal: AbortSignal.timeout(Math.min(3000, Math.max(700, deadlineAt - Date.now()))),
