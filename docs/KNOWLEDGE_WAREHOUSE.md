@@ -201,6 +201,14 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - O runner validou contagens por provedor e total (`replicationCountsValidated: true`). Isso confirma a execução e a replicação reportada pelo handler, mas **não comprova paridade integral registro a registro, hash a hash ou chunk a chunk**; não houve leitura independente dos dois bancos nesta execução.
 - Link da execução: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47566477778
 
+
+## Ajuste de tipagem na validação de paridade (2026-12-05)
+
+- O primeiro CI após a implementação da comparação determinística falhou no typecheck de `server/functions/knowledge-ingest.ts`: a propriedade `document_id` não era reconhecida após a inferência do objeto de chunk.
+- A correção substituiu a mutação com `delete item.document_id` por desestruturação (`document_id` separado de `chunkData`), preservando os campos do chunk sem o vínculo interno do banco.
+- Commit corretivo: `df87412`.
+- A execução CI posterior e o workflow operacional de coleta/replicação ainda precisam ser verificados. Até lá, a comparação integral permanece implementada, mas não operacionalmente validada.
+
 ## Validação determinística de paridade (2026-12-05)
 
 - O snapshot versionado do handler agora inclui os campos integrais de documentos globais não superseded, estado de cada fonte e chunks associados. IDs internos de documentos e fontes não são usados como identidade entre projetos; chunks são relacionados por provedor + external_id + chunk_index.
