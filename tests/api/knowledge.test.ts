@@ -64,9 +64,10 @@ test('knowledge scheduler collects primary first and treats test replication as 
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   assert.ok(workflow.indexOf('https://clarithm-ia.vercel.app/api/knowledge/ingest') < workflow.indexOf('https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest'));
   assert.match(workflow, /body: JSON\.stringify\(\{ mode: 'snapshot' \}\)/);
-  assert.match(workflow, /Primary OpenAlex validation failed/);
-  assert.match(workflow, /Primary provider validation failed/);
-  assert.match(workflow, /Test replication skipped/);
+  assert.match(workflow, /No primary provider completed successfully or was not due/);
+  assert.match(workflow, /Some primary providers are degraded/);
+  assert.match(workflow, /continue-on-error: true/);
+  assert.match(workflow, /VERCEL_AUTOMATION_BYPASS_SECRET \? \{/);
   assert.match(workflow, /Primary database remains authoritative/);
 });
 
