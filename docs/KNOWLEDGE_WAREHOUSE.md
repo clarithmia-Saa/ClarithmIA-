@@ -115,3 +115,8 @@ The endpoint remains within the centralized `api/index.ts` dispatcher; no Vercel
 ## Retry safety gate correction (2026-12-04)
 
 A future `next_check_at` is not, by itself, evidence that a provider is healthy: it can be a backoff timestamp written after a failed first collection. The collector now reads `last_success_at` from the source registry. Future-scheduled providers with a prior success return `not_due`; providers with no successful ingestion history return `not_ready`. The scheduler recognizes and prints `not_ready` but does not accept it in the test-to-primary gate. This prevents a failed first attempt from being mistaken for a healthy, merely not-due source during its retry delay.
+
+
+## Latest-attempt retry gate correction (2026-12-04)
+
+A prior successful ingestion alone is not enough to classify a future-scheduled source as healthy: a later failed refresh may have written a retry timestamp while leaving the historical `last_success_at` intact. The collector now compares `last_checked_at` with `last_success_at`. A future-scheduled source is `not_due` only when its latest recorded attempt is not newer than its latest success; otherwise it is `not_ready` (with `latest_ingestion_failed` when a previous success exists). The existing test-to-primary gate already rejects `not_ready`, so a failed refresh cannot be hidden by a historical success.
