@@ -87,14 +87,11 @@ jobs:
 
       - name: Replicate the validated primary snapshot to the test database (best effort)
         if: ${{ success() }}
+        continue-on-error: true
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           set -euo pipefail
-          if [ -z "${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
-            echo "::warning::Test replication skipped: VERCEL_AUTOMATION_BYPASS_SECRET is not configured. Primary collection remains successful."
-            exit 0
-          fi
           node --input-type=module <<'NODE'
           import { readFile } from 'node:fs/promises';
           const snapshot = JSON.parse(await readFile('/tmp/clarithmia-knowledge-primary-snapshot.json', 'utf8'));
@@ -124,7 +121,7 @@ jobs:
               headers: {
                 authorization: `Bearer ${oidcToken}`,
                 'content-type': 'application/json',
-                'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+                ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}),
               },
               body: JSON.stringify({ mode: 'replicate', snapshot }),
               signal: AbortSignal.timeout(30000),
