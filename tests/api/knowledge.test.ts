@@ -170,6 +170,13 @@ test('Europe PMC uses patient-feedback terminology rather than generic CX querie
 });
 
 
+test('Europe PMC prioritizes explicitly reusable CC BY and CC0 records at discovery time', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /\(\$\{europePmcTopic\}\) AND \(LICENSE:\"cc by\" OR LICENSE:cc0\)/);
+  assert.match(source, /api\.searchParams\.set\('pageSize', '20'\)/);
+  assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
+});
+
 test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
