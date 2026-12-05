@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 
-type Source = { id: string; provider: 'openalex' | 'crossref'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
+type Source = { id: string; provider: 'openalex' | 'crossref' | 'europepmc'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
 type OpenAlexWork = {
   id?: string; doi?: string | null; title?: string | null; publication_date?: string | null;
   authorships?: Array<{ author?: { display_name?: string } }>;
@@ -15,6 +15,11 @@ type CrossrefWork = {
   DOI?: string; title?: string[]; URL?: string; published?: { 'date-parts'?: number[][] };
   author?: Array<{ given?: string; family?: string }>; publisher?: string;
   type?: string; 'is-referenced-by-count'?: number;
+};
+type EuropePmcWork = {
+  id?: string; source?: string; pmid?: string; pmcid?: string; doi?: string;
+  title?: string; authorString?: string; firstPublicationDate?: string; journalTitle?: string;
+  isOpenAccess?: string; inEPMC?: string;
 };
 const TOPICS = ['customer experience', 'customer satisfaction', 'online reviews', 'service quality', 'audience engagement'];
 
@@ -30,11 +35,25 @@ function openAlexDate(value?: string | null): string | null {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
+function retryAtFromHeader(value: string | null): string | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  const parsed = Number.isFinite(seconds) && value.trim() !== '' ? Date.now() + seconds * 1000 : Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  const bounded = Math.max(Date.now() + 60_000, Math.min(parsed, Date.now() + 24 * 60 * 60 * 1000));
+  return new Date(bounded).toISOString();
+}
 async function fetchPublic<T>(url: string, deadlineAt: number, mailto?: string): Promise<T> {
   const remaining = deadlineAt - Date.now();
   if (remaining < 700) throw new AppError(504, 'KNOWLEDGE_INGESTION_DEADLINE', 'Knowledge collection time budget was reached.', { retryable: true });
   const response = await fetch(url, { headers: { accept: 'application/json', ...(mailto ? { 'User-Agent': 'ClarithmIA Knowledge Collector (mailto:' + mailto + ')' } : {}) }, signal: AbortSignal.timeout(Math.min(8000, remaining)) });
-  if (!response.ok) throw new AppError(response.status === 429 ? 429 : 502, 'KNOWLEDGE_SOURCE_UNAVAILABLE', 'A public knowledge source did not respond successfully.', { retryable: response.status === 429 || response.status >= 500, details: { status: response.status } });
+  if (!response.ok) {
+    const retryAt = retryAtFromHeader(response.headers.get('retry-after'));
+    throw new AppError(response.status === 429 ? 429 : 502, 'KNOWLEDGE_SOURCE_UNAVAILABLE', 'A public knowledge source did not respond successfully.', {
+      retryable: response.status === 429 || response.status >= 500,
+      details: { status: response.status, ...(retryAt ? { retryAt } : {}) },
+    });
+  }
   return await response.json() as T;
 }
 
@@ -52,13 +71,13 @@ export default createHandler({
     })();
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
-    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at&scope=eq.global&status=eq.active&provider=in.(openalex,crossref)', {
+    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at&scope=eq.global&status=eq.active&provider=in.(openalex,crossref,europepmc)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
     const sources = await rowsResponse.json() as Source[];
     const summary: Record<string, unknown> = { topic, inserted: 0, skipped: 0, deferred: 0, providers: {} };
-    for (const provider of ['openalex', 'crossref'] as const) {
+    for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
       const source = sources.find((item) => item.provider === provider);
       if (!source) {
         (summary.providers as Record<string, unknown>)[provider] = { status: 'not_configured' };
@@ -110,7 +129,7 @@ export default createHandler({
               metadata: { citedByCount: work.cited_by_count ?? null, isOpenAccess: work.open_access?.is_oa ?? null, openAccessUrl: work.open_access?.oa_url ?? null, licenseReviewRequired: true, provider: 'OpenAlex' },
             }];
           });
-        } else {
+        } else if (provider === 'crossref') {
           const api = new URL('https://api.crossref.org/works');
           api.searchParams.set('query.title', topic);
           api.searchParams.set('rows', '12');
@@ -127,6 +146,25 @@ export default createHandler({
               publishedAt: dateFromParts(work.published?.['date-parts']),
               authors: (work.author ?? []).map((a) => [a.given, a.family].filter(Boolean).join(' ')).filter(Boolean).slice(0, 12),
               metadata: { publisher: work.publisher ?? null, type: work.type ?? null, citedByCount: work['is-referenced-by-count'] ?? null, licenseReviewRequired: true, provider: 'Crossref' },
+            }];
+          });
+        } else {
+          const api = new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');
+          api.searchParams.set('query', topic);
+          api.searchParams.set('format', 'json');
+          api.searchParams.set('pageSize', '12');
+          api.searchParams.set('resultType', 'core');
+          const payload = await fetchPublic<{ resultList?: { result?: EuropePmcWork[] } }>(api.toString(), deadlineAt);
+          records = (payload.resultList?.result ?? []).flatMap((work) => {
+            if (!work.id || !work.title) return [];
+            const sourceId = work.source || 'MED';
+            const doi = work.doi?.toLowerCase() ?? null;
+            return [{
+              externalId: sourceId + ':' + work.id, doi, title: work.title,
+              url: 'https://europepmc.org/article/' + encodeURIComponent(sourceId) + '/' + encodeURIComponent(work.id),
+              publishedAt: openAlexDate(work.firstPublicationDate),
+              authors: (work.authorString ?? '').split(',').map((author) => author.trim()).filter(Boolean).slice(0, 12),
+              metadata: { pmid: work.pmid ?? null, pmcid: work.pmcid ?? null, journalTitle: work.journalTitle ?? null, isOpenAccess: work.isOpenAccess === 'Y', inEuropePmc: work.inEPMC === 'Y', licenseReviewRequired: true, provider: 'Europe PMC' },
             }];
           });
         }
@@ -181,7 +219,7 @@ export default createHandler({
         if (!run.ok) log.warn('knowledge.ingestion.run_log_failed', { provider, status: run.status });
       } catch (error) {
         const failedAt = new Date().toISOString();
-        const retryAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+        const retryAt = typeof (error instanceof AppError ? error.details?.retryAt : undefined) === 'string' ? String((error as AppError).details?.retryAt) : new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
         const appError = error instanceof AppError ? error : null;
         const upstreamStatus = typeof appError?.details?.status === 'number' ? appError.details.status : undefined;
         const failure = {
