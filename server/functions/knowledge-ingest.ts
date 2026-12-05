@@ -51,7 +51,7 @@ type LicensedChunkDocument = {
 };
 
 function splitLicensedAbstract(text: string, maxLength = 1200, overlap = 160): string[] {
-  const normalized = text.replace(/\\s+/g, ' ').trim();
+  const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
   const chunks: string[] = [];
   let start = 0;
@@ -101,7 +101,7 @@ async function syncLicensedAbstractChunks(
       europePmcAbstractReusePolicy(doc.license_name ?? undefined) !== 'abstract_allowed') return [];
     return splitLicensedAbstract(doc.abstract).map((content, chunkIndex) => ({
       document_id: doc.id, chunk_index: chunkIndex, content, language: doc.language || 'und',
-      token_count: content.split(/\\s+/).filter(Boolean).length,
+      token_count: content.split(/\s+/).filter(Boolean).length,
       content_hash: doc.content_hash + ':chunk:' + chunkIndex,
       metadata: {
         provider: 'Europe PMC', sourceExternalId: doc.external_id,
