@@ -19,7 +19,8 @@ type CrossrefWork = {
 type EuropePmcWork = {
   id?: string; source?: string; pmid?: string; pmcid?: string; doi?: string;
   title?: string; authorString?: string; firstPublicationDate?: string; journalTitle?: string;
-  isOpenAccess?: string; inEPMC?: string;
+  isOpenAccess?: string; inEPMC?: string; citedByCount?: number;
+
 };
 const TOPICS = ['customer experience', 'customer satisfaction', 'online reviews', 'service quality', 'audience engagement'];
 
