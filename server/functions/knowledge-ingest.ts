@@ -178,6 +178,27 @@ export default createHandler({
         });
         if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'Primary snapshot could not be replicated to the test database.', { retryable: true, details: { status: upsert.status } });
       }
+      const sourceStateUpdates = providerNames.map(async (provider) => {
+        const incomingSource = snapshot.providers[provider]?.source;
+        const target = targetByProvider.get(provider)!;
+        if (!incomingSource || typeof incomingSource !== 'object') return;
+        const updateBody: Record<string, unknown> = {};
+        for (const field of ['last_checked_at', 'last_success_at', 'next_check_at'] as const) {
+          const value = incomingSource[field];
+          if (value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))) updateBody[field] = value;
+        }
+        if (incomingSource.status === 'active' || incomingSource.status === 'paused') updateBody.status = incomingSource.status;
+        updateBody.updated_at = new Date().toISOString();
+        const response = await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + target.id, {
+          method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: JSON.stringify(updateBody),
+          signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!response.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_SCHEDULE_FAILED', 'Primary source schedule could not be mirrored to the test database.', { retryable: true, details: { provider, status: response.status } });
+      });
+      await Promise.all(sourceStateUpdates);
+
       if (staleIds.length) {
         const staleUrl = new URL(url + '/rest/v1/knowledge_documents');
         staleUrl.searchParams.set('id', 'in.(' + staleIds.join(',') + ')');
