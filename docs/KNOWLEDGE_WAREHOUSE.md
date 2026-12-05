@@ -45,7 +45,7 @@ The current retrieval baseline is PostgreSQL full-text search: weighted generate
 
 The `vector` extension was absent in the initial inspection of both Supabase projects and remains intentionally uninstalled. Select an embedding model and vector dimension only after a Portuguese/English relevance benchmark. This avoids a premature schema lock-in and avoids paid inference dependencies.
 
-**Current corpus limitation (verified 2026-12-05):** both databases contain 38 global bibliographic records (14 Crossref, 12 Europe PMC and 12 OpenAlex), with matching provider-level content fingerprints after reconciliation. There are zero chunks, zero embeddings, zero stored abstracts and zero full-text records. This metadata catalog is not yet a substantive scientific evidence corpus and does not provide chunk-level or semantic retrieval.
+**Historical corpus snapshot (2026-12-05, before licensed abstract chunk synchronization):** both databases contained 38 global bibliographic records (14 Crossref, 12 Europe PMC and 12 OpenAlex), with matching provider-level content fingerprints after reconciliation. At that point there were zero chunks, zero embeddings, zero stored abstracts and zero full-text records. This is a historical baseline and is superseded by the later scheduler and chunk-generation records below; it must not be read as the current corpus count.
 
 ## Operations
 - Ingestion runs separately from chat requests.
@@ -58,11 +58,11 @@ The `vector` extension was absent in the initial inspection of both Supabase pro
 
 ## Verified implementation status (2026-12-04)
 - OpenAlex and Crossref are registered as global metadata-only sources in both Supabase projects.
-- The metadata full-text migration was applied successfully to test project `gzxvyfhaxeyurdkqdvwm` and primary project `tawvmtfqvcniaoqovpzq`.
+- The metadata full-text migration was applied successfully to test project `gzxvyfhaxeyurdkqdqwm` and primary project `tawvmtfqvcniaoqovpzq`.
 - Verification confirmed the generated search column, GIN index and RPC exist in both databases; a live RPC query for “customer satisfaction” returned the same OpenAlex bibliographic title in both.
 - The server retrieval client now calls the ranked RPC and passes the tenant organization ID. A regression test covers RPC use, scope conditions and service-role-only grants.
 - The commit that introduced the RPC and retrieval client: `77fa6ed` and `0ecd355`; test coverage: `9d17bd0`.
-- No vector extension, embeddings, chunks, or full-text ingestion have been enabled. No Groq routing/provider code was modified in this workstream.
+- No vector extension, embeddings, chunks, or full-text ingestion had been enabled at that historical point. No Groq routing/provider code was modified in this workstream.
 
 ## Follow-up implementation
 1. Confirm CI and Production deployment pass for the primary-first OIDC snapshot scheduler.
@@ -104,23 +104,19 @@ The endpoint remains within the centralized `api/index.ts` dispatcher; no Vercel
 
 **Data quality limitation:** OpenAlex and Crossref currently contribute bibliographic metadata only. We still need abstracts/full-text rights review and chunk ingestion before describing the warehouse as a substantive evidence corpus. The integration acceptance question remains: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
 
-
 ## Scheduler diagnostics correction (2026-12-04)
 - The ingestion response now includes an explicit deferred-provider count and sanitized provider status/error codes (HTTP class, upstream HTTP status and retryability); it does not log raw upstream messages, tokens, credentials, response bodies, or source URLs.
 - The GitHub workflow prints the test/primary provider status summary before applying the gate. Unknown statuses, provider failures, and `deferred_deadline` remain failures; only configured providers with `succeeded` or `not_due` permit progression.
 - A failed test gate still prevents the primary database step from running. This is intentional: a deadline-deferred provider is not treated as a successful collection.
 - The collector retains its existing 8-second request deadline and sequential provider processing. This correction improves diagnosis and safe gating without increasing serverless duration or concurrency; provider parallelization is a separate optimization requiring its own bounded-request and shared-storage review.
 
-
 ## Retry safety gate correction (2026-12-04)
 
 A future `next_check_at` is not, by itself, evidence that a provider is healthy: it can be a backoff timestamp written after a failed first collection. The collector now reads `last_success_at` from the source registry. Future-scheduled providers with a prior success return `not_due`; providers with no successful ingestion history return `not_ready`. The scheduler recognizes and prints `not_ready` but does not accept it in the test-to-primary gate. This prevents a failed first attempt from being mistaken for a healthy, merely not-due source during its retry delay.
 
-
 ## Latest-attempt retry gate correction (2026-12-04)
 
 A prior successful ingestion alone is not enough to classify a future-scheduled source as healthy: a later failed refresh may have written a retry timestamp while leaving the historical `last_success_at` intact. The collector now compares `last_checked_at` with `last_success_at`. A future-scheduled source is `not_due` only when its latest recorded attempt is not newer than its latest success; otherwise it is `not_ready` (with `latest_ingestion_failed` when a previous success exists). The existing test-to-primary gate already rejects `not_ready`, so a failed refresh cannot be hidden by a historical success.
-
 
 ## Alternative academic source and provider resilience (2026-12-05)
 
@@ -132,7 +128,6 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
 - Integration acceptance question: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Europe PMC meets the usefulness test for biomedical research, but not as a global all-domain source.
 
-
 ## License-gated Europe PMC abstract enrichment (2026-12-05)
 
 - Europe PMC requests the `core` result shape to obtain the abstract and record-level license metadata.
@@ -141,7 +136,6 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Full text remains null for every provider. Existing OpenAlex and Crossref records remain metadata-only.
 - This is a conservative commercial-reuse allowlist, not a legal determination. License metadata must be present and explicit per record.
 - No additional Vercel function, provider request fan-out, or paid dependency was added.
-
 
 ## Abstract license and refresh safeguards (2026-12-05)
 
@@ -152,7 +146,6 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Behavioral tests cover allowed/rejected license families, missing license, preservation of previously licensed abstracts, restrictive-license revocation, and incomplete prior license evidence.
 - The collector still performs a bounded existing-document lookup before upsert. No new Vercel function, database migration, paid dependency, or provider fan-out was added.
 
-
 ## Scheduler recovery and data-parity verification (2026-12-05)
 
 - Historical behavior before the primary-authoritative scheduler: the workflow required OpenAlex to return `succeeded` or `not_due` in test before calling Production. That gate was subsequently replaced because Production is now authoritative.
@@ -162,7 +155,6 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - This mismatch motivated the primary-authoritative snapshot replication documented below. The former independent upstream searches are no longer part of the scheduler's test synchronization path.
 - Europe PMC returned no abstracts eligible for the explicit reuse allowlist in the latest verified corpus; all 38 documents remain metadata_only. This is not a license bypass or ingestion failure. Chunk creation and embeddings remain pending.
 
-
 ## Primary-authoritative snapshot replication (2026-12-05)
 
 - The scheduler order is now Production first (`https://clarithm-ia.vercel.app/api/knowledge/ingest`), followed by a best-effort replication request to the protected test deployment. The GitHub OIDC JWT is passed both as the application Bearer identity and as Vercel's `x-vercel-trusted-oidc-idp-token` Deployment Protection header. The required external Trusted Sources rule must be verified in Vercel Settings → Deployment Protection; project metadata/API reads do not expose enough information to prove that this rule is active. Restrict it to the exact GitHub repository, `main` scheduler workflow, audience, and `schedule`/`workflow_dispatch` events, with access only to Preview. If the rule is absent, the optional `VERCEL_AUTOMATION_BYPASS_SECRET` header is the fallback when configured. The test step runs only after primary collection and validation succeeds; its failures are warnings and do not reverse primary success.
@@ -171,11 +163,10 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - No test-side provider search is performed during replication. This prevents independent upstream ranking changes from creating new content drift. The primary database remains authoritative; the next scheduled run retries test replication if it previously failed.
 - CI and deployment verification are required before claiming the new flow operational. No new serverless function or database migration was introduced.
 
-
 ## Reusable-content discovery refinement (2026-12-05)
 
 - Europe PMC discovery now combines the existing patient-experience topic query with an upstream license filter for CC BY and CC0, and requests up to 20 candidates per scheduled collection instead of 12. The collector still independently validates the returned license against the explicit CC0/CC BY allowlist before storing any abstract; an upstream filter is a relevance optimization, not license evidence.
-- Abstracts remain capped, full text remains disabled, and records with missing, unknown, or restrictive licenses remain metadata-only. No additional provider, Vercel function, database migration, paid dependency, or storage table was introduced.
+- Abstracts remain capped, full text remains disabled, and records with missing, unknown, or restrictive licenses remain metadata-only. No additional provider, Vercel function, database migration, paid dependency, or provider fan-out was added.
 - Integration quality check: this source contributes reusable research evidence about patient experience and satisfaction, but it is not itself a customer-feedback intake channel. The product must still assess each actual feedback-source integration by asking: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
 
 ## License-gated abstract chunk generation (2026-12-05)
@@ -188,7 +179,6 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - No schema migration, new table, embedding/vector dependency, paid service, or additional Vercel function was introduced. Chunking runs inside the existing ingestion request and is bounded by existing document and request limits.
 - Limitation: only Europe PMC abstracts are eligible in this iteration; OpenAlex and Crossref remain metadata-only. Chunk generation does not imply that any new abstracts were actually found; the corpus must be rechecked after the next successful collection.
 
-
 ## Controlled manual refresh (2026-12-05)
 
 - The scheduler's manual dispatch exposes an optional `force_refresh` boolean, defaulting to false. The recurring six-hour schedule always sends `forceRefresh: false` and continues honoring each provider's `next_check_at`.
@@ -196,11 +186,23 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The force flag is emitted by the pinned `main` workflow only for `workflow_dispatch`; the normal scheduled path cannot request it. Provider-level request deadlines, existing retry/backoff handling, and Europe PMC's explicit CC0/CC BY allowlist remain in force.
 - This is an operational refresh control, not a license override or a guarantee that a provider will return reusable abstracts. Every run must still verify provider outcomes and database parity.
 
-
-
-
 ## Retirada temporária da dependência operacional da Vercel (2026-12-05)
 
 - A automação baseada em `deployment_status` e endpoints HTTP da Vercel foi desativada no workflow atual. A seção anterior permanece apenas como histórico da implementação que foi substituída.
 - O Knowledge Warehouse agora é executado diretamente pelo GitHub Actions, via `scripts/knowledge-warehouse-runner.ts`, reutilizando o handler existente e mantendo o cron de seis em seis horas e o disparo manual.
 - A Vercel permanece como hospedagem do site; não participa da coleta nem da replicação nesta fase.
+
+## Validação do runner direto e execução agendada #12 (2026-12-05)
+
+- O commit `d3e8cd0` corrigiu a expressão de `FORCE_REFRESH`: ela só pode ser verdadeira em `workflow_dispatch` quando `inputs.force_refresh == true`. O cron não consegue ativar atualização forçada.
+- A execução agendada #12 concluiu com `success` no job de coleta, snapshot e replicação. O log confirmou `FORCE_REFRESH: false`, e os três provedores retornaram `not_due`; portanto, não houve chamadas de coleta upstream desnecessárias nessa execução.
+- O snapshot do banco principal reportou 56 documentos: 12 OpenAlex, 14 Crossref e 30 Europe PMC.
+- A replicação no banco de teste reportou 56 documentos, com 12 OpenAlex, 14 Crossref e 30 Europe PMC. A sincronização de chunks licenciados reportou 30 documentos Europe PMC e 35 chunks.
+- O runner validou contagens por provedor e total (`replicationCountsValidated: true`). Isso confirma a execução e a replicação reportada pelo handler, mas **não comprova paridade integral registro a registro, hash a hash ou chunk a chunk**; não houve leitura independente dos dois bancos nesta execução.
+- Link da execução: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47566477778
+
+## Próxima melhoria de integridade (pendente)
+
+- Evoluir a validação de contagens para uma comparação determinística de paridade entre primary e test: identidade do documento, `content_hash`, `version_status`, campos de licença/reuso e identidade/proveniência dos chunks.
+- A verificação deve ocorrer no runner sem expor service-role keys, com consultas limitadas e resposta resumida (hashes agregados/diferenças), e sem acrescentar uma Vercel Serverless Function.
+- Antes de implementar, confirmar o contrato de snapshot/replicação e os limites de tamanho/tempo do runner; não tratar igualdade de contagem como prova de igualdade de conteúdo.
