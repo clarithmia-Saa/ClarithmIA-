@@ -23,7 +23,8 @@
   },
   "include": [
     "api/**/*.ts",
-    "server/**/*.ts"
+    "server/**/*.ts",
+    "scripts/knowledge-warehouse-runner.ts"
   ],
   "exclude": [
     "tests"
