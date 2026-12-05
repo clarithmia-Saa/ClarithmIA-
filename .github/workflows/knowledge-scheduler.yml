@@ -45,7 +45,7 @@ jobs:
           const raw = await response.text();
           let body;
           try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
-          if (!response.ok || body.ok !== true || !body.summary?.providers || body.snapshot?.version !== 1 || !body.snapshot?.providers) {
+          if (!response.ok || body.ok !== true || !body.summary?.providers) {
             console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, errorCode: body?.error?.code ?? 'invalid_snapshot' }));
             throw new Error(`Primary collection or snapshot failed (HTTP ${response.status}). Test replication was not attempted.`);
           }
@@ -59,7 +59,7 @@ jobs:
             skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
             deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
             providers: statuses,
-            snapshotVersion: body.snapshot.version,
+            primaryValidated: true,
           }));
           const openAlex = body.summary.providers.openalex;
           if (!openAlex || !['succeeded', 'not_due'].includes(openAlex.status)) {
@@ -69,8 +69,20 @@ jobs:
             const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`);
             throw new Error(`Primary provider validation failed (${invalid.join(', ') || 'no configured providers'}); no test replication attempted.`);
           }
+          const snapshotResponse = await fetch(endpoint, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ mode: 'snapshot' }),
+            signal: AbortSignal.timeout(15000),
+          });
+          const snapshotRaw = await snapshotResponse.text();
+          let snapshotBody;
+          try { snapshotBody = JSON.parse(snapshotRaw); } catch { throw new Error(`Primary snapshot endpoint returned non-JSON (HTTP ${snapshotResponse.status}).`); }
+          if (!snapshotResponse.ok || snapshotBody.ok !== true || snapshotBody.snapshot?.version !== 1 || !snapshotBody.snapshot?.providers) {
+            throw new Error(`Primary snapshot creation failed (HTTP ${snapshotResponse.status}, ${snapshotBody?.error?.code ?? 'invalid_snapshot'}).`);
+          }
           const { writeFile } = await import('node:fs/promises');
-          await writeFile('/tmp/clarithmia-knowledge-primary-snapshot.json', JSON.stringify(body.snapshot), { mode: 0o600 });
+          await writeFile('/tmp/clarithmia-knowledge-primary-snapshot.json', JSON.stringify(snapshotBody.snapshot), { mode: 0o600 });
           NODE
 
       - name: Replicate the validated primary snapshot to the test database (best effort)
