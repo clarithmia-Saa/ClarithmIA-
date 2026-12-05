@@ -307,7 +307,7 @@ export default createHandler({
         topic === TOPICS[2] ? '"patient feedback"' :
         topic === TOPICS[3] ? '"healthcare service quality"' :
         topic === TOPICS[4] ? '"patient engagement"' : '"patient experience"';
-      const providerTopic = provider === 'europepmc' ? `(${europePmcTopic}) AND (LICENSE:"cc by" OR LICENSE:cc0)` : topic;
+      const providerTopic = provider === 'europepmc' ? `(${europePmcTopic}) AND (LICENSE:"cc by" OR LICENSE:"cc0")` : topic;
       let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; abstract: string | null; licenseName: string | null; reusePolicy: 'abstract_allowed' | 'metadata_only'; metadata: Record<string, unknown> }> = [];
       try {
         if (provider === 'openalex') {
