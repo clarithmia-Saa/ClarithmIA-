@@ -221,6 +221,42 @@ export default createHandler({
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
     const sources = await rowsResponse.json() as Source[];
+    if (body.mode === 'snapshot') {
+      const sourceIds = sources.map((source) => source.id);
+      if (sourceIds.length === 0) throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_EMPTY', 'Primary source registry is empty; no snapshot can be produced.', { retryable: true });
+      const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
+      docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('scope', 'eq.global');
+      docsUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
+      docsUrl.searchParams.set('limit', '501');
+      const docsResponse = await fetch(docsUrl, {
+        headers: { apikey: key, authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
+      });
+      if (!docsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_READ_FAILED', 'Primary database snapshot could not be read.', { retryable: true });
+      const primaryDocuments = await docsResponse.json() as Array<Record<string, unknown>>;
+      if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
+      const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
+      const providerSnapshot: Record<string, unknown> = {};
+      for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
+        const source = sources.find((item) => item.provider === provider);
+        providerSnapshot[provider] = {
+          status: source?.status ?? 'not_configured',
+          source: source ? {
+            status: source.status,
+            last_checked_at: source.last_checked_at ?? null,
+            last_success_at: source.last_success_at ?? null,
+            next_check_at: source.next_check_at ?? null,
+          } : null,
+          documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map(({ source_id: _sourceId, ...item }) => item),
+        };
+      }
+      const snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
+      if (JSON.stringify(snapshot).length > 450 * 1024) {
+        throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the safe replication payload size.', { retryable: false });
+      }
+      return { body: { ok: true, mode: 'snapshot', snapshot } };
+    }
     const summary: Record<string, unknown> = { topic, inserted: 0, skipped: 0, deferred: 0, providers: {} };
     for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
       const source = sources.find((item) => item.provider === provider);
@@ -428,45 +464,6 @@ export default createHandler({
       deferred: summary.deferred,
       providers: providerStatuses,
     });
-    let snapshot: Record<string, unknown> | undefined;
-    if (body.includeSnapshot === true) {
-      const sourceIds = sources.map((source) => source.id);
-      if (sourceIds.length === 0) throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_EMPTY', 'Primary source registry is empty; no snapshot can be produced.', { retryable: true });
-      const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
-      docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
-      docsUrl.searchParams.set('scope', 'eq.global');
-      docsUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
-      docsUrl.searchParams.set('limit', '501');
-      const docsResponse = await fetch(docsUrl, {
-        headers: { apikey: key, authorization: 'Bearer ' + key },
-        signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
-      });
-      if (!docsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_READ_FAILED', 'Primary database snapshot could not be read.', { retryable: true });
-      const primaryDocuments = await docsResponse.json() as Array<Record<string, unknown>>;
-      if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
-      const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
-      const providerSnapshot: Record<string, unknown> = {};
-      const snapshotAt = new Date().toISOString();
-      for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
-        const source = sources.find((item) => item.provider === provider);
-        const providerResult = (summary.providers as Record<string, { status?: string; nextCheckAt?: string }>)[provider];
-        const wasCollected = providerResult?.status === 'succeeded';
-        providerSnapshot[provider] = {
-          status: providerResult?.status ?? 'unknown',
-          source: source ? {
-            status: source.status,
-            last_checked_at: wasCollected ? snapshotAt : source.last_checked_at ?? null,
-            last_success_at: wasCollected ? snapshotAt : source.last_success_at ?? null,
-            next_check_at: wasCollected ? providerResult?.nextCheckAt ?? source.next_check_at ?? null : source.next_check_at ?? null,
-          } : null,
-          documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map(({ source_id: _sourceId, ...item }) => item),
-        };
-      }
-      snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
-      if (JSON.stringify(snapshot).length > 450 * 1024) {
-        throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the safe replication payload size.', { retryable: false });
-      }
-    }
     return { body: { ok: true, summary, ...(snapshot ? { snapshot } : {}), note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
   },
 });
