@@ -29,7 +29,7 @@ export type LicensedAbstractRecord = {
  */
 export function preserveLicensedAbstract<T extends LicensedAbstractRecord>(
   incoming: T,
-  existing?: Pick<LicensedAbstractRecord, 'abstract' | 'license_name' | 'reuse_policy'>
+  existing?: { abstract: string | null; license_name: string | null; reuse_policy: string | null }
 ): T {
   const existingLicenseAllowsReuse = Boolean(
     existing?.abstract &&
