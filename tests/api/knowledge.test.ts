@@ -285,10 +285,10 @@ test('manual scheduler refresh can bypass next_check_at only when explicitly req
 test('successful Vercel production deployments on main trigger a forced knowledge refresh', async () => {
   const workflow = await read('.github/workflows/knowledge-scheduler.yml');
   const auth = await read('server/lib/knowledge-scheduler-auth.ts');
-  assert.match(workflow, /on:\\n  deployment_status:/);
+  assert.ok(workflow.includes('on:\n  deployment_status:'));
   assert.match(workflow, /github\.event\.deployment_status\.state == 'success'/);
   assert.match(workflow, /github\.event\.deployment\.environment == 'Production'/);
   assert.match(workflow, /github\.event\.deployment\.ref == 'main'/);
-  assert.match(workflow, /FORCE_REFRESH: \\$\{\\{ github\.event_name == 'deployment_status'/);
+  assert.ok(workflow.includes("FORCE_REFRESH: ${{ github.event_name == 'deployment_status'"));
   assert.match(auth, /'schedule', 'workflow_dispatch', 'deployment_status'/);
 });
