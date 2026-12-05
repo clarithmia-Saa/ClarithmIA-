@@ -128,5 +128,5 @@ console.log(JSON.stringify({
   totalDocuments: replication.totalDocuments,
   superseded: replication.superseded ?? 0,
   providers: replication.providers,
-  parityValidated: true,
+  replicationCountsValidated: true,
 }));
