@@ -1,6 +1,7 @@
 name: ClarithmIA Knowledge Warehouse Scheduler
 
 on:
+  deployment_status:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   collect:
+    if: ${{ github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && (github.event.deployment.environment == 'Production' || github.event.deployment.environment == 'production') && github.event.deployment.ref == 'main') }}
     name: Collect primary first, then replicate validated snapshot to test
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -28,7 +30,9 @@ jobs:
       - name: Collect and validate the primary database
         id: primary
         env:
-          FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh }}
+          FORCE_REFRESH: ${{ github.event_name == 'deployment_status' || (github.event_name == 'workflow_dispatch' && inputs.force_refresh) }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_DEPLOYMENT_ID: ${{ github.event.deployment.id }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -66,6 +70,8 @@ jobs:
           console.log(JSON.stringify({
             environment: 'primary',
             forceRefresh,
+            trigger: process.env.GITHUB_EVENT_NAME,
+            deploymentId: process.env.GITHUB_EVENT_NAME === 'deployment_status' ? process.env.GITHUB_DEPLOYMENT_ID : undefined,
             inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
             skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
             deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
