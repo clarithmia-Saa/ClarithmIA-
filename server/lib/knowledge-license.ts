@@ -11,3 +11,44 @@ export function europePmcAbstractReusePolicy(license?: string | null): EuropePmc
     ? 'abstract_allowed'
     : 'metadata_only';
 }
+
+export type LicensedAbstractRecord = {
+  external_id: string;
+  abstract: string | null;
+  license_name: string | null;
+  reuse_policy: EuropePmcReusePolicy;
+  content_hash: string;
+  metadata: Record<string, unknown>;
+};
+
+/**
+ * Preserve a previously licensed abstract when a refresh omits it and omits
+ * the license. An explicit restrictive/unknown license always overrides the
+ * old permission and must not retain the old abstract.
+ */
+export function preserveLicensedAbstract<T extends LicensedAbstractRecord>(
+  incoming: T,
+  existing?: Pick<LicensedAbstractRecord, 'abstract' | 'license_name' | 'reuse_policy'>
+): T {
+  const existingLicenseAllowsReuse = Boolean(
+    existing?.abstract &&
+    existing.license_name &&
+    existing.reuse_policy === 'abstract_allowed' &&
+    europePmcAbstractReusePolicy(existing.license_name) === 'abstract_allowed'
+  );
+  if (!existingLicenseAllowsReuse || incoming.abstract) return incoming;
+
+  const incomingLicenseIsMissing = incoming.license_name === null;
+  const incomingLicenseAllowsReuse = incoming.reuse_policy === 'abstract_allowed';
+  if (!incomingLicenseIsMissing && !incomingLicenseAllowsReuse) return incoming;
+
+  const licenseName = incoming.license_name ?? existing!.license_name!;
+  return {
+    ...incoming,
+    abstract: existing!.abstract,
+    license_name: licenseName,
+    reuse_policy: 'abstract_allowed',
+    content_hash: incoming.content_hash + ':' + existing!.abstract,
+    metadata: { ...incoming.metadata, abstractPreservedFromPriorLicensedRecord: true },
+  };
+}
