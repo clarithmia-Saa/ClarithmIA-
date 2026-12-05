@@ -108,7 +108,7 @@ test('provider failures expose sanitized status codes instead of raw upstream me
 test('Europe PMC is a public metadata provider and Retry-After is honored', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /www\.ebi\.ac\.uk\/europepmc\/webservices\/rest\/search/);
-  assert.match(source, /resultType', 'lite'/);
+  assert.match(source, /resultType', 'core'/);
   assert.match(source, /isOpenAccess/);
   assert.match(source, /Math\.min\(parsed, Date\.now\(\) \+ 24 \* 60 \* 60 \* 1000\)/);
 });
@@ -127,9 +127,8 @@ test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', asyn
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
   assert.match(source, /abstractText\?: string; license\?: string/);
-  assert.ok(source.includes('CC0'));
-  assert.ok(source.includes('CC BY'));
-  assert.match(source, /normalized/);
+  assert.match(source, /CC0\(\?: 1\\\.0\?\)\|CC BY/);
+  assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
   assert.match(source, /reusePolicy === 'abstract_allowed'/);
   assert.match(source, /abstract: item\.abstract/);
   assert.match(source, /license_name: item\.licenseName/);
