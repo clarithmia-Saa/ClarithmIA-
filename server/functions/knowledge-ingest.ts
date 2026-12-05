@@ -109,6 +109,11 @@ export default createHandler({
         (summary.providers as Record<string, unknown>)[provider] = { status: 'deferred_deadline', reason: 'insufficient_request_time' };
         continue;
       }
+      const europePmcTopic = topic === TOPICS[1] ? '"patient satisfaction"' :
+        topic === TOPICS[2] ? '"patient feedback"' :
+        topic === TOPICS[3] ? '"healthcare service quality"' :
+        topic === TOPICS[4] ? '"patient engagement"' : '"patient experience"';
+      const providerTopic = provider === 'europepmc' ? europePmcTopic : topic;
       let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; metadata: Record<string, unknown> }> = [];
       try {
         if (provider === 'openalex') {
@@ -151,7 +156,7 @@ export default createHandler({
           });
         } else {
           const api = new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');
-          api.searchParams.set('query', topic);
+          api.searchParams.set('query', providerTopic);
           api.searchParams.set('format', 'json');
           api.searchParams.set('pageSize', '12');
           api.searchParams.set('resultType', 'lite');
@@ -175,7 +180,7 @@ export default createHandler({
           authors: item.authors, doi: item.doi, language: 'en', published_at: item.publishedAt,
           reuse_policy: 'metadata_only', abstract: null, full_text: null,
           content_hash: item.externalId + ':' + item.title,
-          metadata: { ...item.metadata, collectedTopic: topic, collectedAt: new Date().toISOString() }, status: 'active',
+          metadata: { ...item.metadata, collectedTopic: providerTopic, collectedAt: new Date().toISOString() }, status: 'active',
         }));
         let insertedCount = 0;
         let updatedCount = 0;
