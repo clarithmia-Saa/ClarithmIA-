@@ -32,7 +32,7 @@ function validateConfiguration(): void {
   assert.equal(baseUrl.username, '', 'Preview URL must not contain credentials');
   assert.equal(baseUrl.password, '', 'Preview URL must not contain credentials');
   assert.equal(supabaseUrl.protocol, 'https:');
-  assert.equal(supabaseUrl.hostname, 'gzxvyfhaxeyurdkqdqwm.supabase.co', 'Use only the dedicated secondary Supabase project');
+  assert.equal(supabaseUrl.hostname, 'gzxvyfhaxeyurdkqdvwm.supabase.co', 'Use only the dedicated secondary Supabase project');
   assert.notEqual(config.organizationA, config.organizationB);
   assert.notEqual(config.emailA, config.emailB);
 }
