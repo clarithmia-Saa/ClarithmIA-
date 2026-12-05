@@ -69,6 +69,7 @@ test('knowledge scheduler collects primary first and treats test replication as 
   assert.match(workflow, /continue-on-error: true/);
   assert.match(workflow, /VERCEL_AUTOMATION_BYPASS_SECRET \? \{/);
   assert.match(workflow, /Primary database remains authoritative/);
+  assert.match(workflow, /x-vercel-trusted-oidc-idp-token/);
 });
 
 test('primary snapshot replication validates provenance and reconciles removed documents', async () => {
