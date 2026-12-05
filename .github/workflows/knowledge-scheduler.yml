@@ -121,6 +121,7 @@ jobs:
               method: 'POST',
               headers: {
                 authorization: `Bearer ${oidcToken}`,
+                'x-vercel-trusted-oidc-idp-token': oidcToken,
                 'content-type': 'application/json',
                 ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}),
               },
