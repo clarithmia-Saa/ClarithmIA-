@@ -268,3 +268,15 @@ test('preserved abstract adopts a newly supplied permissive license', () => {
   assert.equal(result.license_name, 'CC0 1.0');
   assert.equal(result.metadata.licenseName, 'CC0 1.0');
 });
+
+
+test('manual scheduler refresh can bypass next_check_at only when explicitly requested', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  assert.match(source, /const forceRefresh = body\.forceRefresh === true/);
+  assert.match(source, /!forceRefresh && Number\.isFinite\(dueAt\) && dueAt > Date\.now\(\)/);
+  assert.match(workflow, /force_refresh:/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch' && inputs\.force_refresh/);
+  assert.match(workflow, /body: JSON\.stringify\(\{ topic: 'customer experience', forceRefresh \}\)/);
+  assert.match(workflow, /FORCE_REFRESH: \\$\{\\{ github\.event_name/);
+});
