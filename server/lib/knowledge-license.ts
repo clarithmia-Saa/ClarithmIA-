@@ -51,6 +51,6 @@ export function preserveLicensedAbstract<T extends LicensedAbstractRecord>(
     license_name: licenseName,
     reuse_policy: 'abstract_allowed',
     content_hash: incoming.external_id + ':' + incoming.title + ':' + existing!.abstract,
-    metadata: { ...incoming.metadata, abstractPreservedFromPriorLicensedRecord: true },
-  };
+    metadata: { ...incoming.metadata, licenseName, abstractStored: true, abstractPreservedFromPriorLicensedRecord: true },
+  } as T;
 }
