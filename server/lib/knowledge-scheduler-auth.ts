@@ -55,7 +55,7 @@ async function verifyGitHubActionsToken(token: string): Promise<void> {
     claims.repository_owner !== GITHUB_OWNER ||
     claims.ref !== GITHUB_REF ||
     claims.workflow_ref !== GITHUB_WORKFLOW_REF ||
-    !['schedule', 'workflow_dispatch'].includes(String(claims.event_name)) ||
+    !['schedule', 'workflow_dispatch', 'deployment_status'].includes(String(claims.event_name)) ||
     typeof claims.exp !== 'number' ||
     claims.exp <= now ||
     claims.exp > now + 15 * 60 ||
