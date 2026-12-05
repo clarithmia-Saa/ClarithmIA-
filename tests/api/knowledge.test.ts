@@ -151,7 +151,7 @@ test('licensed abstract preservation keeps content only when refreshed license i
   const incoming = {
     external_id: 'MED:123', title: 'Research title', abstract: null,
     license_name: null, reuse_policy: 'metadata_only' as const,
-    content_hash: 'MED:123:Research title:', metadata: {},
+    content_hash: 'MED:123:Research title:', metadata: {} as Record<string, unknown>,
   };
   const existing = { abstract: 'Previously licensed abstract', license_name: 'CC BY 4.0', reuse_policy: 'abstract_allowed' };
   const preserved = preserveLicensedAbstract(incoming, existing);
@@ -168,7 +168,7 @@ test('explicit restrictive or unknown license overrides a previously licensed ab
     const incoming = {
       external_id: 'MED:456', title: 'Another title', abstract: null,
       license_name: license, reuse_policy: 'metadata_only' as const,
-      content_hash: 'MED:456:Another title:', metadata: {},
+      content_hash: 'MED:456:Another title:', metadata: {} as Record<string, unknown>,
     };
     const result = preserveLicensedAbstract(incoming, existing);
     assert.equal(result.abstract, null, license);
@@ -181,7 +181,7 @@ test('preservation does not restore an abstract if prior license evidence is inc
   const incoming = {
     external_id: 'MED:789', title: 'Third title', abstract: null,
     license_name: null, reuse_policy: 'metadata_only' as const,
-    content_hash: 'MED:789:Third title:', metadata: {},
+    content_hash: 'MED:789:Third title:', metadata: {} as Record<string, unknown>,
   };
   const existing = { abstract: 'Old abstract', license_name: null, reuse_policy: 'abstract_allowed' };
   assert.equal(preserveLicensedAbstract(incoming, existing).abstract, null);
@@ -192,7 +192,7 @@ test('preserved abstract adopts a newly supplied permissive license', () => {
   const incoming = {
     external_id: 'MED:321', title: 'Updated research', abstract: null,
     license_name: 'CC0 1.0', reuse_policy: 'abstract_allowed' as const,
-    content_hash: 'MED:321:Updated research:', metadata: {},
+    content_hash: 'MED:321:Updated research:', metadata: {} as Record<string, unknown>,
   };
   const existing = { abstract: 'Previously licensed abstract', license_name: 'CC BY 4.0', reuse_policy: 'abstract_allowed' };
   const result = preserveLicensedAbstract(incoming, existing);
