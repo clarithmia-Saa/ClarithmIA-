@@ -170,3 +170,10 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Snapshot creation refuses to proceed unless all three expected global providers are present in the primary registry, preventing an incomplete snapshot from superseding valid test records. The test endpoint accepts only the internal scheduler authentication, validates provider/document identities, HTTPS URLs, duplicate IDs, and the Europe PMC CC0/CC BY abstract allowlist. It batches upserts, marks test-only records as `superseded`, and mirrors primary source status and schedule timestamps.
 - No test-side provider search is performed during replication. This prevents independent upstream ranking changes from creating new content drift. The primary database remains authoritative; the next scheduled run retries test replication if it previously failed.
 - CI and deployment verification are required before claiming the new flow operational. No new serverless function or database migration was introduced.
+
+
+## Reusable-content discovery refinement (2026-12-05)
+
+- Europe PMC discovery now combines the existing patient-experience topic query with an upstream license filter for CC BY and CC0, and requests up to 20 candidates per scheduled collection instead of 12. The collector still independently validates the returned license against the explicit CC0/CC BY allowlist before storing any abstract; an upstream filter is a relevance optimization, not license evidence.
+- Abstracts remain capped, full text remains disabled, and records with missing, unknown, or restrictive licenses remain metadata-only. No additional provider, Vercel function, database migration, paid dependency, or storage table was introduced.
+- Integration quality check: this source contributes reusable research evidence about patient experience and satisfaction, but it is not itself a customer-feedback intake channel. The product must still assess each actual feedback-source integration by asking: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
