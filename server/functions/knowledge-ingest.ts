@@ -223,8 +223,13 @@ export default createHandler({
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
     const sources = await rowsResponse.json() as Source[];
     if (body.mode === 'snapshot') {
+      const providerNames = ['openalex', 'crossref', 'europepmc'] as const;
+      const sourceByProvider = new Map(sources.map((source) => [source.provider, source]));
+      const missingProviders = providerNames.filter((provider) => !sourceByProvider.has(provider));
+      if (missingProviders.length) {
+        throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_SOURCE_MISSING', 'Primary source registry is incomplete; no destructive test reconciliation is allowed.', { retryable: true, details: { providers: missingProviders } });
+      }
       const sourceIds = sources.map((source) => source.id);
-      if (sourceIds.length === 0) throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_EMPTY', 'Primary source registry is empty; no snapshot can be produced.', { retryable: true });
       const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
       docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
       docsUrl.searchParams.set('scope', 'eq.global');
@@ -240,7 +245,7 @@ export default createHandler({
       const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
       const providerSnapshot: Record<string, unknown> = {};
       for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
-        const source = sources.find((item) => item.provider === provider);
+        const source = sourceByProvider.get(provider);
         providerSnapshot[provider] = {
           status: source?.status ?? 'not_configured',
           source: source ? {
@@ -257,7 +262,7 @@ export default createHandler({
         };
       }
       const snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
-      if (JSON.stringify(snapshot).length > 450 * 1024) {
+      if (new TextEncoder().encode(JSON.stringify(snapshot)).byteLength > 450 * 1024) {
         throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the safe replication payload size.', { retryable: false });
       }
       return { body: { ok: true, mode: 'snapshot', snapshot } };
