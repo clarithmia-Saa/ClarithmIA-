@@ -278,5 +278,5 @@ test('manual scheduler refresh can bypass next_check_at only when explicitly req
   assert.match(workflow, /force_refresh:/);
   assert.match(workflow, /github\.event_name == 'workflow_dispatch' && inputs\.force_refresh/);
   assert.match(workflow, /body: JSON\.stringify\(\{ topic: 'customer experience', forceRefresh \}\)/);
-  assert.match(workflow, /FORCE_REFRESH: \\$\{\\{ github\.event_name/);
+  assert.ok(workflow.includes('FORCE_REFRESH: ${{ github.event_name'));
 });
