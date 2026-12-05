@@ -195,3 +195,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - When an operator explicitly enables the manual input, the primary collector may bypass `next_check_at` for active providers only. Paused providers remain paused; the override does not change provider status, interval configuration, retry history, license checks, or the primary-authoritative replication flow.
 - The force flag is emitted by the pinned `main` workflow only for `workflow_dispatch`; the normal scheduled path cannot request it. Provider-level request deadlines, existing retry/backoff handling, and Europe PMC's explicit CC0/CC BY allowlist remain in force.
 - This is an operational refresh control, not a license override or a guarantee that a provider will return reusable abstracts. Every run must still verify provider outcomes and database parity.
+
+
+## Automatic post-production deployment refresh (2026-12-05)
+
+- The existing Knowledge Warehouse Scheduler listens for GitHub `deployment_status` events and proceeds only when the status is `success`, the GitHub deployment environment is `Production` or `production`, and the deployment ref is `main`.
+- A qualifying event forces the existing primary collector to bypass provider `next_check_at`, then uses the existing primary-authoritative snapshot path to replicate to test. Preview, non-main, and unsuccessful deployment statuses are ignored.
+- The scheduler OIDC verifier accepts `deployment_status` in addition to its existing scheduled and manual events, while remaining pinned to this repository, `main`, and this exact workflow path. No static credential, API endpoint, migration, or Vercel Serverless Function is added.
+- The six-hour cron and manual dispatch remain available. The cron still honors `next_check_at`; manual dispatch forces refresh only when explicitly requested.
+- The deployment event is only a trigger. Collection success, eligible licensed abstracts/chunks, and test parity must be verified from the resulting run. Existing pause, deadline, retry, and explicit CC0/CC BY reuse safeguards remain in force.
+- **Activation caveat:** GitHub must receive a production `deployment_status` success event from the Vercel Git integration for this trigger to run. Verify the first qualifying production deployment in Actions before treating the automation as operational. If Vercel does not publish GitHub deployment statuses in this repository, use the existing Vercel deployment hook/workflow integration as the event source instead.
