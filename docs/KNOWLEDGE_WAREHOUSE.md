@@ -45,7 +45,7 @@ The current retrieval baseline is PostgreSQL full-text search: weighted generate
 
 The `vector` extension was absent in the initial inspection of both Supabase projects and remains intentionally uninstalled. Select an embedding model and vector dimension only after a Portuguese/English relevance benchmark. This avoids a premature schema lock-in and avoids paid inference dependencies.
 
-**Current corpus limitation:** the bootstrap catalog contains only two active metadata records per database (OpenAlex and Crossref). There are currently zero chunks, zero embeddings and no scheduled ingestion job enabled in production. Full-text retrieval is operational over metadata, but it is not yet a broad scientific knowledge corpus and does not provide semantic retrieval.
+**Current corpus limitation (verified 2026-12-05):** both databases contain 38 global bibliographic records (14 Crossref, 12 Europe PMC and 12 OpenAlex), with matching provider-level content fingerprints after reconciliation. There are zero chunks, zero embeddings, zero stored abstracts and zero full-text records. The production scheduler workflow is enabled, but this metadata catalog is not yet a substantive scientific evidence corpus and does not provide chunk-level or semantic retrieval.
 
 ## Operations
 - Ingestion runs separately from chat requests.
@@ -126,7 +126,7 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 
 - Europe PMC is being added as a free public API source for biomedical and life-sciences literature. It is a specialist complement, not a universal replacement for OpenAlex: coverage is concentrated in biomedical domains.
 - The collector stores bibliographic metadata only. Open-access flags and PMCID are provenance hints, not automatic permission to store article full text; record-level license review remains mandatory.
-- OpenAlex authentication uses `Authorization: Bearer $OPENALEX_API_KEY`; the key is never placed in a URL, browser bundle, GitHub Actions secret, or source control. A paused provider is reported explicitly and does not block the scheduler gate; active providers must still return `succeeded` or `not_due`.
+- OpenAlex authentication uses `Authorization: Bearer $OPENALEX_API_KEY`; the key is never placed in a URL, browser bundle, GitHub Actions secret, or source control. A paused provider is reported explicitly. OpenAlex is mandatory for the current test-to-primary gate and must return `succeeded` or `not_due`; intentionally paused optional providers may be excluded from the configured-provider check.
 - HTTP 429/5xx failures now honor a valid `Retry-After` header (seconds or HTTP date), bounded between one minute and 24 hours. When the provider omits or supplies an invalid value, the existing six-hour retry fallback remains.
 - OpenAlex remains paused after earlier HTTP 429 responses. The collector now supports the free `OPENALEX_API_KEY` as a server-only Bearer credential; keep the source paused until a verified key is installed in Vercel Preview and Production, then run a low-volume test-first validation. A free key raises the documented daily API budget to $1/day and does not imply unlimited use. Crossref and Europe PMC remain active.
 - OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
@@ -151,3 +151,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The abstract preservation helper recalculates the content hash and marks preserved content in provenance metadata. Full text remains disabled.
 - Behavioral tests cover allowed/rejected license families, missing license, preservation of previously licensed abstracts, restrictive-license revocation, and incomplete prior license evidence.
 - The collector still performs a bounded existing-document lookup before upsert. No new Vercel function, database migration, paid dependency, or provider fan-out was added.
+
+
+## Scheduler recovery and data-parity verification (2026-12-05)
+
+- The current main workflow explicitly requires OpenAlex to return `succeeded` or `not_due` in the test database before it can call Production; it applies the same OpenAlex check to the primary response. This closes the earlier gap where a paused OpenAlex provider could be filtered out as optional.
+- Database run records confirm OpenAlex succeeded in test at 15:04:57 UTC and primary at 15:05:01 UTC: 12 records seen, 11 inserted, 1 updated and zero errors in each database. The source has a successful timestamp in both projects.
+- A historical scheduler run before this gate correction did call Production while OpenAlex was paused. It is retained as a historical failure mode; do not use that run as proof of the corrected gate.
+- A parity check found that Crossref's independent search responses had drifted between projects: each held a different 13th DOI. Both records were preserved and copied to the other project. Test and primary now hold the same 14 Crossref records, 12 Europe PMC records and 12 OpenAlex records. Provider-level content fingerprints match.
+- This mismatch reveals a remaining architectural risk: the scheduler currently queries upstream providers independently in test and primary, so ranked search results can change between requests. The current corpus has been reconciled, but exact future parity should eventually use a test-generated ingestion snapshot or a deterministic replication step rather than assuming two live searches return identical records.
+- Europe PMC returned no abstracts eligible for the explicit reuse allowlist in the latest verified corpus; all 38 documents remain metadata_only. This is not a license bypass or ingestion failure. Chunk creation and embeddings remain pending.
