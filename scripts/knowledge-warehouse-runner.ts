@@ -9,6 +9,7 @@ type IngestResponse = {
     skipped?: number;
     deferred?: number;
     totalDocuments?: number;
+    superseded?: number;
     providers?: Record<string, ProviderResult>;
     snapshot?: { version?: number; providers?: Record<string, { documents?: unknown[] }> };
   };
