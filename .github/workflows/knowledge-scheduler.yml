@@ -15,69 +15,12 @@ concurrency:
 
 jobs:
   collect:
-    name: Collect test database, validate, then collect primary
+    name: Collect primary first, then replicate validated snapshot to test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Collect and validate the isolated test database
-        env:
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          const audience = 'clarithmia-knowledge-scheduler';
-          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-          if (!requestUrl || !requestToken) throw new Error('GitHub OIDC is unavailable for this workflow.');
-          if (!process.env.VERCEL_AUTOMATION_BYPASS_SECRET) throw new Error('The existing Vercel Preview bypass secret is not configured.');
-          const oidcUrl = new URL(requestUrl);
-          oidcUrl.searchParams.set('audience', audience);
-          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
-          if (!oidcResponse.ok) throw new Error(`GitHub OIDC token request failed (HTTP ${oidcResponse.status}).`);
-          const { value: oidcToken } = await oidcResponse.json();
-          if (typeof oidcToken !== 'string' || !oidcToken) throw new Error('GitHub did not return an OIDC token.');
-
-          const endpoint = 'https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest';
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${oidcToken}`,
-              'content-type': 'application/json',
-              'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
-            },
-            body: JSON.stringify({ topic: 'customer experience' }),
-            signal: AbortSignal.timeout(30000),
-          });
-          const raw = await response.text();
-          let body;
-          try { body = JSON.parse(raw); } catch { throw new Error(`Test collector returned non-JSON (HTTP ${response.status}).`); }
-          if (!response.ok || body.ok !== true || !body.summary?.providers) {
-            console.error(JSON.stringify({ environment: 'test', httpStatus: response.status, responseOk: body?.ok === true, errorCode: body?.error?.code ?? 'invalid_response' }));
-            throw new Error(`Test collection failed (HTTP ${response.status}); primary collection was blocked.`);
-          }
-
-          const providers = Object.entries(body.summary.providers);
-          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'paused', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
-          const configured = providers.filter(([, item]) => !['not_configured', 'paused'].includes(item?.status));
-          const diagnostic = {
-            environment: 'test',
-            inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
-            skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
-            deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
-            providers: statuses,
-          };
-          console.log(JSON.stringify(diagnostic));
-          const openAlex = body.summary.providers.openalex;
-          if (!openAlex || !['succeeded', 'not_due'].includes(openAlex.status)) {
-            throw new Error(`Test OpenAlex validation failed (${openAlex?.status ?? 'missing'}); primary collection was blocked.`);
-          }
-          if (configured.length === 0 || configured.some(([, item]) => !['succeeded', 'not_due'].includes(item?.status))) {
-            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name, item]) => `${name}:${statuses[name]}`);
-            throw new Error(`Test provider validation failed (${invalid.join(', ') || 'no configured providers'}); primary collection was blocked.`);
-          }
-          NODE
-
-      - name: Collect the primary database only after test validation
+      - name: Collect and validate the primary database
+        id: primary
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -87,24 +30,24 @@ jobs:
           if (!requestUrl || !requestToken) throw new Error('GitHub OIDC is unavailable for this workflow.');
           const oidcUrl = new URL(requestUrl);
           oidcUrl.searchParams.set('audience', audience);
-          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
-          if (!oidcResponse.ok) throw new Error(`GitHub OIDC token request failed (HTTP ${oidcResponse.status}).`);
+          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: \`Bearer \${requestToken}\` } });
+          if (!oidcResponse.ok) throw new Error(\`GitHub OIDC token request failed (HTTP \${oidcResponse.status}).\`);
           const { value: oidcToken } = await oidcResponse.json();
           if (typeof oidcToken !== 'string' || !oidcToken) throw new Error('GitHub did not return an OIDC token.');
 
           const endpoint = 'https://clarithm-ia.vercel.app/api/knowledge/ingest';
           const response = await fetch(endpoint, {
             method: 'POST',
-            headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ topic: 'customer experience' }),
+            headers: { authorization: \`Bearer \${oidcToken}\`, 'content-type': 'application/json' },
+            body: JSON.stringify({ topic: 'customer experience', includeSnapshot: true }),
             signal: AbortSignal.timeout(30000),
           });
           const raw = await response.text();
           let body;
-          try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
-          if (!response.ok || body.ok !== true || !body.summary?.providers) {
-            console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, responseOk: body?.ok === true, errorCode: body?.error?.code ?? 'invalid_response' }));
-            throw new Error(`Primary collection failed (HTTP ${response.status}).`);
+          try { body = JSON.parse(raw); } catch { throw new Error(\`Primary collector returned non-JSON (HTTP \${response.status}).\`); }
+          if (!response.ok || body.ok !== true || !body.summary?.providers || body.snapshot?.version !== 1 || !body.snapshot?.providers) {
+            console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, errorCode: body?.error?.code ?? 'invalid_snapshot' }));
+            throw new Error(\`Primary collection or snapshot failed (HTTP \${response.status}). Test replication was not attempted.\`);
           }
 
           const providers = Object.entries(body.summary.providers);
@@ -116,13 +59,72 @@ jobs:
             skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
             deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
             providers: statuses,
+            snapshotVersion: body.snapshot.version,
           }));
           const openAlex = body.summary.providers.openalex;
           if (!openAlex || !['succeeded', 'not_due'].includes(openAlex.status)) {
-            throw new Error(`Primary OpenAlex validation failed (${openAlex?.status ?? 'missing'}).`);
+            throw new Error(\`Primary OpenAlex validation failed (\${openAlex?.status ?? 'missing'}); no test replication attempted.\`);
           }
           if (configured.length === 0 || configured.some(([, item]) => !['succeeded', 'not_due'].includes(item?.status))) {
-            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name]) => `${name}:${statuses[name]}`);
-            throw new Error(`Primary provider validation failed (${invalid.join(', ') || 'no configured providers'}).`);
+            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name, item]) => \`\${name}:\${item?.status ?? 'unknown'}\`);
+            throw new Error(\`Primary provider validation failed (\${invalid.join(', ') || 'no configured providers'}); no test replication attempted.\`);
+          }
+          const { writeFile } = await import('node:fs/promises');
+          await writeFile('/tmp/clarithmia-knowledge-primary-snapshot.json', JSON.stringify(body.snapshot), { mode: 0o600 });
+          NODE
+
+      - name: Replicate the validated primary snapshot to the test database (best effort)
+        if: \${{ success() }}
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: \${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "\${VERCEL_AUTOMATION_BYPASS_SECRET:-}" ]; then
+            echo "::warning::Test replication skipped: VERCEL_AUTOMATION_BYPASS_SECRET is not configured. Primary collection remains successful."
+            exit 0
+          fi
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          const snapshot = JSON.parse(await readFile('/tmp/clarithmia-knowledge-primary-snapshot.json', 'utf8'));
+          const audience = 'clarithmia-knowledge-scheduler';
+          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+          if (!requestUrl || !requestToken) {
+            console.warn('Test replication skipped: GitHub OIDC unavailable. Primary remains authoritative.');
+            process.exit(0);
+          }
+          const oidcUrl = new URL(requestUrl);
+          oidcUrl.searchParams.set('audience', audience);
+          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: \`Bearer \${requestToken}\` } });
+          if (!oidcResponse.ok) {
+            console.warn(\`Test replication skipped: OIDC request HTTP \${oidcResponse.status}. Primary remains authoritative.\`);
+            process.exit(0);
+          }
+          const { value: oidcToken } = await oidcResponse.json();
+          if (typeof oidcToken !== 'string' || !oidcToken) {
+            console.warn('Test replication skipped: OIDC token missing. Primary remains authoritative.');
+            process.exit(0);
+          }
+          try {
+            const endpoint = 'https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest';
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                authorization: \`Bearer \${oidcToken}\`,
+                'content-type': 'application/json',
+                'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+              },
+              body: JSON.stringify({ mode: 'replicate', snapshot }),
+              signal: AbortSignal.timeout(30000),
+            });
+            const raw = await response.text();
+            let body;
+            try { body = JSON.parse(raw); } catch { throw new Error(\`Test replication returned non-JSON (HTTP \${response.status}).\`); }
+            if (!response.ok || body.ok !== true || body.summary?.totalDocuments === undefined) {
+              throw new Error(\`Test replication failed (HTTP \${response.status}, \${body?.error?.code ?? 'invalid_response'}).\`);
+            }
+            console.log(JSON.stringify({ environment: 'test', replication: body.summary }));
+          } catch (error) {
+            console.warn(\`::warning::\${error instanceof Error ? error.message : 'Test replication failed'}. Primary database remains authoritative; retry on next schedule.\`);
           }
           NODE
