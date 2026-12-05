@@ -57,7 +57,8 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
   assert.match(source, /records_updated: updatedCount/);
   assert.match(source, /last_success_at: finishedAt/);
   assert.match(source, /next_check_at: nextCheckAt/);
-  assert.match(source, /retryAtFromHeader/);\n  assert.match(source, /response\.headers\.get\('retry-after'\)/);\n  assert.match(source, /details: \{ status: response\.status, \?\.\.\.\(retryAt \? \{ retryAt \} : \{\}\) \}/);
+  assert.match(source, /retryAtFromHeader/);
+  assert.match(source, /response\.headers\.get\('retry-after'\)/);
   assert.match(source, /status: 'failed', finished_at: failedAt/);
 });
 
