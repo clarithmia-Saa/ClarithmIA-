@@ -186,3 +186,17 @@ test('preservation does not restore an abstract if prior license evidence is inc
   const existing = { abstract: 'Old abstract', license_name: null, reuse_policy: 'abstract_allowed' };
   assert.equal(preserveLicensedAbstract(incoming, existing).abstract, null);
 });
+
+
+test('preserved abstract adopts a newly supplied permissive license', () => {
+  const incoming = {
+    external_id: 'MED:321', title: 'Updated research', abstract: null,
+    license_name: 'CC0 1.0', reuse_policy: 'abstract_allowed' as const,
+    content_hash: 'MED:321:Updated research:', metadata: {},
+  };
+  const existing = { abstract: 'Previously licensed abstract', license_name: 'CC BY 4.0', reuse_policy: 'abstract_allowed' };
+  const result = preserveLicensedAbstract(incoming, existing);
+  assert.equal(result.abstract, existing.abstract);
+  assert.equal(result.license_name, 'CC0 1.0');
+  assert.equal(result.metadata.licenseName, 'CC0 1.0');
+});
