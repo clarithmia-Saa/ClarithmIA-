@@ -73,7 +73,7 @@ export default createHandler({
     })();
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
-    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,status,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
+    const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at,status&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!rowsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SOURCE_REGISTRY_FAILED', 'Knowledge source registry could not be loaded.', { retryable: true });
