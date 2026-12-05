@@ -44,6 +44,18 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
   assert.match(schedulerAuth, /verifyGitHubActionsToken/);
 });
 
+
+test('OpenAlex uses a server-only API key and paused providers stay visible', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /status=in\.\(active,paused\)/);
+  assert.match(source, /source\.status === 'paused'/);
+  assert.match(source, /optionalEnv\('OPENALEX_API_KEY'\)/);
+  assert.match(source, /authorization: `Bearer \$\{apiKey\}`/);
+  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  assert.match(workflow, /'not_configured', 'paused'/);
+  assert.match(workflow, /!\['not_configured', 'paused'\]\.includes/);
+});
+
 test('chat receives external references without modifying provider routing', async () => {
   const handler = await read('server/functions/ai.ts');
   const engine = await read('server/lib/ai-engine.ts');
