@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      force_refresh:
+        description: 'Run active providers now, ignoring next_check_at (manual dispatch only)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -21,9 +27,12 @@ jobs:
     steps:
       - name: Collect and validate the primary database
         id: primary
+        env:
+          FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
+          const forceRefresh = process.env.FORCE_REFRESH === 'true';
           const audience = 'clarithmia-knowledge-scheduler';
           const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
           const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
@@ -39,7 +48,7 @@ jobs:
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ topic: 'customer experience' }),
+            body: JSON.stringify({ topic: 'customer experience', forceRefresh }),
             signal: AbortSignal.timeout(30000),
           });
           const raw = await response.text();
@@ -56,6 +65,7 @@ jobs:
           const degraded = providers.filter(([, item]) => !['succeeded', 'not_due', 'not_configured', 'paused'].includes(item?.status));
           console.log(JSON.stringify({
             environment: 'primary',
+            forceRefresh,
             inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
             skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
             deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
