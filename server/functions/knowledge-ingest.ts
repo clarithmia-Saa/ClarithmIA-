@@ -249,7 +249,11 @@ export default createHandler({
             last_success_at: source.last_success_at ?? null,
             next_check_at: source.next_check_at ?? null,
           } : null,
-          documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map(({ source_id: _sourceId, ...item }) => item),
+          documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map((item) => {
+            const document = { ...item };
+            delete document.source_id;
+            return document;
+          }),
         };
       }
       const snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
