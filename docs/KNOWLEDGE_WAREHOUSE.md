@@ -155,11 +155,11 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 
 ## Scheduler recovery and data-parity verification (2026-12-05)
 
-- The current main workflow explicitly requires OpenAlex to return `succeeded` or `not_due` in the test database before it can call Production; it applies the same OpenAlex check to the primary response. This closes the earlier gap where a paused OpenAlex provider could be filtered out as optional.
+- Historical behavior before the primary-authoritative scheduler: the workflow required OpenAlex to return `succeeded` or `not_due` in test before calling Production. That gate was subsequently replaced because Production is now authoritative.
 - Database run records confirm OpenAlex succeeded in test at 15:04:57 UTC and primary at 15:05:01 UTC: 12 records seen, 11 inserted, 1 updated and zero errors in each database. The source has a successful timestamp in both projects.
 - A historical scheduler run before this gate correction did call Production while OpenAlex was paused. It is retained as a historical failure mode; do not use that run as proof of the corrected gate.
 - A parity check found that Crossref's independent search responses had drifted between projects: each held a different 13th DOI. Both records were preserved and copied to the other project. Test and primary now hold the same 14 Crossref records, 12 Europe PMC records and 12 OpenAlex records. Provider-level content fingerprints match.
-- This mismatch reveals a remaining architectural risk: the scheduler currently queries upstream providers independently in test and primary, so ranked search results can change between requests. The current corpus has been reconciled, but exact future parity should eventually use a test-generated ingestion snapshot or a deterministic replication step rather than assuming two live searches return identical records.
+- This mismatch motivated the primary-authoritative snapshot replication documented below. The former independent upstream searches are no longer part of the scheduler's test synchronization path.
 - Europe PMC returned no abstracts eligible for the explicit reuse allowlist in the latest verified corpus; all 38 documents remain metadata_only. This is not a license bypass or ingestion failure. Chunk creation and embeddings remain pending.
 
 
