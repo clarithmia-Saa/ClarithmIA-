@@ -43,8 +43,8 @@ export function preserveLicensedAbstract<T extends LicensedAbstractRecord>(
   const incomingLicenseAllowsReuse = incoming.reuse_policy === 'abstract_allowed';
   if (!incomingLicenseIsMissing && !incomingLicenseAllowsReuse) return incoming;
 
-  // The retained abstract keeps its original license provenance.
-  const licenseName = existing!.license_name!;
+  // Prefer the refreshed explicit license; otherwise retain the prior verified license.
+  const licenseName = incoming.license_name ?? existing!.license_name!;
   return {
     ...incoming,
     abstract: existing!.abstract,
