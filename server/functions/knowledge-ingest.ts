@@ -20,7 +20,7 @@ type EuropePmcWork = {
   id?: string; source?: string; pmid?: string; pmcid?: string; doi?: string;
   title?: string; authorString?: string; firstPublicationDate?: string; journalTitle?: string;
   isOpenAccess?: string; inEPMC?: string; citedByCount?: number;
-
+  abstractText?: string; license?: string;
 };
 const TOPICS = ['customer experience', 'customer satisfaction', 'online reviews', 'service quality', 'audience engagement'];
 
@@ -35,6 +35,13 @@ function openAlexDate(value?: string | null): string | null {
   if (!value) return null;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+function europePmcAbstractReusePolicy(license?: string): 'abstract_allowed' | 'metadata_only' {
+  const normalized = license?.trim().toUpperCase().replace(/-/g, ' ');
+  // Allow only explicit, commercial-use-compatible licenses. NC, ND, SA and unknown terms stay metadata-only.
+  return normalized && /^(CC0(?: 1\.0)?|CC BY(?: (?:2\.0|2\.5|3\.0|4\.0))?)$/.test(normalized)
+    ? 'abstract_allowed'
+    : 'metadata_only';
 }
 function retryAtFromHeader(value: string | null): string | null {
   if (!value) return null;
@@ -114,7 +121,7 @@ export default createHandler({
         topic === TOPICS[3] ? '"healthcare service quality"' :
         topic === TOPICS[4] ? '"patient engagement"' : '"patient experience"';
       const providerTopic = provider === 'europepmc' ? europePmcTopic : topic;
-      let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; metadata: Record<string, unknown> }> = [];
+      let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; abstract: string | null; licenseName: string | null; reusePolicy: 'abstract_allowed' | 'metadata_only'; metadata: Record<string, unknown> }> = [];
       try {
         if (provider === 'openalex') {
           const api = new URL('https://api.openalex.org/works');
@@ -132,6 +139,7 @@ export default createHandler({
               url: work.primary_location?.landing_page_url || work.id,
               publishedAt: openAlexDate(work.publication_date),
               authors: (work.authorships ?? []).map((a) => a.author?.display_name).filter((v): v is string => Boolean(v)).slice(0, 12),
+              abstract: null, licenseName: null, reusePolicy: 'metadata_only',
               metadata: { citedByCount: work.cited_by_count ?? null, isOpenAccess: work.open_access?.is_oa ?? null, openAccessUrl: work.open_access?.oa_url ?? null, licenseReviewRequired: true, provider: 'OpenAlex' },
             }];
           });
@@ -151,6 +159,7 @@ export default createHandler({
               externalId: doi, doi, title, url: work.URL || 'https://doi.org/' + doi,
               publishedAt: dateFromParts(work.published?.['date-parts']),
               authors: (work.author ?? []).map((a) => [a.given, a.family].filter(Boolean).join(' ')).filter(Boolean).slice(0, 12),
+              abstract: null, licenseName: null, reusePolicy: 'metadata_only',
               metadata: { publisher: work.publisher ?? null, type: work.type ?? null, citedByCount: work['is-referenced-by-count'] ?? null, licenseReviewRequired: true, provider: 'Crossref' },
             }];
           });
@@ -159,18 +168,24 @@ export default createHandler({
           api.searchParams.set('query', providerTopic);
           api.searchParams.set('format', 'json');
           api.searchParams.set('pageSize', '12');
-          api.searchParams.set('resultType', 'lite');
+          api.searchParams.set('resultType', 'core');
           const payload = await fetchPublic<{ resultList?: { result?: EuropePmcWork[] } }>(api.toString(), deadlineAt);
           records = (payload.resultList?.result ?? []).flatMap((work) => {
             if (!work.id || !work.title) return [];
             const sourceId = work.source || 'MED';
             const doi = work.doi?.toLowerCase() ?? null;
+            const licenseName = work.license?.trim() || null;
+            const reusePolicy = europePmcAbstractReusePolicy(licenseName);
+            const abstract = reusePolicy === 'abstract_allowed' && typeof work.abstractText === 'string'
+              ? work.abstractText.trim().slice(0, 20_000) || null
+              : null;
             return [{
               externalId: sourceId + ':' + work.id, doi, title: work.title,
               url: 'https://europepmc.org/article/' + encodeURIComponent(sourceId) + '/' + encodeURIComponent(work.id),
               publishedAt: openAlexDate(work.firstPublicationDate),
               authors: (work.authorString ?? '').split(',').map((author) => author.trim()).filter(Boolean).slice(0, 12),
-              metadata: { pmid: work.pmid ?? null, pmcid: work.pmcid ?? null, journalTitle: work.journalTitle ?? null, citedByCount: typeof work.citedByCount === 'number' ? work.citedByCount : null, isOpenAccess: work.isOpenAccess === 'Y', inEuropePmc: work.inEPMC === 'Y', licenseReviewRequired: true, provider: 'Europe PMC' },
+              abstract, licenseName, reusePolicy,
+              metadata: { licenseName, abstractStored: Boolean(abstract), reusePolicy, pmid: work.pmid ?? null, pmcid: work.pmcid ?? null, journalTitle: work.journalTitle ?? null, citedByCount: typeof work.citedByCount === 'number' ? work.citedByCount : null, isOpenAccess: work.isOpenAccess === 'Y', inEuropePmc: work.inEPMC === 'Y', licenseReviewRequired: true, provider: 'Europe PMC' },
             }];
           });
         }
@@ -178,8 +193,9 @@ export default createHandler({
           source_id: source.id, scope: 'global', organization_id: null,
           external_id: item.externalId, canonical_url: item.url, title: item.title,
           authors: item.authors, doi: item.doi, language: 'en', published_at: item.publishedAt,
-          reuse_policy: 'metadata_only', abstract: null, full_text: null,
-          content_hash: item.externalId + ':' + item.title,
+          reuse_policy: item.reusePolicy, license_name: item.licenseName,
+          abstract: item.abstract, full_text: null,
+          content_hash: item.externalId + ':' + item.title + ':' + (item.abstract ?? ''),
           metadata: { ...item.metadata, collectedTopic: providerTopic, collectedAt: new Date().toISOString() }, status: 'active',
         }));
         let insertedCount = 0;
@@ -216,10 +232,10 @@ export default createHandler({
           signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
         });
         if (!sourceUpdate.ok) log.warn('knowledge.ingestion.source_schedule_update_failed', { provider, status: sourceUpdate.status });
-        (summary.providers as Record<string, unknown>)[provider] = { fetched: records.length, inserted: insertedCount, updated: updatedCount, status: 'succeeded', nextCheckAt };
+        (summary.providers as Record<string, unknown>)[provider] = { fetched: records.length, inserted: insertedCount, updated: updatedCount, abstractsStored: records.filter((item) => Boolean(item.abstract)).length, status: 'succeeded', nextCheckAt };
         const run = await fetch(url + '/rest/v1/knowledge_ingestion_runs', {
           method: 'POST', headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: JSON.stringify({ source_id: source.id, provider, status: 'succeeded', finished_at: finishedAt, records_seen: records.length, records_inserted: insertedCount, records_updated: updatedCount, summary: { topic, mode: 'incremental_metadata_only' } }),
+          body: JSON.stringify({ source_id: source.id, provider, status: 'succeeded', finished_at: finishedAt, records_seen: records.length, records_inserted: insertedCount, records_updated: updatedCount, summary: { topic, mode: provider === 'europepmc' ? 'metadata_with_license_gated_abstracts' : 'incremental_metadata_only', abstractsStored: records.filter((item) => Boolean(item.abstract)).length } }),
           signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
         });
         if (!run.ok) log.warn('knowledge.ingestion.run_log_failed', { provider, status: run.status });
@@ -265,6 +281,6 @@ export default createHandler({
       deferred: summary.deferred,
       providers: providerStatuses,
     });
-    return { body: { ok: true, summary, note: 'Only bibliographic metadata was stored. Abstracts and full text require independent license verification.' } };
+    return { body: { ok: true, summary, note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
   },
 });
