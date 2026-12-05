@@ -177,3 +177,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Europe PMC discovery now combines the existing patient-experience topic query with an upstream license filter for CC BY and CC0, and requests up to 20 candidates per scheduled collection instead of 12. The collector still independently validates the returned license against the explicit CC0/CC BY allowlist before storing any abstract; an upstream filter is a relevance optimization, not license evidence.
 - Abstracts remain capped, full text remains disabled, and records with missing, unknown, or restrictive licenses remain metadata-only. No additional provider, Vercel function, database migration, paid dependency, or storage table was introduced.
 - Integration quality check: this source contributes reusable research evidence about patient experience and satisfaction, but it is not itself a customer-feedback intake channel. The product must still assess each actual feedback-source integration by asking: “Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”
+
+## License-gated abstract chunk generation (2026-12-05)
+
+- The existing ingestion endpoint now rebuilds knowledge_chunks for Europe PMC documents after each successful document upsert and during primary-to-test snapshot replication.
+- Only a stored abstract with reuse_policy=abstract_allowed and a license independently accepted by the explicit CC0/CC BY allowlist is chunked. Metadata-only records, missing licenses, and restrictive/unknown licenses produce no chunks.
+- Abstracts are normalized and split into overlapping segments of up to 1,200 characters, 160-character overlap, and at most 20 chunks per abstract. Each chunk retains provider, external document ID, license, reuse policy and document content hash provenance.
+- Chunk rebuild first deletes prior chunks for the refreshed document set, then inserts only currently eligible chunks. This also removes stale chunks if a refreshed or replicated record loses its reuse eligibility.
+- The primary collector and test snapshot replication use the same helper, so test chunks are derived from the authoritative primary snapshot rather than independently generated.
+- No schema migration, new table, embedding/vector dependency, paid service, or additional Vercel function was introduced. Chunking runs inside the existing ingestion request and is bounded by existing document and request limits.
+- Limitation: only Europe PMC abstracts are eligible in this iteration; OpenAlex and Crossref remain metadata-only. Chunk generation does not imply that any new abstracts were actually found; the corpus must be rechecked after the next successful collection.
