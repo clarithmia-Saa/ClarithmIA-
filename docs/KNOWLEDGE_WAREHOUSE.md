@@ -130,3 +130,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - OpenAlex remains paused after repeated HTTP 429 and can be reactivated after a controlled low-volume validation. Crossref remains active.
 - OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
 - Integration acceptance question: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Europe PMC meets the usefulness test for biomedical research, but not as a global all-domain source.
+
+
+## License-gated Europe PMC abstract enrichment (2026-12-05)
+
+- Europe PMC requests the `core` result shape to obtain the abstract and record-level license metadata.
+- Abstracts are persisted only when the returned license is explicitly CC0 or a recognized CC BY version (2.0, 2.5, 3.0 or 4.0). Unknown licenses and NC/ND/SA variants remain `metadata_only`; no open-access flag or PMCID is treated as permission.
+- The stored license string and policy are attached to each document. Abstracts are capped at 20,000 characters, included in the document content hash, and counted in ingestion summaries.
+- Full text remains null for every provider. Existing OpenAlex and Crossref records remain metadata-only.
+- This is a conservative commercial-reuse allowlist, not a legal determination. License metadata must be present and explicit per record.
+- No additional Vercel function, provider request fan-out, or paid dependency was added.
