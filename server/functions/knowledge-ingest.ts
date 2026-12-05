@@ -301,6 +301,7 @@ export default createHandler({
     }
 
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
+    const forceRefresh = body.forceRefresh === true;
     const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at,status&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
     });
@@ -363,7 +364,7 @@ export default createHandler({
         continue;
       }
       const dueAt = source.next_check_at ? Date.parse(source.next_check_at) : 0;
-      if (Number.isFinite(dueAt) && dueAt > Date.now()) {
+      if (!forceRefresh && Number.isFinite(dueAt) && dueAt > Date.now()) {
         summary.skipped = Number(summary.skipped) + 1;
         const lastSuccessAt = source.last_success_at ? Date.parse(source.last_success_at) : Number.NaN;
         const lastCheckedAt = source.last_checked_at ? Date.parse(source.last_checked_at) : null;
@@ -558,6 +559,7 @@ export default createHandler({
     const providerStatuses = Object.fromEntries(Object.entries(summary.providers as Record<string, { status?: string }>).map(([provider, result]) => [provider, result.status ?? 'unknown']));
     log.info('knowledge.ingestion.completed', {
       inserted: summary.inserted,
+      forceRefresh,
       skipped: summary.skipped,
       deferred: summary.deferred,
       providers: providerStatuses,
