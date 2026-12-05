@@ -201,8 +201,12 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - O runner validou contagens por provedor e total (`replicationCountsValidated: true`). Isso confirma a execução e a replicação reportada pelo handler, mas **não comprova paridade integral registro a registro, hash a hash ou chunk a chunk**; não houve leitura independente dos dois bancos nesta execução.
 - Link da execução: https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47566477778
 
-## Próxima melhoria de integridade (pendente)
+## Validação determinística de paridade (2026-12-05)
 
-- Evoluir a validação de contagens para uma comparação determinística de paridade entre primary e test: identidade do documento, `content_hash`, `version_status`, campos de licença/reuso e identidade/proveniência dos chunks.
-- A verificação deve ocorrer no runner sem expor service-role keys, com consultas limitadas e resposta resumida (hashes agregados/diferenças), e sem acrescentar uma Vercel Serverless Function.
-- Antes de implementar, confirmar o contrato de snapshot/replicação e os limites de tamanho/tempo do runner; não tratar igualdade de contagem como prova de igualdade de conteúdo.
+- O snapshot versionado do handler agora inclui os campos integrais de documentos globais não superseded, estado de cada fonte e chunks associados. IDs internos de documentos e fontes não são usados como identidade entre projetos; chunks são relacionados por provedor + external_id + chunk_index.
+- Após replicar o snapshot principal para teste, o runner obtém um segundo snapshot diretamente do banco de teste e compara representações canônicas ordenadas por provedor.
+- A comparação SHA-256 abrange conteúdo/metadados dos documentos, hashes, status, licença e política de reutilização, além de conteúdo, idioma, contagem de tokens, hash e proveniência dos chunks e estado/cadência das fontes.
+- A comparação não depende apenas de contagens. Qualquer diferença, snapshot incompleto, chunk órfão ou limite excedido faz o job falhar; o runner não anuncia paridade.
+- Limites atuais: até 500 documentos e 10.000 chunks por snapshot; nenhum service-role key é impresso. O processo continua no GitHub Actions e não adiciona função Vercel nem migração.
+- Commits: `de07ee8` (snapshot de chunks) e `69ea753` (comparação de paridade no runner).
+- **Validação operacional pendente:** o código está publicado em `main`, mas ainda precisa passar por uma execução do workflow. Até essa execução reportar `contentParityValidated: true`, a paridade integral não deve ser considerada comprovada.
