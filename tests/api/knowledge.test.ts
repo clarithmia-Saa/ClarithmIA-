@@ -134,7 +134,10 @@ test('scheduler diagnostics report deferred providers and keep incomplete collec
   assert.match(workflow, /deferred: Number\.isSafeInteger\(body\.summary\.deferred\)/);
   assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
   assert.match(workflow, /'not_ready'/);
-  assert.match(workflow, /primary collection was blocked/);
+  assert.match(workflow, /No primary provider completed successfully or was not due/);
+  assert.match(workflow, /Some primary providers are degraded/);
+  assert.match(workflow, /operationalProviders/);
+  assert.match(workflow, /degradedProviders/);
 });
 
 
