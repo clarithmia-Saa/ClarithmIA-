@@ -79,7 +79,7 @@ test('primary snapshot replication validates provenance and reconciles removed d
   assert.match(source, /KNOWLEDGE_REPLICATION_READ_FAILED/);
   assert.match(source, /incomingIdsBySource/);
   assert.match(source, /status: 'superseded'/);
-  assert.match(source, /includeSnapshot === true/);
+  assert.match(source, /body\.mode === 'snapshot'/);
   assert.match(source, /KNOWLEDGE_SNAPSHOT_TOO_LARGE/);
 });
 
