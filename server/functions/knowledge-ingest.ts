@@ -175,7 +175,7 @@ export default createHandler({
             const sourceId = work.source || 'MED';
             const doi = work.doi?.toLowerCase() ?? null;
             const licenseName = work.license?.trim() || null;
-            const reusePolicy = europePmcAbstractReusePolicy(licenseName);
+            const reusePolicy = europePmcAbstractReusePolicy(licenseName ?? undefined);
             const abstract = reusePolicy === 'abstract_allowed' && typeof work.abstractText === 'string'
               ? work.abstractText.trim().slice(0, 20_000) || null
               : null;
