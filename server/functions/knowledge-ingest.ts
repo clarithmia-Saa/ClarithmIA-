@@ -2,7 +2,7 @@ import { requireKnowledgeSchedulerAuth } from '../lib/knowledge-scheduler-auth.t
 import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
-import { europePmcAbstractReusePolicy } from '../lib/knowledge-license.ts';
+import { europePmcAbstractReusePolicy, preserveLicensedAbstract } from '../lib/knowledge-license.ts';
 
 type Source = { id: string; provider: 'openalex' | 'crossref' | 'europepmc'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
 type OpenAlexWork = {
@@ -205,26 +205,9 @@ export default createHandler({
           if (!existingResponse.ok) throw new Error('existing document lookup failed: ' + existingResponse.status);
           const existingRows = await existingResponse.json() as Array<{ external_id: string; abstract: string | null; license_name: string | null; reuse_policy: string | null }>;
           const existingById = new Map(existingRows.map((row) => [row.external_id, row]));
-          // Preserve a previously licensed abstract when an upstream response omits
-          // license/abstract fields. An explicit restrictive or unknown license
-          // always wins and clears the previously stored abstract.
-          for (const document of documents) {
-            const existing = existingById.get(document.external_id);
-            const existingLicenseAllowsReuse = Boolean(
-              existing?.abstract &&
-              existing.license_name &&
-              existing.reuse_policy === 'abstract_allowed' &&
-              europePmcAbstractReusePolicy(existing.license_name) === 'abstract_allowed'
-            );
-            const incomingLicenseIsMissing = document.license_name === null;
-            const incomingLicenseStillAllowsReuse = document.reuse_policy === 'abstract_allowed';
-            if (existingLicenseAllowsReuse && (incomingLicenseIsMissing || incomingLicenseStillAllowsReuse) && !document.abstract) {
-              document.abstract = existing!.abstract;
-              document.license_name = existing!.license_name;
-              document.reuse_policy = 'abstract_allowed';
-              document.content_hash = document.external_id + ':' + document.title + ':' + document.abstract;
-              document.metadata = { ...document.metadata, abstractPreservedFromPriorLicensedRecord: true };
-            }
+          for (let index = 0; index < documents.length; index++) {
+            const document = documents[index]!;
+            documents[index] = preserveLicensedAbstract(document, existingById.get(document.external_id));
           }
           const existingIds = new Set(existingRows.map((row) => row.external_id));
           insertedCount = documents.filter((item) => !existingIds.has(item.external_id)).length;
