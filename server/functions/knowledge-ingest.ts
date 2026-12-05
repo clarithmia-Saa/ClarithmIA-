@@ -84,7 +84,8 @@ export default createHandler({
         version?: unknown;
         providers?: Record<string, { status?: unknown; source?: Record<string, unknown>; documents?: unknown[] }>;
       } | undefined;
-      if (snapshot?.version !== 1 || !snapshot.providers || typeof snapshot.providers !== 'object') {
+      const snapshotProviders = snapshot?.providers;
+      if (snapshot?.version !== 1 || !snapshotProviders || typeof snapshotProviders !== 'object') {
         throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'A versioned primary knowledge snapshot is required.', { retryable: false });
       }
       const providerNames = ['openalex', 'crossref', 'europepmc'] as const;
@@ -104,7 +105,7 @@ export default createHandler({
       const incomingIdsBySource = new Map<string, Set<string>>();
       const replication: Record<string, unknown> = {};
       for (const provider of providerNames) {
-        const incoming = snapshot.providers[provider];
+        const incoming = snapshotProviders[provider];
         if (!incoming || !Array.isArray(incoming.documents) || incoming.documents.length > 500) {
           throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Primary snapshot is incomplete or exceeds the supported document limit.', { retryable: false });
         }
@@ -179,7 +180,7 @@ export default createHandler({
         if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'Primary snapshot could not be replicated to the test database.', { retryable: true, details: { status: upsert.status } });
       }
       const sourceStateUpdates = providerNames.map(async (provider) => {
-        const incomingSource = snapshot.providers[provider]?.source;
+        const incomingSource = snapshotProviders[provider]?.source;
         const target = targetByProvider.get(provider)!;
         if (!incomingSource || typeof incomingSource !== 'object') return;
         const updateBody: Record<string, unknown> = {};
@@ -210,7 +211,7 @@ export default createHandler({
         });
         if (!staleUpdate.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_STALE_MARK_FAILED', 'Stale test documents could not be marked as superseded.', { retryable: true, details: { status: staleUpdate.status } });
       }
-      for (const provider of providerNames) replication[provider] = { status: 'replicated', records: (snapshot.providers[provider]!.documents ?? []).length };
+      for (const provider of providerNames) replication[provider] = { status: 'replicated', records: (snapshotProviders[provider]!.documents ?? []).length };
       log.info('knowledge.snapshot.replicated', { totalDocuments: documents.length, superseded: staleIds.length, providers: replication });
       return { body: { ok: true, mode: 'replicate', summary: { totalDocuments: documents.length, superseded: staleIds.length, providers: replication } } };
     }
@@ -464,6 +465,6 @@ export default createHandler({
       deferred: summary.deferred,
       providers: providerStatuses,
     });
-    return { body: { ok: true, summary, ...(snapshot ? { snapshot } : {}), note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
+    return { body: { ok: true, summary, note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
   },
 });
