@@ -153,7 +153,7 @@ export default createHandler({
           api.searchParams.set('query', topic);
           api.searchParams.set('format', 'json');
           api.searchParams.set('pageSize', '12');
-          api.searchParams.set('resultType', 'core');
+          api.searchParams.set('resultType', 'lite');
           const payload = await fetchPublic<{ resultList?: { result?: EuropePmcWork[] } }>(api.toString(), deadlineAt);
           records = (payload.resultList?.result ?? []).flatMap((work) => {
             if (!work.id || !work.title) return [];
@@ -164,7 +164,7 @@ export default createHandler({
               url: 'https://europepmc.org/article/' + encodeURIComponent(sourceId) + '/' + encodeURIComponent(work.id),
               publishedAt: openAlexDate(work.firstPublicationDate),
               authors: (work.authorString ?? '').split(',').map((author) => author.trim()).filter(Boolean).slice(0, 12),
-              metadata: { pmid: work.pmid ?? null, pmcid: work.pmcid ?? null, journalTitle: work.journalTitle ?? null, isOpenAccess: work.isOpenAccess === 'Y', inEuropePmc: work.inEPMC === 'Y', licenseReviewRequired: true, provider: 'Europe PMC' },
+              metadata: { pmid: work.pmid ?? null, pmcid: work.pmcid ?? null, journalTitle: work.journalTitle ?? null, citedByCount: typeof work.citedByCount === 'number' ? work.citedByCount : null, isOpenAccess: work.isOpenAccess === 'Y', inEuropePmc: work.inEPMC === 'Y', licenseReviewRequired: true, provider: 'Europe PMC' },
             }];
           });
         }
