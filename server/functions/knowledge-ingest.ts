@@ -144,6 +144,19 @@ export default createHandler({
         });
         totalDocuments += documents.length;
         if (totalDocuments > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the supported total document limit.', { retryable: false });
+        const existingUrl = new URL(url + '/rest/v1/knowledge_documents');
+        existingUrl.searchParams.set('select', 'id,external_id');
+        existingUrl.searchParams.set('source_id', 'eq.' + target.id);
+        existingUrl.searchParams.set('scope', 'eq.global');
+        const existingResponse = await fetch(existingUrl, {
+          headers: { apikey: key, authorization: 'Bearer ' + key },
+          signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!existingResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_READ_FAILED', 'Existing test documents could not be checked before replication.', { retryable: true, details: { provider, status: existingResponse.status } });
+        const existingDocuments = await existingResponse.json() as Array<{ id: string; external_id: string }>;
+        const incomingIds = new Set(documents.map((item) => item.external_id));
+        const staleIds = existingDocuments.filter((item) => !incomingIds.has(item.external_id)).map((item) => item.id);
+
         if (documents.length) {
           const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
             method: 'POST',
@@ -152,6 +165,17 @@ export default createHandler({
             signal: AbortSignal.timeout(Math.min(5000, Math.max(700, deadlineAt - Date.now()))),
           });
           if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'A provider snapshot could not be replicated to the test database.', { retryable: true, details: { provider, status: upsert.status } });
+        }
+        if (staleIds.length) {
+          const staleUrl = new URL(url + '/rest/v1/knowledge_documents');
+          staleUrl.searchParams.set('id', 'in.(' + staleIds.join(',') + ')');
+          const staleUpdate = await fetch(staleUrl, {
+            method: 'PATCH',
+            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: JSON.stringify({ status: 'superseded', updated_at: new Date().toISOString() }),
+            signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+          });
+          if (!staleUpdate.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_STALE_MARK_FAILED', 'Stale test documents could not be marked as superseded.', { retryable: true, details: { provider, status: staleUpdate.status } });
         }
         const sourceState = incoming.source;
         if (sourceState && typeof sourceState === 'object') {
@@ -407,16 +431,18 @@ export default createHandler({
       if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
       const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
       const providerSnapshot: Record<string, unknown> = {};
+      const snapshotAt = new Date().toISOString();
       for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
         const source = sources.find((item) => item.provider === provider);
-        const providerResult = (summary.providers as Record<string, { status?: string }>)[provider];
+        const providerResult = (summary.providers as Record<string, { status?: string; nextCheckAt?: string }>)[provider];
+        const wasCollected = providerResult?.status === 'succeeded';
         providerSnapshot[provider] = {
           status: providerResult?.status ?? 'unknown',
           source: source ? {
             status: source.status,
-            last_checked_at: source.last_checked_at ?? null,
-            last_success_at: source.last_success_at ?? null,
-            next_check_at: source.next_check_at ?? null,
+            last_checked_at: wasCollected ? snapshotAt : source.last_checked_at ?? null,
+            last_success_at: wasCollected ? snapshotAt : source.last_success_at ?? null,
+            next_check_at: wasCollected ? providerResult?.nextCheckAt ?? source.next_check_at ?? null : source.next_check_at ?? null,
           } : null,
           documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map(({ source_id: _sourceId, ...item }) => item),
         };
