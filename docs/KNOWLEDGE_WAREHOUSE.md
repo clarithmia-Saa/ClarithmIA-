@@ -128,5 +128,5 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The collector stores bibliographic metadata only. Open-access flags and PMCID are provenance hints, not automatic permission to store article full text; record-level license review remains mandatory.
 - HTTP 429/5xx failures now honor a valid `Retry-After` header (seconds or HTTP date), bounded between one minute and 24 hours. When the provider omits or supplies an invalid value, the existing six-hour retry fallback remains.
 - OpenAlex remains paused after repeated HTTP 429 and can be reactivated after a controlled low-volume validation. Crossref remains active.
-- OpenAIRE was evaluated but not retained as an ingestion dependency because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
+- OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
 - Integration acceptance question: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Europe PMC meets the usefulness test for biomedical research, but not as a global all-domain source.
