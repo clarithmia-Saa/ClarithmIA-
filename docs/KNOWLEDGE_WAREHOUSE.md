@@ -45,7 +45,7 @@ The current retrieval baseline is PostgreSQL full-text search: weighted generate
 
 The `vector` extension was absent in the initial inspection of both Supabase projects and remains intentionally uninstalled. Select an embedding model and vector dimension only after a Portuguese/English relevance benchmark. This avoids a premature schema lock-in and avoids paid inference dependencies.
 
-**Current corpus limitation (verified 2026-12-05):** both databases contain 38 global bibliographic records (14 Crossref, 12 Europe PMC and 12 OpenAlex), with matching provider-level content fingerprints after reconciliation. There are zero chunks, zero embeddings, zero stored abstracts and zero full-text records. The production scheduler workflow is enabled, but this metadata catalog is not yet a substantive scientific evidence corpus and does not provide chunk-level or semantic retrieval.
+**Current corpus limitation (verified 2026-12-05):** both databases contain 38 global bibliographic records (14 Crossref, 12 Europe PMC and 12 OpenAlex), with matching provider-level content fingerprints after reconciliation. There are zero chunks, zero embeddings, zero stored abstracts and zero full-text records. This metadata catalog is not yet a substantive scientific evidence corpus and does not provide chunk-level or semantic retrieval.
 
 ## Operations
 - Ingestion runs separately from chat requests.
@@ -65,9 +65,9 @@ The `vector` extension was absent in the initial inspection of both Supabase pro
 - No vector extension, embeddings, chunks, or full-text ingestion have been enabled. No Groq routing/provider code was modified in this workstream.
 
 ## Follow-up implementation
-1. Confirm CI and Preview HTTP tests pass for the OIDC scheduler changes.
-2. Merge the scheduler workflow to the repository default branch before expecting GitHub's recurring schedule to run.
-3. Perform a controlled manual dispatch only after the workflow is on `main`, verify test collection, then confirm primary collection.
+1. Confirm CI and Production deployment pass for the primary-first OIDC snapshot scheduler.
+2. Perform a controlled manual dispatch from `main`; verify primary collection independently, then confirm best-effort test snapshot replication and database parity.
+3. Monitor scheduler runs for primary failures separately from test replication warnings.
 4. Implement chunk generation only for sources/content whose license explicitly permits it; do not turn bibliographic metadata into invented excerpts.
 5. Benchmark open multilingual embedding models in PT/EN before enabling vector support.
 6. Add hybrid semantic + lexical retrieval only after benchmark and vector support validation in both projects.
@@ -161,3 +161,12 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - A parity check found that Crossref's independent search responses had drifted between projects: each held a different 13th DOI. Both records were preserved and copied to the other project. Test and primary now hold the same 14 Crossref records, 12 Europe PMC records and 12 OpenAlex records. Provider-level content fingerprints match.
 - This mismatch reveals a remaining architectural risk: the scheduler currently queries upstream providers independently in test and primary, so ranked search results can change between requests. The current corpus has been reconciled, but exact future parity should eventually use a test-generated ingestion snapshot or a deterministic replication step rather than assuming two live searches return identical records.
 - Europe PMC returned no abstracts eligible for the explicit reuse allowlist in the latest verified corpus; all 38 documents remain metadata_only. This is not a license bypass or ingestion failure. Chunk creation and embeddings remain pending.
+
+
+## Primary-authoritative snapshot replication (2026-12-05)
+
+- The scheduler order is now Production first (`https://clarithm-ia.vercel.app/api/knowledge/ingest`), followed by a best-effort replication request to the protected test deployment. The test step runs only after primary collection and validation succeeds; its failures are warnings and do not reverse primary success.
+- The primary endpoint can return a versioned snapshot (version 1) containing the complete global provider records and schedule state. Snapshot output is bounded to 500 documents and 450 KiB; invalid/oversized snapshots fail the primary workflow before replication.
+- The test endpoint accepts only the internal scheduler authentication, validates provider/document identities, HTTPS URLs, duplicate IDs, and the Europe PMC CC0/CC BY abstract allowlist. It batches upserts, marks test-only records as `superseded`, and mirrors primary source status and schedule timestamps.
+- No test-side provider search is performed during replication. This prevents independent upstream ranking changes from creating new content drift. The primary database remains authoritative; the next scheduled run retries test replication if it previously failed.
+- CI and deployment verification are required before claiming the new flow operational. No new serverless function or database migration was introduced.
