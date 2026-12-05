@@ -45,6 +45,83 @@ function retryAtFromHeader(value: string | null): string | null {
   const bounded = Math.max(Date.now() + 60_000, Math.min(parsed, Date.now() + 24 * 60 * 60 * 1000));
   return new Date(bounded).toISOString();
 }
+type LicensedChunkDocument = {
+  id: string; external_id: string; abstract: string | null; language: string;
+  content_hash: string; license_name: string | null; reuse_policy: string;
+};
+
+function splitLicensedAbstract(text: string, maxLength = 1200, overlap = 160): string[] {
+  const normalized = text.replace(/\\s+/g, ' ').trim();
+  if (!normalized) return [];
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < normalized.length && chunks.length < 20) {
+    let end = Math.min(normalized.length, start + maxLength);
+    if (end < normalized.length) {
+      const boundary = normalized.lastIndexOf(' ', end);
+      if (boundary > start + Math.floor(maxLength * 0.65)) end = boundary;
+    }
+    const content = normalized.slice(start, end).trim();
+    if (content) chunks.push(content);
+    if (end >= normalized.length) break;
+    start = Math.max(start + 1, end - overlap);
+    while (start < normalized.length && normalized[start] === ' ') start++;
+  }
+  return chunks;
+}
+
+/** Rebuild chunks only from stored Europe PMC abstracts with explicit reusable licenses. */
+async function syncLicensedAbstractChunks(
+  url: string, key: string, sourceId: string, externalIds: string[], deadlineAt: number
+): Promise<{ documents: number; chunks: number }> {
+  if (!externalIds.length) return { documents: 0, chunks: 0 };
+  const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
+  docsUrl.searchParams.set('select', 'id,external_id,abstract,language,content_hash,license_name,reuse_policy');
+  docsUrl.searchParams.set('source_id', 'eq.' + sourceId);
+  docsUrl.searchParams.set('external_id', 'in.(' + externalIds.join(',') + ')');
+  const headers = { apikey: key, authorization: 'Bearer ' + key };
+  const docsResponse = await fetch(docsUrl, {
+    headers, signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
+  });
+  if (!docsResponse.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_DOCUMENT_READ_FAILED', 'Licensed documents could not be loaded for chunking.', { retryable: true });
+  const docs = await docsResponse.json() as LicensedChunkDocument[];
+  if (!docs.length) return { documents: 0, chunks: 0 };
+
+  const documentIds = docs.map((doc) => doc.id);
+  const deleteUrl = new URL(url + '/rest/v1/knowledge_chunks');
+  deleteUrl.searchParams.set('document_id', 'in.(' + documentIds.join(',') + ')');
+  const deleted = await fetch(deleteUrl, {
+    method: 'DELETE', headers: { ...headers, prefer: 'return=minimal' },
+    signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+  });
+  if (!deleted.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_REBUILD_FAILED', 'Outdated knowledge chunks could not be cleared.', { retryable: true });
+
+  const chunks = docs.flatMap((doc) => {
+    if (!doc.abstract || doc.reuse_policy !== 'abstract_allowed' ||
+      europePmcAbstractReusePolicy(doc.license_name ?? undefined) !== 'abstract_allowed') return [];
+    return splitLicensedAbstract(doc.abstract).map((content, chunkIndex) => ({
+      document_id: doc.id, chunk_index: chunkIndex, content, language: doc.language || 'und',
+      token_count: content.split(/\\s+/).filter(Boolean).length,
+      content_hash: doc.content_hash + ':chunk:' + chunkIndex,
+      metadata: {
+        provider: 'Europe PMC', sourceExternalId: doc.external_id,
+        licenseName: doc.license_name, reusePolicy: 'abstract_allowed',
+        documentContentHash: doc.content_hash,
+      },
+    }));
+  });
+  if (chunks.length) {
+    const insert = await fetch(url + '/rest/v1/knowledge_chunks?on_conflict=document_id,chunk_index', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(chunks),
+      signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
+    });
+    if (!insert.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_INSERT_FAILED', 'Licensed abstract chunks could not be stored.', { retryable: true });
+  }
+  return { documents: docs.length, chunks: chunks.length };
+}
+
 async function fetchPublic<T>(url: string, deadlineAt: number, mailto?: string, extraHeaders: Record<string, string> = {}): Promise<T> {
   const remaining = deadlineAt - Date.now();
   if (remaining < 700) throw new AppError(504, 'KNOWLEDGE_INGESTION_DEADLINE', 'Knowledge collection time budget was reached.', { retryable: true });
@@ -178,6 +255,13 @@ export default createHandler({
           signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
         });
         if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'Primary snapshot could not be replicated to the test database.', { retryable: true, details: { status: upsert.status } });
+        const europePmcSourceId = targetByProvider.get('europepmc')!.id;
+        const europePmcExternalIds = (snapshotProviders.europepmc?.documents ?? [])
+          .map((item) => item && typeof item === 'object' && typeof (item as Record<string, unknown>).external_id === 'string'
+            ? String((item as Record<string, unknown>).external_id) : '')
+          .filter(Boolean);
+        const chunkSummary = await syncLicensedAbstractChunks(url, key, europePmcSourceId, europePmcExternalIds, deadlineAt);
+        log.info('knowledge.replication.licensed_chunks_synced', chunkSummary);
       }
       const sourceStateUpdates = providerNames.map(async (provider) => {
         const incomingSource = snapshotProviders[provider]?.source;
@@ -413,6 +497,10 @@ export default createHandler({
             signal: AbortSignal.timeout(Math.min(7000, Math.max(700, deadlineAt - Date.now()))),
           });
           if (!upsert.ok) throw new Error('document upsert failed: ' + upsert.status);
+          if (provider === 'europepmc') {
+            const chunkSummary = await syncLicensedAbstractChunks(url, key, source.id, documents.map((item) => item.external_id), deadlineAt);
+            log.info('knowledge.ingestion.licensed_chunks_synced', chunkSummary);
+          }
           summary.inserted = Number(summary.inserted) + insertedCount;
         }
         const finishedAt = new Date().toISOString();
