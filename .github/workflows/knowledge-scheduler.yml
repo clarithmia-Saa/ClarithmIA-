@@ -57,8 +57,8 @@ jobs:
           }
 
           const providers = Object.entries(body.summary.providers);
-          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
-          const configured = providers.filter(([, item]) => item?.status !== 'not_configured');
+          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'paused', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
+          const configured = providers.filter(([, item]) => !['not_configured', 'paused'].includes(item?.status));
           const diagnostic = {
             environment: 'test',
             inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
@@ -104,8 +104,8 @@ jobs:
           }
 
           const providers = Object.entries(body.summary.providers);
-          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
-          const configured = providers.filter(([, item]) => item?.status !== 'not_configured');
+          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'paused', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
+          const configured = providers.filter(([, item]) => !['not_configured', 'paused'].includes(item?.status));
           console.log(JSON.stringify({
             environment: 'primary',
             inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
