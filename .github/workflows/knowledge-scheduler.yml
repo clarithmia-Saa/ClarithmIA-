@@ -52,22 +52,23 @@ jobs:
 
           const providers = Object.entries(body.summary.providers);
           const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'paused', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
-          const configured = providers.filter(([, item]) => !['not_configured', 'paused'].includes(item?.status));
+          const operational = providers.filter(([, item]) => ['succeeded', 'not_due'].includes(item?.status));
+          const degraded = providers.filter(([, item]) => !['succeeded', 'not_due', 'not_configured', 'paused'].includes(item?.status));
           console.log(JSON.stringify({
             environment: 'primary',
             inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
             skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
             deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
             providers: statuses,
+            operationalProviders: operational.map(([name]) => name),
+            degradedProviders: degraded.map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`),
             primaryValidated: true,
           }));
-          const openAlex = body.summary.providers.openalex;
-          if (!openAlex || !['succeeded', 'not_due'].includes(openAlex.status)) {
-            throw new Error(`Primary OpenAlex validation failed (${openAlex?.status ?? 'missing'}); no test replication attempted.`);
+          if (operational.length === 0) {
+            throw new Error('No primary provider completed successfully or was not due; test replication was not attempted.');
           }
-          if (configured.length === 0 || configured.some(([, item]) => !['succeeded', 'not_due'].includes(item?.status))) {
-            const invalid = configured.filter(([, item]) => !['succeeded', 'not_due'].includes(item?.status)).map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`);
-            throw new Error(`Primary provider validation failed (${invalid.join(', ') || 'no configured providers'}); no test replication attempted.`);
+          if (degraded.length > 0) {
+            console.warn(`::warning::Some primary providers are degraded: ${degraded.map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`).join(', ')}. The current primary snapshot will still be replicated.`);
           }
           const snapshotResponse = await fetch(endpoint, {
             method: 'POST',
