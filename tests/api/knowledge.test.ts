@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { europePmcAbstractReusePolicy, preserveLicensedAbstract } from '../../server/lib/knowledge-license.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFile(new URL(path, root), 'utf8');
@@ -127,12 +128,61 @@ test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', asyn
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
   assert.match(source, /abstractText\?: string; license\?: string/);
-  assert.match(source, /CC0/);
-  assert.match(source, /CC BY/);
+  assert.match(source, /knowledge-license\.ts/);
   assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
   assert.match(source, /reusePolicy === 'abstract_allowed'/);
   assert.match(source, /abstract: item\.abstract/);
   assert.match(source, /license_name: item\.licenseName/);
   assert.match(source, /full_text: null/);
   assert.match(source, /metadata_with_license_gated_abstracts/);
+});
+
+
+test('Europe PMC license allowlist accepts only explicit CC0 and CC BY versions', () => {
+  for (const license of ['CC0', 'CC0 1.0', 'CC BY', 'CC BY 2.0', 'CC BY 2.5', 'CC BY 3.0', 'CC BY 4.0']) {
+    assert.equal(europePmcAbstractReusePolicy(license), 'abstract_allowed', license);
+  }
+  for (const license of [null, undefined, '', 'unknown', 'CC BY-NC', 'CC BY-NC 4.0', 'CC BY-ND', 'CC BY-SA', 'CC BY-SA 4.0', 'CC BY 1.0']) {
+    assert.equal(europePmcAbstractReusePolicy(license), 'metadata_only', String(license));
+  }
+});
+
+test('licensed abstract preservation keeps content only when refreshed license is missing', () => {
+  const incoming = {
+    external_id: 'MED:123', title: 'Research title', abstract: null,
+    license_name: null, reuse_policy: 'metadata_only' as const,
+    content_hash: 'MED:123:Research title:', metadata: {},
+  };
+  const existing = { abstract: 'Previously licensed abstract', license_name: 'CC BY 4.0', reuse_policy: 'abstract_allowed' };
+  const preserved = preserveLicensedAbstract(incoming, existing);
+  assert.equal(preserved.abstract, existing.abstract);
+  assert.equal(preserved.license_name, existing.license_name);
+  assert.equal(preserved.reuse_policy, 'abstract_allowed');
+  assert.equal(preserved.content_hash, 'MED:123:Research title:Previously licensed abstract');
+  assert.equal(preserved.metadata.abstractPreservedFromPriorLicensedRecord, true);
+});
+
+test('explicit restrictive or unknown license overrides a previously licensed abstract', () => {
+  const existing = { abstract: 'Old abstract', license_name: 'CC BY 4.0', reuse_policy: 'abstract_allowed' };
+  for (const license of ['CC BY-NC 4.0', 'CC BY-ND 4.0', 'CC BY-SA 4.0', 'publisher-specific-unknown']) {
+    const incoming = {
+      external_id: 'MED:456', title: 'Another title', abstract: null,
+      license_name: license, reuse_policy: 'metadata_only' as const,
+      content_hash: 'MED:456:Another title:', metadata: {},
+    };
+    const result = preserveLicensedAbstract(incoming, existing);
+    assert.equal(result.abstract, null, license);
+    assert.equal(result.reuse_policy, 'metadata_only', license);
+    assert.equal(result.license_name, license, license);
+  }
+});
+
+test('preservation does not restore an abstract if prior license evidence is incomplete', () => {
+  const incoming = {
+    external_id: 'MED:789', title: 'Third title', abstract: null,
+    license_name: null, reuse_policy: 'metadata_only' as const,
+    content_hash: 'MED:789:Third title:', metadata: {},
+  };
+  const existing = { abstract: 'Old abstract', license_name: null, reuse_policy: 'abstract_allowed' };
+  assert.equal(preserveLicensedAbstract(incoming, existing).abstract, null);
 });
