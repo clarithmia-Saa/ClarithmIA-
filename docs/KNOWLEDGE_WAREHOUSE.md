@@ -126,8 +126,9 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 
 - Europe PMC is being added as a free public API source for biomedical and life-sciences literature. It is a specialist complement, not a universal replacement for OpenAlex: coverage is concentrated in biomedical domains.
 - The collector stores bibliographic metadata only. Open-access flags and PMCID are provenance hints, not automatic permission to store article full text; record-level license review remains mandatory.
+- OpenAlex authentication uses `Authorization: Bearer $OPENALEX_API_KEY`; the key is never placed in a URL, browser bundle, GitHub Actions secret, or source control. A paused provider is reported explicitly and does not block the scheduler gate; active providers must still return `succeeded` or `not_due`.
 - HTTP 429/5xx failures now honor a valid `Retry-After` header (seconds or HTTP date), bounded between one minute and 24 hours. When the provider omits or supplies an invalid value, the existing six-hour retry fallback remains.
-- OpenAlex remains paused after repeated HTTP 429 and can be reactivated after a controlled low-volume validation. Crossref remains active.
+- OpenAlex remains paused after earlier HTTP 429 responses. The collector now supports the free `OPENALEX_API_KEY` as a server-only Bearer credential; keep the source paused until a verified key is installed in Vercel Preview and Production, then run a low-volume test-first validation. A free key raises the documented daily API budget to $1/day and does not imply unlimited use. Crossref and Europe PMC remain active.
 - OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
 - Integration acceptance question: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Europe PMC meets the usefulness test for biomedical research, but not as a global all-domain source.
 
