@@ -39,7 +39,7 @@ jobs:
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ topic: 'customer experience', includeSnapshot: true }),
+            body: JSON.stringify({ topic: 'customer experience' }),
             signal: AbortSignal.timeout(30000),
           });
           const raw = await response.text();
@@ -47,7 +47,7 @@ jobs:
           try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
           if (!response.ok || body.ok !== true || !body.summary?.providers) {
             console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, errorCode: body?.error?.code ?? 'invalid_snapshot' }));
-            throw new Error(`Primary collection or snapshot failed (HTTP ${response.status}). Test replication was not attempted.`);
+            throw new Error(`Primary collection failed (HTTP ${response.status}). Test replication was not attempted.`);
           }
 
           const providers = Object.entries(body.summary.providers);
