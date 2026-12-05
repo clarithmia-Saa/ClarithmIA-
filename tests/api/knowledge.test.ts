@@ -107,7 +107,7 @@ test('provider failures expose sanitized status codes instead of raw upstream me
 test('Europe PMC is a public metadata provider and Retry-After is honored', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /www\.ebi\.ac\.uk\/europepmc\/webservices\/rest\/search/);
-  assert.match(source, /resultType', 'core'/);
+  assert.match(source, /resultType', 'lite'/);
   assert.match(source, /isOpenAccess/);
   assert.match(source, /Math\.min\(parsed, Date\.now\(\) \+ 24 \* 60 \* 60 \* 1000\)/);
 });
