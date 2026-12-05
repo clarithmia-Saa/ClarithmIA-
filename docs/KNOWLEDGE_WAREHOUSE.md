@@ -225,3 +225,12 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Limites atuais: até 500 documentos e 10.000 chunks por snapshot; nenhum service-role key é impresso. O processo continua no GitHub Actions e não adiciona função Vercel nem migração.
 - Commits: `de07ee8` (snapshot de chunks) e `69ea753` (comparação de paridade no runner).
 - **Validação operacional pendente:** o código está publicado em `main`, mas ainda precisa passar por uma execução do workflow. Até essa execução reportar `contentParityValidated: true`, a paridade integral não deve ser considerada comprovada.
+
+
+## Correção de destino no CI de RLS (2026-12-05)
+
+- Durante a validação do CI, foi identificado que a etapa de autenticação dos usuários de teste comparava `SUPABASE_TEST_URL` com um hostname incorreto (`gzxvyfhaxeyurdkqdvwm.supabase.co`), diferente do projeto de teste documentado.
+- O hostname foi corrigido para `gzxvyfhaxeyurdkqdqwm.supabase.co`, correspondente ao projeto `gzxvyfhaxeyurdkqdqwm`.
+- Commit: `9c7ea9b`.
+- O erro afetava a guarda de segurança do job de CI, que rejeitaria a URL correta antes dos testes RLS. Não alterou dados, credenciais ou configuração de nenhum banco.
+- A execução do CI que já estava em andamento usa o commit anterior; a validação completa deve ser confirmada na execução disparada pelo commit corretivo.
