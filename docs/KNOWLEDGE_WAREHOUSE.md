@@ -140,3 +140,13 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Full text remains null for every provider. Existing OpenAlex and Crossref records remain metadata-only.
 - This is a conservative commercial-reuse allowlist, not a legal determination. License metadata must be present and explicit per record.
 - No additional Vercel function, provider request fan-out, or paid dependency was added.
+
+
+## Abstract license and refresh safeguards (2026-12-05)
+
+- Europe PMC abstract reuse policy is centralized in `server/lib/knowledge-license.ts` and uses an explicit allowlist: CC0/CC0 1.0 and CC BY 2.0, 2.5, 3.0 or 4.0. Missing, unknown, NC, ND, SA and unrecognized versions remain metadata-only.
+- The allowlist is deliberately conservative and is not a legal opinion. No abstract is stored based solely on an open-access flag or PMCID.
+- On refresh, a previously stored abstract is retained only when its stored license evidence is complete and independently passes the same allowlist, and the new provider response omits its license/abstract. A newly supplied restrictive or unknown license overrides the old record and the abstract is cleared.
+- The abstract preservation helper recalculates the content hash and marks preserved content in provenance metadata. Full text remains disabled.
+- Behavioral tests cover allowed/rejected license families, missing license, preservation of previously licensed abstracts, restrictive-license revocation, and incomplete prior license evidence.
+- The collector still performs a bounded existing-document lookup before upsert. No new Vercel function, database migration, paid dependency, or provider fan-out was added.
