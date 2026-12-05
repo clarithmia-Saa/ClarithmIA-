@@ -322,7 +322,8 @@ export default createHandler({
       }
       const sourceIds = sources.map((source) => source.id);
       const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
-      docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('select', 'id,source_id,external_id,canonical_url,title,abstract,full_text,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('status', 'neq.superseded');
       docsUrl.searchParams.set('scope', 'eq.global');
       docsUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
       docsUrl.searchParams.set('limit', '501');
@@ -334,6 +335,36 @@ export default createHandler({
       const primaryDocuments = await docsResponse.json() as Array<Record<string, unknown>>;
       if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
       const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
+      const documentIdentityById = new Map(primaryDocuments.map((item) => [
+        String(item.id),
+        { provider: providerBySourceId.get(String(item.source_id)), externalId: String(item.external_id) },
+      ]));
+      const documentIds = [...documentIdentityById.keys()];
+      const chunksByProvider = new Map<string, Array<Record<string, unknown>>>();
+      if (documentIds.length) {
+        const chunksUrl = new URL(url + '/rest/v1/knowledge_chunks');
+        chunksUrl.searchParams.set('select', 'document_id,chunk_index,content,language,token_count,content_hash,metadata');
+        chunksUrl.searchParams.set('document_id', 'in.(' + documentIds.join(',') + ')');
+        chunksUrl.searchParams.set('limit', '10001');
+        const chunksResponse = await fetch(chunksUrl, {
+          headers: { apikey: key, authorization: 'Bearer ' + key },
+          signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!chunksResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_READ_FAILED', 'Knowledge chunks could not be read for parity snapshot.', { retryable: true });
+        const storedChunks = await chunksResponse.json() as Array<Record<string, unknown>>;
+        if (storedChunks.length > 10000) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Knowledge chunk snapshot exceeds 10,000 chunks.', { retryable: false });
+        for (const chunk of storedChunks) {
+          const identity = documentIdentityById.get(String(chunk.document_id));
+          if (!identity?.provider || !identity.externalId) {
+            throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_CHUNK_ORPHANED', 'A knowledge chunk has no matching document in the snapshot.', { retryable: true });
+          }
+          const item = { ...chunk, external_id: identity.externalId };
+          delete item.document_id;
+          const list = chunksByProvider.get(identity.provider) ?? [];
+          list.push(item);
+          chunksByProvider.set(identity.provider, list);
+        }
+      }
       const providerSnapshot: Record<string, unknown> = {};
       for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
         const source = sourceByProvider.get(provider);
@@ -347,9 +378,11 @@ export default createHandler({
           } : null,
           documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map((item) => {
             const document = { ...item };
+            delete document.id;
             delete document.source_id;
             return document;
           }),
+          chunks: chunksByProvider.get(provider) ?? [],
         };
       }
       const snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
