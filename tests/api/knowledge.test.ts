@@ -177,6 +177,19 @@ test('Europe PMC prioritizes explicitly reusable CC BY and CC0 records at discov
   assert.match(source, /europePmcAbstractReusePolicy\(licenseName \?\? undefined\)/);
 });
 
+test('licensed Europe PMC abstracts are rebuilt into bounded chunks and restrictive content clears old chunks', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /function splitLicensedAbstract/);
+  assert.match(source, /maxLength = 1200, overlap = 160/);
+  assert.match(source, /chunks\\.length < 20/);
+  assert.match(source, /reuse_policy !== 'abstract_allowed'/);
+  assert.match(source, /europePmcAbstractReusePolicy\\(doc\\.license_name \\?\\? undefined\\)/);
+  assert.match(source, /knowledge_chunks\\?on_conflict=document_id,chunk_index/);
+  assert.match(source, /method: 'DELETE'/);
+  assert.match(source, /syncLicensedAbstractChunks\\(url, key, source\\.id/);
+  assert.match(source, /syncLicensedAbstractChunks\\(url, key, europePmcSourceId/);
+});
+
 test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /resultType', 'core'/);
