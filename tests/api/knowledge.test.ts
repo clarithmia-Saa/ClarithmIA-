@@ -35,7 +35,8 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
   assert.match(source, /reuse_policy: 'metadata_only'/);
-  assert.match(source, /abstract: null, full_text: null/);
+  assert.match(source, /full_text: null/);
+  assert.match(source, /reusePolicy: 'metadata_only'/);
   assert.match(source, /provider of \['openalex', 'crossref', 'europepmc'\]/);
   const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');
   assert.match(schedulerAuth, /requireInternalAuth/);
@@ -119,4 +120,17 @@ test('Europe PMC uses patient-feedback terminology rather than generic CX querie
   assert.match(source, /patient feedback/);
   assert.match(source, /healthcare service quality/);
   assert.match(source, /providerTopic/);
+});
+
+
+test('Europe PMC stores abstracts only for explicit CC0 or CC BY licenses', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /resultType', 'core'/);
+  assert.match(source, /abstractText\?: string; license\?: string/);
+  assert.match(source, /CC0\(\?: 1\\\\\.0\?\)\|CC BY/);
+  assert.match(source, /reusePolicy === 'abstract_allowed'/);
+  assert.match(source, /abstract: item\.abstract/);
+  assert.match(source, /license_name: item\.licenseName/);
+  assert.match(source, /full_text: null/);
+  assert.match(source, /metadata_with_license_gated_abstracts/);
 });
