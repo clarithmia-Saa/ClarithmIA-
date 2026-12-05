@@ -36,7 +36,7 @@ test('knowledge collector is internal-authenticated and metadata-only', async ()
   assert.match(source, /requireKnowledgeSchedulerAuth\(req\)/);
   assert.match(source, /reuse_policy: 'metadata_only'/);
   assert.match(source, /abstract: null, full_text: null/);
-  assert.match(source, /provider of \['openalex', 'crossref'\]/);
+  assert.match(source, /provider of \['openalex', 'crossref', 'europepmc'\]/);
   const schedulerAuth = await read('server/lib/knowledge-scheduler-auth.ts');
   assert.match(schedulerAuth, /requireInternalAuth/);
   assert.match(schedulerAuth, /verifyGitHubActionsToken/);
@@ -57,7 +57,8 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
   assert.match(source, /records_updated: updatedCount/);
   assert.match(source, /last_success_at: finishedAt/);
   assert.match(source, /next_check_at: nextCheckAt/);
-  assert.match(source, /const retryAt = new Date\(Date\.now\(\) \+ 6 \* 60 \* 60 \* 1000\)/);
+  assert.match(source, /retryAtFromHeader/);
+  assert.match(source, /response\.headers\.get\('retry-after'\)/);
   assert.match(source, /status: 'failed', finished_at: failedAt/);
 });
 
@@ -100,4 +101,22 @@ test('provider failures expose sanitized status codes instead of raw upstream me
   assert.match(collector, /retryable: failure\.retryable/);
   assert.match(collector, /KNOWLEDGE_PROVIDER_UNEXPECTED_ERROR/);
   assert.doesNotMatch(collector, /reason: error instanceof Error \? error\.message/);
+});
+
+
+test('Europe PMC is a public metadata provider and Retry-After is honored', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /www\.ebi\.ac\.uk\/europepmc\/webservices\/rest\/search/);
+  assert.match(source, /resultType', 'lite'/);
+  assert.match(source, /isOpenAccess/);
+  assert.match(source, /Math\.min\(parsed, Date\.now\(\) \+ 24 \* 60 \* 60 \* 1000\)/);
+});
+
+
+test('Europe PMC uses patient-feedback terminology rather than generic CX queries', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /patient satisfaction/);
+  assert.match(source, /patient feedback/);
+  assert.match(source, /healthcare service quality/);
+  assert.match(source, /providerTopic/);
 });

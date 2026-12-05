@@ -120,3 +120,13 @@ A future `next_check_at` is not, by itself, evidence that a provider is healthy:
 ## Latest-attempt retry gate correction (2026-12-04)
 
 A prior successful ingestion alone is not enough to classify a future-scheduled source as healthy: a later failed refresh may have written a retry timestamp while leaving the historical `last_success_at` intact. The collector now compares `last_checked_at` with `last_success_at`. A future-scheduled source is `not_due` only when its latest recorded attempt is not newer than its latest success; otherwise it is `not_ready` (with `latest_ingestion_failed` when a previous success exists). The existing test-to-primary gate already rejects `not_ready`, so a failed refresh cannot be hidden by a historical success.
+
+
+## Alternative academic source and provider resilience (2026-12-05)
+
+- Europe PMC is being added as a free public API source for biomedical and life-sciences literature. It is a specialist complement, not a universal replacement for OpenAlex: coverage is concentrated in biomedical domains.
+- The collector stores bibliographic metadata only. Open-access flags and PMCID are provenance hints, not automatic permission to store article full text; record-level license review remains mandatory.
+- HTTP 429/5xx failures now honor a valid `Retry-After` header (seconds or HTTP date), bounded between one minute and 24 hours. When the provider omits or supplies an invalid value, the existing six-hour retry fallback remains.
+- OpenAlex remains paused after repeated HTTP 429 and can be reactivated after a controlled low-volume validation. Crossref remains active.
+- OpenAIRE is registered but paused as a catalogued candidate; it is not collector-enabled because its aggregated record-level reuse rights and response contract were not sufficiently validated for this implementation.
+- Integration acceptance question: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Europe PMC meets the usefulness test for biomedical research, but not as a global all-domain source.
