@@ -247,6 +247,7 @@ export default createHandler({
       const existingDocuments = await existingResponse.json() as Array<{ id: string; source_id: string; external_id: string }>;
       const staleIds = existingDocuments.filter((item) => !incomingIdsBySource.get(item.source_id)?.has(item.external_id)).map((item) => item.id);
 
+      let europePmcChunkCount = 0;
       if (documents.length) {
         const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
           method: 'POST',
@@ -261,6 +262,7 @@ export default createHandler({
             ? String((item as Record<string, unknown>).external_id) : '')
           .filter(Boolean);
         const chunkSummary = await syncLicensedAbstractChunks(url, key, europePmcSourceId, europePmcExternalIds, deadlineAt);
+        europePmcChunkCount = chunkSummary.chunks;
         log.info('knowledge.replication.licensed_chunks_synced', chunkSummary);
       }
       const sourceStateUpdates = providerNames.map(async (provider) => {
@@ -295,7 +297,11 @@ export default createHandler({
         });
         if (!staleUpdate.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_STALE_MARK_FAILED', 'Stale test documents could not be marked as superseded.', { retryable: true, details: { status: staleUpdate.status } });
       }
-      for (const provider of providerNames) replication[provider] = { status: 'replicated', records: (snapshotProviders[provider]!.documents ?? []).length };
+      for (const provider of providerNames) replication[provider] = {
+        status: 'replicated',
+        records: (snapshotProviders[provider]!.documents ?? []).length,
+        ...(provider === 'europepmc' ? { chunks: europePmcChunkCount } : {}),
+      };
       log.info('knowledge.snapshot.replicated', { totalDocuments: documents.length, superseded: staleIds.length, providers: replication });
       return { body: { ok: true, mode: 'replicate', summary: { totalDocuments: documents.length, superseded: staleIds.length, providers: replication } } };
     }
