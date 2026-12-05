@@ -64,9 +64,40 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
 test('knowledge collector skips sources until next_check_at is due', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /next_check_at\?: string \| null/);
-  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at/);
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at/);
   assert.match(source, /Date\.parse\(source\.next_check_at\)/);
   assert.match(source, /dueAt > Date\.now\(\)/);
   assert.match(source, /status: 'not_due'/);
+  assert.match(source, /status: 'not_ready'/);
+  assert.match(source, /no_successful_ingestion/);
+  assert.match(source, /source\.last_success_at/);
+  assert.match(source, /source\.last_checked_at/);
+  assert.match(source, /lastCheckedAt <= lastSuccessAt/);
+  assert.match(source, /latest_ingestion_failed/);
   assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
+});
+
+
+test('scheduler diagnostics report deferred providers and keep incomplete collections out of the success gate', async () => {
+  const collector = await read('server/functions/knowledge-ingest.ts');
+  const workflow = await read('.github/workflows/knowledge-scheduler.yml');
+  assert.match(collector, /deferred: 0/);
+  assert.match(collector, /summary\.deferred = Number\(summary\.deferred\) \+ 1/);
+  assert.match(collector, /knowledge\.ingestion\.completed/);
+  assert.match(collector, /providers: providerStatuses/);
+  assert.match(workflow, /providers: statuses/);
+  assert.match(workflow, /deferred: Number\.isSafeInteger\(body\.summary\.deferred\)/);
+  assert.match(workflow, /\['succeeded', 'not_due'\]\.includes\(item\?\.status\)/);
+  assert.match(workflow, /'not_ready'/);
+  assert.match(workflow, /primary collection was blocked/);
+});
+
+
+test('provider failures expose sanitized status codes instead of raw upstream messages', async () => {
+  const collector = await read('server/functions/knowledge-ingest.ts');
+  assert.match(collector, /errorCode: failure\.code/);
+  assert.match(collector, /upstreamStatus/);
+  assert.match(collector, /retryable: failure\.retryable/);
+  assert.match(collector, /KNOWLEDGE_PROVIDER_UNEXPECTED_ERROR/);
+  assert.doesNotMatch(collector, /reason: error instanceof Error \? error\.message/);
 });
