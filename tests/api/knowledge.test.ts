@@ -64,13 +64,16 @@ test('knowledge ingestion tracks inserts, updates, next checks and retry failure
 test('knowledge collector skips sources until next_check_at is due', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /next_check_at\?: string \| null/);
-  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_success_at/);
+  assert.match(source, /select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at/);
   assert.match(source, /Date\.parse\(source\.next_check_at\)/);
   assert.match(source, /dueAt > Date\.now\(\)/);
   assert.match(source, /status: 'not_due'/);
   assert.match(source, /status: 'not_ready'/);
   assert.match(source, /no_successful_ingestion/);
   assert.match(source, /source\.last_success_at/);
+  assert.match(source, /source\.last_checked_at/);
+  assert.match(source, /lastCheckedAt <= lastSuccessAt/);
+  assert.match(source, /latest_ingestion_failed/);
   assert.match(source, /summary\.skipped = Number\(summary\.skipped\) \+ 1/);
 });
 
