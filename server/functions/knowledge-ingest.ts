@@ -307,7 +307,7 @@ export default createHandler({
         topic === TOPICS[2] ? '"patient feedback"' :
         topic === TOPICS[3] ? '"healthcare service quality"' :
         topic === TOPICS[4] ? '"patient engagement"' : '"patient experience"';
-      const providerTopic = provider === 'europepmc' ? europePmcTopic : topic;
+      const providerTopic = provider === 'europepmc' ? `(${europePmcTopic}) AND (LICENSE:"cc by" OR LICENSE:cc0)` : topic;
       let records: Array<{ externalId: string; doi: string | null; title: string; url: string; publishedAt: string | null; authors: string[]; abstract: string | null; licenseName: string | null; reusePolicy: 'abstract_allowed' | 'metadata_only'; metadata: Record<string, unknown> }> = [];
       try {
         if (provider === 'openalex') {
@@ -354,7 +354,7 @@ export default createHandler({
           const api = new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');
           api.searchParams.set('query', providerTopic);
           api.searchParams.set('format', 'json');
-          api.searchParams.set('pageSize', '12');
+          api.searchParams.set('pageSize', '20');
           api.searchParams.set('resultType', 'core');
           const payload = await fetchPublic<{ resultList?: { result?: EuropePmcWork[] } }>(api.toString(), deadlineAt);
           records = (payload.resultList?.result ?? []).flatMap((work) => {
