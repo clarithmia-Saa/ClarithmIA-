@@ -1,7 +1,7 @@
 import { requireKnowledgeSchedulerAuth } from '../lib/knowledge-scheduler-auth.ts';
 import { optionalEnv } from '../lib/env.ts';
 import { AppError } from '../lib/errors.ts';
-import { createHandler } from '../lib/http.ts';
+import { createHandler, readRequestBody } from '../lib/http.ts';
 import { europePmcAbstractReusePolicy, preserveLicensedAbstract } from '../lib/knowledge-license.ts';
 
 type Source = { id: string; provider: 'openalex' | 'crossref' | 'europepmc'; status: 'active' | 'paused'; external_source_id: string; fetch_interval_hours?: number; next_check_at?: string | null; last_checked_at?: string | null; last_success_at?: string | null };
@@ -71,7 +71,111 @@ export default createHandler({
       if (!url || !key) throw new AppError(503, 'KNOWLEDGE_STORAGE_UNAVAILABLE', 'Knowledge storage is not configured.', { retryable: false });
       return { url, key };
     })();
-    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const rawBody = await readRequestBody(req, 512 * 1024);
+    let body: Record<string, unknown> = {};
+    try {
+      body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+    } catch {
+      throw new AppError(400, 'KNOWLEDGE_REQUEST_INVALID', 'Knowledge request body must be valid JSON.', { retryable: false });
+    }
+
+    if (body.mode === 'replicate') {
+      const snapshot = body.snapshot as {
+        version?: unknown;
+        providers?: Record<string, { status?: unknown; source?: Record<string, unknown>; documents?: unknown[] }>;
+      } | undefined;
+      if (snapshot?.version !== 1 || !snapshot.providers || typeof snapshot.providers !== 'object') {
+        throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'A versioned primary knowledge snapshot is required.', { retryable: false });
+      }
+      const providerNames = ['openalex', 'crossref', 'europepmc'] as const;
+      const registryResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,status,fetch_interval_hours&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
+        headers: { apikey: key, authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(Math.min(3000, Math.max(700, deadlineAt - Date.now()))),
+      });
+      if (!registryResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_REGISTRY_FAILED', 'Test knowledge source registry could not be loaded.', { retryable: true });
+      const targetSources = await registryResponse.json() as Source[];
+      const replication: Record<string, unknown> = {};
+      let totalDocuments = 0;
+      for (const provider of providerNames) {
+        const incoming = snapshot.providers[provider];
+        if (!incoming || !Array.isArray(incoming.documents) || incoming.documents.length > 500) {
+          throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Primary snapshot is incomplete or exceeds the supported document limit.', { retryable: false });
+        }
+        const target = targetSources.find((item) => item.provider === provider);
+        if (!target) throw new AppError(409, 'KNOWLEDGE_REPLICATION_SOURCE_MISSING', 'A matching global source is missing in the test database.', { retryable: false, details: { provider } });
+        const documents = incoming.documents.map((raw) => {
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Snapshot contains an invalid document.', { retryable: false });
+          }
+          const item = raw as Record<string, unknown>;
+          const externalId = typeof item.external_id === 'string' ? item.external_id.trim() : '';
+          const title = typeof item.title === 'string' ? item.title.trim() : '';
+          const canonicalUrl = typeof item.canonical_url === 'string' ? item.canonical_url : '';
+          let parsedUrl: URL;
+          try { parsedUrl = new URL(canonicalUrl); } catch { throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Snapshot contains an invalid document URL.', { retryable: false }); }
+          if (!externalId || externalId.length > 500 || !title || title.length > 2000 || parsedUrl.protocol !== 'https:') {
+            throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_INVALID', 'Snapshot document identity or URL is invalid.', { retryable: false });
+          }
+          const licenseName = typeof item.license_name === 'string' ? item.license_name.slice(0, 200) : null;
+          const canStoreAbstract = provider === 'europepmc' &&
+            item.reuse_policy === 'abstract_allowed' &&
+            europePmcAbstractReusePolicy(licenseName ?? undefined) === 'abstract_allowed' &&
+            typeof item.abstract === 'string';
+          const authors = Array.isArray(item.authors)
+            ? item.authors.filter((author): author is string => typeof author === 'string').slice(0, 12).map((author) => author.slice(0, 300))
+            : [];
+          const metadata = item.metadata && typeof item.metadata === 'object' && !Array.isArray(item.metadata)
+            ? item.metadata as Record<string, unknown>
+            : {};
+          const publishedAt = typeof item.published_at === 'string' && Number.isFinite(Date.parse(item.published_at))
+            ? new Date(item.published_at).toISOString()
+            : null;
+          const reusePolicy = canStoreAbstract ? 'abstract_allowed' : 'metadata_only';
+          const abstract = canStoreAbstract ? String(item.abstract).slice(0, 20_000) : null;
+          return {
+            source_id: target.id, scope: 'global', organization_id: null,
+            external_id: externalId, canonical_url: canonicalUrl, title,
+            abstract, full_text: null, authors, doi: typeof item.doi === 'string' ? item.doi.slice(0, 300) : null,
+            language: typeof item.language === 'string' ? item.language.slice(0, 12) : 'und',
+            published_at: publishedAt, license_name: licenseName, reuse_policy: reusePolicy,
+            content_hash: typeof item.content_hash === 'string' && item.content_hash ? item.content_hash.slice(0, 1000) : externalId + ':' + title,
+            metadata, status: ['active', 'superseded', 'withdrawn', 'rejected'].includes(String(item.status)) ? item.status : 'active',
+          };
+        });
+        totalDocuments += documents.length;
+        if (totalDocuments > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary snapshot exceeds the supported total document limit.', { retryable: false });
+        if (documents.length) {
+          const upsert = await fetch(url + '/rest/v1/knowledge_documents?on_conflict=source_id,external_id', {
+            method: 'POST',
+            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(documents),
+            signal: AbortSignal.timeout(Math.min(5000, Math.max(700, deadlineAt - Date.now()))),
+          });
+          if (!upsert.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_UPSERT_FAILED', 'A provider snapshot could not be replicated to the test database.', { retryable: true, details: { provider, status: upsert.status } });
+        }
+        const sourceState = incoming.source;
+        if (sourceState && typeof sourceState === 'object') {
+          const scheduleUpdate: Record<string, unknown> = {};
+          for (const field of ['last_checked_at', 'last_success_at', 'next_check_at'] as const) {
+            const value = sourceState[field];
+            if (value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))) scheduleUpdate[field] = value;
+          }
+          if (sourceState.status === 'active' || sourceState.status === 'paused') scheduleUpdate.status = sourceState.status;
+          scheduleUpdate.updated_at = new Date().toISOString();
+          const update = await fetch(url + '/rest/v1/knowledge_sources?id=eq.' + target.id, {
+            method: 'PATCH',
+            headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: JSON.stringify(scheduleUpdate),
+            signal: AbortSignal.timeout(Math.min(2000, Math.max(700, deadlineAt - Date.now()))),
+          });
+          if (!update.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_SCHEDULE_FAILED', 'Provider schedule state could not be mirrored to the test database.', { retryable: true, details: { provider, status: update.status } });
+        }
+        replication[provider] = { status: 'replicated', records: documents.length };
+      }
+      log.info('knowledge.snapshot.replicated', { totalDocuments, providers: replication });
+      return { body: { ok: true, mode: 'replicate', summary: { totalDocuments, providers: replication } } };
+    }
+
     const topic = typeof body.topic === 'string' && body.topic.trim() ? body.topic.trim().slice(0, 100) : TOPICS[0]!;
     const rowsResponse = await fetch(url + '/rest/v1/knowledge_sources?select=id,provider,external_source_id,fetch_interval_hours,next_check_at,last_checked_at,last_success_at,status&scope=eq.global&status=in.(active,paused)&provider=in.(openalex,crossref,europepmc)', {
       headers: { apikey: key, authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(Math.min(4000, Math.max(700, deadlineAt - Date.now()))),
@@ -285,6 +389,40 @@ export default createHandler({
       deferred: summary.deferred,
       providers: providerStatuses,
     });
-    return { body: { ok: true, summary, note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
+    let snapshot: Record<string, unknown> | undefined;
+    if (body.includeSnapshot === true) {
+      const sourceIds = sources.map((source) => source.id);
+      if (sourceIds.length === 0) throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_EMPTY', 'Primary source registry is empty; no snapshot can be produced.', { retryable: true });
+      const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
+      docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('scope', 'eq.global');
+      docsUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
+      docsUrl.searchParams.set('limit', '501');
+      const docsResponse = await fetch(docsUrl, {
+        headers: { apikey: key, authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+      });
+      if (!docsResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_READ_FAILED', 'Primary database snapshot could not be read.', { retryable: true });
+      const primaryDocuments = await docsResponse.json() as Array<Record<string, unknown>>;
+      if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
+      const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
+      const providerSnapshot: Record<string, unknown> = {};
+      for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
+        const source = sources.find((item) => item.provider === provider);
+        const providerResult = (summary.providers as Record<string, { status?: string }>)[provider];
+        providerSnapshot[provider] = {
+          status: providerResult?.status ?? 'unknown',
+          source: source ? {
+            status: source.status,
+            last_checked_at: source.last_checked_at ?? null,
+            last_success_at: source.last_success_at ?? null,
+            next_check_at: source.next_check_at ?? null,
+          } : null,
+          documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map(({ source_id: _sourceId, ...item }) => item),
+        };
+      }
+      snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
+    }
+    return { body: { ok: true, summary, ...(snapshot ? { snapshot } : {}), note: 'Europe PMC abstracts are stored only for explicit CC0/CC BY licenses; full text remains disabled. Other providers remain metadata-only.' } };
   },
 });
