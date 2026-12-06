@@ -112,6 +112,27 @@ describe('AI Studio artifact service', () => {
     assert.equal(new TextDecoder().decode(backend.getStoredBytes().slice(0, 5)), '%PDF-');
   });
 
+  it('renders CSV with UTF-8 BOM, stable delimiters, escaping and formula-injection protection', async () => {
+    const backend = mockBackend();
+    const document = {
+      columns: [{ key: 'channel', label: 'Canal' }, { key: 'comment', label: 'Comentário' }, { key: 'value', label: 'Valor' }],
+      rows: [
+        { channel: 'Instagram', comment: 'Texto; com separador', value: '=1+1' },
+        { channel: 'YouTube', comment: 'Disse "ótimo"', value: 12 },
+      ],
+    };
+    const response = await artifacts(request('POST', '?format=csv&title=Resumo%20CSV&source=reports',
+      JSON.stringify({ title: 'Resumo CSV', source: 'reports', document }), { 'content-type': 'application/json' }));
+    assert.equal(response.status, 201);
+    assert.equal(backend.getMetadata()?.format, 'csv');
+    const csv = new TextDecoder().decode(backend.getStoredBytes());
+    assert.ok(csv.startsWith('\\uFEFFCanal;Comentário;Valor\\r\\n'));
+    assert.ok(csv.includes('"Texto; com separador"'));
+    assert.ok(csv.includes('"Disse ""ótimo"""'));
+    assert.ok(csv.includes("';=1+1"));
+    assert.ok(csv.endsWith('\\r\\n'));
+  });
+
   it('rejects a stored file whose SHA-256 no longer matches its metadata', async () => {
     const backend = mockBackend();
     const bytes = new TextEncoder().encode('%PDF-1.7 original artifact');
