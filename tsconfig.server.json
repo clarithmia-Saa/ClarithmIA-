@@ -24,7 +24,9 @@
   "include": [
     "api/**/*.ts",
     "server/**/*.ts",
-    "scripts/knowledge-warehouse-runner.ts"
+    "scripts/knowledge-warehouse-runner.ts",
+    "scripts/knowledge-warehouse-runner.ts",
+    "scripts/knowledge-relevance-benchmark.ts"
   ],
   "exclude": [
     "tests"
