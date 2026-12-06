@@ -595,3 +595,5 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - Nenhum ranking, query/RPC, ingestão, provedor, schema, dado Supabase, migration, embedding, treinamento ou fine-tuning foi alterado. Não foram adicionadas funções Vercel.
 - **Limitação destacável:** a classificação atual é lexical e consultiva; não é classificador semântico nem traduz consultas. Não resolve lacunas de cobertura documental, não cria evidência e não deve filtrar resultados de produção. Expansão lexical PT→EN permanece desativada.
 - Próxima etapa: executar testes focados e validação CI; depois avaliar casos reais de ambiguidade e cobertura antes de considerar qualquer influência sobre retrieval/ranking.
+
+- Correção pós-CI: incluído o sinônimo inglês `customer satisfaction` no domínio de CX e alinhada a asserção de teste à redação real da cautela de CSAT; nova validação executada após essas correções.
