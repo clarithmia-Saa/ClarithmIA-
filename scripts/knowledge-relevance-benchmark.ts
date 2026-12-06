@@ -106,13 +106,19 @@ const topK = 5;
 const organizationId = process.env.KNOWLEDGE_BENCHMARK_ORGANIZATION_ID ?? '';
 const logger = createLogger({ task: 'knowledge-relevance-benchmark' }, { level: 'error', sink: () => undefined });
 
+function normalizeTitle(title: string): string {
+  return title.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+}
+
 function dcg(grades: number[]): number {
   return grades.reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0);
 }
 
 function metrics(retrieved: string[], judgments: Record<string, number>) {
   const top = retrieved.slice(0, topK);
-  const grades = top.map((title) => judgments[title] ?? 0);
+  const normalizedJudgments = new Map(Object.entries(judgments).map(([title, grade]) => [normalizeTitle(title), grade]));
+  const grades = top.map((title) => normalizedJudgments.get(normalizeTitle(title)) ?? 0);
   const relevantCount = Object.values(judgments).filter((grade) => grade > 0).length;
   const firstRelevant = grades.findIndex((grade) => grade > 0);
   const ideal = Object.values(judgments).sort((a, b) => b - a).slice(0, topK);
@@ -140,6 +146,7 @@ for (const item of cases) {
     resultCount: titles.length,
     ...metrics(titles, item.relevant),
     topResults: titles.slice(0, topK),
+    unmatchedJudgments: Object.keys(item.relevant).filter((title) => !titles.some((found) => normalizeTitle(found) === normalizeTitle(title))),
   });
 }
 
