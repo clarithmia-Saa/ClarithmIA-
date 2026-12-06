@@ -43,6 +43,12 @@ test('overlapping domain signals are retained instead of forcing one classificat
   assert.ok(matches.some((match) => match.domainId === 'product_ux'));
 });
 
+test('engagement remains ambiguous across creator and employee domains', () => {
+  const matches = classifyKnowledgeDomains('engagement and engajamento');
+  assert.ok(matches.some((match) => match.domainId === 'creators_communities'));
+  assert.ok(matches.some((match) => match.domainId === 'employee_experience'));
+});
+
 test('metric concepts retain distinct definitions and contextual cautions', () => {
   const byId = new Map(KNOWLEDGE_FRAMEWORK_CONCEPTS.map((concept) => [concept.id, concept]));
   assert.match(byId.get('nps')?.note ?? '', /not a synonym for satisfaction/i);
