@@ -601,3 +601,12 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - Refinamento após revisão funcional: `engagement/engajamento` agora é reconhecido nos domínios de Criadores e Comunidades e de Employee Experience, permitindo classificação sobreposta em vez de atribuição automática apenas à equipe interna; teste dedicado cobre a ambiguidade.
 
 - Investigação da CI #2067: o novo teste de ambiguidade falhou porque o termo genérico `engagement/engajamento` estava cadastrado no domínio de Criadores, mas no domínio de colaboradores constava apenas `employee engagement`. Corrigido adicionando o termo genérico também a Employee Experience; a classificação agora pode retornar os dois domínios conforme a orientação contextual. A falha foi isolada a esse teste novo (272 passaram, 1 falhou e 3 foram ignorados); nenhuma falha funcional externa foi indicada por esse resultado.
+
+
+## Licensed abstract excerpt retrieval (2026-12-06)
+
+The ranked retrieval RPC now returns bibliographic metadata plus up to two short, query-matched excerpts per document only when the document reuse policy is `abstract_allowed`, its license is explicitly allowlisted (CC0/CC BY versions), and chunk provenance independently records the same license and reuse policy. Each excerpt carries its chunk index, language, license and content type. The RPC never returns `full_text`, remains `SECURITY INVOKER`, and retains service-role-only execution and explicit tenant scope filtering.
+
+The application maps only allowlisted, provenance-matching excerpts into `knowledgeEvidence`. Metadata-only records carry no excerpt and an explicit note; the AI guidance distinguishes direct abstract excerpt evidence from bibliographic-only references and prohibits treating either as evidence of tenant feedback or claiming full-article reading. Chat remains best-effort if retrieval is unavailable.
+
+Operational verification: TEST has the updated RPC and returned two licensed, query-matched excerpts for the CC BY Europe PMC hospital-support-services study; metadata-only records returned an empty excerpt list. The excerpts are bounded to 1,200 characters each. The PRIMARY database and GitHub migration synchronization are pending until the application and migration are committed and TEST verification is complete.
