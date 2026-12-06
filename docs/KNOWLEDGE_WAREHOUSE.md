@@ -619,3 +619,13 @@ The English-heavy corpus does not dictate the language of the assistant's answer
 A lightweight deterministic PT→EN query bridge now adds bounded domain alternatives (customer experience/journey/satisfaction, patient experience/feedback/service quality, product feedback, employee experience, creator/audience/community feedback). It expands only the search query; it does not translate user messages, alter output language, add a provider, or change stored data. English queries remain unchanged. This is an initial domain vocabulary, not full multilingual semantic search; Spanish and other languages remain future coverage work.
 
 The AI system prompt already instructs both Groq and Gemini to respond in the user's language. Workspace facts remain grounded in workspace evidence; external literature remains separate methodological context. The existing Portuguese benchmark cases exercise the query bridge.
+
+
+### Bilingual query diagnostic (2026-12-06)
+
+Read-only SQL probes against TEST and PRIMARY used the same Portuguese-intent queries with the exact PT→EN alternatives produced by the application helper. Both databases returned identical ordered results:
+- Customer experience / satisfaction: eight English CX records, including customer journey and service-design literature.
+- Patient feedback / digital platforms: eight healthcare records, including digital patient feedback and patient-experience literature.
+- Customer journey / digital experience: matching customer-journey and online-CX records.
+
+These probes demonstrate improved cross-language retrieval recall for the sampled concepts, not full multilingual quality. Some results remain metadata-only, and the patient query includes adjacent healthcare literature; relevance thresholds and broader language/domain evaluation remain future quality work. The code-level tests were added but could not be executed in the current environment.
