@@ -45,7 +45,7 @@ test('overlapping domain signals are retained instead of forcing one classificat
 test('metric concepts retain distinct definitions and contextual cautions', () => {
   const byId = new Map(KNOWLEDGE_FRAMEWORK_CONCEPTS.map((concept) => [concept.id, concept]));
   assert.match(byId.get('nps')?.note ?? '', /not a synonym for satisfaction/i);
-  assert.match(byId.get('csat')?.note ?? '', /not interchangeable with NPS or CES/i);
+  assert.match(byId.get('csat')?.note ?? '', /do not treat it as interchangeable with NPS or CES/i);
   assert.match(byId.get('ces')?.note ?? '', /not a direct synonym/i);
   assert.match(byId.get('engagement')?.note ?? '', /Ambiguous without context/i);
 });
