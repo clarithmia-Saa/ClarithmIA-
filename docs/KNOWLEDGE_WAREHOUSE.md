@@ -408,3 +408,14 @@ The benchmark was hardened further:
 - CI #2046 do commit `3633dba` ainda estava em execução no momento deste registro.
 - Nenhuma alteração de schema, RPC, busca de produção ou ingestão; nenhuma nova Vercel Function.
 - Próxima ação: curadoria estratificada de julgamentos por domínio, controles negativos e plano separado para ampliar corpus não médico, validando licença, qualidade e utilidade para insights antes de adicionar provedores.
+
+
+### Fila de julgamentos estratificados (2026-12-06)
+
+- Criado `scripts/knowledge-domain-judgment-queue.sql` para preparar uma fila de revisão humana de até cinco candidatos por consulta, com título, DOI, provedor, idioma, disponibilidade de abstract, trecho do abstract e score lexical.
+- A fila foi executada em TEST e PRIMARY; resultados foram equivalentes. Ela inclui candidatos somente onde existem correspondências e linhas explícitas `coverage_gap_no_match` para consultas sem documentos. Nenhuma nota de relevância é gerada automaticamente.
+- A fila cobre 20 consultas/10 domínios. 14 consultas têm candidatos e 6 têm lacuna completa no corpus. Em várias consultas não médicas, candidatos são metadados sem abstract; esses itens não podem receber julgamento forte sem evidência adicional.
+- O resultado de customer-support é um candidato hospitalar sobre flebotomia; deve ser avaliado como potencial irrelevante para atendimento genérico, não promovido por correspondência lexical.
+- O material atual não permite julgamento humano confiável em todos os 20 temas. A fila marca candidatos como `needs_human_judgment` e mantém gaps separados. Atribuir labels sem abstracts ou documentação suficiente fabricaria ground truth.
+- CI #2048 do commit `bab7515` estava queued durante esta atualização.
+- Próxima ação: obter abstracts legítimos para metadados candidatos (sem contornar licenças), curar candidatos relevantes e negativos por domínio, e só então calcular métricas graduadas por domínio/idioma. Para temas sem corpus, registrar cobertura insuficiente, não score zero do algoritmo.
