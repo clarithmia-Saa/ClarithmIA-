@@ -1,9 +1,6 @@
 name: ClarithmIA Knowledge Warehouse Scheduler
 
 on:
-  deployment_status:
-    types:
-      - success
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
@@ -23,137 +20,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  collect:
-    if: ${{ github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && (github.event.deployment.environment == 'Production' || github.event.deployment.environment == 'production') && github.event.deployment.ref == 'main') }}
-    name: Collect primary first, then replicate validated snapshot to test
+  collect-and-replicate:
+    name: Collect primary, snapshot, and replicate to test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      FORCE_REFRESH: ${{ github.event_name == 'workflow_dispatch' && inputs.force_refresh == true }}
+      SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+      SUPABASE_PRIMARY_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_PRIMARY_SERVICE_ROLE_KEY }}
+      SUPABASE_TEST_URL: ${{ secrets.SUPABASE_TEST_URL }}
+      SUPABASE_TEST_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
+      OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+      CROSSREF_MAILTO: ${{ secrets.CROSSREF_MAILTO }}
     steps:
-      - name: Collect and validate the primary database
-        id: primary
-        env:
-          FORCE_REFRESH: ${{ github.event_name == 'deployment_status' || (github.event_name == 'workflow_dispatch' && inputs.force_refresh) }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_DEPLOYMENT_ID: ${{ github.event.deployment.id }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          const forceRefresh = process.env.FORCE_REFRESH === 'true';
-          const audience = 'clarithmia-knowledge-scheduler';
-          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-          if (!requestUrl || !requestToken) throw new Error('GitHub OIDC is unavailable for this workflow.');
-          const oidcUrl = new URL(requestUrl);
-          oidcUrl.searchParams.set('audience', audience);
-          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
-          if (!oidcResponse.ok) throw new Error(`GitHub OIDC token request failed (HTTP ${oidcResponse.status}).`);
-          const { value: oidcToken } = await oidcResponse.json();
-          if (typeof oidcToken !== 'string' || !oidcToken) throw new Error('GitHub did not return an OIDC token.');
-
-          const endpoint = 'https://clarithm-ia.vercel.app/api/knowledge/ingest';
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ topic: 'customer experience', forceRefresh }),
-            signal: AbortSignal.timeout(30000),
-          });
-          const raw = await response.text();
-          let body;
-          try { body = JSON.parse(raw); } catch { throw new Error(`Primary collector returned non-JSON (HTTP ${response.status}).`); }
-          if (!response.ok || body.ok !== true || !body.summary?.providers) {
-            console.error(JSON.stringify({ environment: 'primary', httpStatus: response.status, errorCode: body?.error?.code ?? 'invalid_snapshot' }));
-            throw new Error(`Primary collection failed (HTTP ${response.status}). Test replication was not attempted.`);
-          }
-
-          const providers = Object.entries(body.summary.providers);
-          const statuses = Object.fromEntries(providers.map(([name, item]) => [name, ['succeeded', 'not_due', 'not_ready', 'not_configured', 'paused', 'deferred_deadline', 'failed'].includes(item?.status) ? item.status : 'unknown']));
-          const operational = providers.filter(([, item]) => ['succeeded', 'not_due'].includes(item?.status));
-          const degraded = providers.filter(([, item]) => !['succeeded', 'not_due', 'not_configured', 'paused'].includes(item?.status));
-          console.log(JSON.stringify({
-            environment: 'primary',
-            forceRefresh,
-            trigger: process.env.GITHUB_EVENT_NAME,
-            deploymentId: process.env.GITHUB_EVENT_NAME === 'deployment_status' ? process.env.GITHUB_DEPLOYMENT_ID : undefined,
-            inserted: Number.isSafeInteger(body.summary.inserted) ? body.summary.inserted : 0,
-            skipped: Number.isSafeInteger(body.summary.skipped) ? body.summary.skipped : 0,
-            deferred: Number.isSafeInteger(body.summary.deferred) ? body.summary.deferred : 0,
-            providers: statuses,
-            operationalProviders: operational.map(([name]) => name),
-            degradedProviders: degraded.map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`),
-            primaryValidated: true,
-          }));
-          if (operational.length === 0) {
-            throw new Error('No primary provider completed successfully or was not due; test replication was not attempted.');
-          }
-          if (degraded.length > 0) {
-            console.warn(`::warning::Some primary providers are degraded: ${degraded.map(([name, item]) => `${name}:${item?.status ?? 'unknown'}`).join(', ')}. The current primary snapshot will still be replicated.`);
-          }
-          const snapshotResponse = await fetch(endpoint, {
-            method: 'POST',
-            headers: { authorization: `Bearer ${oidcToken}`, 'content-type': 'application/json' },
-            body: JSON.stringify({ mode: 'snapshot' }),
-            signal: AbortSignal.timeout(15000),
-          });
-          const snapshotRaw = await snapshotResponse.text();
-          let snapshotBody;
-          try { snapshotBody = JSON.parse(snapshotRaw); } catch { throw new Error(`Primary snapshot endpoint returned non-JSON (HTTP ${snapshotResponse.status}).`); }
-          if (!snapshotResponse.ok || snapshotBody.ok !== true || snapshotBody.snapshot?.version !== 1 || !snapshotBody.snapshot?.providers) {
-            throw new Error(`Primary snapshot creation failed (HTTP ${snapshotResponse.status}, ${snapshotBody?.error?.code ?? 'invalid_snapshot'}).`);
-          }
-          const { writeFile } = await import('node:fs/promises');
-          await writeFile('/tmp/clarithmia-knowledge-primary-snapshot.json', JSON.stringify(snapshotBody.snapshot), { mode: 0o600 });
-          NODE
-
-      - name: Replicate the validated primary snapshot to the test database (best effort)
-        if: ${{ success() }}
-        continue-on-error: true
-        env:
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          import { readFile } from 'node:fs/promises';
-          const snapshot = JSON.parse(await readFile('/tmp/clarithmia-knowledge-primary-snapshot.json', 'utf8'));
-          const audience = 'clarithmia-knowledge-scheduler';
-          const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
-          const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
-          if (!requestUrl || !requestToken) {
-            console.warn('Test replication skipped: GitHub OIDC unavailable. Primary remains authoritative.');
-            process.exit(0);
-          }
-          const oidcUrl = new URL(requestUrl);
-          oidcUrl.searchParams.set('audience', audience);
-          const oidcResponse = await fetch(oidcUrl, { headers: { authorization: `Bearer ${requestToken}` } });
-          if (!oidcResponse.ok) {
-            console.warn(`Test replication skipped: OIDC request HTTP ${oidcResponse.status}. Primary remains authoritative.`);
-            process.exit(0);
-          }
-          const { value: oidcToken } = await oidcResponse.json();
-          if (typeof oidcToken !== 'string' || !oidcToken) {
-            console.warn('Test replication skipped: OIDC token missing. Primary remains authoritative.');
-            process.exit(0);
-          }
-          try {
-            const endpoint = 'https://clarithm-ia-git-test-vercel-multitenant-clarithm-ia.vercel.app/api/knowledge/ingest';
-            const response = await fetch(endpoint, {
-              method: 'POST',
-              headers: {
-                authorization: `Bearer ${oidcToken}`,
-                'x-vercel-trusted-oidc-idp-token': oidcToken,
-                'content-type': 'application/json',
-                ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}),
-              },
-              body: JSON.stringify({ mode: 'replicate', snapshot }),
-              signal: AbortSignal.timeout(30000),
-            });
-            const raw = await response.text();
-            let body;
-            try { body = JSON.parse(raw); } catch { throw new Error(`Test replication returned non-JSON (HTTP ${response.status}).`); }
-            if (!response.ok || body.ok !== true || body.summary?.totalDocuments === undefined) {
-              throw new Error(`Test replication failed (HTTP ${response.status}, ${body?.error?.code ?? 'invalid_response'}).`);
-            }
-            console.log(JSON.stringify({ environment: 'test', replication: body.summary }));
-          } catch (error) {
-            console.warn(`::warning::${error instanceof Error ? error.message : 'Test replication failed'}. Primary database remains authoritative; retry on next schedule.`);
-          }
-          NODE
+      - name: Checkout main
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute the existing Knowledge Warehouse handler directly
+        run: node --experimental-strip-types scripts/knowledge-warehouse-runner.ts

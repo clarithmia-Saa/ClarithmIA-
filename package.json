@@ -18,7 +18,10 @@
     "test:security:http": "node --experimental-strip-types --test tests/security/http-multitenant.integration.test.ts",
     "test:api:vercel": "node --experimental-strip-types --test tests/*.vercel.test.ts",
     "typecheck:vercel": "tsc --noEmit -p tsconfig.json",
-    "check:vercel-functions": "node scripts/check-vercel-functions.mjs"
+    "check:vercel-functions": "node scripts/check-vercel-functions.mjs",
+    "benchmark:knowledge": "node --experimental-strip-types scripts/knowledge-relevance-benchmark.ts",
+    "validate:local": "node scripts/validate-local.mjs",
+    "validate:local:full": "node scripts/validate-local.mjs --full"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

@@ -96,6 +96,7 @@ jobs:
           import { appendFileSync } from 'node:fs';
           const base = new URL(process.env.SUPABASE_TEST_URL);
           if (base.protocol !== 'https:' || base.hostname !== 'gzxvyfhaxeyurdkqdvwm.supabase.co') {
+            console.error('Configured SUPABASE_TEST_URL host:', base.hostname, 'protocol:', base.protocol);
             throw new Error('RLS integration tests must use the dedicated secondary Supabase project.');
           }
           if (process.env.SUPABASE_TEST_ORG_A_ID === process.env.SUPABASE_TEST_ORG_B_ID) {
@@ -131,3 +132,34 @@ jobs:
 
       - name: Build application
         run: npm run build
+      - name: Run Knowledge relevance benchmark against TEST database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_TEST_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
+          KNOWLEDGE_BENCHMARK_PROJECT: test
+        run: node --experimental-strip-types scripts/knowledge-relevance-benchmark.ts > "$RUNNER_TEMP/knowledge-test.json"
+
+      - name: Run Knowledge relevance benchmark against PRIMARY database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_PRIMARY_SERVICE_ROLE_KEY }}
+          KNOWLEDGE_BENCHMARK_PROJECT: primary
+        run: node --experimental-strip-types scripts/knowledge-relevance-benchmark.ts > "$RUNNER_TEMP/knowledge-primary.json"
+
+      - name: Verify Knowledge benchmark parity between databases
+        env:
+          KNOWLEDGE_TEST_RESULT: ${{ runner.temp }}/knowledge-test.json
+          KNOWLEDGE_PRIMARY_RESULT: ${{ runner.temp }}/knowledge-primary.json
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const test = JSON.parse(readFileSync(process.env.KNOWLEDGE_TEST_RESULT, 'utf8'));
+          const primary = JSON.parse(readFileSync(process.env.KNOWLEDGE_PRIMARY_RESULT, 'utf8'));
+          const comparable = (value) => JSON.stringify({ summary: value.summary, results: value.results });
+          if (comparable(test) !== comparable(primary)) {
+            console.error('Knowledge relevance benchmark differs between TEST and PRIMARY.');
+            console.error(JSON.stringify({ test: test.summary, primary: primary.summary }, null, 2));
+            process.exit(1);
+          }
+          console.log(JSON.stringify({ parity: 'matched', test: test.summary, primary: primary.summary }, null, 2));
+          NODE

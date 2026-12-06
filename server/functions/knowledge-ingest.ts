@@ -51,7 +51,7 @@ type LicensedChunkDocument = {
 };
 
 function splitLicensedAbstract(text: string, maxLength = 1200, overlap = 160): string[] {
-  const normalized = text.replace(/\\s+/g, ' ').trim();
+  const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return [];
   const chunks: string[] = [];
   let start = 0;
@@ -87,21 +87,12 @@ async function syncLicensedAbstractChunks(
   const docs = await docsResponse.json() as LicensedChunkDocument[];
   if (!docs.length) return { documents: 0, chunks: 0 };
 
-  const documentIds = docs.map((doc) => doc.id);
-  const deleteUrl = new URL(url + '/rest/v1/knowledge_chunks');
-  deleteUrl.searchParams.set('document_id', 'in.(' + documentIds.join(',') + ')');
-  const deleted = await fetch(deleteUrl, {
-    method: 'DELETE', headers: { ...headers, prefer: 'return=minimal' },
-    signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
-  });
-  if (!deleted.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_REBUILD_FAILED', 'Outdated knowledge chunks could not be cleared.', { retryable: true });
-
   const chunks = docs.flatMap((doc) => {
     if (!doc.abstract || doc.reuse_policy !== 'abstract_allowed' ||
       europePmcAbstractReusePolicy(doc.license_name ?? undefined) !== 'abstract_allowed') return [];
     return splitLicensedAbstract(doc.abstract).map((content, chunkIndex) => ({
       document_id: doc.id, chunk_index: chunkIndex, content, language: doc.language || 'und',
-      token_count: content.split(/\\s+/).filter(Boolean).length,
+      token_count: content.split(/\s+/).filter(Boolean).length,
       content_hash: doc.content_hash + ':chunk:' + chunkIndex,
       metadata: {
         provider: 'Europe PMC', sourceExternalId: doc.external_id,
@@ -110,6 +101,8 @@ async function syncLicensedAbstractChunks(
       },
     }));
   });
+
+  // Upsert replacement chunks before cleanup: a failed insert must never erase the last valid evidence.
   if (chunks.length) {
     const insert = await fetch(url + '/rest/v1/knowledge_chunks?on_conflict=document_id,chunk_index', {
       method: 'POST',
@@ -118,6 +111,22 @@ async function syncLicensedAbstractChunks(
       signal: AbortSignal.timeout(Math.min(2500, Math.max(700, deadlineAt - Date.now()))),
     });
     if (!insert.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_INSERT_FAILED', 'Licensed abstract chunks could not be stored.', { retryable: true });
+  }
+
+  // Remove only obsolete indexes after all replacement chunks have been stored successfully.
+  const staleChunkPredicates = docs.map((doc) => {
+    const desiredCount = chunks.filter((chunk) => chunk.document_id === doc.id).length;
+    return `and(document_id.eq.${doc.id},chunk_index.gte.${desiredCount})`;
+  });
+  if (staleChunkPredicates.length) {
+    const cleanupUrl = new URL(url + '/rest/v1/knowledge_chunks');
+    cleanupUrl.searchParams.set('or', '(' + staleChunkPredicates.join(',') + ')');
+    const cleanup = await fetch(cleanupUrl, {
+      method: 'DELETE',
+      headers: { ...headers, prefer: 'return=minimal' },
+      signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
+    });
+    if (!cleanup.ok) throw new AppError(502, 'KNOWLEDGE_CHUNK_REBUILD_FAILED', 'Obsolete knowledge chunks could not be cleared.', { retryable: true });
   }
   return { documents: docs.length, chunks: chunks.length };
 }
@@ -204,10 +213,10 @@ export default createHandler({
           if (incomingIds.has(externalId)) throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_DUPLICATE', 'Snapshot contains duplicate provider document IDs.', { retryable: false, details: { provider } });
           incomingIds.add(externalId);
           const licenseName = typeof item.license_name === 'string' ? item.license_name.slice(0, 200) : null;
-          const canStoreAbstract = provider === 'europepmc' &&
+          const licenseAllowsAbstract = provider === 'europepmc' &&
             item.reuse_policy === 'abstract_allowed' &&
-            europePmcAbstractReusePolicy(licenseName ?? undefined) === 'abstract_allowed' &&
-            typeof item.abstract === 'string';
+            europePmcAbstractReusePolicy(licenseName ?? undefined) === 'abstract_allowed';
+          const canStoreAbstract = licenseAllowsAbstract && typeof item.abstract === 'string';
           const authors = Array.isArray(item.authors)
             ? item.authors.filter((author): author is string => typeof author === 'string').slice(0, 12).map((author) => author.slice(0, 300))
             : [];
@@ -217,7 +226,7 @@ export default createHandler({
           const publishedAt = typeof item.published_at === 'string' && Number.isFinite(Date.parse(item.published_at))
             ? new Date(item.published_at).toISOString()
             : null;
-          const reusePolicy = canStoreAbstract ? 'abstract_allowed' : 'metadata_only';
+          const reusePolicy = licenseAllowsAbstract ? 'abstract_allowed' : 'metadata_only';
           const abstract = canStoreAbstract ? String(item.abstract).slice(0, 20_000) : null;
           return {
             source_id: target.id, scope: 'global', organization_id: null,
@@ -225,7 +234,7 @@ export default createHandler({
             abstract, full_text: null, authors, doi: typeof item.doi === 'string' ? item.doi.slice(0, 300) : null,
             language: typeof item.language === 'string' ? item.language.slice(0, 12) : 'und',
             published_at: publishedAt, license_name: licenseName, reuse_policy: reusePolicy,
-            content_hash: typeof item.content_hash === 'string' && item.content_hash ? item.content_hash.slice(0, 1000) : externalId + ':' + title,
+            content_hash: typeof item.content_hash === 'string' && item.content_hash ? item.content_hash : externalId + ':' + title,
             metadata, status: ['active', 'superseded', 'withdrawn', 'rejected'].includes(String(item.status)) ? item.status : 'active',
           };
         });
@@ -239,12 +248,15 @@ export default createHandler({
       existingUrl.searchParams.set('select', 'id,source_id,external_id');
       existingUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
       existingUrl.searchParams.set('scope', 'eq.global');
+      existingUrl.searchParams.set('status', 'neq.superseded');
+      existingUrl.searchParams.set('limit', '501');
       const existingResponse = await fetch(existingUrl, {
         headers: { apikey: key, authorization: 'Bearer ' + key },
         signal: AbortSignal.timeout(Math.min(1800, Math.max(700, deadlineAt - Date.now()))),
       });
       if (!existingResponse.ok) throw new AppError(502, 'KNOWLEDGE_REPLICATION_READ_FAILED', 'Existing test documents could not be checked before replication.', { retryable: true, details: { status: existingResponse.status } });
       const existingDocuments = await existingResponse.json() as Array<{ id: string; source_id: string; external_id: string }>;
+      if (existingDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_REPLICATION_TARGET_TOO_LARGE', 'Test database has more than 500 current global documents; reconciliation stopped safely.', { retryable: false });
       const staleIds = existingDocuments.filter((item) => !incomingIdsBySource.get(item.source_id)?.has(item.external_id)).map((item) => item.id);
 
       let europePmcChunkCount = 0;
@@ -322,7 +334,8 @@ export default createHandler({
       }
       const sourceIds = sources.map((source) => source.id);
       const docsUrl = new URL(url + '/rest/v1/knowledge_documents');
-      docsUrl.searchParams.set('select', 'source_id,external_id,canonical_url,title,abstract,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('select', 'id,source_id,external_id,canonical_url,title,abstract,full_text,authors,doi,language,published_at,license_name,reuse_policy,content_hash,metadata,status');
+      docsUrl.searchParams.set('status', 'neq.superseded');
       docsUrl.searchParams.set('scope', 'eq.global');
       docsUrl.searchParams.set('source_id', 'in.(' + sourceIds.join(',') + ')');
       docsUrl.searchParams.set('limit', '501');
@@ -334,6 +347,74 @@ export default createHandler({
       const primaryDocuments = await docsResponse.json() as Array<Record<string, unknown>>;
       if (primaryDocuments.length > 500) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Primary database snapshot exceeds 500 documents.', { retryable: false });
       const providerBySourceId = new Map(sources.map((source) => [source.id, source.provider]));
+      const documentIdentityById = new Map(primaryDocuments.map((item) => [
+        String(item.id),
+        { provider: providerBySourceId.get(String(item.source_id)), externalId: String(item.external_id) },
+      ]));
+      const documentIds = [...documentIdentityById.keys()];
+      const chunksByProvider = new Map<string, Array<Record<string, unknown>>>();
+      if (documentIds.length) {
+        const chunksUrl = new URL(url + '/rest/v1/knowledge_chunks');
+        chunksUrl.searchParams.set('select', 'document_id,chunk_index,content,language,token_count,content_hash,metadata');
+        chunksUrl.searchParams.set('document_id', 'in.(' + documentIds.join(',') + ')');
+        const requestedPageSize = 1000;
+        chunksUrl.searchParams.set('limit', String(requestedPageSize));
+        const chunkHeaders = {
+          apikey: key, authorization: 'Bearer ' + key,
+          'Range-Unit': 'items', Range: `0-${requestedPageSize - 1}`, Prefer: 'count=exact',
+        };
+        const chunksResponse = await fetch(chunksUrl, {
+          headers: chunkHeaders,
+          signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
+        });
+        if (!chunksResponse.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_READ_FAILED', 'Knowledge chunks could not be read for parity snapshot.', { retryable: true });
+        const firstPage = await chunksResponse.json() as Array<Record<string, unknown>>;
+        const firstRange = chunksResponse.headers.get('content-range')?.match(/^(\d+)-(\d+)\/(\d+|\*)$/);
+        if (!firstRange || firstRange[3] === '*') {
+          throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNK_COUNT_UNKNOWN', 'Knowledge chunk count could not be verified; parity snapshot was stopped safely.', { retryable: true });
+        }
+        const totalChunks = Number(firstRange[3]);
+        const pageSize = firstPage.length;
+        if (!Number.isSafeInteger(totalChunks) || totalChunks < firstPage.length || (totalChunks > 0 && pageSize === 0)) {
+          throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNK_COUNT_UNKNOWN', 'Knowledge chunk count or first page was invalid; parity snapshot was stopped safely.', { retryable: true });
+        }
+        if (totalChunks > 10000) throw new AppError(413, 'KNOWLEDGE_SNAPSHOT_TOO_LARGE', 'Knowledge chunk snapshot exceeds 10,000 chunks.', { retryable: false });
+        const storedChunks = [...firstPage];
+        for (let batchStart = pageSize; batchStart < totalChunks; batchStart += pageSize * 4) {
+          const starts = [0, 1, 2, 3]
+            .map((offset) => batchStart + offset * pageSize)
+            .filter((start) => start < totalChunks);
+          const pages = await Promise.all(starts.map(async (start) => {
+            const end = Math.min(totalChunks - 1, start + pageSize - 1);
+            const response = await fetch(new URL(chunksUrl), {
+              headers: { ...chunkHeaders, Range: `${start}-${end}` },
+              signal: AbortSignal.timeout(Math.min(3500, Math.max(700, deadlineAt - Date.now()))),
+            });
+            if (!response.ok) throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_READ_FAILED', 'A knowledge chunk page could not be read for parity snapshot.', { retryable: true });
+            const page = await response.json() as Array<Record<string, unknown>>;
+            const pageRange = response.headers.get('content-range')?.match(/^(\d+)-(\d+)\/(\d+|\*)$/);
+            if (page.length !== end - start + 1 || !pageRange || Number(pageRange[1]) !== start || Number(pageRange[3]) !== totalChunks) {
+              throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNK_PAGE_INCOMPLETE', 'A knowledge chunk page was truncated or inconsistent; parity snapshot was stopped safely.', { retryable: true });
+            }
+            return page;
+          }));
+          for (const page of pages) storedChunks.push(...page);
+        }
+        if (storedChunks.length !== totalChunks) {
+          throw new AppError(502, 'KNOWLEDGE_SNAPSHOT_CHUNKS_INCOMPLETE', 'Knowledge chunk snapshot is incomplete; parity validation was stopped safely.', { retryable: true });
+        }
+        for (const chunk of storedChunks) {
+          const identity = documentIdentityById.get(String(chunk.document_id));
+          if (!identity?.provider || !identity.externalId) {
+            throw new AppError(503, 'KNOWLEDGE_SNAPSHOT_CHUNK_ORPHANED', 'A knowledge chunk has no matching document in the snapshot.', { retryable: true });
+          }
+          const chunkData = Object.fromEntries(Object.entries(chunk).filter(([field]) => field !== 'document_id'));
+          const item = { ...chunkData, external_id: identity.externalId };
+          const list = chunksByProvider.get(identity.provider) ?? [];
+          list.push(item);
+          chunksByProvider.set(identity.provider, list);
+        }
+      }
       const providerSnapshot: Record<string, unknown> = {};
       for (const provider of ['openalex', 'crossref', 'europepmc'] as const) {
         const source = sourceByProvider.get(provider);
@@ -347,9 +428,11 @@ export default createHandler({
           } : null,
           documents: primaryDocuments.filter((item) => providerBySourceId.get(String(item.source_id)) === provider).map((item) => {
             const document = { ...item };
+            delete document.id;
             delete document.source_id;
             return document;
           }),
+          chunks: chunksByProvider.get(provider) ?? [],
         };
       }
       const snapshot = { version: 1, generatedAt: new Date().toISOString(), providers: providerSnapshot };
