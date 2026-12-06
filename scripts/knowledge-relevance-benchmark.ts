@@ -132,7 +132,7 @@ function metrics(retrieved: string[], judgments: Record<string, number>) {
   const top = retrieved.slice(0, topK);
   const normalizedJudgments = new Map(Object.entries(judgments).map(([title, grade]) => [normalizeTitle(title), grade]));
   const grades = top.map((title) => normalizedJudgments.get(normalizeTitle(title)) ?? 0);
-  const relevantCount = Object.values(judgments).filter((grade) => grade > 0).length;
+  const relevantCount = new Set(Object.entries(judgments).filter(([, grade]) => grade > 0).map(([title]) => normalizeTitle(title))).size;
   const firstRelevant = grades.findIndex((grade) => grade > 0);
   const ideal = Object.values(judgments).sort((a, b) => b - a).slice(0, topK);
   const idcg = dcg(ideal);
@@ -151,7 +151,14 @@ if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?
 const results: BenchmarkResult[] = [];
 for (const item of cases) {
   const evidence = await retrieveKnowledgeEvidence(item.query, organizationId, Date.now() + 15_000, logger);
-  const titles = evidence.map((entry) => entry.title);
+  const seen = new Set<string>();
+  const uniqueEvidence = evidence.filter((entry) => {
+    const key = entry.doi ? 'doi:' + entry.doi.toLowerCase() : 'title:' + normalizeTitle(entry.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const titles = uniqueEvidence.map((entry) => entry.title);
   results.push({
     id: item.id,
     language: item.language,
