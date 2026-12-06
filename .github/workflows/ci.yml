@@ -132,8 +132,7 @@ jobs:
 
       - name: Build application
         run: npm run build
-
-- name: Run Knowledge relevance benchmark against TEST database
+      - name: Run Knowledge relevance benchmark against TEST database
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_TEST_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
@@ -164,4 +163,3 @@ jobs:
           }
           console.log(JSON.stringify({ parity: 'matched', test: test.summary, primary: primary.summary }, null, 2));
           NODE
-
