@@ -78,6 +78,15 @@ test('Knowledge Warehouse runner collects primary, replicates test, then verifie
   assert.ok(runner.includes('Primary/test content parity mismatch'));
 });
 
+test('snapshot replication preserves full content hashes and license permission without requiring an abstract', async () => {
+  const source = await read('server/functions/knowledge-ingest.ts');
+  assert.match(source, /const licenseAllowsAbstract = provider === 'europepmc'/);
+  assert.match(source, /const canStoreAbstract = licenseAllowsAbstract && typeof item\.abstract === 'string'/);
+  assert.match(source, /const reusePolicy = licenseAllowsAbstract \? 'abstract_allowed' : 'metadata_only'/);
+  assert.match(source, /content_hash: typeof item\.content_hash === 'string' && item\.content_hash \? item\.content_hash : externalId \+ ':' \+ title/);
+  assert.doesNotMatch(source, /item\.content_hash\.slice\(0, 1000\)/);
+});
+
 test('primary snapshot replication validates provenance and reconciles removed documents', async () => {
   const source = await read('server/functions/knowledge-ingest.ts');
   assert.match(source, /body\.mode === 'replicate'/);
