@@ -370,3 +370,19 @@ The benchmark was hardened further:
 - Resultado qualitativo: a expansão conceitual recupera documentos pertinentes em três dos quatro temas, mas qualidade hospitalar tem baixa precisão e deixa dois julgamentos relevantes fora do top 5. Não ativar fallback genérico nem promover expansão para produção.
 - Commit do harness: `562ef6b`; correção da fórmula de IDCG: `9df21b7`. CI do commit de correção #2041 estava pendente no momento da atualização.
 - Próxima ação: revisão humana de todos os candidatos top 8 por consulta, com rótulos explícitos relevantes/parciais/irrelevantes; depois ampliar as consultas PT/EN e automatizar a comparação baseline vs expansão.
+
+
+### Revisão de julgamentos do top 8 e correção de métricas (2026-12-06)
+
+- A inspeção dos candidatos top 8 por tema revelou que o benchmark inicial subestimava cobertura de julgamento: resultados sem rótulo estavam sendo implicitamente tratados como irrelevantes. O SQL foi corrigido para preservar `NULL` nos itens não julgados, expor `judged_at_5`, `unjudged_at_5` e `judgment_coverage_at_5`, e reportar Precision@5 como limite inferior.
+- Os candidatos recuperados receberam rótulos preliminares por DOI/título (3=direto, 2=parcial, 1=fraco, 0=explicitamente irrelevante). A revisão é temática baseada nos títulos, não validação integral dos abstracts; deve continuar marcada como provisória.
+- Após ampliar os julgamentos, o benchmark foi executado novamente em TEST e PRIMARY. As duas bases retornaram resultados idênticos:
+  - Customer journey: 2/2 julgados, ambos relevantes; Precision@5 inferior 0.40, Recall@5 1.00, MRR 1.00, nDCG@5 1.00.
+  - Customer measurement: 1/1 julgado, relevante; Precision@5 inferior 0.20, Recall@5 1.00, MRR 1.00, nDCG@5 1.00.
+  - Digital patient feedback: 3/3 julgados, 2 relevantes e 1 irrelevante; Precision@5 inferior 0.40, Recall@5 1.00, MRR 1.00, nDCG@5 1.00.
+  - Patient quality: 5/5 julgados no top 5, todos relevantes; Precision@5 inferior 1.00, Recall@5 0.625 (5 dos 8 julgamentos relevantes recuperados), MRR 1.00, nDCG@5 0.6438.
+- A aparente melhora em patient quality resulta da revisão dos rótulos dos candidatos concretos: o artigo sobre fisioterapia em centro NHS recebeu relevância fraca (1), enquanto estudos sobre liderança, transição hospital-casa e experiência do paciente receberam relevância parcial (2). Isso não equivale a um julgamento clínico/editorial profundo. O nDCG menor indica que a ordenação graduada ainda pode melhorar.
+- O valor alto de nDCG nos demais temas deve ser lido junto com cobertura e tamanho pequeno do conjunto; não é evidência de generalização. A avaliação ainda contém apenas quatro consultas de expansão lexical e julgamentos preliminares. Não ativar expansão em produção.
+- Correção implementada em `scripts/knowledge-lexical-expansion-benchmark.sql`; commit `32121b0` corrige o tratamento de itens não julgados e `0b919f2` amplia os julgamentos.
+- CI do commit `0b919f2` (#2044) estava em andamento durante esta atualização. O commit anterior do harness (#2042) também não tinha conclusão final no momento da verificação.
+- Próxima etapa: aumentar o conjunto para pelo menos 20 consultas PT/EN, incluindo domínios fora de saúde e customer journey, e criar comparação offline baseline estrito vs expansão lexical com julgamentos explícitos. Manter produção inalterada até cobertura e precisão serem adequadas.
