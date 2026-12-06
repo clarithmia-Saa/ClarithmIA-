@@ -552,3 +552,15 @@ Reavaliar a arquitetura híbrida perto da preparação para o lançamento global
 ### Regra de execução
 
 Até que o usuário autorize explicitamente a retomada dessa visão futura, o roadmap ativo permanece o plano anterior de conclusão do Warehouse e da IA com os recursos já existentes. Esta anotação não altera schema, ingestão, RPC, busca, dados, integrações, treinamento, deploy ou funções Vercel.
+
+
+## Triagem preliminar assistida por IA (2026-12-06)
+
+- Com autorização explícita do usuário, foi realizada triagem assistida por IA de sete candidatos com abstracts disponíveis, usando notas contextuais 0–3 e justificativa por consulta.
+- Resultado: seis candidatos receberam nota preliminar 3 para consultas específicas de experiência/comunicação/qualidade/pesquisa de pacientes; um estudo de flebotomia recebeu nota 1 para customer support genérico por ser adjacente e restrito a serviço laboratorial hospitalar. O estudo pode continuar útil em consultas de experiência em saúde.
+- Os rótulos são provisórios, assistidos por IA e baseados nos abstracts; não são ground truth humano, não devem ser extrapolados para outros domínios e não foram gravados no banco.
+- Candidatos sem abstract permanecem sem nota. Não calcular métricas globais a partir desta amostra concentrada em saúde.
+- Detalhes, DOI e justificativas: [docs/KNOWLEDGE_WAREHOUSE_AI_TRIAGE_2026-12-06.md](KNOWLEDGE_WAREHOUSE_AI_TRIAGE_2026-12-06.md).
+- TEST e PRIMARY foram comparados: 16 abstracts/16 DOIs distintos em cada banco, com fingerprint DOI+abstract idêntico. A fila de julgamentos permaneceu funcionalmente equivalente.
+- Nenhuma alteração de dados, schema, RPC, ingestão, busca, função Vercel ou provedor foi feita.
+- Próximo passo: controles positivos/negativos não médicos com evidência já disponível, mantendo cobertura insuficiente separada de relevância e qualidade de ordenação.
