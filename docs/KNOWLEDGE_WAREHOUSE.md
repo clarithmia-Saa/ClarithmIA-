@@ -564,3 +564,18 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - TEST e PRIMARY foram comparados: 16 abstracts/16 DOIs distintos em cada banco, com fingerprint DOI+abstract idêntico. A fila de julgamentos permaneceu funcionalmente equivalente.
 - Nenhuma alteração de dados, schema, RPC, ingestão, busca, função Vercel ou provedor foi feita.
 - Próximo passo: controles positivos/negativos não médicos com evidência já disponível, mantendo cobertura insuficiente separada de relevância e qualidade de ordenação.
+
+
+### Controles diagnósticos não médicos (2026-12-06)
+
+- Criado `scripts/knowledge-domain-control-benchmark.sql`, somente leitura, com consultas de CX geral, jornada, medição, suporte e product feedback; julgamentos por DOI, resultados não julgados em separado e controles negativos explícitos. Não altera a RPC nem a busca de produção.
+- Executado em TEST e PRIMARY. Os cinco resultados foram funcionalmente idênticos.
+- CX geral: 5 resultados; 3 positivos conhecidos nas posições 1–3 e 2 metadata-only sem julgamento nas posições 4–5. A amostra não autoriza afirmar precisão completa; os positivos são julgamentos provisórios de título.
+- Jornada do cliente: 2 resultados; ambos alinhados (um direto e um parcial), mas ambos metadata-only.
+- Medição de CX: 1 resultado diretamente alinhado, metadata-only.
+- Suporte genérico: 1 resultado, estudo hospitalar de flebotomia com NPS/CES e entrevistas; classificado como adjacente/fraco (nota 1), não como prova direta de suporte empresarial.
+- Product feedback: zero resultados. É lacuna de cobertura, não falha de ranking.
+- Os controles negativos explícitos foram definidos para os casos hospitalares em consultas genéricas de CX e para o modelo de service design em suporte-feedback, mas nenhum deles apareceu no top 5 dessas consultas. Portanto, **a taxa de falsos positivos não pode ser estimada nesta amostra**; ainda falta um hard negative não médico efetivamente recuperado e julgado.
+- Limitação destacável: os positivos não médicos disponíveis no corpus são majoritariamente metadata-only, sem abstracts/chunks. Os resultados atuais testam correspondência bibliográfica e ranking lexical, não fundamentação semântica em texto integral.
+- Nenhum dado/schema/RPC/ingestão/produção foi alterado; nenhuma nova fonte foi adicionada.
+- Próxima etapa: validar comportamento da camada de IA ao consumir evidências escassas, sem inventar contexto, com citação/abstenção e incerteza explícita; manter expansão do corpus fora do escopo até nova autorização.
