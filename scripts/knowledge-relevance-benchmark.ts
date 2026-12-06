@@ -120,10 +120,13 @@ const organizationId = process.env.KNOWLEDGE_BENCHMARK_ORGANIZATION_ID ?? '';
 const logger = createLogger({ task: 'knowledge-relevance-benchmark' }, { level: 'error', sink: () => undefined });
 
 function normalizeTitle(title: string): string {
-  return title.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
-    .toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim().replace(/\\s+/g, ' ');
+  return title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
+if (normalizeTitle('Ação — CUSTOMER!') !== 'acao customer') {
+  throw new Error('Benchmark title normalization self-check failed.');
+}
 function dcg(grades: number[]): number {
   return grades.reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0);
 }
