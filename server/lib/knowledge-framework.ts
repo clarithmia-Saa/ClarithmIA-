@@ -37,7 +37,7 @@ export const KNOWLEDGE_FRAMEWORK_DOMAINS = [
       'creator economy', 'content creator', 'criador de conteúdo', 'criadores de conteúdo',
       'audience', 'audiência', 'followers', 'seguidores', 'subscribers', 'inscritos',
       'viewers', 'espectadores', 'online community', 'comunidade online',
-      'community feedback', 'feedback da comunidade',
+      'community feedback', 'feedback da comunidade', 'engagement', 'engajamento',
     ],
     boundary: 'Audience, creator and community experience; engagement may refer to an audience or a workforce and must be interpreted in context.',
   },
