@@ -386,3 +386,25 @@ The benchmark was hardened further:
 - Correção implementada em `scripts/knowledge-lexical-expansion-benchmark.sql`; commit `32121b0` corrige o tratamento de itens não julgados e `0b919f2` amplia os julgamentos.
 - CI do commit `0b919f2` (#2044) estava em andamento durante esta atualização. O commit anterior do harness (#2042) também não tinha conclusão final no momento da verificação.
 - Próxima etapa: aumentar o conjunto para pelo menos 20 consultas PT/EN, incluindo domínios fora de saúde e customer journey, e criar comparação offline baseline estrito vs expansão lexical com julgamentos explícitos. Manter produção inalterada até cobertura e precisão serem adequadas.
+
+
+### Diversidade temática e diagnóstico de cobertura (2026-12-06)
+
+- Verificada a composição real em TEST e PRIMARY: 56 documentos ativos, com paridade por provedor e idioma:
+  - Europe PMC: 30 documentos em inglês; 16 com abstract e chunks.
+  - Crossref: 14 documentos em inglês; nenhum abstract/chunk.
+  - OpenAlex: 12 documentos em inglês; nenhum abstract/chunk.
+- A concentração de resultados hospitalares decorre principalmente da composição atual do corpus: Europe PMC representa 53,6% dos documentos e contém o único conteúdo chunked em volume relevante. Não é evidência de que a busca esteja configurada exclusivamente para medicina.
+- Criado diagnóstico exploratório de 20 consultas distribuídas entre customer experience, finanças/fintech, tecnologia/IA, serviços/design, digital, produto, creator economy, workplace, commerce e saúde.
+- Diagnóstico de cobertura (mesmos resultados em TEST e PRIMARY):
+  - Customer experience geral: 26 documentos, essencialmente metadados/títulos, sem chunks.
+  - Fintech, IA aplicada à experiência, jornada, medição, lealdade, serviço/design e online: resultados pontuais, em geral 1–2 documentos por consulta, sem chunks não médicos.
+  - Saúde: patient-quality e patient-survey recuperam 10 e 8 documentos; há 8 e 5 documentos com chunks, respectivamente.
+  - Creator economy, employee experience, e-commerce, product feedback e UX geral: zero resultados no corpus atual.
+  - Customer-support retornou um estudo de experiência em laboratório hospitalar: falso positivo para atendimento genérico, evidenciando que coocorrência lexical não equivale a relevância.
+- Criado `scripts/knowledge-domain-coverage-diagnostic.sql`, somente leitura, com contagem de documentos/chunks, top 3 e lacunas por domínio. Não atribui relevância automaticamente nem altera produção.
+- O benchmark futuro separará (a) qualidade de recuperação onde há candidatos e julgamentos legítimos, (b) lacunas de cobertura sem corpus e (c) falsos positivos explicitamente rotulados. Não inventar julgamentos para temas sem documentos.
+- Orientação multilíngue: corpus atual 100% marcado como inglês. Isso não impede a arquitetura de suportar novos idiomas, mas a qualidade por idioma depende de fontes e avaliação específicas. Preservar texto original, detectar idioma, manter lógica independente de locale e avaliar separadamente cada idioma; evitar PT→EN hardcoded como arquitetura definitiva.
+- CI #2046 do commit `3633dba` ainda estava em execução no momento deste registro.
+- Nenhuma alteração de schema, RPC, busca de produção ou ingestão; nenhuma nova Vercel Function.
+- Próxima ação: curadoria estratificada de julgamentos por domínio, controles negativos e plano separado para ampliar corpus não médico, validando licença, qualidade e utilidade para insights antes de adicionar provedores.
