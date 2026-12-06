@@ -440,3 +440,93 @@ The benchmark was hardened further:
 - **HELM (Stanford CRFM)** — framework/leaderboards de avaliação ampla de modelos, com métricas além de acurácia; entrou em maintenance mode em 1º de junho de 2026, portanto não deve ser assumido como plataforma ativa de evolução contínua. https://crfm.stanford.edu/helm/
 - **Decisão arquitetural:** separar (1) RAG/conhecimento consultável, (2) instruções e taxonomias próprias, (3) datasets de treinamento e (4) benchmarks de avaliação. Não misturar automaticamente datasets de treinamento com o corpus de evidências do Warehouse. Preferir RAG e avaliação específica da ClarithmIA antes de fine-tuning; treinamento do zero não é necessário nesta fase.
 - **Próximo passo de validação:** priorizar recuperação legal de abstracts para candidatos existentes e desenhar uma avaliação com controles positivos/negativos nos domínios sem cobertura. Não adicionar as fontes acima sem avaliar valor incremental, licença, custo operacional e a pergunta de legitimidade/valor da fonte.
+
+
+## Arquitetura híbrida de inteligência da ClarithmIA (proposta, 2026-12-06)
+
+### Objetivo e princípio
+
+Separar conhecimento sobre **como interpretar feedbacks** de conhecimento sobre **o mundo e os assuntos mencionados nos feedbacks**. O primeiro especializa a análise; o segundo fornece contexto factual. Não misturar os dois corpora nem tratar volume de documentos como sinônimo de qualidade.
+
+### O que manter
+
+1. **Knowledge Warehouse atual** como núcleo de conhecimento geral baseado em evidências. Manter OpenAlex, Crossref e Europe PMC, suas regras de licença, snapshots e deduplicação. Preservar a ingestão metadata-only quando não houver direito de armazenar abstracts/texto. A cobertura atual é insuficiente e desequilibrada, mas isso não justifica descartar o trabalho existente.
+2. **Pipeline de ingestão e recuperação atual** como base técnica, mantendo os diagnósticos de cobertura, fila de julgamento e benchmark. Evoluir por etapas, sem reescrever o mecanismo antes de demonstrar necessidade.
+3. **Avaliação offline e paridade TEST/PRIMARY** como gates para qualquer mudança que afete recuperação ou qualidade. Separar cobertura do corpus, qualidade de retrieval, qualidade de interpretação e qualidade dos Insights.
+4. **Texto original e idioma de origem** como dados primários. Não impor inglês ou português como idioma canônico; medir qualidade por idioma.
+
+### O que adicionar
+
+#### A. Feedback Intelligence Warehouse (novo domínio especializado)
+
+Corpus independente, orientado a tarefas reais de feedback, com material legalmente reutilizável sobre:
+- sentimento, emoção, intenção, aspecto/atributo e tópico;
+- reclamações, elogios, solicitações, sugestões e motivos de contato;
+- satisfação, esforço, lealdade, confiança, churn e experiência;
+- avaliações/reviews, pesquisas, NPS/CSAT/CES e escalas;
+- moderação, spam, abuso, sarcasmo, ambiguidade e detecção de feedback não acionável;
+- sumarização, agrupamento temático, priorização, causa-raiz e geração de Insights com evidências.
+
+Priorizar datasets públicos com licença compatível com uso comercial e documentação de proveniência, idioma, população, anotação e limitações. Exemplos de famílias a avaliar (não integradas nem aprovadas): datasets acadêmicos de sentiment/aspect-based sentiment, intenção de atendimento, classificação de solicitações, reviews e surveys. Não presumir que datasets encontrados em Kaggle, repositórios de terceiros ou páginas de modelos autorizem uso comercial, redistribuição ou treinamento.
+
+#### B. General Knowledge Warehouse (evolução do armazém atual)
+
+Manter o corpus científico atual e ampliar gradualmente para domínios globais: negócios, economia, tecnologia, educação, cultura, sociedade, meio ambiente, saúde, direito/regulação e setores de atividade. Avaliar fontes por valor incremental, diversidade geográfica/linguística, atualização, licença e disponibilidade de conteúdo legível. OpenAIRE, CORE, Zenodo, DOAJ e arXiv permanecem candidatos a avaliação, não integrações decididas. Wikidata pode fornecer entidades/relações; World Bank e UNdata, estatísticas contextuais. Não tratar estatísticas como evidência direta de satisfação individual.
+
+#### C. Knowledge Framework (camada de conceitos)
+
+Taxonomias e relações compartilhadas entre os dois armazéns: domínio, setor, produto/serviço, jornada, ator, necessidade, emoção, aspecto, causa, resultado e métrica. Usar identificadores estáveis, sinônimos e rótulos multilíngues. Wikidata pode auxiliar no alinhamento de entidades; taxonomias próprias da ClarithmIA devem representar conceitos específicos do produto e feedback. Guardar proveniência e versão das definições.
+
+#### D. AI Guidance & Training (camada de orientação)
+
+Separar quatro artefatos:
+- instruções de sistema e políticas de análise;
+- exemplos curados de entrada → interpretação → justificativa → Insight;
+- datasets de treinamento/ajuste, isolados dos documentos consultáveis;
+- templates e regras de saída para cada tipo de análise.
+
+Começar com prompting estruturado, few-shot e RAG. Fine-tuning só quando houver conjunto curado, direitos de uso, volume suficiente, teste comparativo e ganho comprovado. Não treinar automaticamente o modelo a partir de todo feedback recebido: dados de clientes são privados, enviesados e potencialmente sensíveis; exigir consentimento/base legal, isolamento por tenant, minimização e controles de retenção.
+
+#### E. AI Evaluation (camada automatizada)
+
+Executar avaliações offline e regressivas por tarefa, domínio e idioma. Cobrir precisão/recall/F1 quando houver labels, concordância com avaliadores, calibração, groundedness/citações, consistência, robustez a sarcasmo/ambiguidade, falsos positivos, vieses e qualidade de agrupamentos/Insights. Manter conjuntos positivos, negativos e casos difíceis; registrar versão do dataset, prompt, modelo e métricas. Automação pode executar testes e detectar regressões, mas não deve fabricar rótulos de verdade: novos julgamentos precisam de evidência e curadoria humana ou de protocolo validado.
+
+### Organização lógica dos dados
+
+- `feedback_knowledge`: datasets e documentos específicos de feedback, com licença, fonte, idioma, tarefa e esquema de anotação.
+- `general_knowledge`: documentos e estatísticas gerais, com licença, provedor, domínio, país/região, idioma e data de validade.
+- `knowledge_concepts`: conceitos, taxonomias, sinônimos, relações e versões.
+- `ai_guidance`: instruções, exemplos aprovados, políticas e templates versionados.
+- `ai_evaluation`: casos de teste, labels, controles negativos, métricas, execuções e regressões.
+
+Esses nomes são domínios lógicos propostos, não exigência de criar cinco schemas/tabelas Supabase agora. A implementação física deve reutilizar estruturas existentes quando possível e só criar novas tabelas após desenho de dados, RLS, isolamento multi-tenant, custo e impacto nas 12 serverless functions.
+
+### Fluxo de inteligência
+
+1. Receber feedback e preservar conteúdo original, origem, tenant, consentimento/base legal e idioma.
+2. Aplicar orientação específica de feedback para detectar intenção, sentimento, aspectos, tópicos e qualidade da evidência.
+3. Recuperar conceitos do Knowledge Framework e, quando necessário, evidências do General Knowledge Warehouse.
+4. Gerar Insight distinguindo observação do feedback, interpretação e contexto externo; citar evidências e explicitar incerteza.
+5. Avaliar automaticamente a saída e registrar métricas sem reutilizar dados privados de clientes para treinamento não autorizado.
+6. Incorporar exemplos ao conjunto curado apenas após revisão, anonimização quando aplicável e autorização adequada.
+
+### Ordem recomendada de implementação
+
+1. Finalizar a qualidade e cobertura do Warehouse atual, sem ativar expansão lexical experimental.
+2. Desenhar o esquema lógico comum de proveniência, licença, idioma, domínio e versionamento.
+3. Fazer inventário de datasets específicos de feedback e avaliar licença comercial, representatividade, idiomas, qualidade dos rótulos e utilidade para os Insights.
+4. Criar primeiro um benchmark especializado de feedback (tarefas, casos positivos/negativos e métricas), antes de ingerir grandes volumes.
+5. Implementar o Feedback Intelligence Warehouse como domínio separado e pequeno piloto, mantendo o General Knowledge Warehouse independente.
+6. Criar o Knowledge Framework e conectá-lo aos dois domínios.
+7. Construir AI Guidance & Training e AI Evaluation integrados ao AI Studio.
+8. Expandir idiomas e domínios com métricas de cobertura e qualidade separadas.
+
+### Critérios obrigatórios para qualquer nova fonte
+
+- A fonte oferece conteúdo legítimo e suficiente para melhorar a interpretação de feedback ou o contexto dos Insights?
+- A licença permite o uso pretendido em SaaS comercial, armazenamento, embeddings, treinamento e eventual redistribuição?
+- Há diversidade real de setores, países e idiomas, ou apenas volume?
+- Existe documentação de origem, método de coleta, anotação, vieses e atualização?
+- O valor incremental justifica manutenção, ingestão, deduplicação e custo operacional?
+
+**Limites e decisão atual:** a arquitetura é uma proposta de organização. Nenhuma nova fonte/dataset foi integrada, nenhum treinamento foi iniciado e nenhuma mudança de schema/RPC/produção foi autorizada por este registro. A meta é automatizar ingestão permitida, recuperação e avaliação; não automatizar decisões de licença, criação de ground truth ou treinamento indiscriminado com dados de usuários.
