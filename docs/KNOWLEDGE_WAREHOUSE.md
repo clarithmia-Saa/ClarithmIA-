@@ -356,3 +356,17 @@ The benchmark was hardened further:
 - O arquivo contém as quatro expressões exatas do diagnóstico e retorna top 8 por consulta com título, DOI, posição e score. É somente leitura e deve ser executado separadamente em TEST e PRIMARY.
 - O harness não altera a RPC, não é usado pela aplicação e não adiciona funções Vercel. Ele torna a comparação reproduzível; ainda não calcula métricas de relevância porque os julgamentos precisam ser revisados independentemente.
 - A CI do commit do harness está em andamento no momento do registro; validar o resultado antes de declarar o commit aprovado.
+
+
+### Benchmark graduado da expansão lexical PT → EN (2026-12-06)
+
+- Adicionado `scripts/knowledge-lexical-expansion-benchmark.sql` para calcular Precision@5, Recall@5, MRR e nDCG@5 com julgamentos por DOI e relevância graduada (3=direta, 2=parcial). O script é somente leitura e não altera a RPC de produção.
+- Executado diretamente em TEST e PRIMARY. As quatro consultas produziram os mesmos resultados e métricas nos dois projetos:
+  - Customer journey: P@5 0.40, R@5 1.00, MRR 1.00, nDCG@5 1.00 (2 julgamentos relevantes; ambos recuperados).
+  - Customer measurement: P@5 0.20, R@5 1.00, MRR 1.00, nDCG@5 1.00 (1 julgamento relevante; recuperado).
+  - Digital patient feedback: P@5 0.20, R@5 1.00, MRR 1.00, nDCG@5 1.00 (1 julgamento relevante explicitamente cadastrado; recuperado).
+  - Patient quality: P@5 0.20, R@5 0.3333, MRR 0.20, nDCG@5 0.2097 (apenas 1 dos 3 julgamentos relevantes recuperado no top 5).
+- **Limitação metodológica:** os julgamentos são incompletos e provisórios. Em particular, os resultados não julgados são tratados como irrelevantes pelo cálculo, o que pode inflar métricas (notadamente nDCG de digital feedback). Não interpretar estes números como qualidade geral ou critério de release; revisar os top resultados e adicionar julgamentos explícitos para falsos positivos antes de uma comparação definitiva.
+- Resultado qualitativo: a expansão conceitual recupera documentos pertinentes em três dos quatro temas, mas qualidade hospitalar tem baixa precisão e deixa dois julgamentos relevantes fora do top 5. Não ativar fallback genérico nem promover expansão para produção.
+- Commit do harness: `562ef6b`; correção da fórmula de IDCG: `9df21b7`. CI do commit de correção #2041 estava pendente no momento da atualização.
+- Próxima ação: revisão humana de todos os candidatos top 8 por consulta, com rótulos explícitos relevantes/parciais/irrelevantes; depois ampliar as consultas PT/EN e automatizar a comparação baseline vs expansão.
