@@ -2,6 +2,16 @@ import { optionalEnv } from './env.ts';
 import { fetchJson } from './http-client.ts';
 import type { Logger } from './logger.ts';
 
+export type KnowledgeExcerpt = {
+  chunkIndex: number;
+  language: string | null;
+  content: string;
+  contentType: 'licensed_abstract_excerpt';
+  licenseName: string;
+  licenseUrl: string | null;
+  reusePolicy: 'abstract_allowed';
+};
+
 export type KnowledgeEvidence = {
   title: string;
   url: string;
@@ -11,6 +21,10 @@ export type KnowledgeEvidence = {
   sourceName: string;
   authors: string[];
   relevance: 'text_match';
+  licenseName: string | null;
+  licenseUrl: string | null;
+  reusePolicy: string;
+  excerpts: KnowledgeExcerpt[];
   note: string;
 };
 
@@ -24,7 +38,15 @@ type KnowledgeRow = {
   source_name?: string;
   scope?: string;
   relevance?: number;
+  license_name?: string | null;
+  license_url?: string | null;
+  reuse_policy?: string | null;
+  evidence_chunks?: unknown;
 };
+
+const ALLOWED_ABSTRACT_LICENSES = new Set([
+  'cc0', 'cc0 1.0', 'cc by', 'cc by 2.0', 'cc by 2.5', 'cc by 3.0', 'cc by 4.0',
+]);
 
 function lexicalQuery(input: string): string {
   return input.normalize('NFKC').toLowerCase()
@@ -35,6 +57,30 @@ function lexicalQuery(input: string): string {
     .filter((word) => !/^(com|para|por|uma|uns|das|dos|que|qual|quais|como|sobre|the|and|for|with|what|which|how|why|from|this|that)$/i.test(word))
     .slice(0, 8)
     .join(' ');
+}
+
+function mapLicensedExcerpts(row: KnowledgeRow): KnowledgeExcerpt[] {
+  const licenseName = typeof row.license_name === 'string' ? row.license_name.trim() : '';
+  if (row.reuse_policy !== 'abstract_allowed' || !ALLOWED_ABSTRACT_LICENSES.has(licenseName.toLowerCase())) return [];
+  if (!Array.isArray(row.evidence_chunks)) return [];
+  return row.evidence_chunks.flatMap((value): KnowledgeExcerpt[] => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+    const chunk = value as Record<string, unknown>;
+    if (chunk.contentType !== 'licensed_abstract_excerpt'
+      || chunk.reusePolicy !== 'abstract_allowed'
+      || typeof chunk.licenseName !== 'string'
+      || chunk.licenseName.trim().toLowerCase() !== licenseName.toLowerCase()
+      || typeof chunk.content !== 'string' || !chunk.content.trim()) return [];
+    return [{
+      chunkIndex: typeof chunk.chunkIndex === 'number' ? chunk.chunkIndex : 0,
+      language: typeof chunk.language === 'string' ? chunk.language : null,
+      content: chunk.content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 1200),
+      contentType: 'licensed_abstract_excerpt',
+      licenseName,
+      licenseUrl: typeof chunk.licenseUrl === 'string' ? chunk.licenseUrl : (typeof row.license_url === 'string' ? row.license_url : null),
+      reusePolicy: 'abstract_allowed',
+    }];
+  }).filter((excerpt) => excerpt.content.length > 0).slice(0, 2);
 }
 
 /** Best-effort full-text retrieval across shared and tenant knowledge. Failure never blocks chat. */
@@ -65,6 +111,7 @@ export async function retrieveKnowledgeEvidence(
       const authors = Array.isArray(row.authors)
         ? row.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
         : [];
+      const excerpts = mapLicensedExcerpts(row);
       return [{
         title: row.title.slice(0, 240),
         url: row.canonical_url,
@@ -74,11 +121,18 @@ export async function retrieveKnowledgeEvidence(
         sourceName: row.source_name ?? row.provider,
         authors,
         relevance: 'text_match',
-        note: 'Referência externa recuperada por busca textual ranqueada; metadados bibliográficos e trechos licenciados quando disponíveis, não evidência sobre os dados privados deste workspace.',
+        licenseName: typeof row.license_name === 'string' ? row.license_name : null,
+        licenseUrl: typeof row.license_url === 'string' ? row.license_url : null,
+        reusePolicy: row.reuse_policy ?? 'metadata_only',
+        excerpts,
+        note: excerpts.length
+          ? 'A referência inclui trecho(s) de abstract explicitamente licenciados para reutilização; isso não significa que o artigo completo foi lido.'
+          : 'Referência bibliográfica recuperada por busca textual. Nenhum abstract ou texto integral reutilizável foi fornecido nesta evidência.',
       }];
     });
     log.info('knowledge.retrieval.completed', {
       resultCount: evidence.length,
+      excerptCount: evidence.reduce((total, item) => total + item.excerpts.length, 0),
       queryTerms: queryText.split(' ').length,
       retrieval: 'postgres_full_text',
     });
