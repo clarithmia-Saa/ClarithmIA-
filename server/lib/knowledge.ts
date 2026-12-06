@@ -69,11 +69,11 @@ export function lexicalQuery(input: string): string {
   const has = (...terms: string[]) => terms.some((term) => normalized.includes(term));
   const alternatives = new Set<string>();
 
-  if (has('cliente') && has('experiencia', 'satisfacao', 'jornada', 'medir', 'avaliar')) {
+  if (has('cliente', 'clientes', 'consumidor', 'consumidores') && has('experiencia', 'satisfacao', 'jornada', 'medir', 'medicao', 'avaliar', 'avaliacao')) {
     alternatives.add('customer experience');
     alternatives.add('customer journey');
     if (has('satisfacao')) alternatives.add('customer satisfaction');
-    if (has('medir', 'medicao', 'avaliar')) alternatives.add('customer experience measurement');
+    if (has('medir', 'medicao', 'avaliar', 'avaliacao')) alternatives.add('customer experience measurement');
   }
   if (has('paciente', 'pacientes')) {
     alternatives.add('patient experience');
@@ -98,8 +98,8 @@ export function lexicalQuery(input: string): string {
     alternatives.add('community feedback');
   }
   if (has('feedback', 'comentario', 'comentarios', 'avaliacao', 'avaliacoes')) {
-    alternatives.add('customer feedback');
-    alternatives.add('user feedback');
+    if (has('cliente', 'clientes', 'consumidor', 'consumidores')) alternatives.add('customer feedback');
+    else if (!has('paciente', 'pacientes', 'funcionario', 'funcionarios', 'equipe', 'colaborador', 'colaboradores', 'criador', 'criadores', 'audiencia', 'comunidade', 'comunidades')) alternatives.add('user feedback');
   }
 
   const translated = [...alternatives].slice(0, 6);
