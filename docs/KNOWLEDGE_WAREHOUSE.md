@@ -319,3 +319,16 @@ The benchmark was hardened further:
 - A bounded synonym-group SQL experiment was run read-only on both databases and produced identical candidate sets. It found useful PT→EN candidates for customer journey (2), digital patient feedback (3), patient quality (11), and measurement (1), but a broader customer-experience mapping returned 26 candidates, many weak or generic Crossref titles. This shows that concept-grouped expansion can recover candidates, but naïve OR or broad synonym groups cause noise.
 - No production RPC, application retrieval behavior, schema, data, or ingestion logic was changed by these experiments.
 - Next: turn the promising PT→EN mappings into an offline benchmark variant with explicit reviewed query-to-concept groups; calculate Precision@5/Recall@5/nDCG@5 against the existing judgments and compare with strict baseline. Only consider a bounded fallback if precision remains acceptable. Do not deploy generic OR expansion. Add a stronger corpus-quality rule for generic metadata-only titles only after verifying DOI/source provenance; do not delete distinct DOI records based on title alone.
+
+### Bounded Portuguese-to-English concept-group experiment (read-only, 2026-12-06)
+
+- Tested four explicit concept-group queries against TEST and PRIMARY using to_tsquery('simple', ...) with synonyms grouped by OR inside a concept and concept groups required by AND. This is a diagnostic SQL experiment only; no RPC or application code was changed.
+- The exact same top-five candidate sets and scores were returned by both databases.
+- Candidate top-five results by query:
+  - Customer measurement: 1 result; Towards a Better Measure of Customer Experience (directly relevant).
+  - Patient quality: 5 results; included the cross-sectional hospital support-services study and the phlebotomy/lab patient-experience study, but also weaker service/patient-experience matches.
+  - Digital patient feedback: 3 results; the national digital health platforms/patient-generated feedback paper ranked first, with two weaker candidates.
+  - Customer journey: 2 results; both judged relevant.
+- Against the existing provisional title-level judgments, these top-five lists yield macro Precision@5 0.30, Recall@5 0.625, and MRR 0.8125 across these four PT queries (nDCG not promoted because the relevance judgments are still provisional and should be reviewed). The strict baseline was 0 for all four. This is a promising diagnostic improvement, not yet a production-quality evaluation.
+- Important limitation: the concept groups are hand-authored English equivalents for the current four Portuguese benchmark cases. This is not automatic translation, broad multilingual support, nor a validated user-facing behavior. Some candidates in patient quality are weak; precision must be reviewed before rollout.
+- Decision: retain strict production retrieval unchanged. Next create a deterministic, offline query-expansion evaluation harness with these concept groups and expand the reviewed test set beyond four PT queries. Compare per-query top-five results, precision, recall, MRR and nDCG. Do not enable a general OR fallback or embeddings until this reviewed evaluation confirms acceptable precision and both databases stay aligned.
