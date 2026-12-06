@@ -12,7 +12,7 @@ export const KNOWLEDGE_FRAMEWORK_DOMAINS = [
     synonyms: [
       'customer experience', 'experiência do cliente', 'cx', 'customer journey',
       'jornada do cliente', 'customer support', 'suporte ao cliente',
-      'atendimento ao cliente', 'satisfação do cliente', 'voz do cliente',
+      'atendimento ao cliente', 'satisfação do cliente', 'customer satisfaction', 'voz do cliente',
       'voice of the customer', 'nps', 'csat', 'ces',
     ],
     boundary: 'Customer-facing experience and service; do not assume every mention of support or service belongs here without context.',
