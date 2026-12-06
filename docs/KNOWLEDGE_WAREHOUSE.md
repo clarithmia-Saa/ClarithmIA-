@@ -442,7 +442,7 @@ The benchmark was hardened further:
 - **Próximo passo de validação:** priorizar recuperação legal de abstracts para candidatos existentes e desenhar uma avaliação com controles positivos/negativos nos domínios sem cobertura. Não adicionar as fontes acima sem avaliar valor incremental, licença, custo operacional e a pergunta de legitimidade/valor da fonte.
 
 
-## Arquitetura híbrida de inteligência da ClarithmIA (proposta, 2026-12-06)
+## Arquitetura híbrida de inteligência da ClarithmIA (VISÃO FUTURA — ADIADA, 2026-12-06)
 
 ### Objetivo e princípio
 
@@ -530,3 +530,25 @@ Esses nomes são domínios lógicos propostos, não exigência de criar cinco sc
 - O valor incremental justifica manutenção, ingestão, deduplicação e custo operacional?
 
 **Limites e decisão atual:** a arquitetura é uma proposta de organização. Nenhuma nova fonte/dataset foi integrada, nenhum treinamento foi iniciado e nenhuma mudança de schema/RPC/produção foi autorizada por este registro. A meta é automatizar ingestão permitida, recuperação e avaliação; não automatizar decisões de licença, criação de ground truth ou treinamento indiscriminado com dados de usuários.
+
+
+## Decisão de escopo: adiar a arquitetura híbrida ampliada (2026-12-06)
+
+**Decisão do produto:** a arquitetura híbrida descrita acima fica registrada exclusivamente como visão futura. Não implementar agora. O usuário prioriza concluir o trabalho já planejado, evitar alongar o cronograma com novos armazéns e reduzir o custo de testes, validações e manutenção antes do lançamento.
+
+### Escopo ativo até nova decisão
+
+- Continuar somente com os armazéns e provedores já existentes: OpenAlex, Crossref e Europe PMC.
+- Prosseguir com as fases anteriormente planejadas de qualidade do Warehouse e IA, incluindo correções e validações necessárias ao escopo atual.
+- Manter os diagnósticos, benchmarks, critérios de licença, deduplicação e verificação funcional TEST/PRIMARY já estabelecidos.
+- Não iniciar agora o Feedback Intelligence Warehouse, novos datasets de treinamento, Knowledge Framework independente, novo sistema de AI Guidance & Training ou expansão para fontes globais adicionais.
+- Não adicionar novas fontes como Wikidata, World Bank, UNdata, OpenAIRE, CORE, Zenodo, DOAJ ou arXiv nesta fase.
+- Não iniciar fine-tuning nem treinamento de modelo próprio como parte desta etapa.
+
+### Quando revisitar
+
+Reavaliar a arquitetura híbrida perto da preparação para o lançamento global, quando o escopo principal estiver concluído e houver tempo para avaliar incrementalmente o benefício, licenças, custo, cobertura por idioma e esforço de validação. A implementação futura deve ser seletiva: adicionar apenas componentes que demonstrem ganho claro, sem obrigação de construir todas as camadas propostas.
+
+### Regra de execução
+
+Até que o usuário autorize explicitamente a retomada dessa visão futura, o roadmap ativo permanece o plano anterior de conclusão do Warehouse e da IA com os recursos já existentes. Esta anotação não altera schema, ingestão, RPC, busca, dados, integrações, treinamento, deploy ou funções Vercel.
