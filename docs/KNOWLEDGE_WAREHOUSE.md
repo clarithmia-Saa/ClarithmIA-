@@ -597,3 +597,5 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - Próxima etapa: executar testes focados e validação CI; depois avaliar casos reais de ambiguidade e cobertura antes de considerar qualquer influência sobre retrieval/ranking.
 
 - Correção pós-CI: incluído o sinônimo inglês `customer satisfaction` no domínio de CX e alinhada a asserção de teste à redação real da cautela de CSAT; nova validação executada após essas correções.
+
+- Refinamento após revisão funcional: `engagement/engajamento` agora é reconhecido nos domínios de Criadores e Comunidades e de Employee Experience, permitindo classificação sobreposta em vez de atribuição automática apenas à equipe interna; teste dedicado cobre a ambiguidade.
