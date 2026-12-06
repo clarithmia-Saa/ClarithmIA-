@@ -305,3 +305,36 @@ test('Knowledge Warehouse scheduler authentication is restricted to the pinned m
   assert.ok(auth.includes("['schedule', 'workflow_dispatch']"));
   assert.doesNotMatch(auth, /deployment_status/);
 });
+
+test('knowledge retrieval carries only explicitly licensed abstract excerpts with provenance', async () => {
+  const source = await read('server/lib/knowledge.ts');
+  assert.match(source, /evidence_chunks/);
+  assert.match(source, /ALLOWED_ABSTRACT_LICENSES/);
+  assert.match(source, /reuse_policy !== 'abstract_allowed'/);
+  assert.match(source, /contentType !== 'licensed_abstract_excerpt'/);
+  assert.match(source, /licenseName/);
+  assert.match(source, /excerpts/);
+  assert.match(source, /Nenhum abstract ou texto integral reutilizável/);
+});
+
+test('AI guidance distinguishes licensed abstract excerpts from metadata-only records', async () => {
+  const engine = await read('server/lib/ai-engine.ts');
+  assert.match(engine, /explicitly licensed for reuse/);
+  assert.match(engine, /metadata-only/);
+  assert.match(engine, /abstract excerpts—not full articles/);
+  assert.match(engine, /Never use external literature as evidence of what this workspace’s users said/);
+});
+
+test('licensed excerpt RPC returns short excerpts only and retains tenant scope and service-role access', async () => {
+  const migration = await read('supabase/migrations/20261206180000_knowledge_retrieval_licensed_abstract_excerpts.sql');
+  assert.match(migration, /returns table/i);
+  assert.match(migration, /evidence_chunks jsonb/i);
+  assert.match(migration, /left\(btrim\(c\.content\), 1200\)/i);
+  assert.match(migration, /limit 2/i);
+  assert.match(migration, /d\.reuse_policy = 'abstract_allowed'/);
+  assert.match(migration, /c\.metadata ->> 'reusePolicy' = 'abstract_allowed'/);
+  assert.match(migration, /d\.organization_id = p_organization_id/);
+  assert.match(migration, /revoke all on function public\.search_knowledge_evidence/);
+  assert.match(migration, /to service_role/);
+  assert.doesNotMatch(migration, /d\.full_text/);
+});
