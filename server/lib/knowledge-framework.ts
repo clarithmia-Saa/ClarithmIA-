@@ -156,8 +156,25 @@ export function classifyKnowledgeDomains(input: string): Array<{
 }> {
   const normalized = ' ' + normalize(input) + ' ';
   if (normalized.trim().length === 0) return [];
+  const audienceContext = [
+    'audience', 'audiência', 'creator', 'content creator', 'criador', 'criadores',
+    'follower', 'seguidores', 'subscriber', 'inscritos', 'viewer', 'espectadores',
+    'community', 'comunidade',
+  ].some((term) => containsPhrase(normalized, term));
+  const workforceContext = [
+    'employee', 'employees', 'staff', 'worker', 'workforce', 'funcionário',
+    'funcionários', 'colaborador', 'colaboradores', 'workplace',
+    'clima organizacional', 'equipe interna',
+  ].some((term) => containsPhrase(normalized, term));
+
   return KNOWLEDGE_FRAMEWORK_DOMAINS.map((domain) => {
-    const matchedTerms = domain.synonyms.filter((term) => containsPhrase(normalized, term));
+    let matchedTerms = domain.synonyms.filter((term) => containsPhrase(normalized, term));
+    if (audienceContext && !workforceContext && domain.id === 'employee_experience') {
+      matchedTerms = matchedTerms.filter((term) => !['engagement', 'engajamento'].includes(term));
+    }
+    if (workforceContext && !audienceContext && domain.id === 'creators_communities') {
+      matchedTerms = matchedTerms.filter((term) => !['engagement', 'engajamento'].includes(term));
+    }
     return {
       domainId: domain.id,
       label: domain.label,
