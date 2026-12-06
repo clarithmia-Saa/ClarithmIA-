@@ -245,3 +245,25 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - This is an initial diagnostic, not a final score: the relevance labels are provisional, title-level, and must be reviewed against the corpus; the current corpus is English-dominant and has sparse abstracts. Empty retrieval may reflect missing Portuguese coverage, query normalization, or lexical ranking—not only a need for embeddings.
 - Next: run the benchmark locally against TEST, review/adjust relevance judgments, inspect per-query failures, then repeat against PRIMARY and compare functional results. Only after that decide whether to improve lexical normalization/query expansion, enrich source coverage, or test a free multilingual embedding model and hybrid retrieval.
 - Do not enable `vector`, add an embedding dimension, introduce paid inference, or change production retrieval behavior until the benchmark establishes a measurable benefit and both databases can be kept functionally aligned.
+
+### Controlled retrieval probe results — TEST and PRIMARY (2026-12-06)
+
+The same read-only RPC probe was executed against both configured Supabase projects. For all eight query cases, result counts, ordering, titles, providers and relevance scores matched between TEST and PRIMARY:
+
+| Query | TEST / PRIMARY results | Observation |
+|---|---:|---|
+| `customer experience` | 5 | Relevant first three; last two are generic Crossref records titled “Customer Experience” |
+| `customer journey` | 2 | Both results are on-topic |
+| `patient experience` | 5 | Relevant mix, but includes broad clinical topics |
+| `patient feedback` | 4 | First result directly relevant; following results less direct |
+| `experiência cliente` | 0 | Portuguese terms do not match English-indexed corpus |
+| `como medir a experiência e satisfação do cliente` | 0 | No cross-language recall |
+| `satisfação pacientes qualidade serviços hospitalares` | 0 | No cross-language recall |
+| `feedback pacientes plataformas digitais` | 0 | No cross-language recall |
+
+Interpretation:
+- Functional retrieval parity between TEST and PRIMARY was confirmed for this probe set; this is not a claim of byte-for-byte database identity.
+- The current PostgreSQL query uses `websearch_to_tsquery('simple', ...)`, which requires all unquoted query terms to match. The application also strips stop words and sends up to eight remaining terms. This explains why longer natural-language queries are brittle and why Portuguese cannot retrieve semantically equivalent English records.
+- English retrieval is not uniformly high quality: generic/duplicate Crossref titles occupy result slots, while some broad clinical matches are only weakly relevant.
+- This is sufficient evidence to prioritize query handling and multilingual retrieval quality, but not yet sufficient to choose embeddings. The benchmark's human relevance judgments remain provisional and the script still requires an actual CI pass plus a credentialed local execution to publish valid Precision@5/Recall@5/MRR/nDCG@5 scores.
+- Do not change the RPC's matching semantics or add embeddings in this diagnostic update. Next evaluate safe lexical improvements (phrase handling, OR/AND strategy, query simplification and Portuguese-English query expansion) against the same reviewed cases; then compare with a small free multilingual embedding/hybrid prototype only if lexical improvements fail agreed relevance targets.
