@@ -51,9 +51,9 @@ as $$
           'contentType', 'licensed_abstract_excerpt'
         ) order by excerpt.rank desc, excerpt.chunk_index)
         from (
-          select 0 as chunk_index, d.language,
-            left(regexp_replace(coalesce(d.abstract, ''), '<[^>]+>', ' ', 'g'), 1200) as content,
-            max(ts_rank_cd(c.search_vector, q.query)) as rank
+          select c.chunk_index, c.language,
+            left(btrim(c.content), 1200) as content,
+            ts_rank_cd(c.search_vector, q.query) as rank
           from public.knowledge_chunks c
           where c.document_id = d.id
             and c.search_vector @@ q.query
@@ -62,9 +62,8 @@ as $$
               ('cc0', 'cc0 1.0', 'cc by', 'cc by 2.0', 'cc by 2.5', 'cc by 3.0', 'cc by 4.0')
             and c.metadata ->> 'reusePolicy' = 'abstract_allowed'
             and lower(btrim(c.metadata ->> 'licenseName')) = lower(btrim(d.license_name))
-          group by d.abstract, d.language
-          order by rank desc
-          limit 1
+          order by rank desc, c.chunk_index
+          limit 2
         ) excerpt
       ), '[]'::jsonb) as evidence_chunks
     from public.knowledge_documents d
