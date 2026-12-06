@@ -125,11 +125,11 @@ describe('AI Studio artifact service', () => {
       JSON.stringify({ title: 'Resumo CSV', source: 'reports', document }), { 'content-type': 'application/json' }));
     assert.equal(response.status, 201);
     assert.equal(backend.getMetadata()?.format, 'csv');
-    const csv = new TextDecoder().decode(backend.getStoredBytes());
+    const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(backend.getStoredBytes());
     assert.ok(csv.startsWith('\uFEFFCanal;Comentário;Valor\r\n'));
     assert.ok(csv.includes('"Texto; com separador"'));
     assert.ok(csv.includes('"Disse ""ótimo"""'));
-    assert.ok(csv.includes("';=1+1"));
+    assert.ok(csv.includes("; '=1+1"));
     assert.ok(csv.endsWith('\r\n'));
   });
 
