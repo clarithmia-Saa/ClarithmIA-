@@ -1,7 +1,7 @@
 # AI Studio — arquitetura de produção de materiais
 
-Status: Etapas 1–3 concluídas. Etapa 4 integrada na branch: Chat IA solicita saída estruturada ao Groq, renderiza CSV/XLSX/PDF pelo serviço único, salva no bucket privado e exibe download autenticado. Reports inclui biblioteca de arquivos com download e arquivamento. Build/Preview ainda precisam ser validados.
-Branch: `test/vercel-multitenant`
+Status: integração do AI Studio no Chat IA e Reports está na `main`. Build de produção, preflight de funções e testes automatizados do serviço de artefatos passaram. A validação manual de abertura/legibilidade em leitores comuns ainda está pendente.
+Branch de trabalho: `main`.
 
 ## Decisão de produto
 
@@ -79,11 +79,11 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Nunca expor service role, tokens de storage ou URLs públicas permanentes.
 - Não enviar feedback real para Gemini Free. AI Studio não chama Gemini.
 - Não criar uploads de arquivos externos nesta funcionalidade.
-- Sem alterações de Production; branch de trabalho é `test/vercel-multitenant`.
+- Alterações autorizadas diretamente na `main`; commits podem disparar deploy automático em Production. Confirmar o estado do deployment após mudanças.
 - Antes de declarar pronto, testar build/typecheck, API, isolamento multi-tenant, download e arquivos abertos em leitores comuns. A API aceita JSON estruturado em POST /api/ai/artifacts?format=csv|xlsx|pdf e também preserva o upload binário autenticado legado.
 
 
-## Implementação Etapa 4 — branch Preview
+## Implementação Etapa 4 — integração na main
 
 - Chat IA envia `requestedFormat` somente quando o usuário seleciona CSV, XLSX ou PDF.
 - Groq retorna em uma única resposta o texto conversacional e uma estrutura tabular validada (1–6 colunas, 1–42 linhas), sem nomes, contatos, URLs, texto bruto, citações ou identificadores de feedback.
@@ -129,3 +129,13 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - A metodologia informa a quantidade de feedbacks legítimos, a quantidade de QA excluída das métricas e esclarece que o volume exportado não comprova cobertura de 100% do workspace.
 - Referências incompletas a IDs na narrativa são sinalizadas para validação na aba Dados; o renderer não inventa identificadores.
 - O painel executivo solicita ajuste para uma página impressa. O zoom e a edição no Excel permanecem disponíveis; validar legibilidade em leitores reais antes de considerar o acabamento visual final.
+
+
+## Validação de integração na main — 06/12/2026
+
+- CI #2094 concluiu com sucesso: lint, typechecks, testes da API/Vercel, política e recuperação de senha, RLS, build e benchmarks TEST/PRIMARY/paridade.
+- Testes de AI Studio cobrem persistência privada com SHA-256, renderização estruturada XLSX/PDF, detecção de arquivo alterado, sanitização de campos de identidade/contato, bloqueio cross-tenant antes do acesso ao Storage, bloqueio de viewer, MIME inválido e listagem por organização.
+- Deployment Production do commit `aa59bb518ff88ec782db54bc90766467ee247783` ficou READY. O build registrou `Vercel function preflight passed: 1/12 API function`.
+- Logs de runtime consultados no deployment não apresentaram erros `error` ou `fatal` na janela verificada.
+- Ainda não foi feita uma validação manual autenticada ponta a ponta com download real e abertura dos arquivos em Excel/LibreOffice e leitores PDF. Não declarar essa etapa concluída apenas com os testes automatizados.
+- Limitações atuais: formatos estruturados gerados pelo renderer são CSV, XLSX e PDF; PPTX, DOCX, PNG e HTML ainda não têm renderer estruturado. PDF/XLSX devem ser avaliados com arquivos representativos extensos e conteúdo multilíngue antes do acabamento final.
