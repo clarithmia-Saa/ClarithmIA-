@@ -361,6 +361,11 @@ test('Portuguese knowledge searches expand to relevant English concepts without 
   const employee = lexicalQuery('experiência dos funcionários e engajamento da equipe');
   assert.match(employee, /employee experience/);
   assert.match(employee, /employee engagement/);
+  const pluralCustomer = lexicalQuery('experiência e avaliação dos clientes');
+  assert.match(pluralCustomer, /customer experience/);
+  assert.match(pluralCustomer, /customer experience measurement/);
+  assert.doesNotMatch(patient, /customer feedback/);
+  assert.doesNotMatch(employee, /customer feedback/);
   const english = lexicalQuery('customer experience measurement');
   assert.equal(english, 'customer experience measurement');
 });
