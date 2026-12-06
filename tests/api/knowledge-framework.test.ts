@@ -29,6 +29,7 @@ test('domain classification normalizes Portuguese accents and recognizes bilingu
   assert.equal(classifyKnowledgeDomains('clima organizacional dos funcionários')[0]?.domainId, 'employee_experience');
   assert.equal(classifyKnowledgeDomains('comércio eletrônico e checkout')[0]?.domainId, 'commerce_services');
   assert.equal(classifyKnowledgeDomains('customer journey and customer support')[0]?.domainId, 'customer_experience');
+  assert.equal(classifyKnowledgeDomains('customer satisfaction survey')[0]?.domainId, 'customer_experience');
 });
 
 test('unknown text remains unclassified instead of being mislabeled irrelevant', () => {
