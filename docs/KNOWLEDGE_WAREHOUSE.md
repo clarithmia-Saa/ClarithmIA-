@@ -298,3 +298,11 @@ The benchmark was hardened further:
 - CI on commit 06ad0fbd passed install, dependency audit, lint, frontend typecheck and Vercel-source typecheck, then failed in server typecheck due to implicit any[] for benchmark results. Fixed with explicit BenchmarkResult[] in commit cba96e5; added duplicate-safe metrics in d5c2e60.
 - CI run 47597131746 validates cba96e5; run 47597232877 validates the latest d5c2e60. The latter must finish successfully before this phase's code validation is called green.
 - The benchmark remains read-only and the retrieval RPC remains unchanged. PT→EN expansion is an offline diagnostic only; it is not active in user-facing search.
+
+### Benchmark normalization defect found and fixed (2026-12-06)
+
+- Although CI run 47597309320 passed on commit 1556a68, a manual source review found that the regular-expression literals in normalizeTitle had doubled backslashes. TypeScript accepted the expressions, but Unicode combining marks, punctuation and whitespace were not normalized as intended.
+- Fixed in commit a03ad5f. The expressions now use actual Unicode property/combining-mark classes, and the script performs a startup self-check with an accented Portuguese title and punctuation.
+- The CI run for a03ad5f is 47597762732. Until it passes, the benchmark implementation is not considered fully validated.
+- This correction changes only benchmark evaluation code; it does not modify the production retrieval RPC, corpus, database schema, ingestion, or user-facing search.
+- The earlier CI success validates the repository state at 1556a68, not the corrected benchmark commit. A local credentialed benchmark run is still required to publish relevance metrics; the direct SQL probes remain diagnostic observations, not substitutes for the full benchmark.
