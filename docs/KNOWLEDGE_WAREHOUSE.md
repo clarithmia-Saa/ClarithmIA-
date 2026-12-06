@@ -277,3 +277,24 @@ Interpretation:
 - A diagnostic OR-query experiment increased matching/rank coverage but did not establish a safe relevance improvement: OR can broaden recall while admitting unrelated records. It was not deployed and the RPC remains unchanged.
 - Corpus inspection found multiple Crossref records with near-identical generic titles such as “Customer Experience”, no abstract and no chunks. These occupy ranking slots for broad queries. They are not automatically deleted because different DOI records may represent distinct publications; deduplication by normalized title alone would be unsafe.
 - Next controlled work: complete a reviewed relevance set; compare AND baseline with a bounded OR fallback and a small explicit PT→EN query-expansion dictionary on the exact same cases; report precision and recall together. Only deploy a query strategy if precision does not materially regress and both projects can be kept functionally synchronized. No vector extension or paid inference is justified by the current evidence.
+
+### Corpus refresh and benchmark metric safeguards (2026-12-06)
+
+A fresh read-only count of active global records on TEST and PRIMARY returned identical provider totals:
+
+| Provider | Documents | Abstracts | Documents with chunks | Chunks |
+|---|---:|---:|---:|---:|
+| OpenAlex | 12 | 0 | 0 | 0 |
+| Crossref | 14 | 0 | 0 | 0 |
+| Europe PMC | 49 | 35 | 16 | 35 |
+| **Total** | **75** | **35** | **16** | **35** |
+
+The previous scheduler snapshot of 56 documents is historical; the current read-only database count is 75 in each project. All 35 stored abstracts are English (language='en'); no Portuguese documents were found. Only 16 Europe PMC documents currently have chunks; some stored abstracts are not chunked because eligibility and chunk creation are separately gated. Both databases matched on provider/status/scope counts, abstract counts and chunk counts.
+
+The benchmark was hardened further:
+- Retrieval results are deduplicated before calculating top-k metrics, using DOI where available and normalized title otherwise. This prevents repeated Crossref or Europe PMC records from inflating precision/recall.
+- The relevant-title denominator is deduplicated by normalized title, so Recall@5 cannot exceed 1 because two judgments differ only by punctuation/case.
+- The script now has an explicit result type for strict TypeScript compilation.
+- CI on commit 06ad0fbd passed install, dependency audit, lint, frontend typecheck and Vercel-source typecheck, then failed in server typecheck due to implicit any[] for benchmark results. Fixed with explicit BenchmarkResult[] in commit cba96e5; added duplicate-safe metrics in d5c2e60.
+- CI run 47597131746 validates cba96e5; run 47597232877 validates the latest d5c2e60. The latter must finish successfully before this phase's code validation is called green.
+- The benchmark remains read-only and the retrieval RPC remains unchanged. PT→EN expansion is an offline diagnostic only; it is not active in user-facing search.
