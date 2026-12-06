@@ -129,7 +129,7 @@ describe('AI Studio artifact service', () => {
     assert.ok(csv.startsWith('\uFEFFCanal;Comentário;Valor\r\n'));
     assert.ok(csv.includes('"Texto; com separador"'));
     assert.ok(csv.includes('"Disse ""ótimo"""'));
-    assert.ok(csv.includes("; '=1+1"));
+    assert.ok(csv.includes(";'=1+1"));
     assert.ok(csv.endsWith('\r\n'));
   });
 
