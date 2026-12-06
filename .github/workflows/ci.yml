@@ -137,19 +137,19 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_TEST_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_TEST_SERVICE_ROLE_KEY }}
           KNOWLEDGE_BENCHMARK_PROJECT: test
-        run: npm run benchmark:knowledge > "$RUNNER_TEMP/knowledge-test.json"
+        run: node --experimental-strip-types scripts/knowledge-relevance-benchmark.ts > "$RUNNER_TEMP/knowledge-test.json"
 
       - name: Run Knowledge relevance benchmark against PRIMARY database
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_PRIMARY_SERVICE_ROLE_KEY }}
           KNOWLEDGE_BENCHMARK_PROJECT: primary
-        run: npm run benchmark:knowledge > "$RUNNER_TEMP/knowledge-primary.json"
+        run: node --experimental-strip-types scripts/knowledge-relevance-benchmark.ts > "$RUNNER_TEMP/knowledge-primary.json"
 
       - name: Verify Knowledge benchmark parity between databases
         env:
-          KNOWLEDGE_TEST_RESULT: "$RUNNER_TEMP/knowledge-test.json"
-          KNOWLEDGE_PRIMARY_RESULT: "$RUNNER_TEMP/knowledge-primary.json"
+          KNOWLEDGE_TEST_RESULT: ${{ runner.temp }}/knowledge-test.json
+          KNOWLEDGE_PRIMARY_RESULT: ${{ runner.temp }}/knowledge-primary.json
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
