@@ -48,15 +48,62 @@ const ALLOWED_ABSTRACT_LICENSES = new Set([
   'cc0', 'cc0 1.0', 'cc by', 'cc by 2.0', 'cc by 2.5', 'cc by 3.0', 'cc by 4.0',
 ]);
 
-function lexicalQuery(input: string): string {
-  return input.normalize('NFKC').toLowerCase()
+const PORTUGUESE_QUERY_STOPWORDS = /^(com|para|por|uma|uns|das|dos|que|qual|quais|como|sobre|entre|mais|menos|aos|nas|nos|the|and|for|with|what|which|how|why|from|this|that)$/i;
+
+/**
+ * Small, deterministic PT→EN query bridge for the current English-heavy corpus.
+ * It expands search terms only; it never translates user messages or AI output.
+ * OR alternatives improve recall without requiring new data, APIs or migrations.
+ */
+export function lexicalQuery(input: string): string {
+  const cleaned = input.normalize('NFKC').toLowerCase()
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
     .split(/\s+/)
-    .filter((word) => word.length >= 3)
-    .filter((word) => !/^(com|para|por|uma|uns|das|dos|que|qual|quais|como|sobre|the|and|for|with|what|which|how|why|from|this|that)$/i.test(word))
-    .slice(0, 8)
-    .join(' ');
+    .filter((word) => word.length >= 3 && !PORTUGUESE_QUERY_STOPWORDS.test(word))
+    .slice(0, 8);
+  const original = cleaned.join(' ');
+  if (!original) return '';
+
+  const normalized = cleaned.map((word) => word.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''));
+  const has = (...terms: string[]) => terms.some((term) => normalized.includes(term));
+  const alternatives = new Set<string>();
+
+  if (has('cliente') && has('experiencia', 'satisfacao', 'jornada', 'medir', 'avaliar')) {
+    alternatives.add('customer experience');
+    alternatives.add('customer journey');
+    if (has('satisfacao')) alternatives.add('customer satisfaction');
+    if (has('medir', 'medicao', 'avaliar')) alternatives.add('customer experience measurement');
+  }
+  if (has('paciente', 'pacientes')) {
+    alternatives.add('patient experience');
+    alternatives.add('patient satisfaction');
+    if (has('feedback', 'comentario', 'comentarios', 'avaliacao')) alternatives.add('patient feedback');
+    if (has('qualidade', 'servico', 'servicos', 'hospital')) alternatives.add('healthcare service quality');
+    if (has('digital', 'plataforma', 'plataformas')) alternatives.add('digital health platforms');
+  }
+  if (has('produto', 'produtos')) {
+    alternatives.add('product feedback');
+    alternatives.add('product experience');
+    alternatives.add('user experience');
+  }
+  if (has('funcionario', 'funcionarios', 'equipe', 'colaborador', 'colaboradores')) {
+    alternatives.add('employee experience');
+    alternatives.add('employee engagement');
+    alternatives.add('workplace feedback');
+  }
+  if (has('criador', 'criadores', 'audiencia', 'comunidade', 'comunidades')) {
+    alternatives.add('creator feedback');
+    alternatives.add('audience engagement');
+    alternatives.add('community feedback');
+  }
+  if (has('feedback', 'comentario', 'comentarios', 'avaliacao', 'avaliacoes')) {
+    alternatives.add('customer feedback');
+    alternatives.add('user feedback');
+  }
+
+  const translated = [...alternatives].slice(0, 6);
+  return translated.length ? original + ' OR ' + translated.join(' OR ') : original;
 }
 
 function mapLicensedExcerpts(row: KnowledgeRow): KnowledgeExcerpt[] {
