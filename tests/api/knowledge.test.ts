@@ -338,3 +338,13 @@ test('licensed excerpt RPC returns short excerpts only and retains tenant scope 
   assert.match(migration, /to service_role/);
   assert.doesNotMatch(migration, /d\.full_text/);
 });
+
+test('AI route carries retrieved external knowledge into the workspace prompt context', async () => {
+  const route = await read('server/functions/ai.ts');
+  const engine = await read('server/lib/ai-engine.ts');
+  assert.match(route, /retrieveKnowledgeEvidence\(message, identity\.orgId, deadlineAt, log\)/);
+  assert.match(route, /knowledgeEvidence,/);
+  assert.match(engine, /const base = \{ \.\.\.source \}/);
+  assert.match(engine, /External knowledge evidence: the knowledgeEvidence array/);
+  assert.match(engine, /workspaceEvidencePromptJson\(isDirectBatch \? \{ scope: 'none', feedbacks: \[\] \} : context\)/);
+});
