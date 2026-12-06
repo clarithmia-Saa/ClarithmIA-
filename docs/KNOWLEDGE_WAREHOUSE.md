@@ -599,3 +599,5 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - Correção pós-CI: incluído o sinônimo inglês `customer satisfaction` no domínio de CX e alinhada a asserção de teste à redação real da cautela de CSAT; nova validação executada após essas correções.
 
 - Refinamento após revisão funcional: `engagement/engajamento` agora é reconhecido nos domínios de Criadores e Comunidades e de Employee Experience, permitindo classificação sobreposta em vez de atribuição automática apenas à equipe interna; teste dedicado cobre a ambiguidade.
+
+- Investigação da CI #2067: o novo teste de ambiguidade falhou porque o termo genérico `engagement/engajamento` estava cadastrado no domínio de Criadores, mas no domínio de colaboradores constava apenas `employee engagement`. Corrigido adicionando o termo genérico também a Employee Experience; a classificação agora pode retornar os dois domínios conforme a orientação contextual. A falha foi isolada a esse teste novo (272 passaram, 1 falhou e 3 foram ignorados); nenhuma falha funcional externa foi indicada por esse resultado.
