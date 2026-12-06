@@ -102,6 +102,19 @@ const cases: QueryCase[] = [
   },
 ];
 
+type BenchmarkResult = {
+  id: string;
+  language: QueryCase['language'];
+  query: string;
+  resultCount: number;
+  precisionAt5: number;
+  recallAt5: number;
+  reciprocalRank: number;
+  ndcgAt5: number;
+  topResults: string[];
+  unmatchedJudgments: string[];
+};
+
 const topK = 5;
 const organizationId = process.env.KNOWLEDGE_BENCHMARK_ORGANIZATION_ID ?? '';
 const logger = createLogger({ task: 'knowledge-relevance-benchmark' }, { level: 'error', sink: () => undefined });
@@ -135,7 +148,7 @@ if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?
   throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for the target project before running the benchmark.');
 }
 
-const results = [];
+const results: BenchmarkResult[] = [];
 for (const item of cases) {
   const evidence = await retrieveKnowledgeEvidence(item.query, organizationId, Date.now() + 15_000, logger);
   const titles = evidence.map((entry) => entry.title);
