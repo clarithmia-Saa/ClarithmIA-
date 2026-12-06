@@ -1,7 +1,7 @@
 -- ClarithmIA Knowledge Warehouse: graded lexical-expansion benchmark
 -- Read-only. Run separately against TEST and PRIMARY, then compare outputs.
 -- The query expansion is a controlled PT -> EN concept mapping, not translation.
--- Relevance grades are provisional and DOI-based: 3=direct, 2=partial, 1=weak.
+-- Relevance grades are preliminary title-level judgments: 3=direct, 2=partial, 1=weak, 0=explicitly irrelevant.
 -- Review/expand judgments before using these metrics as a release gate.
 -- Does not modify search_knowledge_evidence or any production retrieval path.
 
@@ -18,11 +18,19 @@ with cases(id, query) as (
 ),
 judgments(query_id, doi, grade) as (
   values
+    -- Grades are preliminary title-level judgments: 3=direct, 2=partial, 1=weak, 0=explicitly irrelevant.
     ('pt-customer-measurement', '10.2501/ijmr-2013-021', 3),
+    ('pt-patient-quality', '10.7748/nm.2026.e2222', 2),
+    ('pt-patient-quality', '10.1002/msc.70272', 1),
+    ('pt-patient-quality', '10.3390/jcm15176775', 2),
+    ('pt-patient-quality', '10.2147/jhl.s659801', 1),
     ('pt-patient-quality', '10.3389/fpubh.2026.1977125', 3),
-    ('pt-patient-quality', '10.1093/jalm/jfag165', 3),
+    ('pt-patient-quality', '10.1093/jalm/jfag165', 2),
+    ('pt-patient-quality', '10.5811/westjem.62128', 2),
     ('pt-patient-quality', '10.20944/preprints202609.1238.v1', 2),
     ('pt-digital-feedback', '10.1371/journal.pone.0360416', 3),
+    ('pt-digital-feedback', '10.2147/jhl.s659801', 2),
+    ('pt-digital-feedback', '10.1093/jalm/jfag165', 0),
     ('pt-customer-journey', '10.1509/jm.15.0420', 3),
     ('pt-customer-journey', '10.1111/ijcs.12966', 2)
 ),
