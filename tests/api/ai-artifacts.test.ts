@@ -126,11 +126,11 @@ describe('AI Studio artifact service', () => {
     assert.equal(response.status, 201);
     assert.equal(backend.getMetadata()?.format, 'csv');
     const csv = new TextDecoder().decode(backend.getStoredBytes());
-    assert.ok(csv.startsWith('\\uFEFFCanal;Comentário;Valor\\r\\n'));
+    assert.ok(csv.startsWith('\uFEFFCanal;Comentário;Valor\r\n'));
     assert.ok(csv.includes('"Texto; com separador"'));
     assert.ok(csv.includes('"Disse ""ótimo"""'));
     assert.ok(csv.includes("';=1+1"));
-    assert.ok(csv.endsWith('\\r\\n'));
+    assert.ok(csv.endsWith('\r\n'));
   });
 
   it('rejects a stored file whose SHA-256 no longer matches its metadata', async () => {
