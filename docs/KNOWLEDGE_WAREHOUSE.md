@@ -174,7 +174,7 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - The existing ingestion endpoint now rebuilds knowledge_chunks for Europe PMC documents after each successful document upsert and during primary-to-test snapshot replication.
 - Only a stored abstract with reuse_policy=abstract_allowed and a license independently accepted by the explicit CC0/CC BY allowlist is chunked. Metadata-only records, missing licenses, and restrictive/unknown licenses produce no chunks.
 - Abstracts are normalized and split into overlapping segments of up to 1,200 characters, 160-character overlap, and at most 20 chunks per abstract. Each chunk retains provider, external document ID, license, reuse policy and document content hash provenance.
-- Chunk rebuild first deletes prior chunks for the refreshed document set, then inserts only currently eligible chunks. This also removes stale chunks if a refreshed or replicated record loses its reuse eligibility.
+- Chunk rebuild upserts the replacement chunks first and only then removes obsolete chunk indexes. This ordering preserves the last valid evidence if insertion fails, while still removing stale chunks when a refreshed or replicated record loses reuse eligibility.
 - The primary collector and test snapshot replication use the same helper, so test chunks are derived from the authoritative primary snapshot rather than independently generated.
 - No schema migration, new table, embedding/vector dependency, paid service, or additional Vercel function was introduced. Chunking runs inside the existing ingestion request and is bounded by existing document and request limits.
 - Limitation: only Europe PMC abstracts are eligible in this iteration; OpenAlex and Crossref remain metadata-only. Chunk generation does not imply that any new abstracts were actually found; the corpus must be rechecked after the next successful collection.
@@ -224,7 +224,7 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - A comparação não depende apenas de contagens. Qualquer diferença, snapshot incompleto, chunk órfão ou limite excedido faz o job falhar; o runner não anuncia paridade.
 - Limites atuais: até 500 documentos e 10.000 chunks por snapshot; nenhum service-role key é impresso. O processo continua no GitHub Actions e não adiciona função Vercel nem migração.
 - Commits: `de07ee8` (snapshot de chunks) e `69ea753` (comparação de paridade no runner).
-- **Validação operacional pendente:** o código está publicado em `main`, mas ainda precisa passar por uma execução do workflow. Até essa execução reportar `contentParityValidated: true`, a paridade integral não deve ser considerada comprovada.
+- **Validação operacional concluída:** o workflow [Knowledge Warehouse Scheduler #16](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47592293654) concluiu com `success` em 2026-12-06 no commit `73c8f1d`. O runner confirmou `contentParityValidated: true` após leitura independente do snapshot replicado em TEST. Os hashes SHA-256 coincidiram por provedor: OpenAlex (12 documentos, 0 chunks), Crossref (14 documentos, 0 chunks) e Europe PMC (30 documentos, 35 chunks). A execução também confirmou 56 documentos totais e os três provedores `not_due` na coleta primária; portanto, essa rodada validou a replicação/paridade sem forçar chamadas upstream.
 
 
 ## Correção de destino no CI de RLS (2026-12-05)
