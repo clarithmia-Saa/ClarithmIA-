@@ -73,7 +73,7 @@ graded as (
     t.position,
     t.title,
     t.doi,
-    coalesce(j.grade, 0) as grade,
+    j.grade as grade,
     t.score
   from cases c
   left join top_results t
@@ -91,9 +91,11 @@ metrics as (
     c.id as query_id,
     count(g.position) as returned_at_5,
     count(*) filter (where g.grade > 0) as relevant_at_5,
+    count(g.position) filter (where g.grade is not null) as judged_at_5,
+    count(g.position) filter (where g.grade is null) as unjudged_at_5,
     coalesce(max(1.0 / g.position) filter (where g.grade > 0), 0) as reciprocal_rank,
     coalesce(sum((power(2.0, g.grade) - 1) * ln(2.0) / ln(g.position + 1.0))
-      filter (where g.position is not null), 0) as dcg,
+      filter (where g.grade is not null), 0) as dcg,
     coalesce(jt.relevant_judgments, 0) as relevant_judgments
   from cases c
   left join graded g on g.query_id = c.id
@@ -115,7 +117,10 @@ select
   m.query_id,
   m.returned_at_5,
   m.relevant_at_5,
-  round((m.relevant_at_5::numeric / 5), 4) as precision_at_5,
+  m.judged_at_5,
+  m.unjudged_at_5,
+  round((m.judged_at_5::numeric / 5), 4) as judgment_coverage_at_5,
+  round((m.relevant_at_5::numeric / 5), 4) as precision_at_5_lower_bound,
   round((m.relevant_at_5::numeric / nullif(m.relevant_judgments, 0)), 4) as recall_at_5,
   round(m.reciprocal_rank::numeric, 4) as mrr,
   round((m.dcg / nullif(i.idcg, 0))::numeric, 4) as ndcg_at_5,
@@ -125,4 +130,5 @@ join ideal i on i.query_id = m.query_id
 order by m.query_id;
 
 -- Inspect ranked rows with the diagnostic SQL file when a metric needs review.
--- Metrics remain provisional until DOI judgments are independently reviewed.
+-- Unjudged results remain NULL (not assumed irrelevant). Precision is a lower bound;
+-- nDCG uses judged results only and is not comparable until judgment coverage is adequate.
