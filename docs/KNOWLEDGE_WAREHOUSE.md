@@ -234,3 +234,14 @@ A prior successful ingestion alone is not enough to classify a future-scheduled 
 - Commit: `9c7ea9b`.
 - O erro afetava a guarda de segurança do job de CI, que rejeitaria a URL correta antes dos testes RLS. Não alterou dados, credenciais ou configuração de nenhum banco.
 - A execução do CI que já estava em andamento usa o commit anterior; a validação completa deve ser confirmada na execução disparada pelo commit corretivo.
+
+## Relevance quality phase — bilingual benchmark (2026-12-06)
+
+- Added `scripts/knowledge-relevance-benchmark.ts` and the `npm run benchmark:knowledge` command on `main`.
+- The benchmark exercises the existing production retrieval client against a selected Supabase project, with Portuguese and English query cases and title-level provisional relevance grades.
+- Reports Precision@5, Recall@5, MRR, nDCG@5, result counts and top-ranked titles, split by language. It does not write to the database and does not add dependencies, schema, Vercel functions or provider calls.
+- Run locally with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set for the TEST project; optionally set `KNOWLEDGE_BENCHMARK_PROJECT=test`. Do not place credentials in source control or Actions logs. The organization ID can be supplied via `KNOWLEDGE_BENCHMARK_ORGANIZATION_ID` when tenant-scope behavior is being evaluated.
+- Initial direct TEST-project SQL probes showed exact English lexical matches for broad terms such as `customer experience`, `customer journey`, `patient experience`, and `patient feedback`. Natural Portuguese queries such as `experiência cliente`, `satisfação cliente`, and `qualidade hospitalar` returned no results despite related English-language records existing. Multi-term English queries can also return zero when their terms do not co-occur in indexed metadata/chunks.
+- This is an initial diagnostic, not a final score: the relevance labels are provisional, title-level, and must be reviewed against the corpus; the current corpus is English-dominant and has sparse abstracts. Empty retrieval may reflect missing Portuguese coverage, query normalization, or lexical ranking—not only a need for embeddings.
+- Next: run the benchmark locally against TEST, review/adjust relevance judgments, inspect per-query failures, then repeat against PRIMARY and compare functional results. Only after that decide whether to improve lexical normalization/query expansion, enrich source coverage, or test a free multilingual embedding model and hybrid retrieval.
+- Do not enable `vector`, add an embedding dimension, introduce paid inference, or change production retrieval behavior until the benchmark establishes a measurable benefit and both databases can be kept functionally aligned.
