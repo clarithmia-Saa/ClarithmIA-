@@ -348,3 +348,11 @@ The benchmark was hardened further:
 - A função `search_knowledge_evidence(text,text,integer)` foi inspecionada nos dois bancos e sua definição é idêntica: usa `websearch_to_tsquery('simple', ...)`, exige correspondência FTS em documento ou chunk e ordena por `ts_rank_cd` e data. Nenhuma função, RPC, schema, corpus ou comportamento de produção foi alterado.
 - Contagens atuais reconsultadas: 56 documentos ativos em TEST e 56 em PRIMARY.
 - Próxima ação: versionar as expressões exatas e os resultados esperados em um harness offline antes de promover qualquer métrica de expansão para CI; ampliar julgamentos e revisar falsos positivos de qualidade hospitalar.
+
+
+### Harness SQL versionado para diagnóstico lexical (2026-12-06)
+
+- Adicionado `scripts/knowledge-lexical-expansion-diagnostic.sql` no commit `177ca13`.
+- O arquivo contém as quatro expressões exatas do diagnóstico e retorna top 8 por consulta com título, DOI, posição e score. É somente leitura e deve ser executado separadamente em TEST e PRIMARY.
+- O harness não altera a RPC, não é usado pela aplicação e não adiciona funções Vercel. Ele torna a comparação reproduzível; ainda não calcula métricas de relevância porque os julgamentos precisam ser revisados independentemente.
+- A CI do commit do harness está em andamento no momento do registro; validar o resultado antes de declarar o commit aprovado.
