@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { europePmcAbstractReusePolicy, preserveLicensedAbstract } from '../../server/lib/knowledge-license.ts';
+import { lexicalQuery } from '../../server/lib/knowledge.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFile(new URL(path, root), 'utf8');
@@ -347,4 +348,19 @@ test('AI route carries retrieved external knowledge into the workspace prompt co
   assert.match(engine, /const base = \{ \.\.\.source \}/);
   assert.match(engine, /External knowledge evidence: the knowledgeEvidence array/);
   assert.match(engine, /workspaceEvidencePromptJson\(isDirectBatch \? \{ scope: 'none', feedbacks: \[\] \} : context\)/);
+});
+
+test('Portuguese knowledge searches expand to relevant English concepts without changing response language', () => {
+  const customer = lexicalQuery('como medir a experiência e satisfação do cliente');
+  assert.match(customer, /customer experience/);
+  assert.match(customer, /customer satisfaction/);
+  assert.match(customer, /customer experience measurement/);
+  const patient = lexicalQuery('feedback de pacientes em plataformas digitais');
+  assert.match(patient, /patient feedback/);
+  assert.match(patient, /digital health platforms/);
+  const employee = lexicalQuery('experiência dos funcionários e engajamento da equipe');
+  assert.match(employee, /employee experience/);
+  assert.match(employee, /employee engagement/);
+  const english = lexicalQuery('customer experience measurement');
+  assert.equal(english, 'customer experience measurement');
 });
