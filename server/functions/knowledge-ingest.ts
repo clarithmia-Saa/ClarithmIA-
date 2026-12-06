@@ -213,10 +213,10 @@ export default createHandler({
           if (incomingIds.has(externalId)) throw new AppError(400, 'KNOWLEDGE_SNAPSHOT_DUPLICATE', 'Snapshot contains duplicate provider document IDs.', { retryable: false, details: { provider } });
           incomingIds.add(externalId);
           const licenseName = typeof item.license_name === 'string' ? item.license_name.slice(0, 200) : null;
-          const canStoreAbstract = provider === 'europepmc' &&
+          const licenseAllowsAbstract = provider === 'europepmc' &&
             item.reuse_policy === 'abstract_allowed' &&
-            europePmcAbstractReusePolicy(licenseName ?? undefined) === 'abstract_allowed' &&
-            typeof item.abstract === 'string';
+            europePmcAbstractReusePolicy(licenseName ?? undefined) === 'abstract_allowed';
+          const canStoreAbstract = licenseAllowsAbstract && typeof item.abstract === 'string';
           const authors = Array.isArray(item.authors)
             ? item.authors.filter((author): author is string => typeof author === 'string').slice(0, 12).map((author) => author.slice(0, 300))
             : [];
@@ -226,7 +226,7 @@ export default createHandler({
           const publishedAt = typeof item.published_at === 'string' && Number.isFinite(Date.parse(item.published_at))
             ? new Date(item.published_at).toISOString()
             : null;
-          const reusePolicy = canStoreAbstract ? 'abstract_allowed' : 'metadata_only';
+          const reusePolicy = licenseAllowsAbstract ? 'abstract_allowed' : 'metadata_only';
           const abstract = canStoreAbstract ? String(item.abstract).slice(0, 20_000) : null;
           return {
             source_id: target.id, scope: 'global', organization_id: null,
@@ -234,7 +234,7 @@ export default createHandler({
             abstract, full_text: null, authors, doi: typeof item.doi === 'string' ? item.doi.slice(0, 300) : null,
             language: typeof item.language === 'string' ? item.language.slice(0, 12) : 'und',
             published_at: publishedAt, license_name: licenseName, reuse_policy: reusePolicy,
-            content_hash: typeof item.content_hash === 'string' && item.content_hash ? item.content_hash.slice(0, 1000) : externalId + ':' + title,
+            content_hash: typeof item.content_hash === 'string' && item.content_hash ? item.content_hash : externalId + ':' + title,
             metadata, status: ['active', 'superseded', 'withdrawn', 'rejected'].includes(String(item.status)) ? item.status : 'active',
           };
         });
