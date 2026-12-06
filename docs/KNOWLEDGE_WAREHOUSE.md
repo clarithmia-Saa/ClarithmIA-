@@ -579,3 +579,19 @@ Até que o usuário autorize explicitamente a retomada dessa visão futura, o ro
 - Limitação destacável: os positivos não médicos disponíveis no corpus são majoritariamente metadata-only, sem abstracts/chunks. Os resultados atuais testam correspondência bibliográfica e ranking lexical, não fundamentação semântica em texto integral.
 - Nenhum dado/schema/RPC/ingestão/produção foi alterado; nenhuma nova fonte foi adicionada.
 - Próxima etapa: validar comportamento da camada de IA ao consumir evidências escassas, sem inventar contexto, com citação/abstenção e incerteza explícita; manter expansão do corpus fora do escopo até nova autorização.
+
+
+## Knowledge Framework Lite — implementação inicial (2026-12-06)
+
+**Escopo autorizado e implementado:** taxonomia estática consultiva de seis domínios, vocabulário PT/EN, conceitos de feedback/atores/métricas, cautelas de contexto e orientação compacta para a camada de IA.
+
+- Implementação: `server/lib/knowledge-framework.ts`, versão `1.0.0`.
+- Domínios: Customer Experience; Product and UX; Creators and Communities; Employee Experience; Commerce and Services; Health and Patients.
+- Conceitos com distinções explícitas: feedback; customer; employee; patient; audience; NPS; CSAT; CES; engagement.
+- A função `classifyKnowledgeDomains` produz correspondências diagnósticas por termos, permite múltiplos domínios e devolve lista vazia para texto desconhecido. Lista vazia significa **não classificado/sem sinal lexical**, não irrelevante.
+- A orientação `KNOWLEDGE_FRAMEWORK_AI_GUIDANCE` foi conectada ao prompt da IA junto das instruções existentes de evidência externa. Reforça que a taxonomia é auxiliar, não prova; metadados não equivalem a leitura de abstract/full text; ausência de correspondência não é irrelevância; estudos de saúde não devem ser generalizados para suporte empresarial.
+- Métricas NPS, CSAT e CES têm definições e limites distintos. “Engagement/engajamento”, “support/suporte” e “service/serviço” exigem contexto para evitar confusão entre audiência, equipe interna, clientes e pacientes.
+- Testes dedicados: `tests/api/knowledge-framework.test.ts`.
+- Nenhum ranking, query/RPC, ingestão, provedor, schema, dado Supabase, migration, embedding, treinamento ou fine-tuning foi alterado. Não foram adicionadas funções Vercel.
+- **Limitação destacável:** a classificação atual é lexical e consultiva; não é classificador semântico nem traduz consultas. Não resolve lacunas de cobertura documental, não cria evidência e não deve filtrar resultados de produção. Expansão lexical PT→EN permanece desativada.
+- Próxima etapa: executar testes focados e validação CI; depois avaliar casos reais de ambiguidade e cobertura antes de considerar qualquer influência sobre retrieval/ranking.
