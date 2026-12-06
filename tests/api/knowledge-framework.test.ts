@@ -49,6 +49,18 @@ test('engagement remains ambiguous across creator and employee domains', () => {
   assert.ok(matches.some((match) => match.domainId === 'employee_experience'));
 });
 
+test('explicit audience context resolves engagement to creators and communities', () => {
+  const matches = classifyKnowledgeDomains('audience engagement and creator community feedback');
+  assert.ok(matches.some((match) => match.domainId === 'creators_communities'));
+  assert.ok(!matches.some((match) => match.domainId === 'employee_experience'));
+});
+
+test('explicit workforce context resolves engagement to employee experience', () => {
+  const matches = classifyKnowledgeDomains('employee engagement and workforce feedback');
+  assert.ok(matches.some((match) => match.domainId === 'employee_experience'));
+  assert.ok(!matches.some((match) => match.domainId === 'creators_communities'));
+});
+
 test('metric concepts retain distinct definitions and contextual cautions', () => {
   const byId = new Map(KNOWLEDGE_FRAMEWORK_CONCEPTS.map((concept) => [concept.id, concept]));
   assert.match(byId.get('nps')?.note ?? '', /not a synonym for satisfaction/i);
