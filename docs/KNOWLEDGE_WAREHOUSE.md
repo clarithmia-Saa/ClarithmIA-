@@ -306,3 +306,16 @@ The benchmark was hardened further:
 - The CI run for a03ad5f is 47597762732. Until it passes, the benchmark implementation is not considered fully validated.
 - This correction changes only benchmark evaluation code; it does not modify the production retrieval RPC, corpus, database schema, ingestion, or user-facing search.
 - The earlier CI success validates the repository state at 1556a68, not the corrected benchmark commit. A local credentialed benchmark run is still required to publish relevance metrics; the direct SQL probes remain diagnostic observations, not substitutes for the full benchmark.
+
+### Benchmark CI passed and bilingual diagnostic confirmed (2026-12-06)
+
+- CI run [47645785060](https://github.com/clarithmia-Saa/ClarithmIA-/actions/runs/47645785060) completed successfully on commit 58a8cb2. Install, dependency audit, lint, all typechecks, API tests, RLS tests, build, TEST benchmark, PRIMARY benchmark and final parity comparison all passed.
+- Benchmark output matched exactly across TEST and PRIMARY. Per-language macro averages:
+  - PT (4 queries): Precision@5 0, Recall@5 0, MRR 0, nDCG@5 0, zero-result queries 4.
+  - EN (5 queries): Precision@5 0.36, Recall@5 0.5367, MRR 1, nDCG@5 0.7363, zero-result queries 0.
+- These are provisional title-level judgments and a small nine-query set; do not treat them as a release-quality score. They are sufficient to prove the current PT retrieval failure on this set, not to claim broad language performance.
+- Vercel preflight in the same build reported 1/12 API functions; no additional function was added.
+- A follow-up read-only query used separate document and chunk counts (no one-to-many join inflation). TEST and PRIMARY both returned 56 active global documents: OpenAlex 12 (0 abstracts, 0 chunks), Crossref 14 (0 abstracts, 0 chunks), Europe PMC 30 (16 abstracts, 16 documents with chunks, 35 chunks). The earlier 75-document snapshot was inflated by a join and is withdrawn; use 56 as the verified current count.
+- A bounded synonym-group SQL experiment was run read-only on both databases and produced identical candidate sets. It found useful PT→EN candidates for customer journey (2), digital patient feedback (3), patient quality (11), and measurement (1), but a broader customer-experience mapping returned 26 candidates, many weak or generic Crossref titles. This shows that concept-grouped expansion can recover candidates, but naïve OR or broad synonym groups cause noise.
+- No production RPC, application retrieval behavior, schema, data, or ingestion logic was changed by these experiments.
+- Next: turn the promising PT→EN mappings into an offline benchmark variant with explicit reviewed query-to-concept groups; calculate Precision@5/Recall@5/nDCG@5 against the existing judgments and compare with strict baseline. Only consider a bounded fallback if precision remains acceptable. Do not deploy generic OR expansion. Add a stronger corpus-quality rule for generic metadata-only titles only after verifying DOI/source provenance; do not delete distinct DOI records based on title alone.
