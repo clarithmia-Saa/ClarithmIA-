@@ -332,3 +332,19 @@ The benchmark was hardened further:
 - Against the existing provisional title-level judgments, these top-five lists yield macro Precision@5 0.30, Recall@5 0.625, and MRR 0.8125 across these four PT queries (nDCG not promoted because the relevance judgments are still provisional and should be reviewed). The strict baseline was 0 for all four. This is a promising diagnostic improvement, not yet a production-quality evaluation.
 - Important limitation: the concept groups are hand-authored English equivalents for the current four Portuguese benchmark cases. This is not automatic translation, broad multilingual support, nor a validated user-facing behavior. Some candidates in patient quality are weak; precision must be reviewed before rollout.
 - Decision: retain strict production retrieval unchanged. Next create a deterministic, offline query-expansion evaluation harness with these concept groups and expand the reviewed test set beyond four PT queries. Compare per-query top-five results, precision, recall, MRR and nDCG. Do not enable a general OR fallback or embeddings until this reviewed evaluation confirms acceptable precision and both databases stay aligned.
+
+
+### Replicação diagnóstica adicional de expansão lexical (2026-12-06)
+
+- Uma segunda execução read-only foi feita diretamente no SQL de TEST e PRIMARY, usando quatro grupos explícitos de conceitos com `to_tsquery('simple', ...)`. As duas bases devolveram as mesmas listas, títulos, posições e pontuações.
+- Esta replicação usa expressões de consulta documentadas abaixo e **não deve ser confundida com a experiência anterior**: as expressões exatas do experimento anterior não estavam versionadas como artefato executável, portanto não é possível afirmar que esta é uma reprodução byte-a-byte.
+- Consultas avaliadas:
+  - Customer measurement: `(customer|client) & (experience|satisfaction) & (measure|measurement|metric)` → 1 candidato.
+  - Patient quality: `patient & (satisfaction|experience) & (hospital|healthcare|service)` → 8 candidatos verificados no top 8; a primeira referência julgada no conjunto atual apareceu na posição 5, e as posições 1–4 são correspondências temáticas mais fracas.
+  - Digital feedback: `patient & (feedback|comment|survey) & (digital|platform|online)` → 3 candidatos; o artigo de feedback em plataformas digitais ficou em primeiro.
+  - Customer journey: `(customer|client) & (journey|touchpoint) & (experience|digital|online)` → 2 candidatos; ambos correspondem aos julgamentos relevantes atuais.
+- A consulta de qualidade hospitalar mostra que coocorrência lexical e pontuação FTS não equivalem a relevância: os dois primeiros resultados tratam de melhoria de serviço/experiência, mas não são necessariamente estudos sobre qualidade hospitalar; há ainda um estudo sobre fisioterapia em centro de lazer no topo. Isso reforça que expansão não pode ser ativada apenas porque aumentou a quantidade de candidatos.
+- Não foram publicados novos valores agregados de Precision/Recall/MRR para esta replicação, pois as expressões não são idênticas ao experimento anterior e os julgamentos continuam provisórios. A saída detalhada deve ser preservada/revisada antes de calcular um score de release.
+- A função `search_knowledge_evidence(text,text,integer)` foi inspecionada nos dois bancos e sua definição é idêntica: usa `websearch_to_tsquery('simple', ...)`, exige correspondência FTS em documento ou chunk e ordena por `ts_rank_cd` e data. Nenhuma função, RPC, schema, corpus ou comportamento de produção foi alterado.
+- Contagens atuais reconsultadas: 56 documentos ativos em TEST e 56 em PRIMARY.
+- Próxima ação: versionar as expressões exatas e os resultados esperados em um harness offline antes de promover qualquer métrica de expansão para CI; ampliar julgamentos e revisar falsos positivos de qualidade hospitalar.
