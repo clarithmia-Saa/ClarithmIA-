@@ -102,14 +102,13 @@ metrics as (
 ),
 ideal as (
   select c.id as query_id,
-    coalesce(sum((power(2.0, j.grade) - 1) * ln(2.0) / ln(x.position + 1.0)), 0) as idcg
+    coalesce(sum((power(2.0, x.grade) - 1) * ln(2.0) / ln(x.position + 1.0)), 0) as idcg
   from cases c
   left join (
     select query_id, grade,
       row_number() over (partition by query_id order by grade desc) as position
     from judgments
   ) x on x.query_id = c.id and x.position <= 5
-  left join judgments j on j.query_id = x.query_id and j.grade = x.grade
   group by c.id
 )
 select
