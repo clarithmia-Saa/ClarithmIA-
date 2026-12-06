@@ -47,7 +47,7 @@ export const KNOWLEDGE_FRAMEWORK_DOMAINS = [
     labelPt: 'Experiência do Colaborador',
     synonyms: [
       'employee experience', 'experiência do colaborador', 'employee engagement',
-      'engajamento dos funcionários', 'clima organizacional', 'workplace',
+      'engajamento dos funcionários', 'engagement', 'engajamento', 'clima organizacional', 'workplace',
       'ambiente de trabalho', 'workforce', 'equipe interna', 'funcionários',
       'colaboradores', 'internal feedback', 'feedback interno',
     ],
