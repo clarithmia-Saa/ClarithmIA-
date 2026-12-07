@@ -599,13 +599,13 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     y-=opt.gap??5;
   };
   const heading=(value:string,level:number)=>{
-    const size=level<=2?18:15.5;
-    // Keep every section heading with the beginning of its following content.
-    // Reserve room for the heading plus at least two lines of body text.
+    const size=level<=2?18:15.5,leading=size*1.35;
+    const wrapped=wrapPdfText(value,Math.max(18,Math.floor((tableWidth-20)/(size*0.52))));
     const keepWithNext = 100;
-    ensure(size+19+keepWithNext);y-=level===1?5:2;
-    rect(left,y+8,3,size+4,"0.12 0.43 0.48 rg");
-    writeText(left+10,y,value,size,"0.10 0.22 0.27 rg",true);y-=size+9;
+    ensure(wrapped.length*leading+19+keepWithNext);y-=level===1?5:2;
+    rect(left,y+8,3,Math.max(size+4,wrapped.length*leading),"0.12 0.43 0.48 rg");
+    wrapped.forEach((line,index)=>{writeText(left+10,y-index*leading,line,size,"0.10 0.22 0.27 rg",true);});
+    y-=wrapped.length*leading+9;
   };
   const clean=(value:string)=>normalizePdfGlyphs(value.replace(/<br\s*\/?>/gi," ")
     .replace(/<\/?(?:strong|b|em|i|u|code|span)[^>]*>/gi,"")
@@ -621,7 +621,9 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
       const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))));
-      const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);ensure(height+2);
+      const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);
+      if(height>pageHeight-130)throw new RangeError("A PDF Markdown table row is too tall to fit on one page; split or shorten the source row before export.");
+      ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
       let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-10-j*15,line,10.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
         if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=(widths[i] ?? tableWidth/cols);});
@@ -645,9 +647,14 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       }
       if(/^>\s?/.test(raw)){
         const q:string[]=[];while(i<lines.length&&/^>\s?/.test((lines[i] ?? "").trim()))q.push(clean((lines[i++] ?? "").trim().replace(/^>\s?/,"")));
-        const wrapped=wrapPdfText(q.join(" "),Math.floor((tableWidth-34)/5.5)),height=wrapped.length*16+14;ensure(height);
-        rect(left+5,y+6,tableWidth-10,height,"0.93 0.96 0.96 rg");rect(left+5,y+6,3,height,"0.12 0.43 0.48 rg");
-        wrapped.forEach((line,j)=>writeText(left+17,y-8-j*16,line,10.5,"0.25 0.34 0.37 rg"));y-=height+8;continue;
+        const wrapped=wrapPdfText(q.join(" "),Math.floor((tableWidth-34)/5.5));
+        const leading=16;
+        for(const line of wrapped){
+          ensure(leading+14);
+          rect(left+5,y+6,tableWidth-10,leading+14,"0.93 0.96 0.96 rg");rect(left+5,y+6,3,leading+14,"0.12 0.43 0.48 rg");
+          writeText(left+17,y-8,line,10.5,"0.25 0.34 0.37 rg");y-=leading+14;
+        }
+        y-=8;continue;
       }
       const bullet=raw.match(/^(\s*)([-*+]|\d+[.)])\s+(.+)$/);
       if(bullet){paragraph((/^\d/.test((bullet[2] ?? ""))?(bullet[2] ?? ""):"•")+"  "+clean(bullet[3] ?? ""),{indent:12,size:11.5,gap:3});i++;continue;}
