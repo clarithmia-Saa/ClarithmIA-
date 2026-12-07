@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { TLSSocket } from 'node:tls';
 import { intEnv } from '../lib/env.ts';
 import type { WebHandler } from './router.ts';
 
@@ -13,7 +14,7 @@ function sendPayloadTooLarge(res: ServerResponse): void {
 
 export async function runNodeWebHandler(req: NodeRequest, res: ServerResponse, handler: WebHandler): Promise<void> {
   const host = req.headers.host || 'localhost';
-  const protocol = req.socket.encrypted ? 'https' : 'http';
+  const protocol = req.socket instanceof TLSSocket ? 'https' : 'http';
   const url = new URL(req.url || '/', `${protocol}://${host}`);
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
