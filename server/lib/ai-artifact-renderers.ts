@@ -617,7 +617,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
-      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9)));
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))));
       const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
       let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-10-j*15,line,10.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
