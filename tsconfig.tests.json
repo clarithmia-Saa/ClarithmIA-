@@ -15,7 +15,8 @@
   "include": [
     "src/lib/**/*.test.ts",
     "tests/security/**/*.test.ts",
-    "tests/api/**/*.test.ts"
+    "tests/api/**/*.test.ts",
+    "tests/live/**/*.test.ts"
   ],
   "exclude": []
 }
