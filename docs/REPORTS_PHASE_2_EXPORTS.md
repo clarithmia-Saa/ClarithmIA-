@@ -1,6 +1,6 @@
 # Reports — Etapa 2: Exportações CSV e PDF
 
-Status: ajuste adicional de compatibilidade CSV implementado na branch de teste; CI e Preview pendentes.
+Status: exportações CSV/PDF implementadas; CI geral #2167 aprovada no código da branch e Preview READY. Validação final do CSV no Excel móvel e regressão visual continuam pendentes.
 Branch autorizada: `test/vercel-multitenant`
 Branch `main`: fora do escopo.
 
@@ -112,3 +112,15 @@ A hipótese do usuário está confirmada: existe uma biblioteca de downloads em 
 Reports pode evoluir para uma **Central de Arquivos e Entregas**, onde o usuário encontra materiais produzidos por diferentes áreas da ClarithmIA, com origem, histórico, permissões e download confiável.
 
 Frase de posicionamento: **“Reports organiza o conhecimento e garante que cada entrega esteja onde o usuário precisa.”**
+
+
+### Verificação da biblioteca e situação atual — 07/12/2026
+
+- CI geral #2167 no SHA `7c579db` foi concluída com sucesso: lint, typechecks, testes API, testes RLS Supabase, build e benchmarks de relevância de Knowledge em TESTE/PRINCIPAL.
+- Vercel Preview do mesmo SHA `7c579db` está READY. Isso confirma deploy/build, não substitui a validação funcional com usuários e leitores de arquivos.
+- Workflow de integração HTTP multi-tenant #1434 falhou: 17 de 19 testes. Os erros observados foram HTTP 500 genérico do Vercel em endpoints de feedback/Chat IA, inclusive chamadas reais Groq. A falha é externa à biblioteca/renderer até que logs de runtime provem o contrário; manter como bloqueio separado.
+- A biblioteca atual ainda faz duas chamadas fixas com `limit=100` (ativos/arquivados); a API limita a 100 e não implementa paginação/cursor nem busca. O componente exige exatamente uma membership e não tem seletor de organização.
+- A experiência de biblioteca está dentro de `ReportsView.tsx`, mas identificada visualmente como AI Studio; operações de listagem/download/archive/restore/delete chamam diretamente `/api/ai/artifacts`. As exportações nativas de Reports também publicam nessa API, usando `source: 'reports'`.
+- A API atual já fornece isolamento por organização, Storage privado, checksum, Content-Disposition, archive/restore/delete e retenção de itens arquivados. Preservar esses comportamentos durante o desacoplamento.
+- A separação de domínio e o roadmap dedicado R1–R6 foram registrados nesta documentação. Nenhuma alteração de código, API, schema ou banco foi feita nesta etapa.
+- A branch `test/vercel-multitenant` está 12 commits à frente e 0 atrás da `main`; a `main` permanece intocada.
