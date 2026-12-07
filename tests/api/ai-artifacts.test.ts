@@ -30,7 +30,7 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
     if (url.pathname.startsWith('/storage/v1/object/ai-artifacts/' + ORG_A + '/')) {
       if (method === 'POST') { storedBytes = new Uint8Array(init.body as ArrayBuffer); return jsonResponse({ Key: 'uploaded' }); }
       if (method === 'GET') return new Response(storedBytes, { status: 200, headers: { 'content-type': 'application/pdf' } });
-      if (method === 'DELETE') return jsonResponse({});
+      if (method === 'DELETE') { storedBytes = new Uint8Array(); return jsonResponse({}); }
     }
     if (url.pathname === '/rest/v1/ai_artifacts' && method === 'POST') {
       const parsedMetadata = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -46,7 +46,11 @@ function mockBackend(role = 'admin', allowedOrg = ORG_A) {
       if (url.searchParams.get('id')) return jsonResponse(metadata ? [metadata] : []);
       return jsonResponse(metadata ? [{ id: metadata.id, title: metadata.title, format: metadata.format }] : []);
     }
-    if (url.pathname === '/rest/v1/ai_artifacts' && method === 'PATCH') return jsonResponse({});
+    if (url.pathname === '/rest/v1/ai_artifacts' && method === 'PATCH') {
+      if (metadata) Object.assign(metadata, JSON.parse(String(init.body)) as Record<string, unknown>);
+      return jsonResponse({});
+    }
+    if (url.pathname === '/rest/v1/ai_artifacts' && method === 'DELETE') { metadata = null; return jsonResponse({}); }
     return jsonResponse({ message: 'unexpected request' }, 404);
   });
   restoreFetch = mock.restore;
@@ -199,6 +203,34 @@ describe('AI Studio artifact service', () => {
     assert.ok(call);
     assert.ok(call.url.includes('organization_id=eq.' + ORG_A));
     assert.ok(call.url.includes('is_archived=eq.false'));
+  });
+
+  it('archives, restores and permanently deletes stored artifacts within the authorized organization', async () => {
+    const backend = mockBackend();
+    const upload = await artifacts(request('POST', '?format=pdf&title=Lifecycle&source=reports',
+      new TextEncoder().encode('%PDF-1.7 lifecycle'), { 'content-type': 'application/pdf' }));
+    assert.equal(upload.status, 201);
+    const uploaded = await upload.json() as any;
+    const id = uploaded.artifact.id;
+
+    const archive = await artifacts(request('PATCH', '?id=' + id, JSON.stringify({ action: 'archive' }), { 'content-type': 'application/json' }));
+    assert.equal(archive.status, 200);
+    assert.deepEqual(await archive.json(), { ok: true, archived: true, id });
+    assert.equal(backend.getMetadata()?.is_archived, true);
+    assert.equal(typeof backend.getMetadata()?.archived_at, 'string');
+
+    const restore = await artifacts(request('PATCH', '?id=' + id, JSON.stringify({ action: 'restore' }), { 'content-type': 'application/json' }));
+    assert.equal(restore.status, 200);
+    assert.deepEqual(await restore.json(), { ok: true, restored: true, id });
+    assert.equal(backend.getMetadata()?.is_archived, false);
+    assert.equal(backend.getMetadata()?.archived_at, null);
+
+    const deletion = await artifacts(request('DELETE', '?id=' + id));
+    assert.equal(deletion.status, 200);
+    assert.deepEqual(await deletion.json(), { ok: true, deleted: true, id });
+    assert.equal(backend.getMetadata(), null);
+    assert.ok(backend.calls.some((call) => call.method === 'DELETE' && call.url.includes('/storage/v1/object/ai-artifacts/' + ORG_A + '/' + id + '.pdf')));
+    assert.ok(backend.calls.some((call) => call.method === 'DELETE' && call.url.includes('/rest/v1/ai_artifacts?') && call.url.includes('organization_id=eq.' + ORG_A)));
   });
 
   it('requires a real Supabase session rather than an internal connector key', async () => {
