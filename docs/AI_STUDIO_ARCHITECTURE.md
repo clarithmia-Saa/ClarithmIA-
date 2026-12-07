@@ -59,7 +59,7 @@ Regras:
 O botão `+` abre o seletor de formato (não upload de arquivo externo). A seleção é um estado explícito da próxima solicitação e aparece como chip removível. O envio inclui `requestedFormat`; a resposta textual continua no chat e o artefato aparece anexado à mensagem. O arquivo também é registrado na biblioteca Reports.
 
 ### Reports
-Os controles atuais CSV/PDF são preservados. Exportações futuras devem chamar o mesmo serviço AI Studio e salvar o artefato na biblioteca, sem duplicar renderizadores. Reports também permite exportar o snapshot analítico sem começar uma conversa.
+Os controles atuais CSV/PDF são preservados na Central de Exportação do Reports. Exportações futuras devem chamar o serviço compartilhado do AI Studio e salvar o artefato na área de arquivos gerados do AI Studio, sem duplicar renderizadores. Reports também permite exportar o snapshot analítico sem começar uma conversa.
 
 ### Biblioteca
 Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, preview quando suportado e download autenticado. Permissões sempre limitadas ao workspace.
@@ -296,15 +296,12 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - Próximas verificações da Fase 2: concluir CI e Preview da cabeça atual; revisar paginação de tabelas e cabeçalhos PDF; conferir branding XLSX/PDF e nome CSV; validar células de conteúdo extremo e limites; então iniciar validação de XLSX em leitores comuns.
 
 
-### Limite de responsabilidade: AI Studio x Reports File Library — 07/12/2026
+### Responsabilidades entre Reports e AI Studio — decisão vigente — 07/12/2026
 
-- AI Studio é o módulo de inteligência, planejamento editorial e produção/renderização de arquivos.
-- A biblioteca, o histórico, a organização, a distribuição e o download de arquivos são responsabilidade do módulo Reports, em uma ramificação própria chamada Reports File Library & Delivery.
-- O AI Studio pode publicar materiais nessa biblioteca por um contrato comum; isso não torna a biblioteca parte do AI Studio.
-- Reports também gera suas exportações analíticas próprias e pode receber arquivos de outras áreas da plataforma.
-- A implementação atual ainda está acoplada: `ReportsView.tsx` chama diretamente `/api/ai/artifacts` para listar/baixar/arquivar/restaurar/excluir, e suas exportações CSV/PDF criam registros nessa mesma API com `source: 'reports'`. O roadmap de desacoplamento está em `docs/REPORTS_PHASE_2_EXPORTS.md`.
-- Não confundir o compartilhamento atual de tabela/bucket com separação de domínio. Reutilizar o armazenamento privado se apropriado, mas retirar a dependência funcional Reports -> API AI Studio por meio de contrato neutro.
-
+- Reports possui a Central de Exportação: interface, escolha de formato, escopo/snapshot, configurações, solicitação e download inicial.
+- AI Studio possui o motor compartilhado de inteligência editorial, composição, renderização, validação, armazenamento e gestão posterior dos arquivos gerados.
+- A área de arquivos gerados do AI Studio lista e gerencia também os artefatos originados no Reports (`source: 'reports'`). Não existe biblioteca/histórico paralelo do Reports para essas exportações.
+- O Reports não deve assumir listagem, arquivamento, restauração ou exclusão dos artefatos; essas operações pertencem à área de arquivos do AI Studio.
 
 ### Correção de arquitetura — propriedade da Central de Exportação e destino dos arquivos — 07/12/2026
 
