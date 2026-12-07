@@ -56,8 +56,8 @@ const PORTUGUESE_QUERY_STOPWORDS = /^(com|para|por|uma|uns|das|dos|que|qual|quai
  * conversations even when broad words such as "experience" match its corpus.
  */
 export function isHealthcareKnowledgeIntent(input: string): boolean {
-  const normalized = input.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-  return /\\b(health|healthcare|medical|medicine|clinical|clinic|hospital|patient|patients|doctor|doctors|nurse|nurses|diagnos\\w*|treat\\w*|disease\\w*|symptom\\w*|pharma\\w*|saude|medicina|medico\\w*|paciente\\w*|hospital\\w*|clinica|clinico\\w*|enferm\\w*|diagnostico\\w*|tratamento\\w*|doenca\\w*|sintoma\\w*|sus)\\b/.test(normalized);
+  const normalized = input.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /\b(health|healthcare|medical|medicine|clinical|clinic|hospital|patient|patients|doctor|doctors|nurse|nurses|diagnos\w*|treat\w*|disease\w*|symptom\w*|pharma\w*|saude|medicina|medico\w*|paciente\w*|hospital\w*|clinica|clinico\w*|enferm\w*|diagnostico\w*|tratamento\w*|doenca\w*|sintoma\w*|sus)\b/.test(normalized);
 }
 
 /**
@@ -165,7 +165,7 @@ export async function retrieveKnowledgeEvidence(
     });
     const evidence = (Array.isArray(result.data) ? result.data : []).flatMap((row): KnowledgeEvidence[] => {
       if (!row.title || !row.canonical_url || !row.provider) return [];
-      // Prevent medical literature from dominating non-healthcare questions through generic terms like "experience".
+      // Avoid medical literature dominating non-healthcare questions via generic terms like "experience".
       if (row.provider === 'europepmc' && !isHealthcareKnowledgeIntent(message)) return [];
       const authors = Array.isArray(row.authors)
         ? row.authors.filter((item): item is string => typeof item === 'string').slice(0, 4)
