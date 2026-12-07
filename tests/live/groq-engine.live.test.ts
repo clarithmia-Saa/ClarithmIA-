@@ -5,7 +5,7 @@ import { AppError } from '../../server/lib/errors.ts';
 
 const LIVE_TEST_MODEL = process.env.GROQ_TEST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
-it('validates real Groq calls through the ClarithmIA engine using synthetic scenarios only', { timeout: 120_000 }, async () => {
+it('validates real Groq calls through the ClarithmIA engine using synthetic scenarios only', { timeout: 180_000 }, async () => {
   assert.ok(process.env.GROQ_API_KEY, 'GROQ_API_KEY repository secret is required');
 
   // These gates are enabled only inside this isolated test process so the real
@@ -27,25 +27,37 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
   delete process.env.GEMINI_API_KEY;
 
   const ask = async (message: string, context: unknown) => {
-    try {
-      const result = await answerWorkspaceQuestion(message, context, Date.now() + 28_000);
-      assert.match(result.model, /^groq\//, 'the response must come from Groq, not a fallback');
-      assert.ok(result.answer.trim().length > 30, 'Groq must return a substantive answer');
-      assert.ok(!/\b(undefined|null)\b/i.test(result.answer), 'the answer must not expose runtime placeholders');
-      return result.answer;
-    } catch (error) {
-      // Log safe provider diagnostics only; never log prompts, fixture content, or credentials.
-      if (error instanceof AppError) {
-        const details = error.details ?? {};
-        console.error('[groq-live] Provider diagnostic:', JSON.stringify({
-          code: error.code,
-          provider: details.provider,
-          status: details.status,
-          providerMessage: details.providerMessage,
-        }));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const result = await answerWorkspaceQuestion(message, context, Date.now() + 28_000);
+        assert.match(result.model, /^groq\//, 'the response must come from Groq, not a fallback');
+        assert.ok(result.answer.trim().length > 30, 'Groq must return a substantive answer');
+        assert.ok(!/\b(undefined|null)\b/i.test(result.answer), 'the answer must not expose runtime placeholders');
+        return result.answer;
+      } catch (error) {
+        // Retry only provider rate limits; never retry assertions or unrelated failures.
+        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 2) {
+          const providerMessage = String(error.details?.providerMessage ?? '');
+          const match = providerMessage.match(/([\d.]+)\s*ms/i);
+          const waitMs = Math.max(750, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2000));
+          console.warn('[groq-live] Groq rate limited the synthetic request; retrying in ' + waitMs + 'ms (attempt ' + (attempt + 2) + '/3).');
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+        // Log safe provider diagnostics only; never log prompts, fixture content, or credentials.
+        if (error instanceof AppError) {
+          const details = error.details ?? {};
+          console.error('[groq-live] Provider diagnostic:', JSON.stringify({
+            code: error.code,
+            provider: details.provider,
+            status: details.status,
+            providerMessage: details.providerMessage,
+          }));
+        }
+        throw error;
       }
-      throw error;
     }
+    throw new Error('Groq live request exhausted its bounded retry attempts.');
   };
 
   try {
@@ -79,7 +91,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       'Explique em português, de forma simples, o que é subviragem no automobilismo virtual.',
       {
         workspaceId: 'synthetic-groq-live-test',
-        scope: 'none',
+        scope: 'recent_sample',
         feedbackCountInContext: 0,
         totalFeedbackCount: 0,
         sampleIsComplete: true,
