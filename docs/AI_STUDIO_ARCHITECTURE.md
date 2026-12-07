@@ -270,3 +270,14 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - PDF e XLSX já possuem identificação ClarithmIA embutida nos seus renderizadores atuais; a revisão futura deverá verificar consistência de marca em todos os formatos.
 - Alterações aplicadas na `main`: commits `e09bce8`, `bc6e4d2`, `3bde99e` e `387c9ef`.
 - A validação automatizada desses commits ainda precisa ser confirmada. A consulta de execuções GitHub Actions associadas ao commit não retornou workflow de push; portanto, não declarar os novos testes aprovados sem execução verificável.
+
+
+### Verificação e correções — continuação da fase — 07/12/2026
+
+- A execução CI #2154 (`47868433738`) falhou no lint antes de typecheck/testes/build. A causa foi confirmada nos logs: comentário de código continha sequências `\\n` literais, fazendo o restante da função `contentDispositionFilename` ser interpretado como comentário; os parâmetros `title` e `extension` ficaram sem uso.
+- Correção aplicada em `server/functions/ai-artifacts.ts` no commit `bed2d36`; a função agora usa linhas reais e mantém o prefixo ClarithmIA para CSV.
+- Investigação dos renderizadores encontrou cortes silenciosos em células CSV/XLSX acima de 32.000 caracteres, narrativa PDF acima de 14.000 caracteres, títulos PDF limitados a duas linhas, células de tabelas Markdown limitadas a cinco linhas e cabeçalhos de evidências limitados a duas linhas.
+- Correção aplicada em `server/lib/ai-artifact-renderers.ts` no commit `fd24bbc`: CSV/XLSX rejeitam células acima do limite em vez de truncar; PDF rejeita narrativa acima do limite em vez de cortar; títulos excessivamente longos são recusados com erro explícito; tabelas Markdown deixam de cortar silenciosamente suas linhas; cabeçalhos de evidência calculam altura dinâmica.
+- Testes adicionados em `tests/api/ai-artifact-renderers.test.ts` no commit `c515a63`, cobrindo rejeição explícita de células acima do limite e preservação do final de narrativas/células PDF longas.
+- A CI após a correção do helper ainda precisa ser observada. A nova alteração de renderizador/testes também precisa de execução verde antes de ser considerada validada.
+- Próxima investigação direcionada: verificar paginação de linhas muito altas em tabelas PDF, wrap/overflow real em Excel/PDF e consistência da marca nos formatos atuais. A inspeção visual em leitores reais permanece pendente.
