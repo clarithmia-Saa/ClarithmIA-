@@ -154,7 +154,23 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; error?: { message?: string } } | null;
-      if (!response.ok) throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', { retryable: response.status === 429 || response.status >= 500, details: { provider: 'groq', status: response.status, providerMessage: typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ') : undefined } });
+      if (!response.ok) {
+        const retryAfter = response.headers.get('retry-after');
+        const retryAfterMs = retryAfter
+          ? (Number.isFinite(Number(retryAfter))
+            ? Number(retryAfter) * 1000
+            : Math.max(0, Date.parse(retryAfter) - Date.now()))
+          : undefined;
+        throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', {
+          retryable: response.status === 429 || response.status >= 500,
+          details: {
+            provider: 'groq',
+            status: response.status,
+            ...(retryAfterMs !== undefined && Number.isFinite(retryAfterMs) && retryAfterMs > 0 ? { retryAfterMs } : {}),
+            providerMessage: typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ') : undefined,
+          },
+        });
+      }
       const choice = payload?.choices?.[0];
       if (choice?.finish_reason === 'length') throw new AppError(502, 'AI_OUTPUT_TRUNCATED', jsonMode ? 'The AI provider reached the structured-output token limit.' : 'The AI provider reached the response token limit; the answer was not complete.', { retryable: true, details: { provider: 'groq', finishReason: 'length', jsonMode } });
       const text = choice?.message?.content;
