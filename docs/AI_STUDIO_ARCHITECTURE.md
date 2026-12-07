@@ -281,3 +281,16 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - Testes adicionados em `tests/api/ai-artifact-renderers.test.ts` no commit `c515a63`, cobrindo rejeição explícita de células acima do limite e preservação do final de narrativas/células PDF longas.
 - A CI após a correção do helper ainda precisa ser observada. A nova alteração de renderizador/testes também precisa de execução verde antes de ser considerada validada.
 - Próxima investigação direcionada: verificar paginação de linhas muito altas em tabelas PDF, wrap/overflow real em Excel/PDF e consistência da marca nos formatos atuais. A inspeção visual em leitores reais permanece pendente.
+
+
+### Continuação na branch test/vercel-multitenant — 07/12/2026
+
+- Trabalho retomado após sincronização da main; branch ativa confirmada.
+- CI #2162 no merge commit passou lint e todos os typechecks, mas falhou em testes da API. Os testes do AI Studio revelaram: (a) o teste de preservação de narrativa PDF falhou porque `pdfText` e `wrapPdfText` ainda limitavam texto a 1.200 caracteres; (b) o teste de branding CSV tinha regex de extensão incorreta, apesar do header retornado estar correto. O mesmo job registrou 294 aprovados, 2 falhas e 3 ignorados.
+- Correção `c6e6efe`: removido truncamento silencioso de texto PDF no encoder e no wrapper; parágrafos agora são escritos linha a linha com paginação entre páginas, preservando texto longo.
+- Correção `2a4c701`: títulos longos agora quebram em múltiplas linhas; blocos de citação são paginados linha a linha; linhas de tabela Markdown acima da área útil são rejeitadas explicitamente, sem clipping silencioso.
+- Correção `09eba2e`: regex do teste de Content-Disposition CSV corrigida para corresponder ao nome real `ClarithmIA - Resumo CSV.csv`.
+- Correção `6c69c5d`: serialização de células CSV/XLSX agora trata valores cuja serialização JSON retorna undefined, sem acessar `length` de valor indefinido.
+- Deploy Preview para `6c69c5d` foi iniciado e estava BUILDING na última consulta; não declarar deploy ou testes verdes até conclusão.
+- O workflow de integração HTTP multi-tenant em deploy Preview falhou em testes reais de Chat IA/Groq: várias requisições retornaram HTTP 500 genérico da Vercel. A falha não foi atribuída aos renderizadores de arquivos; requer investigação separada no motor/API quando a fase de arquivos terminar, sem misturar causas.
+- Próximas verificações da Fase 2: concluir CI e Preview da cabeça atual; revisar paginação de tabelas e cabeçalhos PDF; conferir branding XLSX/PDF e nome CSV; validar células de conteúdo extremo e limites; então iniciar validação de XLSX em leitores comuns.
