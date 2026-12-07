@@ -489,7 +489,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
 }
 
 function pdfText(value: unknown): string {
-  const raw = (value == null ? "" : typeof value === "string" ? value : String(value)).slice(0, 1200);
+  const raw = value == null ? "" : typeof value === "string" ? value : String(value);
   const cp1252: Record<string, number> = { '€': 128, '‚': 130, 'ƒ': 131, '„': 132, '…': 133, '†': 134, '‡': 135, 'ˆ': 136, '‰': 137, 'Š': 138, '‹': 139, 'Œ': 140, 'Ž': 142, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '–': 150, '—': 151, '˜': 152, '™': 153, 'š': 154, '›': 155, 'œ': 156, 'ž': 158, 'Ÿ': 159 };
   let output = '';
   for (const character of raw) {
@@ -529,7 +529,7 @@ function normalizePdfGlyphs(value: string): string {
 function wrapPdfText(value: unknown, maxChars: number): string[] {
   // Wrap Unicode source text first. WinAnsi encoding happens only when writing the PDF operator.
   const text = normalizePdfGlyphs(value == null ? "" : typeof value === "string" ? value : String(value))
-    .replace(/\s+/g, " ").trim().slice(0, 1200);
+    .replace(/\s+/g, " ").trim();
   if (!text) return [""];
   const words = text.split(" ");
   const lines: string[] = [];
@@ -591,8 +591,11 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const paragraph=(value:string,opt:{size?:number;color?:string;bold?:boolean;indent?:number;gap?:number;leading?:number}={})=>{
     const size=opt.size??13,leading=opt.leading??size*1.45,indent=opt.indent??0;
     const lines=wrapPdfText(value,Math.max(18,Math.floor((tableWidth-indent)/(size*0.50))));
-    ensure(lines.length*leading+(opt.gap??5));
-    lines.forEach(line=>{writeText(left+indent,y,line,size,opt.color??"0.20 0.25 0.29 rg",opt.bold??false);y-=leading;});
+    for (const line of lines) {
+      ensure(leading);
+      writeText(left+indent,y,line,size,opt.color??"0.20 0.25 0.29 rg",opt.bold??false);
+      y-=leading;
+    }
     y-=opt.gap??5;
   };
   const heading=(value:string,level:number)=>{
