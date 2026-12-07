@@ -294,3 +294,13 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - Deploy Preview para `6c69c5d` foi iniciado e estava BUILDING na última consulta; não declarar deploy ou testes verdes até conclusão.
 - O workflow de integração HTTP multi-tenant em deploy Preview falhou em testes reais de Chat IA/Groq: várias requisições retornaram HTTP 500 genérico da Vercel. A falha não foi atribuída aos renderizadores de arquivos; requer investigação separada no motor/API quando a fase de arquivos terminar, sem misturar causas.
 - Próximas verificações da Fase 2: concluir CI e Preview da cabeça atual; revisar paginação de tabelas e cabeçalhos PDF; conferir branding XLSX/PDF e nome CSV; validar células de conteúdo extremo e limites; então iniciar validação de XLSX em leitores comuns.
+
+
+### Limite de responsabilidade: AI Studio x Reports File Library — 07/12/2026
+
+- AI Studio é o módulo de inteligência, planejamento editorial e produção/renderização de arquivos.
+- A biblioteca, o histórico, a organização, a distribuição e o download de arquivos são responsabilidade do módulo Reports, em uma ramificação própria chamada Reports File Library & Delivery.
+- O AI Studio pode publicar materiais nessa biblioteca por um contrato comum; isso não torna a biblioteca parte do AI Studio.
+- Reports também gera suas exportações analíticas próprias e pode receber arquivos de outras áreas da plataforma.
+- A implementação atual ainda está acoplada: `ReportsView.tsx` chama diretamente `/api/ai/artifacts` para listar/baixar/arquivar/restaurar/excluir, e suas exportações CSV/PDF criam registros nessa mesma API com `source: 'reports'`. O roadmap de desacoplamento está em `docs/REPORTS_PHASE_2_EXPORTS.md`.
+- Não confundir o compartilhamento atual de tabela/bucket com separação de domínio. Reutilizar o armazenamento privado se apropriado, mas retirar a dependência funcional Reports -> API AI Studio por meio de contrato neutro.
