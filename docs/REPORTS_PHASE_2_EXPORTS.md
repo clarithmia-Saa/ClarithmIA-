@@ -29,102 +29,35 @@ A exportação usa somente o snapshot Reports já carregado e autorizado pela se
 Testes cobrem BOM/CRLF reais, diretiva de delimitador, parsing com aspas, linhas retangulares, delimitadores dentro de campos, valores nulos, ausência de dados e formula injection. CI e Preview devem passar no SHA da correção antes da validação final no Excel móvel.
 
 
-## Shared AI Studio library decision (2026-11-27)
+## Decisão vigente: Central de Exportação Reports e arquivos AI Studio — 07/12/2026
 
-Reports remains the analytics/report library and download destination. Chat IA's `+` is a second entry point to the same AI Studio renderer. Exports from either module create tenant-scoped artifacts that appear in the shared Reports library; exporting another format from the same snapshot does not rerun analysis. Historical artifacts are preserved.
+Reports é proprietário da Central de Exportação: interface, opções de formato, configurações, escopo/snapshot, solicitação e download inicial. O motor compartilhado do AI Studio realiza a inteligência editorial, composição, renderização e validação.
 
-The `ai_artifacts` metadata table and private `ai-artifacts` Storage bucket were created and verified on the test and primary Supabase projects. See `docs/AI_STUDIO_ARCHITECTURE.md`. Existing CSV/PDF behavior remains the baseline and must not regress.
+Todos os arquivos produzidos pelo exportador do Reports são persistidos como artefatos do AI Studio, identificados pela origem `source: 'reports'`, e aparecem na área de arquivos gerados do AI Studio. É nessa área que o usuário baixa novamente, arquiva, restaura e exclui os arquivos. Reports não mantém biblioteca paralela nem duplica registros.
 
+O fluxo é: **Reports solicita e entrega inicialmente → AI Studio produz e armazena → área de arquivos AI Studio faz a gestão posterior**.
 
-## Nova ramificação do roadmap: Reports — biblioteca e entrega de arquivos
+### Observações técnicas históricas (não constituem decisão de produto)
 
-**Decisão de arquitetura registrada em 07/12/2026:** a área de downloads/biblioteca de arquivos é um subsistema pertencente ao módulo Reports, definido pelo propósito de organizar, disponibilizar e entregar arquivos. Não deve ser tratada como parte interna do AI Studio, ainda que receba arquivos produzidos por ele.
+- A tabela `ai_artifacts` e o bucket privado `ai-artifacts` foram criados e verificados nos projetos Supabase de teste e principal.
+- A inspeção anterior encontrou listagem, download, arquivamento, restauração e exclusão dentro de `ReportsView.tsx`, embora a interface estivesse identificada como “AI STUDIO / Arquivos gerados”. Esse acoplamento deve ser corrigido movendo a gestão posterior para a área de arquivos do AI Studio, preservando os contratos e registros existentes.
+- O cliente tinha consultas fixas para ativos/arquivados com `limit=100`; a API também limita a 100 e não oferece paginação/cursor nem busca. São itens de evolução da área de arquivos AI Studio, não da Central de Exportação Reports.
+- A descoberta de workspace exigia exatamente uma membership. O tratamento multi-workspace deve ser resolvido na experiência de arquivos AI Studio.
+- A API já implementa isolamento por organização, Storage privado, checksum, Content-Disposition, archive/restore/delete e retenção de itens arquivados. Preservar e testar esses comportamentos.
+- Os renderizadores estruturados atuais confirmados são CSV, XLSX e PDF. PPTX/DOCX/PNG não devem aparecer como formatos geráveis até terem renderizadores e validação próprios.
 
-### Diagnóstico do estado atual
+### Validação e pendências
 
-- A biblioteca está visualmente dentro de `ReportsView.tsx`, mas seu cabeçalho a identifica como `AI STUDIO / Arquivos gerados`.
-- A listagem, download, arquivamento, restauração e exclusão chamam diretamente `/api/ai/artifacts`, acoplando a interface Reports à API nomeada para AI Studio.
-- A geração das exportações nativas de Reports (CSV/PDF) também chama `/api/ai/artifacts` com `source: 'reports'`; os arquivos terminam na mesma tabela/bucket compartilhados.
-- O cliente faz duas consultas fixas (recentes e arquivados) com `limit=100`; a API aceita no máximo 100 e não expõe paginação/cursor. Não há busca textual na biblioteca.
-- A descoberta de workspace exige exatamente uma membership. Contas com múltiplas organizações recebem `WORKSPACE_UNAVAILABLE`, sem seletor nesta área.
-- Os filtros por formato são calculados apenas sobre a lista ativa carregada; a interface não oferece filtros por origem/módulo, período ou autor.
-- A biblioteca e as exportações são implementadas dentro de um componente que também cuida da análise/visualização de Reports, misturando responsabilidades de UI.
-- A API de artefatos já implementa isolamento por organização, armazenamento privado, checksum, download, archive/restore/delete e retenção de itens arquivados. Esses recursos devem ser preservados e reutilizados; não presumir que precisam ser reescritos.
-- A API aceita formatos adicionais no catálogo, mas os renderizadores estruturados atuais confirmados são CSV, XLSX e PDF; PPTX/DOCX/PNG ainda não devem ser apresentados como formatos geráveis até terem renderizadores e validação próprios.
-
-### Conclusão
-
-A hipótese do usuário está confirmada: existe uma biblioteca de downloads em Reports, porém ela não é um subsistema independente. Hoje é uma interface Reports sobre a API/bucket/tabela de artefatos do AI Studio. A arquitetura compartilhada de armazenamento é útil, mas a dependência nominal e funcional da API AI Studio e as limitações de listagem/workspace precisam ser revistas.
-
-### Roadmap dedicado — Reports File Library & Delivery
-
-1. **Fase R1 — Especificação e inventário**
-   - Definir Reports como proprietário da experiência de biblioteca, gestão e entrega.
-   - Separar claramente exportações analíticas nativas de Reports e arquivos publicados por outros módulos.
-   - Definir metadados comuns: origem/módulo, tipo, formato, título, descrição, autor, organização, data, tamanho, integridade, estado e política de retenção.
-   - Mapear permissões por papel e comportamento multi-workspace.
-
-2. **Fase R2 — Desacoplamento de arquitetura**
-   - Criar contrato neutro de arquivo/artefato e serviço compartilhado de persistência/download.
-   - Criar API lógica pertencente ao Reports para listar/consultar/baixar/arquivar/restaurar/excluir arquivos; manter compatibilidade com os registros atuais.
-   - AI Studio passa a publicar arquivos pelo contrato compartilhado, sem controlar a biblioteca Reports.
-   - Evitar duplicação de storage e migrations prematuras: avaliar primeiro reaproveitamento da tabela `ai_artifacts` e bucket privados atuais com uma camada de domínio neutra. Só propor migração se o contrato exigir.
-
-3. **Fase R3 — Biblioteca funcional completa**
-   - Paginação real no servidor (cursor/offset estável), total/hasMore e limites previsíveis.
-   - Busca por título/descrição; filtros por formato, origem, período, autor e estado.
-   - Seletor de organização para usuários multi-tenant, respeitando memberships e papéis.
-   - Exibir estados vazios, carregamento, falhas recuperáveis, tamanho, origem e data.
-   - Ações consistentes de download, arquivamento, restauração e exclusão, com confirmação e feedback.
-   - Política de retenção visível e alinhada à execução real do backend; não exibir contagem de dias sem fonte confiável.
-
-4. **Fase R4 — Entrega e compatibilidade**
-   - Download com nome de arquivo seguro, extensão/MIME corretos e Content-Disposition fornecido pelo servidor.
-   - Verificar checksum e integridade antes de disponibilizar o arquivo.
-   - Testar CSV, XLSX e PDF nos leitores desktop e móveis.
-   - Diferenciar arquivos apenas armazenados de formatos efetivamente geráveis.
-   - Interface responsiva para celular e desktop, com ações acessíveis e sem depender de estilos inline desatualizados.
-
-5. **Fase R5 — Segurança e ciclo de vida**
-   - Testes de isolamento entre organizações para listagem, metadados, download e mutações.
-   - Validar autorização de viewer/editor/admin para cada ação.
-   - Garantir que falha ao remover Storage não apague metadados indevidamente (e vice-versa); definir recuperação/idempotência.
-   - Testar expiração/retention, restauração e exclusão definitiva.
-   - Não expor URLs privadas permanentes nem credenciais.
-
-6. **Fase R6 — Validação e liberação**
-   - Testes unitários/API, integração multi-tenant, regressão das exportações atuais e testes de interface.
-   - Validar com arquivos originados em Reports, AI Studio e futuras integrações.
-   - Confirmar CI, Preview e experiência em celular/desktop antes de liberar.
-
-### Limites arquiteturais obrigatórios
-
-- Reports é responsável pela experiência e pelo ciclo de vida da biblioteca/entrega.
-- AI Studio é responsável pela inteligência editorial e pela produção/renderização dos materiais.
-- Outros módulos podem publicar arquivos pelo contrato comum, sem depender do AI Studio.
-- Compartilhar armazenamento não significa compartilhar propriedade de domínio.
-- Manter o dispatcher/API centralizado e o teto de 12 funções serverless Vercel.
-- Não fazer migration Supabase antes de demonstrar necessidade; se necessária, aplicar primeiro no projeto TESTE e sincronizar o PRINCIPAL.
-- Preservar os arquivos históricos já existentes e migrar logicamente sem perda ou duplicação.
+- CI #2167 no SHA `7c579db` passou lint, typechecks, testes API, RLS, build e benchmarks Knowledge. Essa aprovação é histórica e não valida commits posteriores.
+- Vercel Preview do SHA `7c579db` ficou READY; isso não substitui testes funcionais autenticados nem abertura dos arquivos em leitores comuns.
+- O workflow HTTP multi-tenant #1434 falhou em 17 de 19 testes com HTTP 500 genérico em endpoints de feedback/Chat IA. É uma investigação separada, não evidência de defeito nos renderizadores.
+- A validação manual do CSV no Excel móvel e a abertura de XLSX/PDF em leitores desktop e móveis continuam pendentes.
 
 ### Ideia comercial anotada
 
-Reports pode evoluir para uma **Central de Arquivos e Entregas**, onde o usuário encontra materiais produzidos por diferentes áreas da ClarithmIA, com origem, histórico, permissões e download confiável.
+A Central de Exportação do Reports pode oferecer formatos e configurações que aproveitam a inteligência editorial do AI Studio, mantendo uma experiência de exportação rápida dentro do próprio Reports.
 
-Frase de posicionamento: **“Reports organiza o conhecimento e garante que cada entrega esteja onde o usuário precisa.”**
-
-
-### Verificação da biblioteca e situação atual — 07/12/2026
-
-- CI geral #2167 no SHA `7c579db` foi concluída com sucesso: lint, typechecks, testes API, testes RLS Supabase, build e benchmarks de relevância de Knowledge em TESTE/PRINCIPAL.
-- Vercel Preview do mesmo SHA `7c579db` está READY. Isso confirma deploy/build, não substitui a validação funcional com usuários e leitores de arquivos.
-- Workflow de integração HTTP multi-tenant #1434 falhou: 17 de 19 testes. Os erros observados foram HTTP 500 genérico do Vercel em endpoints de feedback/Chat IA, inclusive chamadas reais Groq. A falha é externa à biblioteca/renderer até que logs de runtime provem o contrário; manter como bloqueio separado.
-- A biblioteca atual ainda faz duas chamadas fixas com `limit=100` (ativos/arquivados); a API limita a 100 e não implementa paginação/cursor nem busca. O componente exige exatamente uma membership e não tem seletor de organização.
-- A experiência de biblioteca está dentro de `ReportsView.tsx`, mas identificada visualmente como AI Studio; operações de listagem/download/archive/restore/delete chamam diretamente `/api/ai/artifacts`. As exportações nativas de Reports também publicam nessa API, usando `source: 'reports'`.
-- A API atual já fornece isolamento por organização, Storage privado, checksum, Content-Disposition, archive/restore/delete e retenção de itens arquivados. Preservar esses comportamentos durante o desacoplamento.
-- A separação de domínio e o roadmap dedicado R1–R6 foram registrados nesta documentação. Nenhuma alteração de código, API, schema ou banco foi feita nesta etapa.
-- A branch `test/vercel-multitenant` está 12 commits à frente e 0 atrás da `main`; a `main` permanece intocada.
-
+Frase de posicionamento: **“Reports transforma seus dados em entregas claras; AI Studio cuida da produção e mantém seus arquivos organizados.”**
 
 ## Correção de escopo — Central de Exportação Reports e destino dos arquivos — 07/12/2026
 
