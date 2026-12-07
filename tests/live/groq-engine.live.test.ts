@@ -107,7 +107,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       'Quais são os três principais problemas relatados neste workspace?',
       {
         workspaceId: 'synthetic-groq-live-test',
-        scope: 'none',
+        scope: 'recent_sample',
         feedbackCountInContext: 0,
         totalFeedbackCount: 0,
         sampleIsComplete: true,
