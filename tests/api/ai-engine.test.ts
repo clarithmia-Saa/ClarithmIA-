@@ -1183,3 +1183,121 @@ describe('central AI provider engine', () => {
   });
 
 });
+
+describe('workspace chat judgment prompt contract (deterministic provider)', () => {
+  async function runPrompt(message: string, context: Record<string, unknown>) {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq',
+      GROQ_API_KEY: 'synthetic-groq-key',
+      GROQ_MODEL: 'synthetic-chat-model',
+      AI_GROQ_REAL_DATA_ENABLED: 'true',
+      AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_GROQ_SHARED_LIMITER_ENABLED: 'false',
+    });
+    let userPrompt = '';
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      userPrompt = request.messages.find((item) => item.role === 'user')?.content ?? '';
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: 'stop', message: { content: 'Resposta sintética: análise limitada às evidências fornecidas.' } }],
+      }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion(message, context, Date.now() + 7000);
+    assert.match(result.answer, /Resposta sintética/);
+    assert.equal(mock.calls.length, 1);
+    return userPrompt;
+  }
+
+  it('preserves contradictory signals inside the same feedback and instructs the model not to force one-sided conclusions', async () => {
+    const prompt = await runPrompt('Como devemos interpretar este comentário?', {
+      scope: 'recent_sample',
+      feedbacks: [{
+        id: 'synthetic-ambiguous-1',
+        subject: 'Experiência com o produto',
+        text: 'Gostei da facilidade para começar, mas ainda não entendi como concluir a configuração.',
+        summary: 'Elogio à entrada e dificuldade na configuração.',
+      }],
+      totalFeedbackCount: 1,
+      sampleLimit: 250,
+      sampleIsComplete: true,
+    });
+    assert.match(prompt, /Gostei da facilidade para começar/);
+    assert.match(prompt, /não entendi como concluir a configuração/);
+    assert.match(prompt, /ambiguous|ambiguity|mixed|misturad/i);
+    assert.match(prompt, /distinguish facts from hypotheses|uncertainty|evidence/i);
+  });
+
+  it('provides divergent feedback records together and preserves the small-sample limitation', async () => {
+    const prompt = await runPrompt('Quais opiniões aparecem sobre o novo formato?', {
+      scope: 'recent_sample',
+      feedbacks: [
+        { id: 'synthetic-opinion-1', text: 'O novo formato ficou mais claro e objetivo.', summary: 'Aprovação do formato.' },
+        { id: 'synthetic-opinion-2', text: 'Prefiro o formato antigo; este ficou confuso.', summary: 'Rejeição do formato.' },
+        { id: 'synthetic-opinion-3', text: 'Gostei da duração, mas a navegação ficou difícil.', summary: 'Avaliação mista.' },
+      ],
+      totalFeedbackCount: 83,
+      sampleLimit: 250,
+      sampleIsComplete: false,
+      sampleDateRange: { oldest: '2026-12-01T00:00:00.000Z', newest: '2026-12-07T00:00:00.000Z' },
+    });
+    assert.match(prompt, /O novo formato ficou mais claro e objetivo/);
+    assert.match(prompt, /Prefiro o formato antigo/);
+    assert.match(prompt, /a navegação ficou difícil/);
+    assert.match(prompt, /do not call a recent sample representative|sample.*representative|amostra.*representativa/i);
+    assert.match(prompt, /sampleIsComplete.*false|sampleIsComplete/i);
+    assert.match(prompt, /totalFeedbackCount.*83/);
+  });
+
+  it('includes cross-record evidence while prohibiting unsupported causal claims and workspace-wide generalization', async () => {
+    const prompt = await runPrompt('O que os registros sugerem sobre desempenho e atendimento?', {
+      scope: 'recent_sample',
+      feedbacks: [
+        { id: 'synthetic-cross-1', text: 'A tela inicial demora para abrir.', summary: 'Lentidão na tela inicial.' },
+        { id: 'synthetic-cross-2', text: 'O suporte respondeu no mesmo dia e resolveu minha dúvida.', summary: 'Atendimento resolutivo.' },
+        { id: 'synthetic-cross-3', text: 'Depois da atualização, encontrei o menu com mais facilidade.', summary: 'Melhora de navegação após atualização.' },
+      ],
+      totalFeedbackCount: 420,
+      sampleLimit: 250,
+      sampleIsComplete: false,
+    });
+    assert.match(prompt, /A tela inicial demora para abrir/);
+    assert.match(prompt, /O suporte respondeu no mesmo dia/);
+    assert.match(prompt, /encontrei o menu com mais facilidade/);
+    assert.match(prompt, /never invent counts, dates, causes or trends/i);
+    assert.match(prompt, /Do not call a recent sample representative of all time/i);
+    assert.match(prompt, /feedbacksOmittedFromPrompt must never be described as analyzed/i);
+  });
+
+  it('sets proportionality rules for recommendations and distinguishes urgency from sentiment', async () => {
+    const prompt = await runPrompt('O que devemos priorizar com base nestes relatos?', {
+      scope: 'recent_sample',
+      feedbacks: [
+        { id: 'synthetic-priority-1', text: 'O sistema ficou indisponível para toda a equipe durante a entrega de hoje.', summary: 'Indisponibilidade ampla em prazo crítico.' },
+        { id: 'synthetic-priority-2', text: 'Seria útil poder alterar a cor do painel.', summary: 'Sugestão estética.' },
+      ],
+      totalFeedbackCount: 2,
+      sampleLimit: 250,
+      sampleIsComplete: true,
+    });
+    assert.match(prompt, /O sistema ficou indisponível para toda a equipe/);
+    assert.match(prompt, /alterar a cor do painel/);
+    assert.match(prompt, /Recommendations must be proportional/i);
+    assert.match(prompt, /urgency.*sentiment|sentiment.*urgency/i);
+    assert.match(prompt, /same-day contractual deadline|team-wide blockage/i);
+  });
+
+  it('asks for an explicit insufficient-evidence answer when no workspace records were loaded', async () => {
+    const prompt = await runPrompt('Quais são as causas dos problemas dos usuários?', {
+      scope: 'none',
+      feedbacks: [],
+      totalFeedbackCount: null,
+      sampleLimit: 250,
+      sampleIsComplete: false,
+    });
+    assert.match(prompt, /scope=none means no workspace data was loaded/i);
+    assert.match(prompt, /If no records were supplied, say plainly that no workspace records were available/i);
+    assert.match(prompt, /do not fabricate findings/i);
+    assert.match(prompt, /"feedbacks":\[\]/);
+  });
+});
