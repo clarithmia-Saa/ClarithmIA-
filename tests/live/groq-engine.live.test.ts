@@ -169,9 +169,19 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       structuredAnalysis.urgency.reasons.some((reason) => /equipe|operações|fila|contrato|hoje/i.test(reason)),
       'critical urgency must include a reason grounded in the synthetic operational evidence',
     );
+    const sentimentEvidence = structuredAnalysis.details?.sentimentEvidence ?? [];
     assert.ok(
-      structuredAnalysis.details?.sentimentAspects?.every((aspect) => aspect.sentiment === 'neutral'),
+      sentimentEvidence.length > 0 && sentimentEvidence.some((quote) => operationalFixture.text.includes(quote)),
+      'neutral sentiment must still be grounded in an exact excerpt from the synthetic source',
+    );
+    const sentimentAspects = structuredAnalysis.details?.sentimentAspects ?? [];
+    assert.ok(
+      sentimentAspects.every((aspect) => aspect.sentiment === 'neutral'),
       'the structured result must not invent positive or negative evaluative aspects',
+    );
+    assert.ok(
+      structuredAnalysis.urgency.reasons.some((reason) => /equipe|operações|fila|contrato|hoje/i.test(reason)),
+      'critical urgency must be explained using the operational scope or deadline',
     );
   } finally {
     for (const [name, value] of Object.entries(previous)) {
