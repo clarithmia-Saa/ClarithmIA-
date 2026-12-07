@@ -124,3 +124,21 @@ Frase de posicionamento: **“Reports organiza o conhecimento e garante que cada
 - A API atual já fornece isolamento por organização, Storage privado, checksum, Content-Disposition, archive/restore/delete e retenção de itens arquivados. Preservar esses comportamentos durante o desacoplamento.
 - A separação de domínio e o roadmap dedicado R1–R6 foram registrados nesta documentação. Nenhuma alteração de código, API, schema ou banco foi feita nesta etapa.
 - A branch `test/vercel-multitenant` está 12 commits à frente e 0 atrás da `main`; a `main` permanece intocada.
+
+
+## Correção de escopo — Central de Exportação Reports e destino dos arquivos — 07/12/2026
+
+A área discutida pelo usuário é a **Central de Exportação do Reports** (onde hoje existem as opções PDF e CSV), não uma biblioteca/histórico de arquivos do Reports.
+
+- Reports é dono da experiência de exportação: opções, configurações, seleção do conteúdo/snapshot, solicitação e entrega imediata do arquivo.
+- A produção usa o motor compartilhado do AI Studio: inteligência editorial, composição, renderizadores e validação.
+- **Todo arquivo gerado pelo exportador do Reports deve ser salvo no módulo AI Studio**, na mesma área de arquivos gerados que recebe os materiais dos demais fluxos.
+- Na área de arquivos do AI Studio, os arquivos originados no Reports devem permitir download posterior, arquivamento, restauração e exclusão, respeitando permissões e workspace.
+- O Reports não deve criar uma biblioteca paralela nem manter cópia/registro duplicado. A origem deve ser identificada como Reports (por exemplo, `source: 'reports'`) no artefato compartilhado.
+- A exportação continua disponível diretamente no Reports: o usuário não precisa abrir o AI Studio para gerar ou baixar inicialmente o arquivo. A área AI Studio é o local de armazenamento e gestão posterior.
+
+Fluxo: **Reports (solicita e entrega) → AI Studio (produz e armazena) → arquivos gerados do AI Studio (gerir, arquivar, restaurar, excluir ou baixar novamente)**.
+
+### Retificação do roadmap anterior de biblioteca
+
+A seção anterior “Reports File Library & Delivery” e suas fases R1–R6 foram uma interpretação incorreta do pedido. Não devem ser tratadas como decisão de produto nem implementadas como biblioteca própria do Reports. Requisitos de busca, paginação, filtros e ciclo de vida dos artefatos, caso necessários, pertencem à evolução da área de arquivos do AI Studio. A Central de Exportação Reports permanece uma experiência própria e separada, conectada ao serviço compartilhado de produção e armazenamento do AI Studio.
