@@ -148,7 +148,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
     };
 
     let structuredAnalysis;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
         structuredAnalysis = await analyzeFeedbackWithAI(operationalFixture, Date.now() + 28_000);
         break;
