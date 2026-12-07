@@ -20,7 +20,7 @@ Optional repository variable: `GROQ_MODEL` is not required. The workflow default
 1. Open the repository Actions tab.
 2. Select **Groq live validation (synthetic data)**.
 3. Select **Run workflow**, keep the branch as `main`, and optionally enter a model override.
-4. Open the run and inspect the three scenario results.
+4. Open the run and inspect all four scenario results.
 
 The workflow is manual only. It does not run on pushes, deploy the app, access Supabase, or consume Vercel Functions.
 
@@ -30,7 +30,7 @@ The workflow is manual only. It does not run on pushes, deploy the app, access S
 - General knowledge: a question about understeer in virtual motorsport; checks that the Chat answers the actual subject rather than forcing feedback analytics.
 - Missing workspace evidence: asks for top workspace problems with an empty synthetic context; checks that the model discloses the absence of evidence rather than inventing findings.\n- Structured feedback analysis: sends one fictional Portuguese operational-outage record through `analyzeFeedbackWithAI`; checks neutral sentiment, evidence-grounded sentiment excerpts, critical urgency, and an explanation grounded in the team-wide impact/deadline.
 
-Each scenario requires a non-empty answer from Groq. Narrow empty-workspace/general scenarios use the engine's lower recent-sample response budget to reduce token pressure. A scenario retries only HTTP 429 rate-limit failures, at most twice after the first attempt, with a short delay derived from the provider's retry hint when available. Other errors and failed content assertions are not retried. Scenarios run sequentially. The test asserts the returned provider is Groq and checks basic content expectations. These are regression checks, not a complete human quality evaluation.
+Each conversational scenario requires a non-empty answer from Groq; the structured scenario checks normalized sentiment and urgency fields. Narrow empty-workspace/general scenarios use the engine's lower recent-sample response budget to reduce token pressure. A scenario retries only HTTP 429 rate-limit failures, at most twice after the first attempt, with a short delay derived from the provider's retry hint when available. Other errors and failed content assertions are not retried. Scenarios run sequentially. The test asserts the returned provider is Groq and checks basic content expectations. These are regression checks, not a complete human quality evaluation.
 
 ## Privacy and safety
 
@@ -42,4 +42,4 @@ Each scenario requires a non-empty answer from Groq. Narrow empty-workspace/gene
 
 ## Interpreting results
 
-A green run confirms that the configured Groq key/model can serve the three synthetic requests through the current engine code. It does not certify ZDR, production privacy terms, real-workspace authorization, Supabase integration, Vercel deployment, all languages, or overall answer quality. A failed assertion may reflect model output variation; inspect the sanitized failure and adjust the test expectation only when the underlying behavior is genuinely acceptable.
+A green run confirms that the configured Groq key/model can serve the four synthetic requests through the current engine code. It does not certify ZDR, production privacy terms, real-workspace authorization, Supabase integration, Vercel deployment, all languages, or overall answer quality. A failed assertion may reflect model output variation; inspect the sanitized failure and adjust the test expectation only when the underlying behavior is genuinely acceptable.
