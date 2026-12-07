@@ -25,40 +25,27 @@ import aiArtifactsHandler from '../functions/ai-artifacts.ts';
 import knowledgeIngestHandler from '../functions/knowledge-ingest.ts';
 
 export type WebHandler = (request: Request) => Promise<Response>;
-
 const exactRoutes = new Map<string, WebHandler>([
-  ['/api/account/delete', accountDeletionHandler],
-  ['/api/ai', aiHandler],
-  ['/api/ai/artifacts', aiArtifactsHandler],
-  ['/api/knowledge/ingest', knowledgeIngestHandler],
-  ['/api/organizations', organizationsHandler],
-  ['/api/billing/simulate', billingSimulationHandler],
-  ['/api/dashboard', dashboardHandler],
-  ['/api/feedback', feedbackHandler],
-  ['/api/reports', reportsHandler],
-  ['/api/search', searchHandler],
-  ['/api/sources', sourcesHandler],
-  ['/api/integrations', integrationsHandler],
-  ['/api/integrations/rotate-secrets', rotateSecretsHandler],
-  ['/api/integrations/oauth/start', oauthStartHandler],
-  ['/api/integrations/oauth/refresh', refreshOAuthHandler],
-  ['/api/integrations/oauth/refresh-due', refreshDueOAuthHandler],
-  ['/api/integrations/oauth/revoke', revokeOAuthHandler],
+  ['/api/account/delete', accountDeletionHandler], ['/api/ai', aiHandler],
+  ['/api/ai/artifacts', aiArtifactsHandler], ['/api/knowledge/ingest', knowledgeIngestHandler],
+  ['/api/organizations', organizationsHandler], ['/api/billing/simulate', billingSimulationHandler],
+  ['/api/dashboard', dashboardHandler], ['/api/feedback', feedbackHandler],
+  ['/api/reports', reportsHandler], ['/api/search', searchHandler], ['/api/sources', sourcesHandler],
+  ['/api/integrations', integrationsHandler], ['/api/integrations/rotate-secrets', rotateSecretsHandler],
+  ['/api/integrations/oauth/start', oauthStartHandler], ['/api/integrations/oauth/refresh', refreshOAuthHandler],
+  ['/api/integrations/oauth/refresh-due', refreshDueOAuthHandler], ['/api/integrations/oauth/revoke', revokeOAuthHandler],
   ['/api/integrations/oauth/facebook-pages', facebookPagesHandler],
-  ['/api/webhooks/incoming', webhookIncomingHandler],
-  ['/api/webhooks/verify', webhookVerifyHandler],
+  ['/api/webhooks/incoming', webhookIncomingHandler], ['/api/webhooks/verify', webhookVerifyHandler],
 ]);
-
 export function resolveApiPath(input: string): string {
   const pathname = new URL(input, 'http://localhost').pathname;
-  return pathname.replace(/\\/+$/, '') || '/';
+  return pathname.replace(/\/+$/, '') || '/';
 }
-
 export function resolveApiHandler(pathname: string): WebHandler | null {
   const exact = exactRoutes.get(pathname);
   if (exact) return exact;
-  if (/^\\/api\\/integrations\\/oauth\\/callback\\/[^/]+$/.test(pathname)) return oauthCallbackHandler;
-  const connector = /^\\/api\\/connectors\\/([^/]+)$/.exec(pathname)?.[1];
+  if (/^\/api\/integrations\/oauth\/callback\/[^/]+$/.test(pathname)) return oauthCallbackHandler;
+  const connector = /^\/api\/connectors\/([^/]+)$/.exec(pathname)?.[1];
   if (connector === 'x' || connector === 'twitter') return xConnectorHandler;
   if (connector === 'zendesk') return zendeskConnectorHandler;
   if (connector === 'instagram') return instagramConnectorHandler;
@@ -66,7 +53,6 @@ export function resolveApiHandler(pathname: string): WebHandler | null {
   if (connector === 'youtube') return youtubeConnectorHandler;
   return null;
 }
-
 export function requestLogFields(req: IncomingMessage, pathname: string, matched: boolean) {
   return { requestId: req.headers['x-request-id'] || null, method: req.method || 'GET', pathname, matched };
 }
