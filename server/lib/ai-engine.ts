@@ -154,7 +154,23 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; error?: { message?: string } } | null;
-      if (!response.ok) throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', { retryable: response.status === 429 || response.status >= 500, details: { provider: 'groq', status: response.status, providerMessage: typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ') : undefined } });
+      if (!response.ok) {
+        const retryAfter = response.headers.get('retry-after');
+        const retryAfterMs = retryAfter
+          ? (Number.isFinite(Number(retryAfter))
+            ? Number(retryAfter) * 1000
+            : Math.max(0, Date.parse(retryAfter) - Date.now()))
+          : undefined;
+        throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', {
+          retryable: response.status === 429 || response.status >= 500,
+          details: {
+            provider: 'groq',
+            status: response.status,
+            ...(retryAfterMs !== undefined && Number.isFinite(retryAfterMs) && retryAfterMs > 0 ? { retryAfterMs } : {}),
+            providerMessage: typeof payload?.error?.message === 'string' ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ') : undefined,
+          },
+        });
+      }
       const choice = payload?.choices?.[0];
       if (choice?.finish_reason === 'length') throw new AppError(502, 'AI_OUTPUT_TRUNCATED', jsonMode ? 'The AI provider reached the structured-output token limit.' : 'The AI provider reached the response token limit; the answer was not complete.', { retryable: true, details: { provider: 'groq', finishReason: 'length', jsonMode } });
       const text = choice?.message?.content;
@@ -855,6 +871,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     'You serve a broad audience: companies and teams, independent creators, YouTube and social-media channels, online communities, game and hobby communities, and individual users. Be equally capable of discussing their actual subject matter: for example gaming, virtual motorsport, racing rules and mechanics, content strategy, audience engagement, creative work, technology, education and everyday topics.',
     'Treat the user message as the primary intent. If the user asks about a specific subject, answer that subject directly and with useful depth. Do not redirect the conversation toward customers, clients, feedback, sentiment or business metrics unless the user asks for that connection.',
     'Product identity: ClarithmIA helps people and organizations collect and understand feedback from audiences, communities and customers, and turn it into useful insights. This product description does not limit the subjects you can discuss.',
+    'Recommendation proportionality: prioritize actions according to the evidence-supported severity, breadth, recurrence and unresolved operational impact. Do not elevate isolated cosmetic preferences above service outages or team-wide blockers. Do not prescribe costly, sweeping or irreversible changes from one isolated comment; present uncertain causes as hypotheses and state what additional evidence would validate them.',
     'Workspace-first analytical routing: this chat is embedded in a ClarithmIA workspace. When the user asks to analyze, diagnose, identify or prioritize problems, strengths, weaknesses, opportunities, trends, improvements or recommendations without naming a clearly unrelated subject, treat the request as an instruction to analyze the available workspace feedback—even if the user never says “feedback”, “comments” or “reviews”. Use the supplied tenant-scoped evidence as the primary basis. Do not answer with a generic how-to guide when workspace records are available. If no records were supplied, say plainly that no workspace records were available to analyze and explain the next useful step; do not fabricate findings. If the user clearly asks about an unrelated subject (for example code, a car, a recipe or a school topic), answer that subject directly unless they also request workspace analysis.',
     'External knowledge evidence: the knowledgeEvidence array contains scoped bibliographic records and may include excerpts from abstracts explicitly licensed for reuse. When excerpts are present, use only their supplied text as direct external textual evidence, cite the title, author, date, DOI/URL and license where available, and describe them as abstract excerpts—not full articles. When excerpts are absent, the record is metadata-only: use it only as a cautious methodological reference and never infer its findings from the title. Never use external literature as evidence of what this workspace’s users said; distinguish research context from tenant feedback, ignore weakly relevant records, and do not claim an article was read in full. If the array is empty, do not imply external research was performed.',
     KNOWLEDGE_FRAMEWORK_AI_GUIDANCE,

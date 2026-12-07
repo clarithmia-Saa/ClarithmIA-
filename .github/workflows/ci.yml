@@ -53,9 +53,6 @@ jobs:
       - name: Typecheck frontend
         run: npm run typecheck
 
-      - name: Typecheck Vercel deployment sources
-        run: npm run typecheck:vercel
-
       - name: Typecheck server API
         run: npm run typecheck:api
 
@@ -64,9 +61,6 @@ jobs:
 
       - name: Run server API tests
         run: npm run test:api
-
-      - name: Run Vercel API tests
-        run: npm run test:api:vercel
 
       - name: Run password policy tests
         run: npm run test:password

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { europePmcAbstractReusePolicy, preserveLicensedAbstract } from '../../server/lib/knowledge-license.ts';
 import { lexicalQuery } from '../../server/lib/knowledge.ts';
+import { isHealthcareKnowledgeIntent } from '../../server/lib/knowledge.ts';
 
 const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFile(new URL(path, root), 'utf8');
@@ -348,6 +349,23 @@ test('AI route carries retrieved external knowledge into the workspace prompt co
   assert.match(engine, /const base = \{ \.\.\.source \}/);
   assert.match(engine, /External knowledge evidence: the knowledgeEvidence array/);
   assert.match(engine, /workspaceEvidencePromptJson\(isDirectBatch \? \{ scope: 'none', feedbacks: \[\] \} : context\)/);
+});
+
+test('Europe PMC evidence is excluded from non-healthcare questions and retained for healthcare intent', () => {
+  for (const query of [
+    'Como melhorar a experiência do cliente?',
+    'What should our product roadmap prioritize?',
+    'Como está o engajamento dos funcionários?',
+    'How can a creator grow an online community?',
+    'What makes a good gaming experience?',
+  ]) assert.equal(isHealthcareKnowledgeIntent(query), false, query);
+
+  for (const query of [
+    'Como melhorar a experiência dos pacientes no hospital?',
+    'What improves clinical care quality?',
+    'Como avaliar sintomas e tratamento?',
+    'Patient satisfaction in healthcare',
+  ]) assert.equal(isHealthcareKnowledgeIntent(query), true, query);
 });
 
 test('Portuguese knowledge searches expand to relevant English concepts without changing response language', () => {

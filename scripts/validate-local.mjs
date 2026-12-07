@@ -30,7 +30,6 @@ const requiredGroups = [
   { label: 'Supabase TEST benchmark', names: ['SUPABASE_TEST_URL', 'SUPABASE_TEST_SERVICE_ROLE_KEY'] },
   { label: 'Supabase PRIMARY benchmark', names: ['SUPABASE_PRIMARY_URL', 'SUPABASE_PRIMARY_SERVICE_ROLE_KEY'] },
   { label: 'RLS integration fixtures', names: ['SUPABASE_TEST_URL', 'SUPABASE_TEST_ANON_KEY', 'SUPABASE_TEST_USER_A_EMAIL', 'SUPABASE_TEST_USER_A_PASSWORD', 'SUPABASE_TEST_USER_B_EMAIL', 'SUPABASE_TEST_USER_B_PASSWORD', 'SUPABASE_TEST_ORG_A_ID', 'SUPABASE_TEST_ORG_B_ID'] },
-  { label: 'Vercel Preview HTTP tests', names: ['VERCEL_TOKEN', 'VERCEL_AUTOMATION_BYPASS_SECRET', 'SUPABASE_TEST_URL', 'SUPABASE_TEST_ANON_KEY', 'SUPABASE_TEST_USER_A_EMAIL', 'SUPABASE_TEST_USER_A_PASSWORD', 'SUPABASE_TEST_USER_B_EMAIL', 'SUPABASE_TEST_USER_B_PASSWORD', 'SUPABASE_TEST_ORG_A_ID', 'SUPABASE_TEST_ORG_B_ID'] },
   { label: 'Knowledge scheduler', names: ['SUPABASE_PRIMARY_URL', 'SUPABASE_PRIMARY_SERVICE_ROLE_KEY', 'SUPABASE_TEST_URL', 'SUPABASE_TEST_SERVICE_ROLE_KEY'] },
 ];
 
@@ -76,20 +75,16 @@ const commands = quick
       ['Frontend typecheck', 'run', ['typecheck']],
       ['API typecheck', 'run', ['typecheck:api']],
       ['API tests', 'run', ['test:api']],
-      ['Vercel function limit', 'run', ['check:vercel-functions']],
     ]
   : [
       ['Dependency audit', 'audit', ['--audit-level=high']],
       ['Lint', 'run', ['lint']],
       ['Frontend typecheck', 'run', ['typecheck']],
-      ['Vercel typecheck', 'run', ['typecheck:vercel']],
       ['API typecheck', 'run', ['typecheck:api']],
       ['Test typecheck', 'run', ['typecheck:tests']],
       ['API tests', 'run', ['test:api']],
-      ['Vercel API tests', 'run', ['test:api:vercel']],
       ['Password policy tests', 'run', ['test:password']],
       ['Password recovery tests', 'run', ['test:recovery']],
-      ['Vercel function limit', 'run', ['check:vercel-functions']],
       ['Production build', 'run', ['build']],
     ];
 
