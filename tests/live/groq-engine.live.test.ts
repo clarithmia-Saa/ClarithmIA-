@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { answerWorkspaceQuestion } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion } from '../../server/lib/ai-engine.ts';
 import { AppError } from '../../server/lib/errors.ts';
 
 const LIVE_TEST_MODEL = process.env.GROQ_TEST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
@@ -116,6 +116,63 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       },
     );
     assert.match(emptyWorkspaceAnswer, /nenhum|n[aã]o (?:h[aá]|foram)|sem (?:feedback|registro|dado)|indispon[ií]vel/i, 'the answer must disclose that no workspace evidence was supplied');
+
+    // 4) Structured production analysis: operational severity must not be
+    // mistaken for negative sentiment. This synthetic case matches the
+    // engine's documented critical-urgency calibration rule.
+    const operationalFixture = {
+      id: 'synthetic-groq-structured-001',
+      dedupeKey: 'synthetic-groq-structured-001',
+      source: 'synthetic-test',
+      channel: 'web',
+      externalId: 'synthetic-groq-structured-001',
+      author: { name: 'Synthetic User' },
+      text: 'A plataforma está indisponível para toda a equipe. As operações estão paradas, a fila de solicitações continua crescendo e o contrato vence hoje.',
+      language: 'pt',
+      createdAt: new Date(0).toISOString(),
+      receivedAt: new Date(0).toISOString(),
+      metadata: { synthetic: true },
+    };
+
+    let structuredAnalysis;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        structuredAnalysis = await analyzeFeedbackWithAI(operationalFixture, Date.now() + 28_000);
+        break;
+      } catch (error) {
+        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 2) {
+          const providerMessage = String(error.details?.providerMessage ?? '');
+          const match = providerMessage.match(/([\\d.]+)\\s*ms/i);
+          const waitMs = Math.max(1000, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2500));
+          console.warn('[groq-live] Structured synthetic analysis rate-limited; retrying in ' + waitMs + 'ms.');
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+        if (error instanceof AppError) {
+          console.error('[groq-live] Structured-analysis diagnostic:', JSON.stringify({
+            code: error.code,
+            provider: error.details?.provider,
+            status: error.details?.status,
+            providerMessage: error.details?.providerMessage,
+          }));
+        }
+        throw error;
+      }
+    }
+
+    assert.ok(structuredAnalysis, 'Groq must return a structured feedback analysis');
+    assert.match(structuredAnalysis.model, /^groq\\//, 'structured analysis must come from Groq');
+    assert.equal(structuredAnalysis.sentiment.label, 'neutral', 'operational severity without explicit evaluation must not become negative sentiment');
+    assert.equal(structuredAnalysis.urgency.level, 'critical', 'team-wide outage, stopped operations, growing queue and same-day deadline must be critical');
+    assert.ok(
+      structuredAnalysis.urgency.reasons.length > 0 &&
+      structuredAnalysis.urgency.reasons.some((reason) => /equipe|operações|fila|contrato|hoje/i.test(reason)),
+      'critical urgency must include a reason grounded in the synthetic operational evidence',
+    );
+    assert.ok(
+      structuredAnalysis.details?.sentimentAspects?.every((aspect) => aspect.sentiment === 'neutral'),
+      'the structured result must not invent positive or negative evaluative aspects',
+    );
   } finally {
     for (const [name, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[name];
