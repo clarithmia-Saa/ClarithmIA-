@@ -1,12 +1,8 @@
-name: Groq live validation (synthetic data)
+name: Optional Groq live diagnostics (synthetic data)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'server/lib/ai-engine.ts'
-      - 'tests/live/groq-engine.live.test.ts'
-      - '.github/workflows/groq-live-validation.yml'
+  # Intentionally manual-only: provider TPM/quota and model-output variance
+  # must never gate normal CI or every push to main.
   workflow_dispatch:
     inputs:
       model:
