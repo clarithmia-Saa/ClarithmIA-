@@ -39,13 +39,21 @@ function validateDocument(document: ArtifactDocument, format: 'csv' | 'xlsx' | '
 function csvValue(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") {
-    const normalized = value.slice(0, MAX_CELL_LENGTH);
+    if (value.length > MAX_CELL_LENGTH) throw new RangeError(`CSV cell exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
+    const normalized = value;
     return /^[\s]*[=+@\-\t\r]/.test(normalized) ? "'" + normalized : normalized;
   }
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   if (typeof value === "boolean") return value ? "true" : "false";
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
-  try { return JSON.stringify(value).slice(0, MAX_CELL_LENGTH); } catch { return ""; }
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized.length > MAX_CELL_LENGTH) throw new RangeError(`CSV cell exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
+    return serialized;
+  } catch (error) {
+    if (error instanceof RangeError) throw error;
+    return "";
+  }
 }
 
 function escapeCell(value: unknown, delimiter: string): string {
@@ -91,7 +99,8 @@ function excelCell(value: unknown, reference: string, style = 0): string {
   }
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${reference}"${styleAttr}><v>${value}</v></c>`;
   if (typeof value === "boolean") return `<c r="${reference}" t="b"${styleAttr}><v>${value ? 1 : 0}</v></c>`;
-  const text = value == null ? "" : typeof value === "string" ? value.slice(0, MAX_CELL_LENGTH) : JSON.stringify(value).slice(0, MAX_CELL_LENGTH);
+  const text = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+  if (text.length > MAX_CELL_LENGTH) throw new RangeError(`XLSX cell exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
   return `<c r="${reference}" t="inlineStr"${styleAttr}><is><t xml:space="preserve">${xmlEscape(text)}</t></is></c>`;
 }
 
@@ -566,7 +575,8 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     commands=[];const top=pageHeight-24;
     if(!continuation){
       rect(left,top,tableWidth,58,"0.10 0.17 0.22 rg");
-      const titleLines=wrapPdfText(document.title||"ClarithmIA | Relatório de feedback",Math.floor((tableWidth-28)/13)).slice(0,2);
+      const titleLines=wrapPdfText(document.title||"ClarithmIA | Relatório de feedback",Math.floor((tableWidth-28)/13));
+      if (titleLines.length > 2) throw new RangeError("PDF title is too long to fit safely in the title area.");
       titleLines.forEach((line,index)=>writeText(left+14,top-25-index*27,line,25,"1 1 1 rg",true));
       writeText(left,top-78,"CLARITHMIA  |  INTELIGÊNCIA DE FEEDBACK",10,"0.15 0.22 0.27 rg",true);
       y=top-101;
@@ -607,7 +617,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
-      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))).slice(0,5));
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9)));
       const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
       let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-10-j*15,line,10.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
@@ -617,7 +627,9 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     draw(rows[0] ?? [],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
   };
   newPage();
-  const narrative=(document.narrative||document.summary||"").replace(/\r/g,"").slice(0,14000).replace(/<br\s*\/?>/gi,"\n");
+  const narrativeSource=(document.narrative||document.summary||"").replace(/\r/g,"");
+  if (narrativeSource.length > MAX_CELL_LENGTH) throw new RangeError(`PDF narrative exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
+  const narrative=narrativeSource.replace(/<br\s*\/?>/gi,"\n");
   if(narrative.trim()){
     const lines=narrative.split("\n");
     for(let i=0;i<lines.length;){
@@ -642,12 +654,15 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   }
   ensure(30);heading("Evidências e registros",2);
   const evidenceHeader=()=>{
-    ensure(36);rect(left,y+5,tableWidth,31,"0.82 0.89 0.92 rg");
-    document.columns.forEach((column,index)=>{
+    const wrappedHeaders=document.columns.map((column,index)=>{
       const width=columnWidths[index]??tableWidth/document.columns.length;
-      wrapPdfText(column.label,Math.max(8,Math.floor((width-9)/5.3))).slice(0,2)
-        .forEach((line,j)=>writeText(left+(columnOffsets[index]??0)+4,y-8-j*11,line,10.5,"0.10 0.18 0.22 rg",true));
-    });y-=31;
+      return wrapPdfText(column.label,Math.max(8,Math.floor((width-9)/5.3)));
+    });
+    const headerHeight=Math.max(31,Math.max(...wrappedHeaders.map(lines=>lines.length))*11+14);
+    ensure(headerHeight+5);rect(left,y+5,tableWidth,headerHeight,"0.82 0.89 0.92 rg");
+    wrappedHeaders.forEach((lines,index)=>{
+      lines.forEach((line,j)=>writeText(left+(columnOffsets[index]??0)+4,y-8-j*11,line,10.5,"0.10 0.18 0.22 rg",true));
+    });y-=headerHeight;
   };
   evidenceHeader();
   document.rows.forEach((row,rowIndex)=>{
