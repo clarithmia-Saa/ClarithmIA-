@@ -231,7 +231,6 @@ describe('Chat IA API integration (deterministic provider)', () => {
   });
 
   it('surfaces Groq rate limiting and never falls back to Gemini for workspace data', async () => {
-    setupAI();
     restoreEnv = setEnv({
       ...BASE_ENV,
       SUPABASE_URL: 'https://test-project.supabase.co',
