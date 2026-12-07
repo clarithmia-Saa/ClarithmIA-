@@ -142,7 +142,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       } catch (error) {
         if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 2) {
           const providerMessage = String(error.details?.providerMessage ?? '');
-          const match = providerMessage.match(/([\\d.]+)\\s*ms/i);
+          const match = providerMessage.match(/([\d.]+)\s*ms/i);
           const waitMs = Math.max(1000, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2500));
           console.warn('[groq-live] Structured synthetic analysis rate-limited; retrying in ' + waitMs + 'ms.');
           await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -161,7 +161,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
     }
 
     assert.ok(structuredAnalysis, 'Groq must return a structured feedback analysis');
-    assert.match(structuredAnalysis.model, /^groq\\//, 'structured analysis must come from Groq');
+    assert.match(structuredAnalysis.model, /^groq\//, 'structured analysis must come from Groq');
     assert.equal(structuredAnalysis.sentiment.label, 'neutral', 'operational severity without explicit evaluation must not become negative sentiment');
     assert.equal(structuredAnalysis.urgency.level, 'critical', 'team-wide outage, stopped operations, growing queue and same-day deadline must be critical');
     assert.ok(
