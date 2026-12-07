@@ -110,7 +110,7 @@ async function supabaseFetch(path: string, init: RequestInit = {}): Promise<Resp
 }
 
 function contentDispositionFilename(title: string, extension: string): string {
-  const filename = title.replace(/[\\r\\n"]/g, "_") + "." + extension;
+  // CSV is a data-interchange format: keep its rows/headers untouched and carry the brand in the downloaded filename. Other renderers embed the brand in the document itself.\n  const brandedTitle = extension === "csv" ? "ClarithmIA - " + title : title;\n  const filename = brandedTitle.replace(/[\\r\\n"]/g, "_") + "." + extension;
   const fallback = filename.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[^\\x20-\\x7e]/g, "_").replace(/[\\\\"]/g, "_");
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) =>
