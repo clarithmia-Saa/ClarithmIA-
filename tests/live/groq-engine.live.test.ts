@@ -5,6 +5,18 @@ import { AppError } from '../../server/lib/errors.ts';
 
 const LIVE_TEST_MODEL = process.env.GROQ_TEST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
+function groqRetryDelayMs(error: unknown, fallbackMs: number): number {
+  if (!(error instanceof AppError) || error.code !== 'AI_RATE_LIMITED') return fallbackMs;
+  const headerDelay = Number(error.details?.retryAfterMs);
+  if (Number.isFinite(headerDelay) && headerDelay > 0) return Math.min(30_000, Math.ceil(headerDelay) + 250);
+  const providerMessage = String(error.details?.providerMessage ?? '');
+  const seconds = providerMessage.match(/(\\d+(?:\\.\\d+)?)\\s*s\\b/i);
+  if (seconds) return Math.min(30_000, Math.ceil(Number(seconds[1]) * 1000) + 250);
+  const milliseconds = providerMessage.match(/(\\d+(?:\\.\\d+)?)\\s*ms\\b/i);
+  if (milliseconds) return Math.min(30_000, Math.ceil(Number(milliseconds[1])) + 250);
+  return fallbackMs;
+}
+
 it('validates real Groq calls through the ClarithmIA engine using synthetic scenarios only', { timeout: 180_000 }, async () => {
   assert.ok(process.env.GROQ_API_KEY, 'GROQ_API_KEY repository secret is required');
 
@@ -27,7 +39,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
   delete process.env.GEMINI_API_KEY;
 
   const ask = async (message: string, context: unknown) => {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
         const result = await answerWorkspaceQuestion(message, context, Date.now() + 28_000);
         assert.match(result.model, /^groq\//, 'the response must come from Groq, not a fallback');
@@ -36,7 +48,7 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
         return result.answer;
       } catch (error) {
         // Retry only provider rate limits; never retry assertions or unrelated failures.
-        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 2) {
+        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 3) {
           const providerMessage = String(error.details?.providerMessage ?? '');
           const match = providerMessage.match(/([\d.]+)\s*ms/i);
           const waitMs = Math.max(750, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2000));
