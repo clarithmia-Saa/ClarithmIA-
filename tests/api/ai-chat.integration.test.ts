@@ -160,4 +160,121 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.equal(payload.error.code, 'UNAUTHORIZED');
     assert.equal(mock.calls.length, 0);
   });
+
+  it('rejects missing credentials before reading workspace data or contacting a provider', async () => {
+    setupAI();
+    const mock = mockFetch(() => {
+      throw new Error('Unauthenticated requests must not make outbound calls.');
+    });
+    restoreFetch = mock.restore;
+
+    const response = await aiHandler(new Request('https://clarithmia.test/api/ai', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'chat', message: 'Olá' }),
+    }));
+    const payload = await response.json() as Record<string, any>;
+
+    assert.equal(response.status, 401);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.error.code, 'UNAUTHORIZED');
+    assert.equal(mock.calls.length, 0);
+  });
+
+  it('rejects invalid chat payloads before any provider or database request', async () => {
+    setupAI();
+    const mock = mockFetch(() => {
+      throw new Error('Invalid chat payloads must not make outbound calls.');
+    });
+    restoreFetch = mock.restore;
+
+    const response = await aiHandler(chatRequest('   '));
+    const payload = await response.json() as Record<string, any>;
+
+    assert.equal(response.status, 400);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.error.code, 'INVALID_MESSAGE');
+    assert.equal(mock.calls.length, 0);
+  });
+
+  it('handles an empty workspace sample without inventing feedback evidence', async () => {
+    setupAI();
+    let providerPrompt = '';
+    const mock = mockFetch((url, init) => {
+      if (url.pathname.endsWith('/rpc/search_knowledge_evidence')) return jsonResponse([]);
+      if (url.pathname === '/rest/v1/feedback') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        return jsonResponse([], 200, { 'content-range': '*/0' });
+      }
+      if (url.hostname === 'api.groq.com') {
+        const body = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+        providerPrompt = body.messages.find((item) => item.role === 'user')?.content ?? '';
+        return jsonResponse({
+          choices: [{ finish_reason: 'stop', message: { content: 'Ainda não há feedbacks disponíveis neste workspace para identificar problemas ou tendências.' } }],
+        });
+      }
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+
+    const response = await aiHandler(chatRequest('Quais são os principais problemas relatados pelos usuários?'));
+    const payload = await response.json() as Record<string, any>;
+
+    assert.equal(response.status, 200);
+    assert.equal(payload.evidenceCount, 0);
+    assert.equal(payload.evidenceScope, 'recent_sample');
+    assert.equal(payload.evidenceMeta.totalFeedbackCount, 0);
+    assert.match(providerPrompt, /feedbacks.*0|feedbackCountInPrompt.*0/i);
+    assert.match(payload.answer, /não há feedbacks disponíveis/i);
+    assert.equal(mock.calls.filter((call) => call.url.includes('/rest/v1/feedback')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
+  });
+
+  it('surfaces Groq rate limiting and never falls back to Gemini for workspace data', async () => {
+    setupAI();
+    restoreEnv = setEnv({
+      ...BASE_ENV,
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+      SUPABASE_ANON_KEY: 'test-anon-key',
+      AI_PROVIDER_ORDER: 'groq,gemini',
+      GROQ_API_KEY: 'synthetic-groq-test-key',
+      GROQ_MODEL: 'test-chat-model',
+      AI_GROQ_REAL_DATA_ENABLED: 'true',
+      AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_GROQ_SHARED_LIMITER_ENABLED: 'false',
+      GEMINI_API_KEY: 'synthetic-gemini-test-key',
+      GEMINI_MODEL: 'test-gemini-model',
+    });
+    const mock = mockFetch((url, init) => {
+      if (url.pathname.endsWith('/rpc/search_knowledge_evidence')) return jsonResponse([]);
+      if (url.pathname === '/rest/v1/feedback') {
+        return jsonResponse([{
+          id: 42, organization_id: ORG_ID, source: 'support', channel: 'email',
+          external_id: 'synthetic-42', author_name: 'Synthetic user', author_handle: null,
+          subject: 'Relatórios lentos', text: 'O relatório demora para carregar.',
+          rating: 2, url: null, language: 'pt', metadata: {}, created_at: '2026-12-01T10:00:00.000Z',
+          received_at: '2026-12-01T10:01:00.000Z',
+        }], 200, { 'content-range': '0-0/1' });
+      }
+      if (url.hostname === 'api.groq.com') {
+        return jsonResponse({ error: { message: 'synthetic rate limit' } }, 429, { 'retry-after': '2' });
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        throw new Error('Real workspace data must never fall back to Gemini.');
+      }
+      throw new Error('Unexpected outbound request: ' + url.href + ' ' + String(init.method));
+    });
+    restoreFetch = mock.restore;
+
+    const response = await aiHandler(chatRequest('Analise os principais problemas relatados pelos usuários.'));
+    const payload = await response.json() as Record<string, any>;
+
+    assert.equal(response.status, 429);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.error.code, 'AI_RATE_LIMITED');
+    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 0);
+  });
+
 });
