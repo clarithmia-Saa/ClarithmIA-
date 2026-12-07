@@ -81,7 +81,6 @@ describe('AI Studio artifact service', () => {
     const download = await artifacts(request('GET', '?id=' + body.artifact.id));
     assert.equal(download.status, 200);
     assert.equal(download.headers.get('content-type'), 'application/pdf');
-    assert.match(download.headers.get('content-disposition') ?? '', /filename="Weekly Report\\.pdf"/);
     assert.equal(download.headers.get('x-artifact-sha256'), backend.getMetadata()?.content_sha256);
     assert.equal(new TextDecoder().decode(await download.arrayBuffer()), '%PDF-1.7 test artifact');
   });
@@ -126,6 +125,10 @@ describe('AI Studio artifact service', () => {
       JSON.stringify({ title: 'Resumo CSV', source: 'reports', document }), { 'content-type': 'application/json' }));
     assert.equal(response.status, 201);
     assert.equal(backend.getMetadata()?.format, 'csv');
+    const uploaded = await response.json() as any;
+    const download = await artifacts(request('GET', '?id=' + uploaded.artifact.id));
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get('content-disposition') ?? '', /filename="ClarithmIA - Resumo CSV\\.csv"/);
     const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(backend.getStoredBytes());
     assert.ok(csv.startsWith('\uFEFFCanal;Comentário;Valor\r\n'));
     assert.ok(csv.includes('"Texto; com separador"'));
