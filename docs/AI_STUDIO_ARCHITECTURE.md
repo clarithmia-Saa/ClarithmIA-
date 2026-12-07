@@ -304,3 +304,19 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - Reports também gera suas exportações analíticas próprias e pode receber arquivos de outras áreas da plataforma.
 - A implementação atual ainda está acoplada: `ReportsView.tsx` chama diretamente `/api/ai/artifacts` para listar/baixar/arquivar/restaurar/excluir, e suas exportações CSV/PDF criam registros nessa mesma API com `source: 'reports'`. O roadmap de desacoplamento está em `docs/REPORTS_PHASE_2_EXPORTS.md`.
 - Não confundir o compartilhamento atual de tabela/bucket com separação de domínio. Reutilizar o armazenamento privado se apropriado, mas retirar a dependência funcional Reports -> API AI Studio por meio de contrato neutro.
+
+
+### Correção de arquitetura — propriedade da Central de Exportação e destino dos arquivos — 07/12/2026
+
+Esta decisão substitui qualquer interpretação anterior que atribua a biblioteca/gestão de arquivos ao Reports:
+
+- **Reports é proprietário da Central de Exportação**: interface, escolha de formato, escopo/snapshot, configurações e solicitação de exportação.
+- **AI Studio é o motor compartilhado de produção**: inteligência editorial, composição, renderizadores e validação dos arquivos.
+- **O módulo AI Studio é o destino de armazenamento e gestão dos arquivos gerados**, inclusive os originados no exportador do Reports. Todo arquivo exportado pelo Reports deve ser persistido como artefato do AI Studio e aparecer na área de arquivos gerados do AI Studio, junto aos materiais criados pelos demais fluxos.
+- A partir dessa área do AI Studio, o usuário deve poder baixar novamente, arquivar, restaurar e excluir o arquivo, conforme permissões e isolamento do workspace.
+- O Reports continua sendo o ponto de entrada e entrega imediata da exportação, mas não mantém uma biblioteca/histórico independente para esses arquivos.
+- A origem do artefato deve continuar identificável como Reports (por exemplo, `source: 'reports'`), sem duplicar o arquivo nem criar um segundo registro independente para uma suposta biblioteca Reports.
+- Portanto, a interface de exportação Reports e a área de arquivos AI Studio são experiências distintas, mas conectadas pelo mesmo fluxo de artefatos: Reports solicita; AI Studio produz e armazena; Reports entrega o resultado e AI Studio mantém sua gestão posterior.
+- O roadmap anterior denominado “Reports File Library & Delivery” não representa a decisão do usuário e não deve orientar a implementação de uma biblioteca própria do Reports. Paginação, busca e gestão da biblioteca AI Studio devem ser tratadas na área de arquivos do AI Studio, se necessárias.
+
+Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact service → AI Studio generated-files area → download imediato no Reports e gestão posterior no AI Studio**.
