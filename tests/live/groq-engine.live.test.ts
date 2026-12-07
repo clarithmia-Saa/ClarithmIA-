@@ -10,12 +10,15 @@ function groqRetryDelayMs(error: unknown, fallbackMs: number): number {
   const headerDelay = Number(error.details?.retryAfterMs);
   if (Number.isFinite(headerDelay) && headerDelay > 0) return Math.min(30_000, Math.ceil(headerDelay) + 250);
   const providerMessage = String(error.details?.providerMessage ?? '');
-  const seconds = providerMessage.match(/(\\d+(?:\\.\\d+)?)\\s*s\\b/i);
+  const seconds = providerMessage.match(/(\d+(?:\.\d+)?)\s*s\b/i);
   if (seconds) return Math.min(30_000, Math.ceil(Number(seconds[1]) * 1000) + 250);
-  const milliseconds = providerMessage.match(/(\\d+(?:\\.\\d+)?)\\s*ms\\b/i);
+  const milliseconds = providerMessage.match(/(\d+(?:\.\d+)?)\s*ms\b/i);
   if (milliseconds) return Math.min(30_000, Math.ceil(Number(milliseconds[1])) + 250);
   return fallbackMs;
 }
+
+assert.equal(groqRetryDelayMs(new AppError(429, 'AI_RATE_LIMITED', 'rate limited', { details: { providerMessage: 'Please retry in 15.2325s.' } }), 2000), 15_483);
+assert.equal(groqRetryDelayMs(new AppError(429, 'AI_RATE_LIMITED', 'rate limited', { details: { providerMessage: 'retry after 750ms' } }), 2000), 1000);
 
 it('validates real Groq calls through the ClarithmIA engine using synthetic scenarios only', { timeout: 180_000 }, async () => {
   assert.ok(process.env.GROQ_API_KEY, 'GROQ_API_KEY repository secret is required');
@@ -49,10 +52,8 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
       } catch (error) {
         // Retry only provider rate limits; never retry assertions or unrelated failures.
         if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 3) {
-          const providerMessage = String(error.details?.providerMessage ?? '');
-          const match = providerMessage.match(/([\d.]+)\s*ms/i);
-          const waitMs = Math.max(750, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2000));
-          console.warn('[groq-live] Groq rate limited the synthetic request; retrying in ' + waitMs + 'ms (attempt ' + (attempt + 2) + '/3).');
+          const waitMs = groqRetryDelayMs(error, 2000);
+          console.warn('[groq-live] Groq rate limited the synthetic request; retrying in ' + waitMs + 'ms (attempt ' + (attempt + 2) + '/4).');
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           continue;
         }
@@ -152,10 +153,8 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
         structuredAnalysis = await analyzeFeedbackWithAI(operationalFixture, Date.now() + 28_000);
         break;
       } catch (error) {
-        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 2) {
-          const providerMessage = String(error.details?.providerMessage ?? '');
-          const match = providerMessage.match(/([\d.]+)\s*ms/i);
-          const waitMs = Math.max(1000, Math.min(5000, match ? Math.ceil(Number(match[1])) + 250 : 2500));
+        if (error instanceof AppError && error.code === 'AI_RATE_LIMITED' && attempt < 3) {
+          const waitMs = groqRetryDelayMs(error, 2500);
           console.warn('[groq-live] Structured synthetic analysis rate-limited; retrying in ' + waitMs + 'ms.');
           await new Promise((resolve) => setTimeout(resolve, waitMs));
           continue;
