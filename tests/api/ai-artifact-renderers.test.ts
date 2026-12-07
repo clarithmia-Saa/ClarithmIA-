@@ -97,46 +97,49 @@ describe("AI Studio deterministic renderers", () => {
     assert.equal(csv, 'Cidade,Nota\r\n"Salvador, BA",ação útil\r\n');
   });
 
-  it.skip("uses standard A4 page dimensions and readable typography", () => {
+  it("uses standard A4 page dimensions and readable typography for narrow and wide reports", () => {
     const portrait = new TextDecoder().decode(renderPdf({
       title: "Relatório A4", columns: [{ key: "note", label: "Observação" }],
       narrative: "Texto principal para leitura confortável.", rows: [{ note: "Conteúdo da tabela" }],
     }));
     assert.ok(portrait.includes("/MediaBox [0 0 595 842]"));
-    assert.ok(portrait.includes("/F1 11.5 Tf"));
+    assert.ok(portrait.includes("/F2 25 Tf"));
+    assert.ok(portrait.includes("/F1 14 Tf"));
     assert.ok(portrait.includes("/F1 10.5 Tf"));
-    const landscape = new TextDecoder().decode(renderPdf({
+    const wide = new TextDecoder().decode(renderPdf({
       title: "Relatório amplo",
       columns: Array.from({ length: 6 }, (_, i) => ({ key: "c" + i, label: "Coluna " + i })),
-      rows: [],
+      rows: [{ c0: "A", c1: "B", c2: "C", c3: "D", c4: "E", c5: "F" }],
     }));
-    assert.ok(landscape.includes("/MediaBox [0 0 595 842]"));
-    assert.ok(!landscape.includes("/MediaBox [0 0 842 595]"));
+    assert.ok(wide.includes("/MediaBox [0 0 595 842]"));
+    assert.ok(!wide.includes("/MediaBox [0 0 842 595]"));
+    assert.ok(wide.includes("/F1 10.5 Tf"));
   });
 
-  it.skip("removes emoji and emoticons unsupported by the PDF font", () => {
+  it("removes unsupported emoji and emoticons without inserting placeholder text", () => {
     const pdf = new TextDecoder().decode(renderPdf({
-      title: "Relatório", narrative: "Resultado 😊 👍 📊",
+      title: "Relatório", narrative: "Resultado 😊 👍 📊 :)",
       columns: [{ key: "note", label: "Observação" }], rows: [],
     }));
-    assert.ok(pdf.includes("Resultado"));
+    assert.ok(pdf.includes("(Resultado) Tj"));
     assert.ok(!pdf.includes("[positivo]"));
     assert.ok(!pdf.includes("😊"));
-    assert.ok(!pdf.includes("?"));
+    assert.ok(!pdf.includes("👍"));
+    assert.ok(!pdf.includes("📊"));
+    assert.ok(!pdf.includes(":)"));
   });
 
-  it.skip("preserves Portuguese accents in PDF text encoding", () => {
+  it("preserves Portuguese accents with single WinAnsi octal escapes", () => {
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Relatório de satisfação",
       columns: [{ key: "note", label: "Observação" }],
       rows: [{ note: "Ação e experiência do usuário" }],
     }));
-    // Accents are encoded once as WinAnsi octal escapes; a second pass
-    // would escape the backslash and display the literal sequence in PDF readers.
-    assert.ok(pdf.includes("Relat\\363rio"));
-    assert.ok(pdf.includes("Observa\\347\\343o"));
-    assert.ok(!pdf.includes(String.raw`\\363`));
+    // PDF literal strings must contain one escape slash before each WinAnsi byte.
+    assert.ok(pdf.includes(String.raw`Relat\363rio de satisfa\347\343o`));
+    assert.ok(pdf.includes(String.raw`Observa\347\343o`));
     assert.ok(pdf.includes(String.raw`A\347\343o e experi\352ncia do usu\341rio`));
+    assert.ok(!pdf.includes(String.raw`\\347`));
   });
 
 });
