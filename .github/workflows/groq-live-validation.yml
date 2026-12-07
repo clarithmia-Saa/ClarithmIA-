@@ -1,6 +1,12 @@
 name: Groq live validation (synthetic data)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/lib/ai-engine.ts'
+      - 'tests/live/groq-engine.live.test.ts'
+      - '.github/workflows/groq-live-validation.yml'
   workflow_dispatch:
     inputs:
       model:
