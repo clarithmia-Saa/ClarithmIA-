@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { answerWorkspaceQuestion } from '../../server/lib/ai-engine.ts';
+import { AppError } from '../../server/lib/errors.ts';
 
 const LIVE_TEST_MODEL = process.env.GROQ_TEST_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
