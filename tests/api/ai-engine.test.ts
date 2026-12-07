@@ -1282,8 +1282,8 @@ describe('workspace chat judgment prompt contract (deterministic provider)', () 
     });
     assert.match(prompt, /O sistema ficou indisponível para toda a equipe/);
     assert.match(prompt, /alterar a cor do painel/);
-    assert.match(prompt, /Recommendations must be proportional/i);
-    assert.match(prompt, /urgency.*sentiment|sentiment.*urgency/i);
+    assert.match(prompt, /Recommendation proportionality: prioritize actions according to the evidence-supported severity, breadth, recurrence and unresolved operational impact/i);
+    assert.match(prompt, /Assess urgency independently from sentiment/i);
     assert.match(prompt, /same-day contractual deadline|team-wide blockage/i);
   });
 
