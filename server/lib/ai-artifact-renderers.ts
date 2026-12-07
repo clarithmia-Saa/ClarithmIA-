@@ -614,7 +614,7 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     .replace(/\x60/g,"").replace(/<[^>]+>/g,"").trim());
   const tableRow=(line:string)=>line.trim().replace(/^\|/,"").replace(/\|$/,"").split(/(?<!\\)\|/).map(cell=>clean(cell.trim()));
   const markdownTable=(input:string[][])=>{
-    const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell))).slice(0,60);if(!rows.length)return;
+    const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell)));if(rows.length>60)throw new RangeError("PDF Markdown tables cannot exceed 60 rows per table; split the table into sections before export.");if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
     const draw=(cells:string[],isHeader:boolean)=>{
       const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))));
@@ -668,6 +668,8 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   document.rows.forEach((row,rowIndex)=>{
     const cells=document.columns.map((column,index)=>wrapPdfText(row?.[column.key],Math.max(8,Math.floor(((columnWidths[index]??tableWidth/document.columns.length)-9)/5.8))));
     const height=Math.max(38,Math.max(1,...cells.map(lines=>lines.length))*16+16);
+    const availableHeight=pageHeight-130;
+    if(height>availableHeight)throw new RangeError("A PDF evidence row is too tall to fit on one page; shorten or split the source cell before export.");
     if(y-height<66){newPage(true);evidenceHeader();}
     rect(left,y+4,tableWidth,height,rowIndex%2===0?"0.96 0.97 0.98 rg":"1 1 1 rg");
     cells.forEach((lines,col)=>lines.forEach((line,j)=>writeText(left+(columnOffsets[col]??0)+4,y-11-j*16,line,10.5)));
