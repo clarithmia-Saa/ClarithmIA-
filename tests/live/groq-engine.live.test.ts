@@ -29,9 +29,9 @@ it('validates real Groq calls through the ClarithmIA engine using synthetic scen
   const ask = async (message: string, context: unknown) => {
     try {
       const result = await answerWorkspaceQuestion(message, context, Date.now() + 28_000);
-      assert.match(result.model, /^groq\\//, 'the response must come from Groq, not a fallback');
+      assert.match(result.model, /^groq\//, 'the response must come from Groq, not a fallback');
       assert.ok(result.answer.trim().length > 30, 'Groq must return a substantive answer');
-      assert.ok(!/\\b(undefined|null)\\b/i.test(result.answer), 'the answer must not expose runtime placeholders');
+      assert.ok(!/\b(undefined|null)\b/i.test(result.answer), 'the answer must not expose runtime placeholders');
       return result.answer;
     } catch (error) {
       // Log safe provider diagnostics only; never log prompts, fixture content, or credentials.
