@@ -48,6 +48,7 @@ function csvValue(value: unknown): string {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
   try {
     const serialized = JSON.stringify(value);
+    if (typeof serialized !== "string") return "";
     if (serialized.length > MAX_CELL_LENGTH) throw new RangeError(`CSV cell exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
     return serialized;
   } catch (error) {
@@ -99,7 +100,8 @@ function excelCell(value: unknown, reference: string, style = 0): string {
   }
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${reference}"${styleAttr}><v>${value}</v></c>`;
   if (typeof value === "boolean") return `<c r="${reference}" t="b"${styleAttr}><v>${value ? 1 : 0}</v></c>`;
-  const text = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+  const serialized = value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+  const text = typeof serialized === "string" ? serialized : "";
   if (text.length > MAX_CELL_LENGTH) throw new RangeError(`XLSX cell exceeds the ${MAX_CELL_LENGTH} character safety limit.`);
   return `<c r="${reference}" t="inlineStr"${styleAttr}><is><t xml:space="preserve">${xmlEscape(text)}</t></is></c>`;
 }
