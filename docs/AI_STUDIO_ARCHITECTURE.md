@@ -139,3 +139,125 @@ Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, previe
 - Logs de runtime consultados no deployment não apresentaram erros `error` ou `fatal` na janela verificada.
 - Ainda não foi feita uma validação manual autenticada ponta a ponta com download real e abertura dos arquivos em Excel/LibreOffice e leitores PDF. Não declarar essa etapa concluída apenas com os testes automatizados.
 - Limitações atuais: formatos estruturados gerados pelo renderer são CSV, XLSX e PDF; PPTX, DOCX, PNG e HTML ainda não têm renderer estruturado. PDF/XLSX devem ser avaliados com arquivos representativos extensos e conteúdo multilíngue antes do acabamento final.
+
+
+## Nova fase autorizada — qualidade editorial, visual e apresentação adaptativa — 07/12/2026
+
+### Objetivo
+
+Evoluir o AI Studio de um gerador de arquivos estruturados para um sistema de produção de materiais contextualizados e prontos para comunicação. A IA define o que comunicar e para quem; um modelo editorial estruturado organiza o conteúdo; renderizadores determinísticos produzem o arquivo; validadores verificam o resultado antes da entrega.
+
+### Requisitos obrigatórios de conteúdo
+
+- **Idioma:** identificar o idioma predominante do contexto e respeitar o idioma solicitado pelo usuário. Não misturar idiomas sem motivo. Rótulos, títulos, subtítulos, gráficos e metadados visíveis devem acompanhar o idioma escolhido.
+- **Fidelidade:** não inventar números, percentuais, amostras, tendências, citações, classificações ou conclusões. Cada afirmação quantitativa deve ser rastreável aos dados/snapshot. Sinalizar amostras pequenas, parciais, limitações e incerteza.
+- **Não repetição:** detectar duplicação de tópicos, conclusões, recomendações e parágrafos sem função. Não eliminar repetições legítimas que sejam necessárias para clareza ou referência.
+- **Hierarquia editorial:** distinguir título, subtítulo, seção, semitítulo, parágrafo, lista, classificação, tabela e nota. Nenhum semitítulo deve ficar visualmente colado ao texto anterior ou seguinte.
+- **Organização:** listas devem ter separação e recuo consistentes; classificações devem ser legíveis; blocos de texto devem ter largura e espaçamento adequados.
+- **Privacidade:** preservar sanitização atual; não incluir nomes, contatos, dados pessoais, texto bruto ou identificadores de feedback sem autorização e necessidade explícitas.
+
+### Requisitos obrigatórios de composição
+
+- Quebra automática de linhas e palavras quando apropriado, sem texto cortado, sobreposto ou fora das margens.
+- Espaçamento consistente entre títulos, subtítulos, parágrafos, listas, tabelas e gráficos.
+- Evitar títulos órfãos no final de páginas, linhas isoladas, tabelas partidas de forma ilegível e páginas vazias ou quase vazias.
+- Paginação automática, cabeçalhos/rodapés consistentes e numeração quando aplicável.
+- Dimensionamento semântico de colunas, células, fontes, gráficos e imagens.
+- Não truncar conteúdo silenciosamente. Se não for possível corrigir, bloquear a entrega ou informar claramente a limitação.
+- Validar o arquivo renderizado, não apenas o texto de origem ou o código gerador.
+
+### Adaptação por formato e dispositivo
+
+- **HTML:** responsividade real para celular e computador; layout fluido, tipografia escalável, tabelas utilizáveis em telas estreitas e gráficos adaptáveis.
+- **PDF:** páginas com dimensões fixas; otimizar tipografia, margens, escala e legibilidade em leitores móveis e desktop. Não prometer reflow responsivo.
+- **PPTX:** slides com conteúdo proporcional, fontes legíveis, margens seguras e sem elementos fora do canvas; a experiência final também depende do aplicativo leitor.
+- **XLSX:** larguras e alturas semânticas, wrap text, cabeçalhos congelados, filtros e organização de abas; considerar visualização em telas menores.
+- **CSV:** preservar integridade tabular, cabeçalhos, codificação e compatibilidade. Não inserir rodapés ou linhas de branding que contaminem os dados.
+- **DOCX/PNG:** quando implementados, aplicar regras específicas de paginação/legibilidade ou dimensões/resolução adequadas.
+
+### Identidade ClarithmIA em todos os formatos
+
+- Todo formato gerado deve manter uma menção discreta, correta e reconhecível a **ClarithmIA**.
+- PDF/DOCX: rodapé e/ou capa/cabeçalho conforme o tipo de material.
+- PPTX: identificação inicial e rodapé discreto nos slides, sem competir com o conteúdo.
+- XLSX: identificação na primeira aba e/ou metadados/rodapé apropriado.
+- HTML: cabeçalho ou rodapé discreto.
+- PNG: assinatura discreta incorporada à composição.
+- CSV: identificação em metadado compatível quando disponível; não adicionar linhas que prejudiquem a leitura/importação tabular.
+- A identidade não deve ser tratada como propaganda nem comprometer o espaço útil.
+
+### Personalização inteligente
+
+O plano editorial deve considerar:
+1. contexto e tipo de feedback;
+2. público-alvo provável (diretoria, equipe, clientes, criadores, usuários etc.);
+3. finalidade (informar, decidir, planejar, apresentar resultados);
+4. idioma e tom;
+5. profundidade e nível técnico;
+6. sequência narrativa, seções, gráficos e perfil visual.
+
+O público/finalidade não podem ser inferidos como fatos quando a evidência for insuficiente. O plano deve registrar confiança e permitir correção pelo usuário. A IA deve produzir um contrato estruturado validável (por exemplo: audience, purpose, language, tone, depth, sections, visualProfile, charts e evidenceRefs). O renderer não deve executar HTML/código arbitrário gerado pelo modelo.
+
+### Núcleo compartilhado de qualidade
+
+Criar uma camada comum de validação editorial e de evidências, seguida por validadores específicos de formato:
+- validação de idioma e consistência de rótulos;
+- detecção de duplicações semânticas;
+- verificação de números e afirmações contra o snapshot;
+- validação da hierarquia de títulos e blocos;
+- detecção de overflow, clipping, sobreposição, quebras ruins e páginas órfãs;
+- validação da presença da marca ClarithmIA;
+- inspeção visual do artefato final em dimensões representativas de desktop e celular, quando o formato suportar;
+- correção automática limitada e nova renderização; falhas persistentes devem impedir a entrega ou gerar aviso explícito.
+
+### Plano de execução
+
+1. **Mapeamento preciso do código e contratos atuais:** localizar prompts, schemas, serviço de artefatos, renderizadores, UI e testes. Preservar segurança multi-tenant e o fluxo atual.
+2. **Núcleo editorial/qualidade:** especificar e implementar contrato estruturado, validações de conteúdo e regras comuns, sem alterar o banco se não houver necessidade.
+3. **PDF/XLSX/CSV:** reforçar os renderizadores existentes, paginação, quebras, idioma, identidade, dados e legibilidade. Manter compatibilidade e não regressão.
+4. **Personalização por público/finalidade:** adicionar planejamento adaptativo com confiança explícita e opção de correção manual.
+5. **HTML responsivo:** implementar renderer estruturado e experiência móvel/desktop.
+6. **PPTX e demais formatos:** adicionar renderizadores determinísticos próprios, reutilizando o núcleo de qualidade.
+7. **Validação:** testes unitários, testes de contrato, casos multilíngues, dados extensos, textos longos, conteúdo repetitivo, amostras pequenas, dados contraditórios, renderização visual e abertura em leitores comuns.
+8. **Liberação:** só considerar concluído após build/typecheck, testes, segurança/tenant isolation, integridade dos arquivos e validação visual. Registrar limitações residuais.
+
+### Critérios mínimos de aceite
+
+- Idioma correto e consistente em conteúdo e elementos visuais.
+- Nenhum dado ou conclusão fabricada.
+- Nenhuma repetição desnecessária conhecida após a etapa de qualidade.
+- Títulos, subtítulos, classificações, tópicos e listas com hierarquia e espaçamento adequados.
+- Nenhum texto/elemento cortado, sobreposto ou fora dos limites detectável pelo validador.
+- Paginação e tabelas legíveis, sem quebras problemáticas conhecidas.
+- HTML responsivo em viewport móvel e desktop; demais formatos otimizados conforme suas propriedades reais.
+- Menção ClarithmIA presente em todos os formatos, sem corromper dados tabulares.
+- Falhas não corrigíveis são sinalizadas; nunca declarar qualidade garantida apenas porque a geração terminou.
+
+### Limitações a comunicar
+
+- Não é tecnicamente possível garantir aparência absolutamente idêntica em todos os sistemas operacionais, fontes e leitores de arquivos.
+- PDF e slides têm dimensões fixas; não oferecem o mesmo reflow responsivo de HTML.
+- CSV é um formato de dados, não um documento visual; a apresentação depende do aplicativo que o abre.
+- Formatos sem renderer estruturado permanecem indisponíveis até implementação e validação próprias.
+
+### Ideias comerciais e posicionamento
+
+- Posicionar o AI Studio como produção de materiais prontos para entendimento e decisão, não apenas exportação de dados.
+- Diferencial: apresentações que se adaptam ao público, ao contexto e à finalidade, mantendo evidências rastreáveis.
+- Possível mensagem: **“ClarithmIA — feedback transformado em conhecimento pronto para agir.”**
+- Possível mensagem complementar: **“Não entregamos apenas relatórios. Entregamos clareza para decidir.”**
+
+### Backlog de evolução
+
+- [ ] Contrato editorial estruturado e validado.
+- [ ] Validador de fidelidade de dados/evidências.
+- [ ] Detecção de repetição semântica.
+- [ ] Regras compartilhadas de hierarquia, espaçamento e composição.
+- [ ] Verificação visual automatizada de clipping/overflow.
+- [ ] Matriz de testes multilíngue e com textos longos.
+- [ ] Personalização de público, finalidade, tom e profundidade.
+- [ ] Revisão de PDF em leitores desktop e móveis.
+- [ ] Revisão de XLSX em Excel/LibreOffice e leitores móveis.
+- [ ] Renderer HTML responsivo.
+- [ ] Renderers PPTX, DOCX e PNG.
+- [ ] Branding ClarithmIA consistente em todos os formatos.
