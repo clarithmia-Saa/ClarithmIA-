@@ -261,3 +261,12 @@ Criar uma camada comum de validação editorial e de evidências, seguida por va
 - [ ] Renderer HTML responsivo.
 - [ ] Renderers PPTX, DOCX e PNG.
 - [ ] Branding ClarithmIA consistente em todos os formatos.
+
+
+### Primeira alteração aplicada nesta fase — 07/12/2026
+
+- Download CSV passa a incluir o prefixo `ClarithmIA - ` no nome do arquivo, preservando integralmente cabeçalhos, linhas e compatibilidade tabular.
+- O teste do serviço de artefatos foi ampliado para verificar a identificação ClarithmIA no nome do CSV baixado.
+- PDF e XLSX já possuem identificação ClarithmIA embutida nos seus renderizadores atuais; a revisão futura deverá verificar consistência de marca em todos os formatos.
+- Alterações aplicadas na `main`: commits `e09bce8`, `bc6e4d2`, `3bde99e` e `387c9ef`.
+- A validação automatizada desses commits ainda precisa ser confirmada. A consulta de execuções GitHub Actions associadas ao commit não retornou workflow de push; portanto, não declarar os novos testes aprovados sem execução verificável.
