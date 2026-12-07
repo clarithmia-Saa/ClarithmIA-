@@ -19,7 +19,7 @@ jobs:
   groq-live-validation:
     name: Validate ClarithmIA AI engine against live Groq
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROQ_TEST_MODEL: ${{ inputs.model }}
