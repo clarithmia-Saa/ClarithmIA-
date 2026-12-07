@@ -1,6 +1,6 @@
 # ClarithmIA Central AI Engine
 
-Status: core engine and Chat IA integration are implemented on `main`; deterministic CI is green. Live Groq request validation with synthetic data remains pending.
+Status: core engine and Chat IA integration are implemented on `main`; deterministic CI is green. Groq live diagnostics are optional and manual-only; they do not gate development, merge or release.
 Working branch: `main`.
 
 ## Product and architecture decisions
@@ -43,6 +43,14 @@ Optional:
 
 Do not store API keys in Git, source files, client environment variables, issues, or logs.
 
+## Chat IA — current behavior and next validation phase
+
+- The Chat UI restores its visible conversation from browser `sessionStorage`, scoped by the UI storage key. This is session/browser-local state, not durable server-side conversation history.
+- The Chat request currently sends the latest user message and optional artifact format; it does not send prior turns as conversation context. A follow-up question therefore must not be assumed to inherit the previous AI answer unless the relevant information is independently present in workspace feedback or knowledge evidence.
+- The answer is currently received as a completed HTTP response and then revealed with a client-side typewriter effect. This is visual progressive rendering, not provider/server token streaming.
+- Generated CSV/XLSX/PDF artifacts are persisted through the artifact endpoint; this does not mean the chat transcript itself is durably stored.
+- These limitations must be visible in internal validation notes and must be explicitly tested during the AI Studio capability phase before promising persistent multi-turn memory or real streaming.
+
 ## Important limitations and rollout notes
 
 1. Provider API keys are not present in source control. Real workspace calls require `GROQ_API_KEY`, `AI_GROQ_REAL_DATA_ENABLED=true` and `AI_GROQ_ZDR_CONFIRMED=true` only after Zero Data Retention has been verified in the provider console. Without these conditions, the engine fails closed rather than pretending heuristic output is an LLM response. Live validation must use synthetic data and a server-side test key; do not depend on Vercel Preview.
@@ -64,6 +72,9 @@ Do not store API keys in Git, source files, client environment variables, issues
 - Provider choice and privacy controls as an enterprise trust differentiator.
 
 ## Backlog / ideas on hold
+- Durable Chat conversations: server-side transcript persistence, workspace/user authorization, retention/deletion controls, and conversation list/restore.
+- Multi-turn context: bounded, sanitized recent-turn context with explicit token budgets and clear handling when earlier turns are omitted.
+- True streaming: incremental server/provider response streaming with cancellation, timeout handling and partial-response safety.
 
 - Workspace-wide semantic search and related-feedback graph.
 - Background analysis queue for newly ingested feedback.
