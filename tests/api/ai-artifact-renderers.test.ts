@@ -259,3 +259,33 @@ describe("Excel business workbook structure", () => {
     assert.ok(raw.includes("Distribuição por origem"));
   });
 });
+
+
+describe("AI Studio content-preservation safeguards", () => {
+  it("rejects oversized CSV and XLSX cells instead of silently truncating content", () => {
+    const oversized = "x".repeat(32_001);
+    assert.throws(() => renderCsv({
+      columns: [{ key: "note", label: "Nota" }],
+      rows: [{ note: oversized }],
+    }), /CSV cell exceeds/);
+    assert.throws(() => renderXlsx({
+      title: "Limite",
+      columns: [{ key: "note", label: "Nota" }],
+      rows: [{ note: oversized }],
+    }), /XLSX cell exceeds/);
+  });
+
+  it("preserves the end of long PDF narrative and evidence cells", () => {
+    const narrative = "Contexto ".repeat(1_700) + "NARRATIVE-END-MARKER";
+    const evidence = "Detalhe ".repeat(300) + "EVIDENCE-END-MARKER";
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório longo",
+      narrative,
+      columns: [{ key: "detail", label: "Detalhes" }],
+      rows: [{ detail: evidence }],
+    }));
+    assert.ok(pdf.includes("NARRATIVE-END-MARKER"));
+    assert.ok(pdf.includes("EVIDENCE-END-MARKER"));
+    assert.ok(pdf.includes("/Count "));
+  });
+});
