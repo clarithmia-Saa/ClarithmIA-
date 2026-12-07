@@ -110,14 +110,15 @@ async function supabaseFetch(path: string, init: RequestInit = {}): Promise<Resp
 }
 
 function contentDispositionFilename(title: string, extension: string): string {
-  // CSV is a data-interchange format: keep its rows/headers untouched and carry the brand in the downloaded filename. Other renderers embed the brand in the document itself.\n  const brandedTitle = extension === "csv" ? "ClarithmIA - " + title : title;\n  const filename = brandedTitle.replace(/[\\r\\n"]/g, "_") + "." + extension;
-  const fallback = filename.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^\\x20-\\x7e]/g, "_").replace(/[\\\\"]/g, "_");
+  // CSV is a data-interchange format: preserve its tabular contents and carry the brand in the downloaded filename.
+  const brandedTitle = extension === "csv" ? "ClarithmIA - " + title : title;
+  const filename = brandedTitle.replace(/[\r\n"]/g, "_") + "." + extension;
+  const fallback = filename.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7e]/g, "_").replace(/[\\"]/g, "_");
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) =>
     "%" + char.charCodeAt(0).toString(16).toUpperCase());
   return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
 }
-
 function requireUserSession(req: Request) {
   return requireSourcesAuth(req).then((identity) => {
     if (identity.source !== 'supabase_token' || !identity.userId) {
