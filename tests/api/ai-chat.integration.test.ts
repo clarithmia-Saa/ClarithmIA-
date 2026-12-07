@@ -48,11 +48,11 @@ describe('Chat IA API integration (deterministic provider)', () => {
   it('authenticates the workspace, loads only its feedback, redacts PII and returns the model answer', async () => {
     setupAI();
     let providerPrompt = '';
-    let feedbackQuery: URL | null = null;
+    const feedbackQueries: URL[] = [];
     const mock = mockFetch((url, init) => {
       if (url.pathname.endsWith('/rpc/search_knowledge_evidence')) return jsonResponse([]);
       if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') {
-        feedbackQuery = url;
+        feedbackQueries.push(url);
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
         assert.equal(url.searchParams.get('limit'), '250');
         assert.equal(url.searchParams.get('order'), 'created_at.desc');
@@ -100,7 +100,7 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.equal(payload.evidenceCount, 1);
     assert.equal(payload.evidenceScope, 'recent_sample');
     assert.equal(payload.evidenceMeta.totalFeedbackCount, 1);
-    assert.equal(feedbackQuery?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+    assert.equal(feedbackQueries[0]?.searchParams.get('organization_id'), 'eq.' + ORG_ID);
     assert.match(providerPrompt, /demora muito para carregar/);
     assert.match(providerPrompt, /recent_sample/);
     assert.match(providerPrompt, /\[email redacted\]/);
