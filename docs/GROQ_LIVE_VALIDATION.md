@@ -44,3 +44,13 @@ Each conversational scenario requires a non-empty answer from Groq; the structur
 ## Interpreting results
 
 A green run confirms that the configured Groq key/model can serve the four synthetic requests through the current engine code. It does not certify ZDR, production privacy terms, real-workspace authorization, Supabase integration, Vercel deployment, all languages, or overall answer quality. A failed assertion may reflect model output variation; inspect the sanitized failure and adjust the test expectation only when the underlying behavior is genuinely acceptable.
+
+
+## Rate-limit handling
+
+The live test retries Groq HTTP 429 responses up to four attempts. It honors the
+standard `Retry-After` response header when present; otherwise it parses the
+provider's human-readable retry guidance in seconds (or milliseconds), adds a
+small safety margin, and caps an individual wait at 30 seconds. The engine
+preserves the parsed `retryAfterMs` as safe error metadata. No retry path logs
+prompts, feedback fixtures, or API credentials.
