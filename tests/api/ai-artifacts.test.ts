@@ -81,6 +81,7 @@ describe('AI Studio artifact service', () => {
     const download = await artifacts(request('GET', '?id=' + body.artifact.id));
     assert.equal(download.status, 200);
     assert.equal(download.headers.get('content-type'), 'application/pdf');
+    assert.match(download.headers.get('content-disposition') ?? '', /filename="Weekly Report\\.pdf"/);
     assert.equal(download.headers.get('x-artifact-sha256'), backend.getMetadata()?.content_sha256);
     assert.equal(new TextDecoder().decode(await download.arrayBuffer()), '%PDF-1.7 test artifact');
   });
