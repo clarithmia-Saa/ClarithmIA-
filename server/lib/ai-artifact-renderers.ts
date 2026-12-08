@@ -67,7 +67,7 @@ function escapeCell(value: unknown, delimiter: string): string {
 /** UTF-8 CSV with BOM, RFC 4180-compatible comma delimiter by default and formula-injection protection. */
 export function renderCsv(document: CsvDocument): Uint8Array {
   validateDocument(document, 'csv');
-  const delimiter = document.delimiter ?? (document.locale === 'pt-BR' ? ';' : ',');
+  const delimiter = document.delimiter ?? ',';
   const normalizeDate = (column: CsvColumn, value: unknown): unknown => {
     if (typeof value !== 'string' || !/(?:date|data|timestamp|created_at|received_at|period|per[ií]odo)/i.test(column.key + ' ' + column.label)) return value;
     const trimmed = value.trim();
@@ -463,7 +463,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const sentimentRange = sentimentDataIndex >= 0 && dataRows.length ? excelColumn(sentimentDataIndex) + '2:' + excelColumn(sentimentDataIndex) + dataLastRow : '';
   const sentimentFormatting = sentimentRange ? '<conditionalFormatting sqref="' + sentimentRange + '">' + [
     { text: 'Positivo', dxf: 0 }, { text: 'Positive', dxf: 0 }, { text: 'Neutro', dxf: 1 }, { text: 'Neutral', dxf: 1 }, { text: 'Negativo', dxf: 2 }, { text: 'Negative', dxf: 2 }, { text: 'Misto', dxf: 3 }, { text: 'Mixed', dxf: 3 },
-  ].map((rule) => '<cfRule type="containsText" dxfId="' + rule.dxf + '" priority="' + (rule.dxf + 1) + '" operator="containsText" text="' + rule.text + '"><formula>NOT(ISERROR(SEARCH("' + rule.text + '",' + excelColumn(sentimentDataIndex) + '2)))</formula></cfRule>').join('') + '</conditionalFormatting>' : '';
+  ].map((rule, index) => '<cfRule type="containsText" dxfId="' + rule.dxf + '" priority="' + (index + 1) + '" operator="containsText" text="' + rule.text + '"><formula>NOT(ISERROR(SEARCH("' + rule.text + '",' + excelColumn(sentimentDataIndex) + '2)))</formula></cfRule>').join('') + '</conditionalFormatting>' : '';
   const dataSheet = dataSheetBase
     .replace('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">')
     .replace('</worksheet>', sentimentFormatting + '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>');
