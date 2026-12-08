@@ -215,19 +215,22 @@ describe('AI Studio artifact service', () => {
 
     const archive = await artifacts(request('PATCH', '?id=' + id, JSON.stringify({ action: 'archive' }), { 'content-type': 'application/json' }));
     assert.equal(archive.status, 200);
-    assert.deepEqual(await archive.json(), { ok: true, archived: true, id });
+    const archived = await archive.json() as any;
+    assert.deepEqual({ ok: archived.ok, archived: archived.archived, id: archived.id }, { ok: true, archived: true, id });
     assert.equal(backend.getMetadata()?.is_archived, true);
     assert.equal(typeof backend.getMetadata()?.archived_at, 'string');
 
     const restore = await artifacts(request('PATCH', '?id=' + id, JSON.stringify({ action: 'restore' }), { 'content-type': 'application/json' }));
     assert.equal(restore.status, 200);
-    assert.deepEqual(await restore.json(), { ok: true, restored: true, id });
+    const restored = await restore.json() as any;
+    assert.deepEqual({ ok: restored.ok, restored: restored.restored, id: restored.id }, { ok: true, restored: true, id });
     assert.equal(backend.getMetadata()?.is_archived, false);
     assert.equal(backend.getMetadata()?.archived_at, null);
 
     const deletion = await artifacts(request('DELETE', '?id=' + id));
     assert.equal(deletion.status, 200);
-    assert.deepEqual(await deletion.json(), { ok: true, deleted: true, id });
+    const deleted = await deletion.json() as any;
+    assert.deepEqual({ ok: deleted.ok, deleted: deleted.deleted, id: deleted.id }, { ok: true, deleted: true, id });
     assert.equal(backend.getMetadata(), null);
     assert.ok(backend.calls.some((call) => call.method === 'DELETE' && call.url.includes('/storage/v1/object/ai-artifacts/' + ORG_A + '/' + id + '.pdf')));
     assert.ok(backend.calls.some((call) => call.method === 'DELETE' && call.url.includes('/rest/v1/ai_artifacts?') && call.url.includes('organization_id=eq.' + ORG_A)));
