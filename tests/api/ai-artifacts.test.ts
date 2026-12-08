@@ -120,6 +120,7 @@ describe('AI Studio artifact service', () => {
     const backend = mockBackend();
     const document = {
       columns: [{ key: 'channel', label: 'Canal' }, { key: 'comment', label: 'Comentário' }, { key: 'value', label: 'Valor' }],
+      delimiter: ';' as const,
       rows: [
         { channel: 'Instagram', comment: 'Texto; com separador', value: '=1+1' },
         { channel: 'YouTube', comment: 'Disse "ótimo"', value: 12 },
