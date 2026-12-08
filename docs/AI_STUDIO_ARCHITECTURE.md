@@ -56,13 +56,13 @@ Regras:
 ## Integrações
 
 ### Chat IA
-O botão `+` abre o seletor de formato (não upload de arquivo externo). A seleção é um estado explícito da próxima solicitação e aparece como chip removível. O envio inclui `requestedFormat`; a resposta textual continua no chat e o artefato aparece anexado à mensagem. O arquivo também é registrado na biblioteca Reports.
+O botão `+` abre o seletor de formato (não upload de arquivo externo). A seleção é um estado explícito da próxima solicitação e aparece como chip removível. O envio inclui `requestedFormat`; a resposta textual continua no chat e o artefato aparece anexado à mensagem. O arquivo também é registrado na área de arquivos gerados do AI Studio.
 
 ### Reports
 Os controles atuais CSV/PDF são preservados na Central de Exportação do Reports. Exportações futuras devem chamar o serviço compartilhado do AI Studio e salvar o artefato na área de arquivos gerados do AI Studio, sem duplicar renderizadores. Reports também permite exportar o snapshot analítico sem começar uma conversa.
 
-### Biblioteca
-Filtro por formato/origem/período, nome, resumo, tamanho, data, versão, preview quando suportado e download autenticado. Permissões sempre limitadas ao workspace.
+### Arquivos gerados do AI Studio
+A área de arquivos do AI Studio reúne artefatos produzidos pelo Chat IA e pela Central de Exportação do Reports. Deve permitir filtro por formato/origem/período, nome, resumo, tamanho, data, versão, preview quando suportado e download autenticado. Arquivar, restaurar e excluir também pertencem a esta área. Permissões sempre limitadas ao workspace.
 
 ## Fases de implementação
 
