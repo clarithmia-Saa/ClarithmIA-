@@ -1228,8 +1228,9 @@ export async function answerWorkspaceQuestionWithArtifact(
       : evidence.scope === 'single_user_supplied_text' ? 'Exportação baseada em texto fornecido pelo usuário, não verificado como registro do workspace.'
         : analyzed > 0 ? analyzed + ' registros fornecidos para análise; a cobertura total do workspace não foi confirmada.'
           : 'Não foram carregados registros do workspace; a análise conversacional não representa dados históricos.';
-  const title = format === 'pdf' ? 'Relatório de feedbacks — ClarithmIA'
-    : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA' : 'Dados de feedbacks — ClarithmIA';
+  const title = format === 'pptx' ? 'Apresentação — ClarithmIA'
+    : format === 'pdf' ? 'Relatório de feedbacks — ClarithmIA'
+      : format === 'xlsx' ? 'Análise de feedbacks — ClarithmIA' : 'Dados de feedbacks — ClarithmIA';
   const cleanReportText = (value: string): string => value
     .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\u{1F3FB}-\u{1F3FF})*/gu, '')
     .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '')
