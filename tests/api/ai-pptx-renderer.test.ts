@@ -56,4 +56,37 @@ describe('PowerPoint artifact renderer', () => {
     assert.throws(() => renderPptx({ ...document, columns: Array.from({ length: 13 }, (_, i) => ({ key: 'c' + i, label: 'Column ' + i })) }), /12 columns/);
     assert.throws(() => renderPptx({ ...document, rows: Array.from({ length: 201 }, () => ({ topic: 'x', count: 1 })) }), /200 rows/);
   });
+
+  it('renders Reports snapshots as executive analytics, not conversational slides', () => {
+    const bytes = renderPptx({
+      title: 'Relatório executivo ClarithmIA',
+      sourceModule: 'reports',
+      summary: 'Relatório de 2026-12-01 — 2026-12-08 · 8 feedbacks',
+      columns: [
+        { key: 'section', label: 'Seção' }, { key: 'indicator', label: 'Indicador' },
+        { key: 'count', label: 'Quantidade' }, { key: 'percent', label: 'Percentual' },
+        { key: 'details', label: 'Detalhes' },
+      ],
+      rows: [
+        { section: 'Período', indicator: 'Intervalo', details: '2026-12-01 — 2026-12-08' },
+        { section: 'Indicadores', indicator: 'Total de feedbacks', count: 8 },
+        { section: 'Indicadores', indicator: 'Alta urgência', count: 2 },
+        { section: 'Indicadores', indicator: 'Críticos', count: 1 },
+        { section: 'Sentimento', indicator: 'Positivo', count: 3, percent: '37,5%' },
+        { section: 'Sentimento', indicator: 'Negativo', count: 2, percent: '25%' },
+        { section: 'Canais', indicator: 'YouTube', count: 8, percent: '100%' },
+        { section: 'Urgência', indicator: 'low', count: 7, percent: '87,5%' },
+        { section: 'Tendência diária', indicator: '2026-12-08', count: 8, details: 'Positivo: 3; Neutro: 3; Negativo: 2' },
+      ],
+    });
+    const files = unzipStored(bytes);
+    const slides = [...files.entries()].filter(([name]) => /^ppt\\/slides\\/slide\\d+\\.xml$/.test(name)).map(([, xml]) => xml).join(' ');
+    assert.match(slides, /Resumo executivo/);
+    assert.match(slides, /Distribuição de sentimento/);
+    assert.match(slides, /Distribuição por canal/);
+    assert.match(slides, /Distribuição de urgência/);
+    assert.match(slides, /Evolução no período/);
+    assert.match(slides, /Metodologia e limites/);
+    assert.doesNotMatch(slides, /Dados de referência/);
+  });
 });
