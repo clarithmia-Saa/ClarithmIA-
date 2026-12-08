@@ -600,6 +600,7 @@ const pt: Translation = {
       main: { title: 'Dashboard', desc: 'Métricas e visão geral de sentimento' },
       sources: { title: 'Integrações', desc: 'Conecte e gerencie seus canais' },
       reports: { title: 'Relatórios', desc: 'Resumos executivos e exportações' },
+      files: { title: 'Arquivos do AI Studio', desc: 'Materiais gerados, downloads e arquivos' },
       settings: { title: 'Workspace e equipe', desc: 'Perfil da empresa e membros' },
       billing: { title: 'Planos e assinatura', desc: 'Assinatura e faturas' },
     },
