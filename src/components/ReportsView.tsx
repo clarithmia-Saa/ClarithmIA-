@@ -390,7 +390,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
             <Download size={16} /> {t.reports.exportPdf}
           </button>
           <button className="reports-export-btn" type="button" onClick={handleExportXlsx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'xlsx'}>
-            <Download size={16} /> {pt ? 'Excel (.xlsx)' : 'Excel (.xlsx)'}
+            <Download size={16} /> {pt ? 'Exportar Excel (.Xlsx)' : 'Export Excel (.Xlsx)'}
           </button>
         </div>
         {exportStatus && <p className="reports-export-status" role="status">{exportStatus}</p>}
