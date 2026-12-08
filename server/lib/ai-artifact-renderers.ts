@@ -243,7 +243,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const reportTotal = reportMetricValue(/^(?:indicadores|metrics)$/i, /^(?:total de feedbacks|total feedback)$/i);
   const reportDistribution = (section: RegExp): Array<[string, number, number]> => reportMetricRows
     .filter((row) => section.test(row.section))
-    .map((row) => {
+    .map((row): [string, number, number] => {
       const count = Number(row.count);
       const safeCount = Number.isFinite(count) ? count : 0;
       const percentMatch = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(String(row.percent ?? "").trim());
@@ -251,8 +251,8 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
         : reportTotal ? safeCount / reportTotal : 0;
       return [row.indicator || "Não classificado", safeCount, Number.isFinite(fraction) ? fraction : 0];
     })
-    .filter((row) => row[1] > 0 || reportTotal === 0)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    .filter((row: [string, number, number]) => row[1] > 0 || reportTotal === 0)
+    .sort((a: [string, number, number], b: [string, number, number]) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const reportPositive = reportMetricValue(/^(?:sentimento|sentiment)$/i, /^(?:positivo|positive)$/i);
   const reportNegative = reportMetricValue(/^(?:sentimento|sentiment)$/i, /^(?:negativo|negative)$/i);
   const reportHighUrgency = reportMetricValue(/^(?:indicadores|metrics)$/i, /^(?:alta urgência|high urgency)$/i);
