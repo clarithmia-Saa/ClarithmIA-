@@ -67,7 +67,7 @@ function escapeCell(value: unknown, delimiter: string): string {
 /** UTF-8 CSV with BOM, RFC 4180-compatible comma delimiter by default and formula-injection protection. */
 export function renderCsv(document: CsvDocument): Uint8Array {
   validateDocument(document, 'csv');
-  const delimiter = document.delimiter ?? ',';
+  const delimiter = document.delimiter ?? (document.locale === 'pt-BR' ? ';' : ',');
   const normalizeDate = (column: CsvColumn, value: unknown): unknown => {
     if (typeof value !== 'string' || !/(?:date|data|timestamp|created_at|received_at|period|per[ií]odo)/i.test(column.key + ' ' + column.label)) return value;
     const trimmed = value.trim();
