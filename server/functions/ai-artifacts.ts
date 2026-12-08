@@ -277,7 +277,7 @@ export default createHandler({
           throw badRequest('INVALID_RENDER_DOCUMENT', 'A structured document is required.');
         }
         try {
-          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', { ...(document as ArtifactDocument), title: typeof renderInput.title === 'string' ? renderInput.title : (document as ArtifactDocument).title, summary: typeof renderInput.summary === 'string' ? renderInput.summary : (document as ArtifactDocument).summary, generatedAt: new Date().toISOString() });
+          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', { ...(document as ArtifactDocument), locale: renderInput.locale === 'en-US' || renderInput.locale === 'en-GB' || renderInput.locale === 'pt-BR' ? renderInput.locale : 'pt-BR', sourceModule: renderInput.source === 'reports' ? 'reports' : 'chat', title: typeof renderInput.title === 'string' ? renderInput.title : (document as ArtifactDocument).title, summary: typeof renderInput.summary === 'string' ? renderInput.summary : (document as ArtifactDocument).summary, generatedAt: new Date().toISOString() });
         } catch (error) {
           throw badRequest('INVALID_RENDER_DOCUMENT', error instanceof Error ? error.message : 'Document could not be rendered.');
         }
@@ -335,7 +335,12 @@ export default createHandler({
         id, organization_id: identity.orgId, created_by: identity.userId, title, summary,
         format, mime_type: spec.mime, storage_path: storagePath, file_size_bytes: bytes.byteLength,
         content_sha256: sha256, source_module: sourceModule, conversation_id: conversationId,
-        report_snapshot: snapshot, metadata: {},
+        report_snapshot: snapshot, metadata: {
+          editorialProfile: sourceModule === 'reports' ? 'reports_analytics' : 'chat_contextual',
+          locale: isRenderRequest && (renderInput.locale === 'en-US' || renderInput.locale === 'en-GB' || renderInput.locale === 'pt-BR') ? renderInput.locale : 'pt-BR',
+          rendererVersion: 2,
+          contentPurpose: sourceModule === 'reports' ? 'aggregated_analytics' : 'contextual_ai_response',
+        },
       };
       const insertResponse = await supabaseFetch('/rest/v1/ai_artifacts?select=id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,created_at,updated_at', {
         method: 'POST',
