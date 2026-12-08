@@ -262,7 +262,7 @@ export default createHandler({
       let renderInput: Record<string, unknown> = {};
       let bytes: Uint8Array;
       if (isRenderRequest) {
-        if (format !== 'csv' && format !== 'xlsx' && format !== 'pdf') {
+        if (format !== 'csv' && format !== 'xlsx' && format !== 'pdf' && format !== 'pptx') {
           throw badRequest('UNSUPPORTED_RENDER_FORMAT', 'This format does not have a renderer yet.');
         }
         const raw = await req.text();
@@ -277,7 +277,7 @@ export default createHandler({
           throw badRequest('INVALID_RENDER_DOCUMENT', 'A structured document is required.');
         }
         try {
-          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf', { ...(document as ArtifactDocument), locale: renderInput.locale === 'en-US' || renderInput.locale === 'en-GB' || renderInput.locale === 'pt-BR' ? renderInput.locale : 'pt-BR', sourceModule: renderInput.source === 'reports' ? 'reports' : 'chat', title: typeof renderInput.title === 'string' ? renderInput.title : (document as ArtifactDocument).title, summary: typeof renderInput.summary === 'string' ? renderInput.summary : (document as ArtifactDocument).summary, generatedAt: new Date().toISOString() });
+          bytes = renderArtifact(format as 'csv' | 'xlsx' | 'pdf' | 'pptx', { ...(document as ArtifactDocument), locale: renderInput.locale === 'en-US' || renderInput.locale === 'en-GB' || renderInput.locale === 'pt-BR' ? renderInput.locale : 'pt-BR', sourceModule: renderInput.source === 'reports' ? 'reports' : 'chat', title: typeof renderInput.title === 'string' ? renderInput.title : (document as ArtifactDocument).title, summary: typeof renderInput.summary === 'string' ? renderInput.summary : (document as ArtifactDocument).summary, generatedAt: new Date().toISOString() });
         } catch (error) {
           throw badRequest('INVALID_RENDER_DOCUMENT', error instanceof Error ? error.message : 'Document could not be rendered.');
         }
