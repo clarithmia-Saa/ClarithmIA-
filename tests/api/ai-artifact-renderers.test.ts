@@ -13,7 +13,7 @@ describe("AI Studio deterministic renderers", () => {
   it("renders UTF-8 CSV with a real BOM, explicit regional semicolon delimiters and CRLF", () => {
     const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv(document));
     assert.ok(csv.startsWith("\uFEFF"));
-    assert.equal(csv, '\uFEFFNome;Observação\r\nAna;"Disse ""ótimo""; revisar"\r\n\'=1+1;texto\r\n');
+    assert.equal(csv, '\uFEFFNome;Observação;Sentimento\r\nAna;"Disse ""ótimo""; revisar";Positivo\r\n\'=1+1;texto;Negativo\r\n');
   });
 
   it("neutralizes formula-like values while preserving numeric cells", () => {
