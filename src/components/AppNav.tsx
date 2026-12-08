@@ -2,13 +2,14 @@ import { useEffect } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 
-export const MENU_DESTINATIONS = ['sources', 'inbox', 'reports', 'billing'] as const;
+export const MENU_DESTINATIONS = ['sources', 'inbox', 'reports', 'files', 'billing'] as const;
 type MenuDestination = (typeof MENU_DESTINATIONS)[number];
 
 const MENU_ICONS: Record<MenuDestination, IconName> = {
   sources: 'plug',
   inbox: 'inbox',
   reports: 'fileText',
+  files: 'fileText',
   billing: 'card',
 };
 
