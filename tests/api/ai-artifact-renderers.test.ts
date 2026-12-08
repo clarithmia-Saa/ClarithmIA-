@@ -83,6 +83,48 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("Resposta contextual"));
   });
 
+  it("writes differential styles in OOXML schema order for Excel compatibility", () => {
+    const raw = new TextDecoder().decode(renderXlsx(document));
+    const dxfs = [...raw.matchAll(/<dxf>([\\s\\S]*?)<\\/dxf>/g)].map((match) => match[1] ?? "");
+    assert.equal(dxfs.length, 4);
+    for (const dxf of dxfs) assert.ok(dxf.indexOf("<font>") >= 0 && dxf.indexOf("<font>") < dxf.indexOf("<fill>"));
+  });
+
+  it("renders Reports aggregate snapshots without counting metric rows as feedbacks", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Relatório ClarithmIA",
+      sourceModule: "reports",
+      summary: "Relatório de 2026-12-01 — 2026-12-08 · 8 feedbacks",
+      columns: [
+        { key: "section", label: "Seção" }, { key: "indicator", label: "Indicador" },
+        { key: "count", label: "Quantidade" }, { key: "percent", label: "Percentual" },
+        { key: "details", label: "Detalhes" },
+      ],
+      rows: [
+        { section: "Período", indicator: "Intervalo", details: "2026-12-01 — 2026-12-08" },
+        { section: "Indicadores", indicator: "Total de feedbacks", count: 8 },
+        { section: "Indicadores", indicator: "Alta urgência", count: 2 },
+        { section: "Indicadores", indicator: "Críticos", count: 1 },
+        { section: "Sentimento", indicator: "Positivo", count: 3, percent: "37,5%" },
+        { section: "Sentimento", indicator: "Neutro", count: 3, percent: "37,5%" },
+        { section: "Sentimento", indicator: "Negativo", count: 2, percent: "25%" },
+        { section: "Canais", indicator: "YouTube", count: 8, percent: "100%" },
+      ],
+    }));
+    assert.ok(raw.includes('name="Painel executivo"'));
+    assert.ok(raw.includes('name="Análise"'));
+    assert.ok(raw.includes('name="Dados"'));
+    assert.ok(raw.includes('name="Metodologia"'));
+    assert.ok(raw.includes("Feedbacks no período"));
+    assert.ok(raw.includes("Linhas de métricas exportadas"));
+    assert.ok(raw.includes("Distribuição por canal"));
+    assert.ok(raw.includes("ReportSnapshot"));
+    assert.ok(!raw.includes("Feedbacks legítimos analisados"));
+    assert.ok(!raw.includes("Classificação do registro"));
+    assert.ok(raw.includes("não são registros individuais de feedback"));
+    assert.ok(raw.includes("<v>8</v>"));
+  });
+
   it("omits drawing content types when no native charts are generated", () => {
     const raw = new TextDecoder().decode(renderXlsx({
       title: "Exportação sem dimensões analíticas",
