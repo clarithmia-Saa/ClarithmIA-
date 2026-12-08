@@ -217,6 +217,59 @@ test('AI artifact create, download integrity and cross-tenant isolation', { skip
 });
 
 
+test('Reports XLSX export persists in AI Studio and supports preview, download, archive, restore and delete', { skip: !required && skipReason }, async () => {
+  const created = await request(
+    '/api/ai/artifacts?format=xlsx', tokenA, config.organizationA, 'POST',
+    JSON.stringify({
+      title: 'Reports integration lifecycle verification',
+      summary: 'Synthetic Reports export lifecycle test',
+      source: 'reports',
+      document: {
+        title: 'Reports integration lifecycle verification',
+        columns: [{ key: 'section', label: 'Section' }, { key: 'indicator', label: 'Indicator' }, { key: 'count', label: 'Count' }],
+        rows: [{ section: 'Metrics', indicator: 'Total feedback', count: 42 }],
+      },
+      snapshot: { periodFrom: '2026-12-01', periodTo: '2026-12-08', timezone: 'UTC', totalFeedback: 42, formatVersion: 1 },
+    }),
+    'application/json',
+  );
+  assert.equal(created.status, 201, `Reports XLSX artifact creation failed: ${await responseDiagnostic(created)}`);
+  const body = await expectJson(created);
+  const artifact = body.artifact as Record<string, unknown>;
+  assert.equal(artifact.format, 'xlsx');
+  assert.equal(artifact.source_module, 'reports');
+  assert.equal(typeof artifact.id, 'string');
+  const id = artifact.id as string;
+  try {
+    const listed = await request('/api/ai/artifacts?limit=100', tokenA, config.organizationA);
+    assert.equal(listed.status, 200);
+    const listBody = await expectJson(listed);
+    assert.ok((listBody.artifacts as Array<Record<string, unknown>>).some((item) => item.id === id && item.source_module === 'reports'));
+    const downloaded = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA);
+    assert.equal(downloaded.status, 200, `Reports XLSX download failed: ${await responseDiagnostic(downloaded)}`);
+    assert.equal(downloaded.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const bytes = new Uint8Array(await downloaded.arrayBuffer());
+    assert.equal(bytes[0], 0x50);
+    assert.equal(bytes[1], 0x4b);
+    const archived = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA, 'PATCH', JSON.stringify({ action: 'archive' }), 'application/json');
+    assert.equal(archived.status, 200, `Artifact archive failed: ${await responseDiagnostic(archived)}`);
+    const archivedList = await request('/api/ai/artifacts?archived=true&limit=100', tokenA, config.organizationA);
+    assert.equal(archivedList.status, 200);
+    const archivedBody = await expectJson(archivedList);
+    assert.ok((archivedBody.artifacts as Array<Record<string, unknown>>).some((item) => item.id === id));
+    const restored = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA, 'PATCH', JSON.stringify({ action: 'restore' }), 'application/json');
+    assert.equal(restored.status, 200, `Artifact restore failed: ${await responseDiagnostic(restored)}`);
+    const preview = await request('/api/ai/artifacts?id=' + encodeURIComponent(id) + '&preview=true', tokenA, config.organizationA);
+    assert.equal(preview.status, 200, `Artifact retrieval after restore failed: ${await responseDiagnostic(preview)}`);
+    const removed = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA, 'DELETE');
+    assert.equal(removed.status, 200, `Artifact delete failed: ${await responseDiagnostic(removed)}`);
+    const missing = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA);
+    assert.equal(missing.status, 404, 'Deleted artifact must no longer be retrievable');
+  } finally {
+    const cleanup = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA, 'DELETE');
+    assert.ok(cleanup.status === 200 || cleanup.status === 404, `Artifact cleanup failed with HTTP ${cleanup.status}`);
+  }
+});
 test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async (t) => {
   const statusResponse = await request('/api/ai', tokenA, config.organizationA);
   assert.equal(statusResponse.status, 200, `AI provider status failed: ${await responseDiagnostic(statusResponse)}`);
