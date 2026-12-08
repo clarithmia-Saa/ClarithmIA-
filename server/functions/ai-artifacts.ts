@@ -226,12 +226,17 @@ export default createHandler({
 
       const limitRaw = Number(url.searchParams.get('limit') ?? 50);
       const limit = Number.isInteger(limitRaw) ? Math.min(100, Math.max(1, limitRaw)) : 50;
+      const offsetRaw = Number(url.searchParams.get('offset') ?? 0);
+      if (!Number.isSafeInteger(offsetRaw) || offsetRaw < 0 || offsetRaw > 1_000_000) {
+        throw badRequest('INVALID_ARTIFACT_OFFSET', 'Artifact pagination offset is invalid.');
+      }
       const query = new URLSearchParams({
         select: 'id,title,summary,format,mime_type,file_size_bytes,content_sha256,source_module,conversation_id,metadata,created_at,updated_at,archived_at',
         organization_id: 'eq.' + identity.orgId,
         is_archived: url.searchParams.get('archived') === 'true' ? 'eq.true' : 'eq.false',
         order: url.searchParams.get('archived') === 'true' ? 'archived_at.desc' : 'created_at.desc',
-        limit: String(limit),
+        limit: String(limit + 1),
+        offset: String(offsetRaw),
       });
       const format = url.searchParams.get('format');
       if (format) {
@@ -239,8 +244,10 @@ export default createHandler({
         query.set('format', 'eq.' + format);
       }
       const response = await supabaseFetch('/rest/v1/ai_artifacts?' + query.toString());
-      const artifacts = await upstreamJson<Array<Record<string, unknown>>>(response, 'Supabase artifact library');
-      return { body: { artifacts, count: artifacts.length } };
+      const rows = await upstreamJson<Array<Record<string, unknown>>>(response, 'Supabase artifact library');
+      const hasMore = rows.length > limit;
+      const artifacts = hasMore ? rows.slice(0, limit) : rows;
+      return { body: { artifacts, count: artifacts.length, hasMore, nextOffset: hasMore ? offsetRaw + artifacts.length : null } };
     }
 
     if (req.method === 'POST') {
