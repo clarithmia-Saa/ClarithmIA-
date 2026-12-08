@@ -15,8 +15,60 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
   const para=(text:string,size=1800,color='263D4A',bold=false,bullet=false)=>'<a:p>'+(bullet?'<a:pPr marL="285750" indent="-190500"><a:buChar char="•"/></a:pPr>':'<a:pPr/>')+'<a:r><a:rPr lang="pt-BR" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Aptos"/></a:rPr><a:t xml:space="preserve">'+esc(text)+'</a:t></a:r><a:endParaRPr lang="pt-BR" sz="'+size+'"/></a:p>';
   const box=(id:number,name:string,x:number,y:number,w:number,h:number,body:string,fill?:string)=>'<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'+(fill?'<a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill>':'<a:noFill/>')+'<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" anchor="t" lIns="150000" rIns="120000" tIns="90000"/><a:lstStyle/>'+body+'</p:txBody></p:sp>';
   const slide=(title:string,items:string[],cover=false)=>{const bg=cover?'102A3A':'F7F9FA',accent='147D83';let s=box(2,'Background',0,0,W,H,para('',100,'FFFFFF'),bg);if(cover){s+=box(3,'Brand',750000,1050000,10500000,500000,para('CLARITHMIA  /  INSIGHTS',1400,'77D4D0',true));s+=box(4,'Title',750000,1950000,10500000,2000000,para(title,3400,'FFFFFF',true));s+=box(5,'Subtitle',800000,4300000,10000000,900000,para(items[0]||'Inteligência de feedback para decisões melhores',1900,'D9E5E9'));}else{s+=box(3,'Accent',0,0,W,100000,para('',100,'FFFFFF'),accent);s+=box(4,'Section',650000,420000,10500000,300000,para('CLARITHMIA  /  APRESENTAÇÃO',1000,accent,true));s+=box(5,'Title',650000,850000,10800000,850000,para(title,2700,'173342',true));s+=box(6,'Content',700000,1850000,10600000,4200000,items.slice(0,8).map(x=>para(x,1650,'344955',false,true)).join(''));s+=box(7,'Footer',650000,6380000,10500000,250000,para('Material baseado nas evidências disponíveis',900,'71828B'));}return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="'+A+'" xmlns:r="'+R+'" xmlns:p="'+P+'"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';};
-  const narrative=(document.narrative||document.summary||'').replace(/\r/g,'').split('\n');const sections:Array<{title:string;items:string[]}>=[];let section={title:'Visão geral',items:[] as string[]};const flush=()=>{if(section.items.length)sections.push(section);};for(const raw of narrative){const line=raw.trim();if(!line)continue;const h=line.match(/^#{1,6}\s+(.+)$/);if(h){flush();section={title:(h[1] ?? 'Seção').replace(/[*_]/g,''),items:[]};}else{section.items.push(line.replace(/^[-*+]\s+/,'').replace(/^\d+[.)]\s+/,'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/[*_`]/g,'').slice(0,420));if(section.items.length===8){flush();section={title:'Continuação',items:[]};}}}flush();
-  const slides=[slide((document.title||'Apresentação ClarithmIA').slice(0,160),[document.summary||'Inteligência de feedback para decisões melhores'],true)];for(const part of sections){for(let i=0;i<part.items.length;i+=8)slides.push(slide(part.title,part.items.slice(i,i+8)));}if(document.columns.length&&document.rows.length){const cols=document.columns.slice(0,4);slides.push(slide('Dados de referência',[cols.map(c=>c.label).join(' | '),...document.rows.slice(0,9).map(row=>cols.map(c=>String(row?.[c.key]??'').replace(/\s+/g,' ').slice(0,60)).join(' | '))]));}slides.push(slide('Escopo e limitações',['A apresentação reflete somente os dados e evidências fornecidos ao processo.','Interpretações não verificadas devem ser tratadas como hipóteses.','Gerado pelo AI Studio da ClarithmIA.']));if(slides.length>30)throw new RangeError('PowerPoint exceeds the 30-slide safety limit.');
+  const isReportsSnapshot = document.sourceModule === 'reports'
+    && ['section','indicator','count','percent','details'].every(key => document.columns.some(column => column.key === key));
+  let slides: string[];
+  if (isReportsSnapshot) {
+    const rows = document.rows.map(row => ({
+      section: String(row.section ?? ''),
+      indicator: String(row.indicator ?? ''),
+      count: row.count == null || row.count === '' ? '' : String(row.count),
+      percent: String(row.percent ?? ''),
+      details: String(row.details ?? ''),
+    }));
+    const find = (section: RegExp, indicator: RegExp) => rows.find(row => section.test(row.section) && indicator.test(row.indicator));
+    const total = find(/^(indicadores|metrics)$/i, /^(total de feedbacks|total feedback)$/i);
+    const period = find(/^(período|period)$/i, /^(intervalo|range)$/i);
+    const filters = rows.filter(row => /^(filtros|filters)$/i.test(row.section));
+    const metrics = rows.filter(row => /^(indicadores|metrics)$/i.test(row.section));
+    const distributions = [
+      { title: 'Distribuição de sentimento', pattern: /^(sentimento|sentiment)$/i },
+      { title: 'Distribuição por canal', pattern: /^(canais|channels)$/i },
+      { title: 'Distribuição de urgência', pattern: /^(urgência|urgency)$/i },
+    ];
+    const summary = document.summary || 'Apresentação executiva baseada no snapshot carregado do Reports.';
+    slides = [slide((document.title || 'Relatório executivo ClarithmIA').slice(0,160), [
+      summary,
+      period?.details ? 'Período analisado: ' + period.details : 'Período conforme filtros do relatório',
+      'Fonte: snapshot analítico do Reports',
+    ], true)];
+    slides.push(slide('Resumo executivo', [
+      'Total de feedbacks: ' + (total?.count || 'Não disponível'),
+      ...metrics.filter(row => !/total de feedbacks|total feedback/i.test(row.indicator)).map(row => row.indicator + ': ' + (row.count || 'Não disponível')),
+      'Os indicadores refletem somente os dados agregados disponíveis no snapshot.',
+    ]));
+    if (filters.length) slides.push(slide('Escopo e filtros aplicados', filters.map(row => row.indicator + ': ' + (row.details || 'Todos'))));
+    for (const group of distributions) {
+      const items = rows.filter(row => group.pattern.test(row.section))
+        .map(row => row.indicator + ': ' + (row.count || '0') + (row.percent ? ' (' + row.percent + ')' : ''));
+      if (items.length) slides.push(slide(group.title, items));
+    }
+    const trendRows = rows.filter(row => /^(tendência diária|daily trend)$/i.test(row.section));
+    if (trendRows.length) {
+      const selected = trendRows.length <= 8 ? trendRows : Array.from({length:8},(_,i)=>trendRows[Math.round(i*(trendRows.length-1)/7)]).filter((row,i,a)=>a.indexOf(row)===i);
+      slides.push(slide('Evolução no período', selected.map(row => row.indicator + ': ' + row.count + ' feedbacks' + (row.details ? ' — ' + row.details : ''))));
+    }
+    slides.push(slide('Metodologia e limites', [
+      'Apresentação produzida exclusivamente a partir do snapshot carregado no Reports.',
+      'Os dados são agregados; feedbacks individuais não são incluídos.',
+      'Indicadores sem escala ou ciclo de medição verificado permanecem indisponíveis.',
+      'Não há nova consulta nem reprocessamento de análise durante a exportação.',
+    ]));
+  } else {
+    const narrative=(document.narrative||document.summary||'').replace(/\\r/g,'').split('\\n');const sections:Array<{title:string;items:string[]}>=[];let section={title:'Visão geral',items:[] as string[]};const flush=()=>{if(section.items.length)sections.push(section);};for(const raw of narrative){const line=raw.trim();if(!line)continue;const h=line.match(/^#{1,6}\\s+(.+)$/);if(h){flush();section={title:(h[1] ?? 'Seção').replace(/[*_]/g,''),items:[]};}else{section.items.push(line.replace(/^[-*+]\\s+/,'').replace(/^\\d+[.)]\\s+/,'').replace(/\\*\\*(.*?)\\*\\*/g,'$1').replace(/[*_`]/g,'').slice(0,420));if(section.items.length===8){flush();section={title:'Continuação',items:[]};}}}flush();
+    slides=[slide((document.title||'Apresentação ClarithmIA').slice(0,160),[document.summary||'Inteligência de feedback para decisões melhores'],true)];for(const part of sections){for(let i=0;i<part.items.length;i+=8)slides.push(slide(part.title,part.items.slice(i,i+8)));}if(document.columns.length&&document.rows.length){const cols=document.columns.slice(0,4);slides.push(slide('Dados de referência',[cols.map(c=>c.label).join(' | '),...document.rows.slice(0,9).map(row=>cols.map(c=>String(row?.[c.key]??'').replace(/\\s+/g,' ').slice(0,60)).join(' | '))]));}slides.push(slide('Escopo e limitações',['A apresentação reflete somente os dados e evidências fornecidos ao processo.','Interpretações não verificadas devem ser tratadas como hipóteses.','Gerado pelo AI Studio da ClarithmIA.']));
+  }
+  if(slides.length>30)throw new RangeError('PowerPoint exceeds the 30-slide safety limit.');
   const overrides=slides.map((_,i)=>'<Override PartName="/ppt/slides/slide'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>').join(''),ids=slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join(''),rels='<Relationship Id="rId1" Type="'+R+'/slideMaster" Target="slideMasters/slideMaster1.xml"/>'+slides.map((_,i)=>'<Relationship Id="rId'+(i+2)+'" Type="'+R+'/slide" Target="slides/slide'+(i+1)+'.xml"/>').join('');
   const root='http://schemas.openxmlformats.org/package/2006/relationships';const files=[
     {name:'[Content_Types].xml',content:'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+overrides+'</Types>'},
