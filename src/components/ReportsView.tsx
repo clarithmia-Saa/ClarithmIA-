@@ -85,7 +85,6 @@ function ReportsView({ t }: { t: Translation }) {
         .select('organization_id').eq('user_id', auth.user.id);
       if (membershipError || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
       const organizationId = memberships[0].organization_id;
-      setArtifactWorkspaceId(organizationId);
 
       const columns = [
         { key: 'section', label: pt ? 'Seção' : 'Section' },
@@ -136,7 +135,6 @@ function ReportsView({ t }: { t: Translation }) {
       anchor.href = objectUrl; anchor.download = title + '.' + format;
       anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-      await loadArtifacts();
       setExportStatus(pt ? 'Arquivo gerado e salvo nos arquivos do AI Studio.' : 'File generated and saved in AI Studio.');
     } catch (error) {
       setExportStatus(error instanceof Error ? error.message : (pt ? 'Não foi possível gerar o arquivo.' : 'Could not generate the file.'));
