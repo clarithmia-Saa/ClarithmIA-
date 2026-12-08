@@ -474,6 +474,7 @@ function Sidebar({
     { id: 'sources', label: t.dashboard.dataSources, icon: Database },
     { id: 'inbox', label: t.inbox.title, icon: Inbox },
     { id: 'reports', label: t.dashboard.reports, icon: FileText },
+    { id: 'files', label: t.appNav.items.files.title, icon: FileText },
     { id: 'billing', label: t.billing.title, icon: BillingNavIcon },
   ];
 
