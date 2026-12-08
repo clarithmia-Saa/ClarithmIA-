@@ -270,6 +270,27 @@ test('Reports XLSX export persists in AI Studio and supports preview, download, 
     assert.ok(cleanup.status === 200 || cleanup.status === 404, `Artifact cleanup failed with HTTP ${cleanup.status}`);
   }
 });
+test('Reports CSV export supports authenticated inline preview in AI Studio', { skip: !required && skipReason }, async () => {
+  const created = await request('/api/ai/artifacts?format=csv', tokenA, config.organizationA, 'POST', JSON.stringify({
+    title: 'Reports CSV preview verification', source: 'reports',
+    document: { title: 'Reports CSV preview verification', columns: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Value' }], rows: [{ metric: 'Feedback', value: 42 }] },
+  }), 'application/json');
+  assert.equal(created.status, 201, `Reports CSV artifact creation failed: ${await responseDiagnostic(created)}`);
+  const body = await expectJson(created);
+  const artifact = body.artifact as Record<string, unknown>;
+  const id = artifact.id as string;
+  try {
+    assert.equal(artifact.format, 'csv');
+    assert.equal(artifact.source_module, 'reports');
+    const preview = await request('/api/ai/artifacts?id=' + encodeURIComponent(id) + '&preview=true', tokenA, config.organizationA);
+    assert.equal(preview.status, 200, `Reports CSV preview failed: ${await responseDiagnostic(preview)}`);
+    assert.match(preview.headers.get('content-disposition') ?? '', /^inline;/i);
+    assert.match(await preview.text(), /Feedback/);
+  } finally {
+    const removed = await request('/api/ai/artifacts?id=' + encodeURIComponent(id), tokenA, config.organizationA, 'DELETE');
+    assert.ok(removed.status === 200 || removed.status === 404, `CSV preview artifact cleanup failed with HTTP ${removed.status}`);
+  }
+});
 test('Chat IA uses the configured real Groq provider with synthetic input', { skip: !required && skipReason }, async (t) => {
   const statusResponse = await request('/api/ai', tokenA, config.organizationA);
   assert.equal(statusResponse.status, 200, `AI provider status failed: ${await responseDiagnostic(statusResponse)}`);
