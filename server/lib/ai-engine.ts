@@ -1001,11 +1001,13 @@ export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf';
 /** Infers file requests from natural language; an explicit format always wins. */
 export function inferChatArtifactFormat(message: string): ChatArtifactFormat | null {
   const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const asksForDeliverable = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|exporte|exportar|create|generate|make|give me|send me|turn this into)\b/.test(text);
+  if (!asksForDeliverable) return null;
   if (/\b(csv|comma[- ]separated|valores separados por virgula)\b/.test(text)) return 'csv';
   if (/\b(xlsx|excel|planilha|spreadsheet)\b/.test(text)) return 'xlsx';
   if (/\b(pdf|portable document format)\b/.test(text)) return 'pdf';
-  const artifactNoun = /\b(arquivo|arquivos|file|files|documento|documentos|document|documents|apresentacao|apresentacoes|presentation|presentations|relatorio|relatorios|report|reports|dossie|dossiers)\b/.test(text);
-  const artifactAction = /\b(gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|me de|me envie|me entregue|entregue|transforme|transformar|exporte|exportar|create|generate|prepare|make|give me|send me|turn this into)\b/.test(text);
+  const artifactNoun = /\b(arquivo|arquivos|file|files|documento|documentos|document|documents|apresentacao|apresentacoes|presentation|presentations|relatorio|relatorios|report|reports|dossie|dossiers|dados|data)\b/.test(text);
+  const artifactAction = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|exporte|exportar|create|generate|prepare|make|give me|send me|turn this into)\b/.test(text);
   return artifactNoun && artifactAction ? 'pdf' : null;
 }
 export type ChatArtifactDocument = {
