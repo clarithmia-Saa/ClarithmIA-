@@ -4,7 +4,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
   if (!document || !Array.isArray(document.columns) || !Array.isArray(document.rows)) throw new TypeError('A structured presentation document is required.');
   if (document.columns.length > 12 || document.rows.length > 200) throw new RangeError('PowerPoint supports up to 12 columns and 200 rows.');
   const encoder = new TextEncoder();
-  const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c] ?? c)).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const esc = (value: unknown) => Array.from(String(value ?? '')).filter((char) => { const code = char.charCodeAt(0); return code === 9 || code === 10 || code === 13 || code >= 32; }).join('').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c] ?? c));
   const crc32 = (bytes: Uint8Array) => { let crc = 0xffffffff; for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; };
   const zip = (files: Array<{name:string; content:string}>) => {
     const local: Uint8Array[] = [], central: Uint8Array[] = []; let offset = 0;
