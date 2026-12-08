@@ -1003,6 +1003,7 @@ export function inferChatArtifactFormat(message: string): ChatArtifactFormat | n
   const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const asksForDeliverable = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|transforme|transformar|converta|converter|exporte|exportar|create|generate|make|give me|send me|turn this into)\b/.test(text);
   if (!asksForDeliverable) return null;
+  if (/\b(pptx|powerpoint|power point|slides?|apresentacao|apresentacoes|presentation|presentations)\b/.test(text)) return 'pptx';
   if (/\b(csv|comma[- ]separated|valores separados por virgula)\b/.test(text)) return 'csv';
   if (/\b(xlsx|excel|planilha|spreadsheet)\b/.test(text)) return 'xlsx';
   if (/\b(pdf|portable document format)\b/.test(text)) return 'pdf';
