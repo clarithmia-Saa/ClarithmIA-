@@ -629,3 +629,15 @@ Read-only SQL probes against TEST and PRIMARY used the same Portuguese-intent qu
 - Customer journey / digital experience: matching customer-journey and online-CX records.
 
 These probes demonstrate improved cross-language retrieval recall for the sampled concepts, not full multilingual quality. Some results remain metadata-only, and the patient query includes adjacent healthcare literature; relevance thresholds and broader language/domain evaluation remain future quality work. The code-level tests were added but could not be executed in the current environment.
+
+
+## Consumo pelo Chat IA e geração de materiais (2026-12-08)
+
+O fluxo de recuperação é executado pelo backend em cada solicitação de chat, com filtro pelo ID da organização ativa. O resultado não é uma base de conhecimento enviada para treinamento do Groq: é contexto recuperado do Supabase e injetado na solicitação do modelo a cada interação. O Chat IA usa Groq como provedor de geração para dados reais, conforme as regras de ZDR já configuradas.
+
+A geração de artefatos passou a incluir explicitamente esse mesmo contexto do Armazém de Conhecimento. Regras de uso:
+- Trechos de abstract só são enviados como evidência textual quando o registro e o trecho passam pela allowlist de licença e política de reutilização.
+- Referências `metadata_only` podem ser citadas como referências bibliográficas, mas não sustentam afirmações sobre resultados do estudo.
+- Evidência externa deve ficar separada de feedbacks do workspace; nunca deve ser descrita como opinião de clientes, criadores ou membros.
+- O Armazém é best-effort: indisponibilidade ou ausência de resultados não bloqueia o Chat IA nem autoriza alegar que pesquisa foi realizada.
+- A recuperação atual continua baseada em PostgreSQL full-text search, não embeddings semânticos.
