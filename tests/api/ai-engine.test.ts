@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -24,10 +24,37 @@ const validAnalysis = {
   details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['three-day wait'] }, confidenceNotes: [] },
 };
 
+describe('Chat IA artifact intent detection', () => {
+  it('defaults natural-language reports, presentations and generic files to PDF', () => {
+    for (const prompt of [
+      'Me dê o relatório',
+      'Crie uma apresentação',
+      'Prepare um arquivo com esses resultados',
+      'Transforme isso em documento',
+      'Generate a report',
+      'Make a presentation',
+    ]) assert.equal(inferChatArtifactFormat(prompt), 'pdf', prompt);
+  });
+
+  it('respects explicit CSV, Excel and PDF formats', () => {
+    assert.equal(inferChatArtifactFormat('Quero os dados em CSV'), 'csv');
+    assert.equal(inferChatArtifactFormat('Gere uma planilha Excel'), 'xlsx');
+    assert.equal(inferChatArtifactFormat('Prepare um relatório em PDF'), 'pdf');
+  });
+
+  it('does not convert ordinary informational questions into files', () => {
+    for (const prompt of ['Como está o workspace?', 'Explique o que é um relatório', 'Bom dia']) {
+      assert.equal(inferChatArtifactFormat(prompt), null, prompt);
+    }
+  });
+});
+
 describe('Chat IA workspace intent detection', () => {
   it('loads workspace evidence for natural audience questions without feedback keywords', () => {
     const prompts = [
       'O que nossos clientes estão dizendo sobre o atendimento?',
+      'Me dê o relatório',
+      'Prepare uma apresentação com os resultados',
       'Como nossa audiência reagiu ao último vídeo?',
       'Quais são as maiores dores dos usuários?',
       'O que os seguidores mais pedem?',
