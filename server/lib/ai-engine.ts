@@ -1006,14 +1006,14 @@ export async function answerWorkspaceQuestionWithArtifact(
   const dataRows = feedbacks.map((item) => {
     const analysis = record(item.analysis);
     const details = record(item.details ?? analysis.details);
-    const intentValue = item.intent ?? details.intent;
+    const intentValue = item.intent ?? details.intent ?? analysis.intent;
     const intentObject = record(intentValue);
     const intentRaw = typeof intentValue === 'string' ? intentValue : intentObject.label;
     const intentLabels: Record<string, string> = {
       complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio',
       feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro',
     };
-    const topicsValue = Array.isArray(item.topics) ? item.topics : analysis.topics;
+    const topicsValue = Array.isArray(item.topics) && item.topics.length > 0 ? item.topics : analysis.topics;
     const topics = Array.isArray(topicsValue)
       ? topicsValue.filter((topic): topic is string => typeof topic === 'string' && topic.trim().length > 0).slice(0, 5).join('; ')
       : '';
