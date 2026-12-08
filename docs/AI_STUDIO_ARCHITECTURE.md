@@ -417,8 +417,16 @@ O exportador de dados do Reports é uma ramificação funcional do AI Studio, n�
 - **Persistência:** os arquivos exportados pelo Reports continuam sendo produzidos pelo serviço central do AI Studio e salvos na biblioteca central, identificados com `source_module='reports'`. A Central de Exportação permanece responsável pela escolha e entrega imediata; a biblioteca AI Studio permanece responsável pela gestão posterior.
 - **Planejamento e revisão:** toda nova opção de formato ou capacidade adicionada ao AI Studio deve incluir uma verificação explícita de impacto no exportador Reports e vice-versa. Atualizar esta documentação e o roadmap conjunto no mesmo ciclo da implementação.
 
+### Separação obrigatória de propósito — PowerPoint Chat IA x Reports
+
+- **Chat IA:** apresentações editoriais criadas a partir de pedidos conversacionais, textos, análises, conhecimento e evidências contextualizadas pela conversa. A narrativa e a seleção de conteúdo pertencem ao fluxo conversacional.
+- **Reports:** apresentações executivas criadas exclusivamente a partir do snapshot analítico já carregado no Reports. Devem priorizar período/filtros, indicadores, distribuições, tendências e leitura executiva dos dados agregados. Não dependem de prompt ou histórico do Chat IA, não executam nova análise e não devem incluir feedbacks individuais que não estejam no snapshot.
+- **Infraestrutura compartilhada:** os dois fluxos podem reutilizar o renderer OOXML, identidade visual base, validações, limites e serviço central de persistência/download.
+- **Composição independente:** o perfil Reports deve ter pipeline de composição e estrutura narrativa próprios. Não é permitido tratar o PPTX do Reports como wrapper, cópia ou simples reaproveitamento do conteúdo gerado pelo Chat IA.
+- **Entrega e biblioteca:** o botão fica na Central de Exportação do Reports; o arquivo é baixado imediatamente e salvo na biblioteca central AI Studio com `source_module='reports'`.
+
 ### Pendência registrada
 
-- [ ] Adicionar PowerPoint (PPTX) como opção na Central de Exportação do Reports, integrando o snapshot analítico ao renderer/serviço compartilhado do AI Studio, persistindo o arquivo com origem Reports e mantendo o fluxo de download imediato e gestão posterior na biblioteca AI Studio.
+- [x] Adicionar PowerPoint (PPTX) como opção na Central de Exportação do Reports, integrando o snapshot analítico ao renderer/serviço compartilhado do AI Studio, persistindo o arquivo com origem Reports e mantendo o fluxo de download imediato e gestão posterior na biblioteca AI Studio. Implementação na branch `test/vercel-multitenant`; aguarda CI/Preview e validação funcional/visual.
 
 **Princípio:** Reports é uma ramificação de exportação do AI Studio. As interfaces podem ser distintas e os perfis de conteúdo podem variar, mas formatos e capacidades compartilháveis devem permanecer alinhados.
