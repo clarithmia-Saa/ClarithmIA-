@@ -175,7 +175,9 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
         const width = Math.max(10, widths[index] ?? 18);
         return Math.max(max, text.split(/\r?\n/).reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / Math.max(8, width - 3))), 0));
       }, 1);
-      const height = (header && rowIndex === 0) || section ? 30 : Math.min(180, Math.max(24, estimatedLines * 16 + 8));
+      const height = (header && rowIndex === 0) || section ? 30 : Math.max(24, estimatedLines * 16 + 8);
+      // Excel caps row height at roughly 409 points. Never silently clip wrapped content.
+      if (height > 400) throw new RangeError("XLSX row content exceeds the maximum readable row height; split the content into multiple rows or shorten it.");
       return `<row r="${rowIndex + 1}" ht="${height}" customHeight="1">${cells}</row>`;
     }).join("");
     const cols = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${Math.min(60, Math.max(10, width))}" customWidth="1"/>`).join("");
@@ -604,7 +606,11 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     const size=level<=2?18:15.5,leading=size*1.35;
     const wrapped=wrapPdfText(value,Math.max(18,Math.floor((tableWidth-20)/(size*0.52))));
     const keepWithNext = 100;
-    ensure(wrapped.length*leading+19+keepWithNext);y-=level===1?5:2;
+    const headingHeight = wrapped.length * leading + 19;
+    if (headingHeight + keepWithNext > pageHeight - 130) {
+      throw new RangeError("PDF heading is too long to fit safely on a page; shorten it or convert it to paragraph text.");
+    }
+    ensure(headingHeight+keepWithNext);y-=level===1?5:2;
     rect(left,y+8,3,Math.max(size+4,wrapped.length*leading),"0.12 0.43 0.48 rg");
     wrapped.forEach((line,index)=>{writeText(left+10,y-index*leading,line,size,"0.10 0.22 0.27 rg",true);});
     y-=wrapped.length*leading+9;
@@ -621,17 +627,33 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   const markdownTable=(input:string[][])=>{
     const rows=input.filter(row=>!row.every(cell=>/^:?-{3,}:?$/.test(cell)));if(rows.length>60)throw new RangeError("PDF Markdown tables cannot exceed 60 rows per table; split the table into sections before export.");if(!rows.length)return;
     const cols=Math.max(1,...rows.map(row=>row.length)),widths=Array.from({length:cols},()=>tableWidth/cols);
-    const draw=(cells:string[],isHeader:boolean)=>{
-      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(9,Math.floor(((widths[i] ?? tableWidth/cols)-10)/4.9))));
+    const measureRow=(cells:string[])=>{
+      const wrapped=Array.from({length:cols},(_,i)=>wrapPdfText(cells[i]??"",Math.max(4,Math.floor(((widths[i] ?? tableWidth/cols)-10)/5.8))));
       const height=Math.max(32,Math.max(...wrapped.map(lines=>lines.length))*15+14);
       if(height>pageHeight-130)throw new RangeError("A PDF Markdown table row is too tall to fit on one page; split or shorten the source row before export.");
+      return {wrapped,height};
+    };
+    const draw=(cells:string[],isHeader:boolean)=>{
+      const {wrapped,height}=measureRow(cells);
       ensure(height+2);
       rect(left,y+5,tableWidth,height,isHeader?"0.10 0.25 0.30 rg":"0.94 0.96 0.97 rg");
       let x=left;wrapped.forEach((lines,i)=>{lines.forEach((line,j)=>writeText(x+5,y-10-j*15,line,10.5,isHeader?"1 1 1 rg":"0.17 0.22 0.25 rg",isHeader));
         if(i>0)commands.push("0.78 0.83 0.85 RG",x+" "+(y-height+5)+" m "+x+" "+(y+5)+" l S");x+=(widths[i] ?? tableWidth/cols);});
       y-=height+2;
     };
-    draw(rows[0] ?? [],true);rows.slice(1).forEach(row=>draw(row,false));y-=7;
+    const tableHeader=rows[0] ?? [];
+    const headerHeight=measureRow(tableHeader).height;
+    draw(tableHeader,true);
+    rows.slice(1).forEach(row=>{
+      const rowHeight=measureRow(row).height;
+      if(y-rowHeight-2<66){
+        if(headerHeight+rowHeight+4>pageHeight-138)throw new RangeError("A PDF Markdown table header and row cannot fit together on a page; split or shorten the source content.");
+        newPage(true);
+        draw(tableHeader,true);
+      }
+      draw(row,false);
+    });
+    y-=7;
   };
   newPage();
   const narrativeSource=(document.narrative||document.summary||"").replace(/\r/g,"");
