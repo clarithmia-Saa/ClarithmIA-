@@ -1,7 +1,7 @@
 # AI Studio — arquitetura de produção de materiais
 
 Status: integração do AI Studio no Chat IA e Reports está na `main`. Build de produção, preflight de funções e testes automatizados do serviço de artefatos passaram. A validação manual de abertura/legibilidade em leitores comuns ainda está pendente.
-Branch de trabalho: `main`.
+Branch de trabalho desta evolução: `test/vercel-multitenant`.
 
 ## Decisão de produto
 
@@ -376,3 +376,18 @@ Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact se
 - Chat mantém os registros/evidências disponíveis e a narrativa contextual, sem forçar dados brutos desnecessários.
 - Nenhuma migration ou alteração de banco é necessária para esses campos; os metadados ficam no registro existente do artefato.
 - A fase ainda exige execução de testes no SHA final, CI, preflight de Vercel (limite de 12 funções) e inspeção dos arquivos em leitores reais. Não declarar validação final antes desses passos.
+
+
+## Evolução do Chat IA — solicitação natural de arquivos (2026-12-08)
+
+- O botão `+` permanece como atalho opcional; não é mais requisito para gerar arquivo.
+- Pedidos explícitos de relatório, apresentação, documento ou arquivo sem formato definido selecionam PDF por padrão.
+- Pedidos com formato explícito selecionam CSV, XLSX ou PDF. DOCX e PPTX permanecem indisponíveis até existirem renderizadores e validação próprios.
+- A detecção é conservadora: mencionar “Excel” ou “PDF” em uma pergunta informativa não deve, isoladamente, iniciar exportação.
+- O histórico recente da conversa é enviado ao backend para resolver referências como “transforme isso em apresentação”. O histórico é limitado e usado como contexto transitório, sem persistência adicional.
+- O artefato gerado pelo Chat IA é persistido em `ai_artifacts` com `source_module='chat'`, na mesma biblioteca central usada pelo Reports.
+- A geração usa a amostra tenant-scoped de feedbacks e mantém escopo, contagem e limitações explícitos.
+- O Armazém de Conhecimento agora também é serializado no prompt de relatórios: trechos licenciados podem sustentar evidência externa; metadados sem trecho são apenas referências e nunca podem ser apresentados como achados do artigo ou opiniões do workspace.
+- Groq recebe uma tentativa adicional limitada após HTTP 429 quando o cabeçalho Retry-After e o prazo de execução permitem. Falhas 429/5xx passam a exibir mensagens específicas em português.
+- Esta evolução não altera o número de funções Vercel nem exige nova migration Supabase.
+- A validação de build e testes automatizados deste commit ainda deve ser confirmada antes de declarar a etapa concluída.
