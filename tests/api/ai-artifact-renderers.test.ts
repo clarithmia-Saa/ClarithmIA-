@@ -44,6 +44,12 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("wrapText=\"1\""));
     assert.ok(raw.includes("customHeight=\"1\""));
     assert.ok(raw.includes("xl/styles.xml"));
+    // General presentation cells are intentionally neutral; the section/title style keeps its original dark fill.
+    assert.match(raw, /<xf numFmtId="0" fontId="1" fillId="2" borderId="1"[^>]*applyFill="1"/);
+    assert.match(raw, /<xf numFmtId="0" fontId="0" fillId="0" borderId="1"[^>]*applyBorder="1"[^>]*applyAlignment="1"><alignment vertical="top" wrapText="1"\/><\/xf>/);
+    assert.match(raw, /<xf numFmtId="10" fontId="0" fillId="0" borderId="1"[^>]*applyNumberFormat="1" applyBorder="1"/);
+    assert.doesNotMatch(raw, /<xf numFmtId="0" fontId="0" fillId="3"[^>]*applyFill="1"/);
+
     assert.ok(raw.includes("autoFilter"));
     assert.ok(raw.includes("xl/tables/table1.xml"));
     assert.ok(raw.includes('displayName="FeedbackData"'));
