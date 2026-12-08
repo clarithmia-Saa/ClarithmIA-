@@ -18,7 +18,7 @@ type Block = {
   actions?: readonly ActionItem[];
 };
 
-type ChatArtifact = { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null };
+type ChatArtifact = { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf' | 'pptx'; summary?: string | null };
 type Message = {
   id: number;
   role: Role;
@@ -93,13 +93,13 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
     try {
       const saved = sessionStorage.getItem(storageKey);
       if (!saved) return null;
-      const parsed = JSON.parse(saved) as { conversationId?: string; messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | null };
+      const parsed = JSON.parse(saved) as { conversationId?: string; messages?: Message[]; input?: string; mode?: ChatMode; requestedFormat?: 'csv' | 'xlsx' | 'pdf' | 'pptx' | null };
       return {
         conversationId: typeof parsed.conversationId === 'string' && parsed.conversationId.length <= 120 ? parsed.conversationId : crypto.randomUUID(),
         messages: Array.isArray(parsed.messages) ? parsed.messages.filter((item) => item && typeof item.id === 'number' && (item.role === 'user' || item.role === 'ai')) : [],
         input: typeof parsed.input === 'string' ? parsed.input : '',
         mode: parsed.mode === 'analytical' || parsed.mode === 'build' ? parsed.mode : 'analytical',
-        requestedFormat: parsed.requestedFormat === null || parsed.requestedFormat === 'csv' || parsed.requestedFormat === 'xlsx' || parsed.requestedFormat === 'pdf' ? parsed.requestedFormat : null,
+        requestedFormat: parsed.requestedFormat === null || parsed.requestedFormat === 'csv' || parsed.requestedFormat === 'xlsx' || parsed.requestedFormat === 'pdf' || parsed.requestedFormat === 'pptx' ? parsed.requestedFormat : null,
       };
     } catch { return null; }
   });
@@ -112,7 +112,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
   const [mode, setMode] = useState<ChatMode>(restoredChat?.mode ?? 'analytical');
   const [modeOpen, setModeOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
-  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | null>(restoredChat?.requestedFormat ?? null);
+  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx' | 'pdf' | 'pptx' | null>(restoredChat?.requestedFormat ?? null);
   const [downloadingArtifact, setDownloadingArtifact] = useState<string | null>(null);
   const [workspaceInitials, setWorkspaceInitials] = useState('WS');
   const [chatRestored] = useState(true);
@@ -335,7 +335,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
         body: JSON.stringify({ action: 'chat', message: prompt, history: conversationHistory, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
         cache: 'no-store',
       });
-      const payload = await response.json() as { answer?: string; evidenceScope?: string; evidenceCount?: number; evidenceMeta?: { totalFeedbackCount?: number | null; sampleIsComplete?: boolean; sampleDateRange?: { oldest: string; newest: string } | null }; artifact?: { format: 'csv' | 'xlsx' | 'pdf'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
+      const payload = await response.json() as { answer?: string; evidenceScope?: string; evidenceCount?: number; evidenceMeta?: { totalFeedbackCount?: number | null; sampleIsComplete?: boolean; sampleDateRange?: { oldest: string; newest: string } | null }; artifact?: { format: 'csv' | 'xlsx' | 'pdf' | 'pptx'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
       if (!response.ok || typeof payload.answer !== 'string') {
         throw new Error(payload.error?.message || (t.language === 'PT' ? 'Não foi possível obter uma resposta da IA.' : 'The AI could not complete your request.'));
       }
@@ -346,7 +346,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
           body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', locale: t.language === 'PT' ? 'pt-BR' : 'en-US', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
         });
-        const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
+        const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf' | 'pptx'; summary?: string | null }; error?: { message?: string } };
         if (!artifactResponse.ok || !artifactPayload.artifact?.id) {
           artifactSaveWarning = artifactPayload.error?.message || (t.language === 'PT' ? 'A resposta foi gerada, mas não foi possível salvar o arquivo na biblioteca.' : 'The answer was generated, but the file could not be saved to the library.');
         } else {
@@ -473,7 +473,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
               </button>
               {formatOpen && <div className="ai-format-menu" role="menu">
                 <div className="ai-format-menu-title">{t.language === 'PT' ? 'Gerar arquivo' : 'Generate a file'}</div>
-                {([{ id: 'pdf', label: 'PDF', detail: t.language === 'PT' ? 'Documento para leitura' : 'Reading document' }, { id: 'xlsx', label: 'Excel', detail: t.language === 'PT' ? 'Planilha editável' : 'Editable spreadsheet' }, { id: 'csv', label: 'CSV', detail: t.language === 'PT' ? 'Dados tabulares' : 'Tabular data' }] as const).map((option) => <button key={option.id} type="button" role="menuitemradio" aria-checked={requestedFormat === option.id} className={requestedFormat === option.id ? 'active' : ''} onClick={() => { setRequestedFormat(option.id); setFormatOpen(false); }}>
+                {([{ id: 'pdf', label: 'PDF', detail: t.language === 'PT' ? 'Documento para leitura' : 'Reading document' }, { id: 'xlsx', label: 'Excel', detail: t.language === 'PT' ? 'Planilha editável' : 'Editable spreadsheet' }, { id: 'csv', label: 'CSV', detail: t.language === 'PT' ? 'Dados tabulares' : 'Tabular data' }, { id: 'pptx', label: 'PowerPoint', detail: t.language === 'PT' ? 'Apresentação editável' : 'Editable presentation' }] as const).map((option) => <button key={option.id} type="button" role="menuitemradio" aria-checked={requestedFormat === option.id} className={requestedFormat === option.id ? 'active' : ''} onClick={() => { setRequestedFormat(option.id); setFormatOpen(false); }}>
                   <span className="ai-format-type">{option.label}</span><span className="ai-format-detail">{option.detail}</span>{requestedFormat === option.id && <Icon name="check" size={15} />}
                 </button>)}
                 <p>{t.language === 'PT' ? 'A IA responde no chat e salva o arquivo nos arquivos do AI Studio.' : 'The AI replies in chat and saves the file in AI Studio files.'}</p>
