@@ -390,7 +390,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
           <button className="reports-export-btn pdf" type="button" onClick={handleExportPdf} disabled={!reports || loading || exporting !== null}>
             <Download size={16} /> {t.reports.exportPdf}
           </button>
-          <button className="reports-export-btn" type="button" onClick={handleExportXlsx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'xlsx'}>
+          <button className="reports-export-btn xlsx" type="button" onClick={handleExportXlsx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'xlsx'}>
             <Download size={16} /> {pt ? 'Exportar Excel' : 'Export Excel'}
           </button>
           <button className="reports-export-btn pptx" type="button" onClick={handleExportPptx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'pptx'}>
