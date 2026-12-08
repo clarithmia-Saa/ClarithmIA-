@@ -1,3 +1,4 @@
+import { renderPptx } from './ai-pptx-renderer.ts';
 export type CsvColumn = { key: string; label: string };
 export type CsvDocument = { columns: CsvColumn[]; rows: Array<Record<string, unknown>>; delimiter?: ',' | ';' | '\\t'; includeBom?: boolean; locale?: 'pt-BR' | 'en-US' | 'en-GB' };
 export type ArtifactDocument = {
@@ -849,8 +850,9 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   return encoder.encode(pdf);
 }
 
-export function renderArtifact(format: "csv" | "xlsx" | "pdf", document: ArtifactDocument): Uint8Array {
+export function renderArtifact(format: "csv" | "xlsx" | "pdf" | "pptx", document: ArtifactDocument): Uint8Array {
   if (format === "csv") return renderCsv(document);
   if (format === "xlsx") return renderXlsx(document);
+  if (format === "pptx") return renderPptx(document);
   return renderPdf(document);
 }
