@@ -537,7 +537,7 @@ describe('central AI provider engine', () => {
     assert.ok(result.details?.confidenceNotes?.some((note) => /limited context/i.test(note)));
   });
 
-  it('uses authoritative workspace scope metadata and blocks cross-record claims for a verified single record', async () => {
+  it('uses authoritative workspace scope metadata and preserves supplied evidence when blocking cross-record claims', async () => {
     restoreEnv = setEnv({
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
@@ -557,8 +557,10 @@ describe('central AI provider engine', () => {
       note: 'Exactly one record was retrieved from this organization by ID and is verified.',
       feedbacks: [{ id: 2001, text: 'Corrida incrível!', recordVerified: true }],
     }, Date.now() + 7000);
-    assert.match(result.answer, /não vou apresentar afirmações sobre outros registros/i);
+    assert.match(result.answer, /não disponível nos campos persistidos/i);
+    assert.match(result.answer, /Corrida incrível!/i);
     assert.match(result.answer, /registro recuperado no workspace/i);
+    assert.doesNotMatch(result.answer, /outros feedbacks do workspace mostram/i);
     assert.equal(mock.calls.length, 1);
   });
 
