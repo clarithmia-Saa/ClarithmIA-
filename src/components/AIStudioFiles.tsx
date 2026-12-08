@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, Clock3, Download, FileText, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, Clock3, Download, Eye, FileText, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import type { Translation } from '@/i18n';
 import { getAuthToken } from '@/lib/supabase';
 
@@ -31,6 +31,11 @@ function AIStudioFiles({ t, organizationId }: Props) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<ArtifactItem | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewText, setPreviewText] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const loadFiles = useCallback(async () => {
     if (!organizationId) {
@@ -64,6 +69,40 @@ function AIStudioFiles({ t, organizationId }: Props) {
   }, [organizationId, pt]);
 
   useEffect(() => { void loadFiles(); }, [loadFiles]);
+
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+  async function preview(item: ArtifactItem) {
+    setPreviewItem(item);
+    setPreviewUrl(null);
+    setPreviewText(null);
+    setPreviewError(null);
+    if (!['pdf', 'html', 'png', 'csv'].includes(item.format.toLowerCase())) return;
+    setPreviewLoading(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) throw new Error('AUTH_REQUIRED');
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), {
+        headers: { authorization: 'Bearer ' + token, 'x-organization-id': organizationId ?? '' },
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error('ARTIFACT_PREVIEW_FAILED');
+      const blob = await response.blob();
+      if (item.format.toLowerCase() === 'csv') setPreviewText(await blob.text());
+      else setPreviewUrl(URL.createObjectURL(blob));
+    } catch (cause) {
+      setPreviewError(cause instanceof Error ? cause.message : 'ARTIFACT_PREVIEW_FAILED');
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
+  function closePreview() {
+    setPreviewItem(null);
+    setPreviewUrl(null);
+    setPreviewText(null);
+    setPreviewError(null);
+  }
 
   const formats = useMemo(() => Array.from(new Set(activeItems.map((item) => item.format.toLowerCase()))).sort(), [activeItems]);
   const currentItems = view === 'archived' ? archivedItems : activeItems;
@@ -180,7 +219,7 @@ function AIStudioFiles({ t, organizationId }: Props) {
               : (pt ? 'Nenhum arquivo gerado ainda. Use o botão + no Chat IA ou exporte um relatório.' : 'No generated files yet. Use the + button in Chat AI or export a report.')}</div>
         )}
       </section>
-      <p className="ai-studio-files-note">{pt ? 'Os arquivos permanecem privados e são exibidos conforme as permissões do workspace. A listagem atual mostra até 100 arquivos por estado.' : 'Files remain private and are shown according to workspace permissions. The current list displays up to 100 files per status.'}</p>
+      {previewItem && (\n        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closePreview(); }} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>\n          <section role="dialog" aria-modal="true" aria-labelledby="ai-studio-preview-title" style={{ width: 'min(100%, 980px)', height: 'min(88vh, 820px)', background: '#111820', border: '1px solid rgba(255,255,255,.14)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>\n            <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,.1)' }}>\n              <div style={{ minWidth: 0 }}><strong id="ai-studio-preview-title">{previewItem.title}</strong><small style={{ display: 'block', opacity: .65 }}>{previewItem.format.toUpperCase()} · {pt ? 'Origem: ' : 'Source: '}{previewItem.source_module === 'reports' ? 'Reports' : 'Chat IA'}</small></div>\n              <button type="button" onClick={closePreview} aria-label={pt ? 'Fechar visualização' : 'Close preview'}><X size={18} /></button>\n            </header>\n            <div style={{ flex: 1, minHeight: 0, overflow: 'auto', background: '#f5f6f8', color: '#17202a' }}>\n              {previewLoading ? <p role="status" style={{ padding: 24 }}>{pt ? 'Carregando visualização…' : 'Loading preview…'}</p>\n                : previewError ? <p role="alert" style={{ padding: 24 }}>{previewError}</p>\n                : previewItem.format.toLowerCase() === 'csv' ? <pre style={{ margin: 0, padding: 20, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', font: '12px/1.5 ui-monospace, monospace' }}>{previewText}</pre>\n                : previewUrl && previewItem.format.toLowerCase() === 'png' ? <img src={previewUrl} alt={previewItem.title} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', margin: 'auto', objectFit: 'contain' }} />\n                : previewUrl && ['pdf', 'html'].includes(previewItem.format.toLowerCase()) ? <iframe title={previewItem.title} src={previewUrl} sandbox={previewItem.format.toLowerCase() === 'html' ? '' : undefined} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />\n                : <p style={{ padding: 24 }}>{pt ? 'A visualização direta ainda não está disponível para este formato. Baixe o arquivo para abri-lo no aplicativo compatível.' : 'Inline preview is not available for this format yet. Download the file and open it in a compatible application.'}</p>}\n            </div>\n            <footer style={{ display: 'flex', justifyContent: 'flex-end', padding: 12, borderTop: '1px solid rgba(255,255,255,.1)' }}>\n              <button type="button" onClick={() => void download(previewItem)} disabled={busyId === previewItem.id}>{pt ? 'Baixar arquivo' : 'Download file'}</button>\n            </footer>\n          </section>\n        </div>\n      )}\n      <p className="ai-studio-files-note">{pt ? 'Os arquivos permanecem privados e são exibidos conforme as permissões do workspace. A listagem atual mostra até 100 arquivos por estado.' : 'Files remain private and are shown according to workspace permissions. The current list displays up to 100 files per status.'}</p>
     </div>
   );
 }
