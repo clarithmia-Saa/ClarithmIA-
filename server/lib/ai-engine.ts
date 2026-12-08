@@ -996,7 +996,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
 }
 
 
-export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf';
+export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf' | 'pptx';
 
 /** Infers file requests from natural language; an explicit format always wins. */
 export function inferChatArtifactFormat(message: string): ChatArtifactFormat | null {
@@ -1186,7 +1186,7 @@ export async function answerWorkspaceQuestionWithArtifact(
         : analyzed > 0 ? 'Análise baseada em ' + analyzed + ' registros fornecidos; a cobertura total do workspace não foi confirmada.'
           : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
   const reportPrompt = [
-    'Produza o material solicitado em formato ' + (format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'planilha Excel' : 'CSV') + ' para a ClarithmIA. Responda em português, sem emojis.',
+    'Produza o material solicitado em formato ' + (format === 'pptx' ? 'apresentação PowerPoint' : format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'planilha Excel' : 'CSV') + ' para a ClarithmIA. Responda em português, sem emojis.' + (format === 'pptx' ? ' Estruture o conteúdo em slides com títulos curtos, uma ideia central por slide, narrativa progressiva, bullets objetivos e conclusão acionável. Use apenas números e evidências presentes no contexto. O campo narrative deve conter seções Markdown com títulos que serão convertidas em slides.' : ''),
     'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
     'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, intenções e temas específicos quando disponíveis, recomendações priorizadas e limitações.',
     'Confira a tabela de cruzamento sentimento-categoria e a distribuição de temas. Conte registros distintos por tema; temas podem se sobrepor e não precisam somar o total da amostra. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente. Não trate “Geral” como um tema real: informe quando a classificação genérica limitar a leitura.',
