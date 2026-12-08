@@ -25,21 +25,24 @@ const validAnalysis = {
 };
 
 describe('Chat IA artifact intent detection', () => {
-  it('defaults natural-language reports, presentations and generic files to PDF', () => {
+  it('defaults reports and generic files to PDF while choosing PPTX for presentations', () => {
     for (const prompt of [
       'Me dê o relatório',
-      'Crie uma apresentação',
       'Prepare um arquivo com esses resultados',
       'Transforme isso em documento',
       'Generate a report',
-      'Make a presentation',
     ]) assert.equal(inferChatArtifactFormat(prompt), 'pdf', prompt);
+    assert.equal(inferChatArtifactFormat('Crie uma apresentação'), 'pptx');
+    assert.equal(inferChatArtifactFormat('Make a presentation'), 'pptx');
+    assert.equal(inferChatArtifactFormat('Monte slides para a equipe'), 'pptx');
   });
 
-  it('respects explicit CSV, Excel and PDF formats', () => {
+  it('respects explicit CSV, Excel, PDF and PowerPoint formats', () => {
     assert.equal(inferChatArtifactFormat('Quero os dados em CSV'), 'csv');
     assert.equal(inferChatArtifactFormat('Gere uma planilha Excel'), 'xlsx');
     assert.equal(inferChatArtifactFormat('Prepare um relatório em PDF'), 'pdf');
+    assert.equal(inferChatArtifactFormat('Quero o arquivo PPTX'), 'pptx');
+    assert.equal(inferChatArtifactFormat('Exportar para PowerPoint'), 'pptx');
   });
 
   it('does not convert ordinary informational questions into files', () => {
