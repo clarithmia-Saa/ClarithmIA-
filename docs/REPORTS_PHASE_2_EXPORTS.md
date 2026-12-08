@@ -75,3 +75,15 @@ Fluxo: **Reports (solicita e entrega) → AI Studio (produz e armazena) → arqu
 ### Retificação do roadmap anterior de biblioteca
 
 A seção anterior “Reports File Library & Delivery” e suas fases R1–R6 foram uma interpretação incorreta do pedido. Não devem ser tratadas como decisão de produto nem implementadas como biblioteca própria do Reports. Requisitos de busca, paginação, filtros e ciclo de vida dos artefatos, caso necessários, pertencem à evolução da área de arquivos do AI Studio. A Central de Exportação Reports permanece uma experiência própria e separada, conectada ao serviço compartilhado de produção e armazenamento do AI Studio.
+
+
+## Correções da conexão Reports → AI Studio — 08/12/2026
+
+- Reports permanece responsável pela Central de Exportação e usa o organizationId ativo já resolvido pelo dashboard. As consultas de analytics e a criação do artefato não fazem uma segunda descoberta de membership nem presumem que o usuário tenha exatamente um workspace.
+- O serviço de artefatos passou a aceitar offset com limite validado e retorna hasMore/nextOffset. A biblioteca do AI Studio carrega os arquivos em lotes de até 100, permitindo alcançar arquivos antigos sem ocultá-los após o primeiro lote.
+- A área de arquivos do AI Studio ganhou pré-visualização para PDF, HTML, PNG e CSV. Formatos Office sem visualizador incorporado permanecem disponíveis para download com aviso explícito.
+- A pré-visualização busca o conteúdo pela rota autenticada, revoga URLs temporárias ao fechar/trocar o arquivo e mantém o HTML em iframe sandbox.
+- Teste de regressão cobre paginação com offset, limite de consulta e isolamento por organização.
+- Não foi necessária migration: archived_at, is_archived, created_at e updated_at foram confirmados nos bancos TEST e PRIMARY. Nenhum dado foi alterado.
+- Limitação: a prévia de CSV é textual; XLSX, DOCX e PPTX exigem aplicação compatível. A prévia PDF depende do leitor embutido do navegador.
+- Pendência de validação real: concluir CI/Preview e testar exportação autenticada Reports → AI Studio, incluindo prévia, download, arquivamento, restauração e exclusão em workspace de teste.
