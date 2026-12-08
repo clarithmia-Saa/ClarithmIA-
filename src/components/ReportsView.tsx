@@ -117,7 +117,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
       const createResponse = await fetch('/api/ai/artifacts?format=' + format, {
         method: 'POST',
         headers: { authorization: 'Bearer ' + token, 'x-organization-id': organizationId, 'content-type': 'application/json' },
-        body: JSON.stringify({ title, summary, source: 'reports', document: { title, columns, rows }, snapshot: { periodFrom: reports.period.from, periodTo: reports.period.to, timezone: reports.period.timezone, totalFeedback: reports.kpis.total_feedback, formatVersion: 1 } }),
+        body: JSON.stringify({ title, summary, source: 'reports', locale: pt ? 'pt-BR' : 'en-US', document: { title, columns, rows }, snapshot: { periodFrom: reports.period.from, periodTo: reports.period.to, timezone: reports.period.timezone, totalFeedback: reports.kpis.total_feedback, formatVersion: 1 } }),
         cache: 'no-store',
       });
       const created = await createResponse.json() as { artifact?: { id: string; title?: string }; error?: { message?: string } };
