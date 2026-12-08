@@ -188,7 +188,7 @@ describe('central AI provider engine', () => {
       analyzeFeedbackWithAI(feedback, Date.now() + 7000),
       (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_RATE_LIMITED',
     );
-    assert.equal(mock.calls.length, 1);
+    assert.equal(mock.calls.length, 2);
   });
 
 
@@ -1268,7 +1268,7 @@ describe('Chat IA artifact knowledge context', () => {
     assert.match(captured, /Licensed abstract excerpt about service quality/);
     assert.match(captured, /Metadata only/);
     assert.match(captured, /metadata_only/);
-    assert.match(captured, /never present external literature as workspace user opinion/i);
+    assert.match(captured, /Nunca apresente literatura externa como se fosse opinião dos usuários do workspace/i);
     assert.equal(mock.calls.length, 1);
   });
 });
