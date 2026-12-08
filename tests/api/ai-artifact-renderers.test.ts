@@ -264,7 +264,38 @@ describe("Excel business workbook structure", () => {
 });
 
 
-describe("AI Studio content-preservation safeguards", () => {
+
+  it("repeats Markdown table headers after PDF page breaks", () => {
+    const table = [
+      "| Categoria | Evidência |",
+      "|---|---|",
+      ...Array.from({ length: 24 }, (_, index) => `| Tema ${index + 1} | ${"Contexto relevante para análise e decisão ".repeat(5)}${index} |`),
+    ].join("\\n");
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Tabela extensa",
+      narrative: table,
+      columns: [{ key: "id", label: "ID" }],
+      rows: [],
+    }));
+    const headerMatches = pdf.match(/Categoria/g) ?? [];
+    assert.ok(headerMatches.length >= 2, "table header should repeat on continuation pages");
+    assert.ok(Number(pdf.match(/\\/Count (\\d+)/)?.[1] || 0) >= 2);
+  });
+
+  it("does not silently cap wrapped XLSX row heights", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Conteúdo extenso",
+      columns: [{ key: "note", label: "Observação" }],
+      rows: [{ note: "linha longa ".repeat(900) }],
+    }));
+    assert.match(raw, /ht="(?:2[0-9]{2}|3[0-9]{2}|400)"/);
+    assert.throws(() => renderXlsx({
+      title: "Conteúdo acima do limite",
+      columns: [{ key: "note", label: "Observação" }],
+      rows: [{ note: "linha longa ".repeat(2_000) }],
+    }), /maximum readable row height/);
+  });
+\ndescribe("AI Studio content-preservation safeguards", () => {
   it("rejects oversized CSV and XLSX cells instead of silently truncating content", () => {
     const oversized = "x".repeat(32_001);
     assert.throws(() => renderCsv({
