@@ -153,12 +153,20 @@ export default createHandler({
     if (action === 'chat') {
       const message = typeof input.message === 'string' ? input.message.trim() : '';
       if (!message || message.length > 12000) throw badRequest('INVALID_MESSAGE', 'Message must contain 1–12,000 characters.');
+      const history = Array.isArray(input.history) ? input.history.slice(-8).flatMap((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
+        const item = entry as Record<string, unknown>;
+        if ((item.role !== 'user' && item.role !== 'ai') || typeof item.content !== 'string') return [];
+        const content = redactAIText(item.content, 1200).trim();
+        return content ? [{ role: item.role, content }] : [];
+      }) : [];
       const requestedFormat = input.requestedFormat;
       if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
         throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
       }
       // The plus control is optional: natural-language file requests infer a safe default.
-      const artifactFormat = (requestedFormat as 'csv' | 'xlsx' | 'pdf' | undefined) ?? inferChatArtifactFormat(message);
+      const historyText = history.map((item) => item.content).join('\n');
+      const artifactFormat = (requestedFormat as 'csv' | 'xlsx' | 'pdf' | undefined) ?? inferChatArtifactFormat(message) ?? inferChatArtifactFormat(historyText && /\b(isso|este|esse|this|that|it|arquivo|documento|relatorio|apresentacao)\b/i.test(message) ? historyText + '\n' + message : '');
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
       let totalFeedbackCount: number | null = null;
@@ -214,6 +222,7 @@ export default createHandler({
       const context = {
         workspaceId: identity.orgId,
         knowledgeEvidence,
+        conversationHistory: history,
         scope,
         feedbackCountInContext: feedbacks.length,
         totalFeedbackCount: workspaceQuery ? totalFeedbackCount : null,
