@@ -287,8 +287,8 @@ describe("AI Studio content-preservation safeguards", () => {
       columns: [{ key: "detail", label: "Detalhes" }],
       rows: [{ detail: evidence }],
     }));
-    assert.ok(pdf.includes("NARRATIVE-END-MARKER"));
-    assert.ok(pdf.includes("EVIDENCE-END-MARKER"));
+    assert.ok(pdf.includes("NARRATIVEENDMARKER"));
+    assert.ok(pdf.includes("EVIDENCEENDMARKER"));
     assert.ok(pdf.includes("/Count "));
   });
 });
