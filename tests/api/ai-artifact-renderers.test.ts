@@ -9,7 +9,7 @@ const document = {
 };
 
 describe("AI Studio deterministic renderers", () => {
-  it("renders UTF-8 CSV with a real BOM, semicolon delimiters and CRLF", () => {
+  it("renders UTF-8 CSV with a real BOM, regional semicolon delimiters and CRLF", () => {
     const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv(document));
     assert.ok(csv.startsWith("\uFEFF"));
     assert.equal(csv, '\uFEFFNome;Observação\r\nAna;"Disse ""ótimo""; revisar"\r\n\'=1+1;texto\r\n');
@@ -51,6 +51,11 @@ describe("AI Studio deterministic renderers", () => {
     assert.doesNotMatch(raw, /<xf numFmtId="0" fontId="0" fillId="3"[^>]*applyFill="1"/);
 
     assert.ok(raw.includes("autoFilter"));
+    assert.ok(raw.includes('showGridLines="0"'));
+    assert.ok(raw.includes("conditionalFormatting"));
+    assert.ok(raw.includes("containsText"));
+    assert.ok(raw.includes('name="TableStyleLight1"'));
+    assert.ok(!raw.includes('name="TableStyleMedium2"'));
     assert.ok(raw.includes("xl/tables/table1.xml"));
     assert.ok(raw.includes('displayName="FeedbackData"'));
     assert.ok(raw.includes('<tableParts count="1">'));
@@ -90,6 +95,14 @@ describe("AI Studio deterministic renderers", () => {
     assert.match(pdf, /\/Count [2-9]\d*/, "PDF should contain at least two pages");
     assert.ok(pdf.includes("recomendacao"));
   });
+  it("uses comma as the interoperable default and normalizes date columns to ISO 8601", () => {
+    const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv({
+      columns: [{ key: "created_at", label: "Review date" }, { key: "note", label: "Comment" }],
+      rows: [{ created_at: "2026-12-08T10:30:00-03:00", note: "Olá, mundo" }],
+    }));
+    assert.equal(csv, "\uFEFFReview date,Comment\r\n2026-12-08T13:30:00.000Z,\"Olá, mundo\"\r\n");
+  });
+
   it("supports comma-delimited UTF-8 CSV and quotes delimiter-containing values", () => {
     const csv = new TextDecoder().decode(renderCsv({
       columns: [{ key: "city", label: "Cidade" }, { key: "note", label: "Nota" }],
