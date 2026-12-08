@@ -1007,7 +1007,7 @@ export function inferChatArtifactFormat(message: string): ChatArtifactFormat | n
   if (/\b(xlsx|excel|planilha|spreadsheet)\b/.test(text)) return 'xlsx';
   if (/\b(pdf|portable document format)\b/.test(text)) return 'pdf';
   const artifactNoun = /\b(arquivo|arquivos|file|files|documento|documentos|document|documents|apresentacao|apresentacoes|presentation|presentations|relatorio|relatorios|report|reports|dossie|dossiers|dados|data)\b/.test(text);
-  const artifactAction = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|exporte|exportar|create|generate|prepare|make|give me|send me|turn this into)\b/.test(text);
+  const artifactAction = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|transforme|transformar|converta|converter|exporte|exportar|create|generate|prepare|make|give me|send me|turn this into)\b/.test(text);
   return artifactNoun && artifactAction ? 'pdf' : null;
 }
 export type ChatArtifactDocument = {
