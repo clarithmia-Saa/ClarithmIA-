@@ -317,3 +317,14 @@ Esta decisão substitui qualquer interpretação anterior que atribua a bibliote
 - O roadmap anterior denominado “Reports File Library & Delivery” não representa a decisão do usuário e não deve orientar a implementação de uma biblioteca própria do Reports. Paginação, busca e gestão da biblioteca AI Studio devem ser tratadas na área de arquivos do AI Studio, se necessárias.
 
 Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact service → AI Studio generated-files area → download imediato no Reports e gestão posterior no AI Studio**.
+
+
+### Fase 3 — reforço dos renderizadores PDF/XLSX/CSV — 08/12/2026
+
+- Revisão direcionada identificou dois riscos de apresentação silenciosamente degradada: altura das linhas XLSX era limitada a 180 pontos mesmo quando o texto quebrado exigia mais espaço; tabelas Markdown no PDF podiam continuar em nova página sem repetir o cabeçalho.
+- Correção aplicada em `server/lib/ai-artifact-renderers.ts` (commit `7a3bc10`): linhas XLSX agora usam altura calculada sem teto artificial de 180 pontos e recusam explicitamente conteúdos que excedam o limite legível de 400 pontos; títulos de seção PDF cuja altura mais o espaço mínimo de conteúdo não cabem em uma página são recusados explicitamente; tabelas Markdown PDF repetem o cabeçalho ao continuar em outra página e rejeitam combinações de cabeçalho/linha impossíveis.
+- Testes de regressão adicionados em `tests/api/ai-artifact-renderers.test.ts` para repetição de cabeçalhos em tabelas PDF e para altura/limite de linhas XLSX. O primeiro commit dos testes continha escapes incorretos de newline e expressão regular; corrigido no commit `e2c1174`.
+- Estado da branch após as alterações: validar a cabeça `e2c1174`; o deployment Vercel observado durante esta execução ainda estava BUILDING para o commit anterior `e1c7897`. Não há execução GitHub Actions associada aos commits de correção consultados. Portanto, as mudanças estão registradas, mas CI e Preview ainda não estão aprovados.
+- CSV continua com BOM UTF-8, delimitador configurável (padrão ;), CRLF, escaping e neutralização de fórmulas; células acima de 32.000 caracteres são recusadas. XLSX mantém texto como inline strings, filtros, wrap text e alturas calculadas; células acima de 32.000 caracteres são recusadas. PDF mantém paginação A4, cabeçalhos/rodapés e limites explícitos para linhas que não cabem em uma página.
+- Limitações que permanecem: PDF usa Helvetica/WinAnsi e converte caracteres não suportados; a legibilidade visual final precisa ser conferida em leitores reais. CSV é tabular e sua apresentação depende do aplicativo. XLSX pode ter comportamento visual ligeiramente diferente entre Excel, LibreOffice e leitores móveis.
+- Próximos critérios de liberação: CI verde na cabeça final, Preview READY, testes de integridade/segurança e inspeção de arquivos representativos no Excel/LibreOffice e leitor PDF. Até essa validação, Fase 3 permanece em validação, não concluída.
