@@ -11,17 +11,12 @@ import {
   Tag,
   AlertCircle,
   RefreshCw,
-  Archive,
-  RotateCcw,
-  Trash2,
-  Clock3,
 } from 'lucide-react';
 import type { Translation } from '@/i18n';
 import { fetchReports, type ReportsData } from '@/lib/reports';
 import { getAuthToken, supabase } from '@/lib/supabase';
 
 type RangeId = '7d' | '30d' | 'quarter';
-type ArtifactItem = { id: string; title: string; summary: string | null; format: string; file_size_bytes: number; created_at: string; archived_at?: string | null };
 
 function getPeriod(range: RangeId): { from: Date; to: Date } {
   const to = new Date();
@@ -57,15 +52,6 @@ function ReportsView({ t }: { t: Translation }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
-  const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
-  const [archivedArtifacts, setArchivedArtifacts] = useState<ArtifactItem[]>([]);
-  const [artifactView, setArtifactView] = useState<'active' | 'archived'>('active');
-  const [artifactError, setArtifactError] = useState<string | null>(null);
-  const [artifactBusy, setArtifactBusy] = useState<string | null>(null);
-  const [artifactSyncing, setArtifactSyncing] = useState(false);
-  const [activeArtifactFormat, setActiveArtifactFormat] = useState('all');
-  const [artifactWorkspaceId, setArtifactWorkspaceId] = useState<string | null>(null);
-
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setLoadError(null);
@@ -85,127 +71,6 @@ function ReportsView({ t }: { t: Translation }) {
     void loadReports(controller.signal);
     return () => controller.abort();
   }, [loadReports]);
-
-  const loadArtifacts = useCallback(async () => {
-    setArtifactSyncing(true);
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('AUTH_REQUIRED');
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('AUTH_REQUIRED');
-      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-      if (error || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
-      setArtifactWorkspaceId(memberships[0].organization_id);
-      const headers = { authorization: 'Bearer ' + token, 'x-organization-id': memberships[0].organization_id };
-      const [activeResponse, archivedResponse] = await Promise.all([
-        fetch('/api/ai/artifacts?limit=100', { headers, cache: 'no-store' }),
-        fetch('/api/ai/artifacts?archived=true&limit=100', { headers, cache: 'no-store' }),
-      ]);
-      const [activePayload, archivedPayload] = await Promise.all([
-        activeResponse.json() as Promise<{ artifacts?: ArtifactItem[]; error?: { message?: string } }>,
-        archivedResponse.json() as Promise<{ artifacts?: ArtifactItem[]; error?: { message?: string } }>,
-      ]);
-      if (!activeResponse.ok) throw new Error(activePayload.error?.message || 'ARTIFACT_LIBRARY_FAILED');
-      if (!archivedResponse.ok) throw new Error(archivedPayload.error?.message || 'ARTIFACT_ARCHIVE_LIBRARY_FAILED');
-      setArtifacts(Array.isArray(activePayload.artifacts) ? activePayload.artifacts : []);
-      setArchivedArtifacts(Array.isArray(archivedPayload.artifacts) ? archivedPayload.artifacts : []);
-      setArtifactError(null);
-    } catch (error) {
-      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_LIBRARY_FAILED');
-    } finally {
-      setArtifactSyncing(false);
-    }
-  }, []);
-
-  useEffect(() => { void loadArtifacts(); }, [loadArtifacts]);
-
-  const artifactFormats = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of artifacts) {
-      const format = item.format.toLowerCase();
-      counts.set(format, (counts.get(format) ?? 0) + 1);
-    }
-    return Array.from(counts.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [artifacts]);
-
-  const visibleArtifacts = useMemo(() => (artifactView === 'archived' ? archivedArtifacts : artifacts)
-    .filter((item) => activeArtifactFormat === 'all' || item.format.toLowerCase() === activeArtifactFormat)
-    .slice()
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
-  [artifacts, archivedArtifacts, artifactView, activeArtifactFormat]);
-
-
-
-  async function downloadLibraryArtifact(item: ArtifactItem) {
-    setArtifactBusy(item.id);
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { headers: { authorization: 'Bearer ' + token, ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) }, cache: 'no-store' });
-      if (!response.ok) throw new Error('ARTIFACT_DOWNLOAD_FAILED');
-      const url = URL.createObjectURL(await response.blob());
-      const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = item.title + '.' + item.format;
-      anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    } catch (error) {
-      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_DOWNLOAD_FAILED');
-    } finally { setArtifactBusy(null); }
-  }
-
-  async function archiveLibraryArtifact(item: ArtifactItem) {
-    setArtifactBusy(item.id);
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), { method: 'PATCH', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) }, body: JSON.stringify({ action: 'archive' }), cache: 'no-store' });
-      if (!response.ok) throw new Error('ARTIFACT_ARCHIVE_FAILED');
-      await loadArtifacts();
-    } catch (error) {
-      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_ARCHIVE_FAILED');
-    } finally { setArtifactBusy(null); }
-  }
-
-  async function restoreLibraryArtifact(item: ArtifactItem) {
-    setArtifactBusy(item.id);
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), {
-        method: 'PATCH',
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) },
-        body: JSON.stringify({ action: 'restore' }),
-        cache: 'no-store',
-      });
-      if (!response.ok) throw new Error('ARTIFACT_RESTORE_FAILED');
-      await loadArtifacts();
-      setArtifactError(null);
-    } catch (error) {
-      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_RESTORE_FAILED');
-    } finally { setArtifactBusy(null); }
-  }
-
-  async function deleteLibraryArtifact(item: ArtifactItem) {
-    const confirmed = window.confirm(pt
-      ? `Excluir definitivamente "${item.title}"? O arquivo e seus dados armazenados serão removidos e não poderão ser recuperados.`
-      : `Permanently delete "${item.title}"? The file and its stored data will be removed and cannot be recovered.`);
-    if (!confirmed) return;
-    setArtifactBusy(item.id);
-    try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), {
-        method: 'DELETE',
-        headers: { authorization: 'Bearer ' + token, ...(artifactWorkspaceId ? { 'x-organization-id': artifactWorkspaceId } : {}) },
-        cache: 'no-store',
-      });
-      if (!response.ok) throw new Error('ARTIFACT_DELETE_FAILED');
-      await loadArtifacts();
-      setArtifactError(null);
-    } catch (error) {
-      setArtifactError(error instanceof Error ? error.message : 'ARTIFACT_DELETE_FAILED');
-    } finally { setArtifactBusy(null); }
-  }
 
   async function createReportsArtifact(format: 'csv' | 'pdf') {
     if (!reports || loading || exporting) return;
@@ -272,7 +137,7 @@ function ReportsView({ t }: { t: Translation }) {
       anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
       await loadArtifacts();
-      setExportStatus(pt ? 'Arquivo gerado e salvo na biblioteca compartilhada.' : 'File generated and saved to the shared library.');
+      setExportStatus(pt ? 'Arquivo gerado e salvo nos arquivos do AI Studio.' : 'File generated and saved in AI Studio.');
     } catch (error) {
       setExportStatus(error instanceof Error ? error.message : (pt ? 'Não foi possível gerar o arquivo.' : 'Could not generate the file.'));
     } finally {
@@ -514,34 +379,6 @@ function ReportsView({ t }: { t: Translation }) {
           )}
         </section>
       </div>
-
-      <section className="panel reports-artifact-library">
-        <div className="reports-artifact-heading">
-          <div><span className="panel-kicker"><FileText size={13} /> {pt ? 'AI STUDIO' : 'AI STUDIO'}</span><h2>{pt ? 'Arquivos gerados' : 'Generated files'}</h2><p>{pt ? 'Materiais criados pelo Chat IA ficam disponíveis nesta biblioteca.' : 'Files created by Chat AI are available in this library.'}</p></div>
-          <button type="button" className="reports-library-refresh" onClick={() => void loadArtifacts()} disabled={artifactSyncing} aria-busy={artifactSyncing}><RefreshCw size={14} /> {artifactSyncing ? (pt ? 'Sincronizando…' : 'Syncing…') : (pt ? 'Sincronizar biblioteca' : 'Sync library')}</button>
-        </div>
-        {artifactError && <p className="reports-artifact-error" role="alert">{pt ? 'Não foi possível concluir a operação da biblioteca.' : 'The library operation could not be completed.'}</p>}
-        <div className="reports-artifact-tabs" role="tablist" aria-label={pt ? 'Biblioteca de arquivos' : 'File library'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '18px 0 14px' }}>
-          {[{ key: 'active', label: pt ? 'Recentes' : 'Recent', count: artifacts.length }, { key: 'archived', label: pt ? 'Arquivados' : 'Archived', count: archivedArtifacts.length }].map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={artifactView === tab.key} onClick={() => { setArtifactView(tab.key as 'active' | 'archived'); setActiveArtifactFormat('all'); }} style={{ border: artifactView === tab.key ? '1px solid var(--accent, #8b8bff)' : '1px solid var(--border, rgba(255,255,255,.12))', background: artifactView === tab.key ? 'var(--surface-elevated, rgba(255,255,255,.10))' : 'transparent', color: 'inherit', borderRadius: 999, padding: '7px 12px', fontSize: 12, fontWeight: artifactView === tab.key ? 650 : 500, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7 }}>{tab.label}<span style={{ opacity: .65, fontVariantNumeric: 'tabular-nums' }}>{tab.count}</span></button>)}
-          {artifactView === 'active' && artifactFormats.map(([format, count]) => <button key={format} type="button" role="tab" aria-selected={activeArtifactFormat === format} onClick={() => setActiveArtifactFormat(format)} style={{ border: activeArtifactFormat === format ? '1px solid var(--accent, #8b8bff)' : '1px solid var(--border, rgba(255,255,255,.12))', background: activeArtifactFormat === format ? 'var(--surface-elevated, rgba(255,255,255,.10))' : 'transparent', color: 'inherit', borderRadius: 999, padding: '7px 12px', fontSize: 12, fontWeight: activeArtifactFormat === format ? 650 : 500, cursor: 'pointer' }}>{format.toUpperCase()} <span style={{ opacity: .65 }}>{count}</span></button>)}
-        </div>
-        <div className="reports-artifact-list">{visibleArtifacts.length ? visibleArtifacts.map((item) => {
-          const daysRemaining = item.archived_at ? Math.max(0, 60 - Math.floor((Date.now() - new Date(item.archived_at).getTime()) / 86400000)) : 60;
-          return <div className="reports-artifact-item" key={item.id}>
-            <div className="reports-artifact-type">{item.format.toUpperCase()}</div>
-            <div className="reports-artifact-meta"><strong>{item.title}</strong><span>{item.summary || (pt ? 'Arquivo gerado pela IA' : 'AI-generated file')} · {new Date(item.created_at).toLocaleDateString(pt ? 'pt-BR' : 'en-US')}</span>
-              {artifactView === 'archived' && <small style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, color: 'var(--text-muted, #999)' }}><Clock3 size={12} />{pt ? `Arquivado em ${item.archived_at ? new Date(item.archived_at).toLocaleDateString('pt-BR') : '—'} · ${daysRemaining} dias restantes` : `Archived ${item.archived_at ? new Date(item.archived_at).toLocaleDateString('en-US') : '—'} · ${daysRemaining} days left`}</small>}
-            </div>
-            <button type="button" className="reports-artifact-action download" onClick={() => void downloadLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Baixar arquivo' : 'Download file'} title={pt ? 'Baixar arquivo' : 'Download file'} style={{ width: 42, height: 42, minWidth: 42, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(125,190,165,.25)', borderRadius: 10, background: 'rgba(125,190,165,.07)', color: '#8de7d2', cursor: 'pointer' }}><Download size={17} strokeWidth={1.9} /></button>
-            {artifactView === 'active' ? (
-              <button type="button" className="reports-artifact-action archive" onClick={() => void archiveLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Arquivar arquivo' : 'Archive file'} title={pt ? 'Arquivar por 60 dias' : 'Archive for 60 days'} style={{ width: 42, height: 42, minWidth: 42, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(212,168,74,.35)', borderRadius: 10, background: 'rgba(212,168,74,.09)', color: '#d4a84a', cursor: 'pointer' }}><Archive size={17} strokeWidth={1.9} /></button>
-            ) : (
-              <button type="button" className="reports-artifact-action restore" onClick={() => void restoreLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Restaurar arquivo' : 'Restore file'} title={pt ? 'Restaurar para Recentes' : 'Restore to Recent'} style={{ width: 42, height: 42, minWidth: 42, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(125,190,165,.35)', borderRadius: 10, background: 'rgba(125,190,165,.09)', color: '#8de7d2', cursor: 'pointer' }}><RotateCcw size={17} strokeWidth={1.9} /></button>
-            )}
-            <button type="button" className="reports-artifact-action delete" onClick={() => void deleteLibraryArtifact(item)} disabled={artifactBusy === item.id} aria-label={pt ? 'Excluir definitivamente' : 'Delete permanently'} title={pt ? 'Excluir definitivamente' : 'Delete permanently'} style={{ width: 42, height: 42, minWidth: 42, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(229,139,139,.3)', borderRadius: 10, background: 'rgba(229,139,139,.07)', color: '#e58b8b', cursor: 'pointer' }}><Trash2 size={17} strokeWidth={1.9} /></button>
-          </div>;
-        }) : <div className="reports-artifact-empty">{artifactView === 'archived' ? (pt ? 'Nenhum arquivo arquivado. Os arquivos movidos para cá poderão ser restaurados durante 60 dias.' : 'No archived files. Files moved here can be restored for 60 days.') : artifacts.length ? (pt ? 'Nenhum arquivo deste tipo. Selecione outra aba para ver os demais arquivos.' : 'No files of this type. Select another tab to see other files.') : (pt ? 'Nenhum arquivo gerado ainda. Escolha PDF, Excel ou CSV no botão + do Chat IA.' : 'No generated files yet. Choose PDF, Excel or CSV from the Chat AI + button.')}</div>}</div>
-      </section>
 
       <section className="panel reports-export-panel">
         <div className="reports-export-info">
