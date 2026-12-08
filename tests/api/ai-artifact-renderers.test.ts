@@ -293,7 +293,7 @@ describe("Excel business workbook structure", () => {
       rows: [{ note: "linha longa ".repeat(2_000) }],
     }), /maximum readable row height/);
   });
-\ndescribe("AI Studio content-preservation safeguards", () => {
+describe("AI Studio content-preservation safeguards", () => {
   it("rejects oversized CSV and XLSX cells instead of silently truncating content", () => {
     const oversized = "x".repeat(32_001);
     assert.throws(() => renderCsv({
