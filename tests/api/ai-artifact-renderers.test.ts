@@ -277,7 +277,7 @@ describe("Excel business workbook structure", () => {
     }));
     const headerMatches = pdf.match(/Categoria/g) ?? [];
     assert.ok(headerMatches.length >= 2, "table header should repeat on continuation pages");
-    assert.ok(pdf.includes("/Count 2"), "PDF should contain at least two pages");
+    assert.match(pdf, /\\/Count [2-9]\\d*/, "PDF should contain at least two pages");
   });
 
   it("does not silently cap wrapped XLSX row heights", () => {
