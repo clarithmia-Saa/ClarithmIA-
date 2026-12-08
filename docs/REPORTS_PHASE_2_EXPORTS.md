@@ -103,3 +103,16 @@ Cobertura confirmada:
 O workflow HTTP reportou 19 testes aprovados, zero falhas e 2 ignorados por limitação temporária de taxa da Groq (HTTP 429). Os testes ignorados não invalidam os casos de ciclo de vida dos arquivos, que passaram.
 
 A aprovação visual final foi dada pelo usuário em 08/12/2026. Não reabrir esta fase sem regressão ou novo requisito. A próxima etapa técnica é a Fase 3: robustez dos renderizadores PDF/XLSX/CSV.
+
+
+## PowerPoint executivo do Reports — 08/12/2026
+
+- A Central de Exportação passa a oferecer PPTX além de CSV, PDF e Excel.
+- O botão Reports solicita o formato `pptx` pelo endpoint central `/api/ai/artifacts`, entrega o download imediato e mantém a persistência na biblioteca AI Studio com `source_module='reports'`.
+- O renderer OOXML compartilhado detecta o contrato agregado do snapshot Reports (`section`, `indicator`, `count`, `percent`, `details`) e usa uma composição executiva independente do Chat IA: resumo executivo, período/filtros, métricas, distribuições de sentimento/canal/urgência, evolução diária quando disponível e metodologia/limitações.
+- A apresentação Reports não usa narrativa conversacional, não depende do histórico do Chat IA, não executa nova análise e não inclui feedbacks individuais. A estrutura do Chat IA permanece editorial/conversacional.
+- A infraestrutura técnica OOXML, identidade visual base, serviço de renderização e armazenamento permanecem compartilhados.
+- O botão mantém estilo próprio, feedback de preparação e bloqueio durante outra exportação.
+- Limites compartilhados do renderer PPTX: até 30 slides, 12 colunas e 200 linhas de referência; a prévia incorporada não é suportada, portanto o arquivo deve ser aberto em PowerPoint ou leitor compatível.
+- Nenhuma migration Supabase ou nova função serverless foi adicionada nesta implementação.
+- **Validação pendente:** CI completa no SHA final, Preview Vercel READY e teste funcional autenticado de geração/download/biblioteca; depois, inspeção visual e abertura real no PowerPoint/LibreOffice. Não declarar concluído antes desses critérios.
