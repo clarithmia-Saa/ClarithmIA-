@@ -44,7 +44,7 @@ function errorMessage(error: unknown, pt: boolean): string {
     : 'Unable to load reports. Check your connection and try again.');
 }
 
-function ReportsView({ t }: { t: Translation }) {
+function ReportsView({ t, organizationId }: { t: Translation; organizationId: string | null }) {
   const pt = t.language === 'PT';
   const [range, setRange] = useState<RangeId>('30d');
   const [reports, setReports] = useState<ReportsData | null>(null);
@@ -57,14 +57,14 @@ function ReportsView({ t }: { t: Translation }) {
     setLoadError(null);
     const period = getPeriod(range);
     try {
-      const result = await fetchReports(period.from, period.to, signal);
+      const result = await fetchReports(period.from, period.to, signal, organizationId);
       if (!signal.aborted) setReports(result);
     } catch (error) {
       if (!signal.aborted) setLoadError(errorMessage(error, pt));
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [range, pt]);
+  }, [range, pt, organizationId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,10 +81,7 @@ function ReportsView({ t }: { t: Translation }) {
       if (!token) throw new Error('AUTH_REQUIRED');
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('AUTH_REQUIRED');
-      const { data: memberships, error: membershipError } = await supabase.from('organization_members')
-        .select('organization_id').eq('user_id', auth.user.id);
-      if (membershipError || !memberships || memberships.length !== 1) throw new Error('WORKSPACE_UNAVAILABLE');
-      const organizationId = memberships[0].organization_id;
+      if (!organizationId) throw new Error('ORGANIZATION_REQUIRED');
 
       const columns = [
         { key: 'section', label: pt ? 'Seção' : 'Section' },
