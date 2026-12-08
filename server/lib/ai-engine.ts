@@ -949,16 +949,28 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       result = { ...result, text: result.text + '\n\n**Validação de integridade:** todos os ' + directBatchItems.length + ' itens recebidos foram encontrados com o texto original integral em suas respectivas linhas.' };
     }
   }
-  const scopedContext = context && typeof context === 'object' ? context as { scope?: string; feedbacks?: Array<{ id?: string | number; recordVerified?: boolean }> } : {};
+  const scopedContext = context && typeof context === 'object' ? context as {
+    scope?: string;
+    feedbacks?: Array<Record<string, unknown> & { id?: string | number; recordVerified?: boolean }>;
+  } : {};
   const target = scopedContext.feedbacks?.[0];
   const id = target?.id ? String(target.id) : 'solicitado';
   const answerWithoutRequestedId = result.text.replace(new RegExp('\\bfeedback\\s*(?:id|#)\\s*[:#-]?\\s*' + id + '\\b', 'gi'), '');
   if ((scopedContext.scope === 'single_requested_feedback' || scopedContext.scope === 'single_verified_record' || scopedContext.scope === 'single_user_supplied_text') && hasCrossRecordClaim(answerWithoutRequestedId)) {
     const origin = target?.recordVerified === false ? 'texto fornecido na solicitação, ainda não verificado no workspace' : 'registro recuperado no workspace';
-    return {
-      answer: 'Para preservar a confiabilidade, não vou apresentar afirmações sobre outros registros ou histórico que não fazem parte desta análise. Posso considerar exclusivamente o feedback ID ' + id + ', usando o ' + origin + '.',
-      model: result.provider + '/' + result.model,
-    };
+    const analysis = target?.analysis && typeof target.analysis === 'object' && !Array.isArray(target.analysis)
+      ? target.analysis as Record<string, unknown> : {};
+    const nestedSentiment = analysis.sentiment && typeof analysis.sentiment === 'object' && !Array.isArray(analysis.sentiment)
+      ? (analysis.sentiment as Record<string, unknown>).label : undefined;
+    const persistedSentiment = target?.sentiment ?? target?.sentiment_label ?? nestedSentiment;
+    const sentimentText = typeof persistedSentiment === 'string' && persistedSentiment.trim()
+      ? persistedSentiment.trim() : 'não disponível nos campos persistidos';
+    const sourceText = typeof target?.text === 'string' ? target.text.trim() : '';
+    const evidenceQuote = sourceText ? sourceText.slice(0, 320) : '';
+    const answer = evidenceQuote
+      ? 'No feedback ID ' + id + ', o sentimento registrado é **' + sentimentText + '**. Evidência do próprio texto: “' + evidenceQuote + (sourceText.length > 320 ? '…' : '') + '”. A análise considera somente o ' + origin + '.'
+      : 'No feedback ID ' + id + ', o sentimento registrado é **' + sentimentText + '**. O texto original não está disponível no contexto desta resposta. A análise considera somente o ' + origin + '.';
+    return { answer, model: result.provider + '/' + result.model };
   }
   // Direct batches are already bounded by provider token limits and validated
   // row-by-row. Never apply a second character-based truncation after validation.
