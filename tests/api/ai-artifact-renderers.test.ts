@@ -85,7 +85,7 @@ describe("AI Studio deterministic renderers", () => {
 
   it("writes differential styles in OOXML schema order for Excel compatibility", () => {
     const raw = new TextDecoder().decode(renderXlsx(document));
-    const dxfs = [...raw.matchAll(/<dxf>([\\s\\S]*?)<\\/dxf>/g)].map((match) => match[1] ?? "");
+    const dxfs = raw.split("<dxf>").slice(1).map((part) => part.split("</dxf>", 1)[0] ?? "");
     assert.equal(dxfs.length, 4);
     for (const dxf of dxfs) assert.ok(dxf.indexOf("<font>") >= 0 && dxf.indexOf("<font>") < dxf.indexOf("<fill>"));
   });
