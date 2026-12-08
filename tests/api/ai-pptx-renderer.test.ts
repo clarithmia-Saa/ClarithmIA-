@@ -80,7 +80,7 @@ describe('PowerPoint artifact renderer', () => {
       ],
     });
     const files = unzipStored(bytes);
-    const slides = [...files.entries()].filter(([name]) => /^ppt\\/slides\\/slide\\d+\\.xml$/.test(name)).map(([, xml]) => xml).join(' ');
+    const slides = [...files.entries()].filter(([name]) => name.startsWith('ppt/slides/slide') && name.endsWith('.xml')).map(([, xml]) => xml).join(' ');
     assert.match(slides, /Resumo executivo/);
     assert.match(slides, /Distribuição de sentimento/);
     assert.match(slides, /Distribuição por canal/);
