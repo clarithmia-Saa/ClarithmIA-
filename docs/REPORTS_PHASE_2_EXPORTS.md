@@ -87,3 +87,19 @@ A seção anterior “Reports File Library & Delivery” e suas fases R1–R6 fo
 - Não foi necessária migration: archived_at, is_archived, created_at e updated_at foram confirmados nos bancos TEST e PRIMARY. Nenhum dado foi alterado.
 - Limitação: a prévia de CSV é textual; XLSX, DOCX e PPTX exigem aplicação compatível. A prévia PDF depende do leitor embutido do navegador.
 - Pendência de validação real: concluir CI/Preview e testar exportação autenticada Reports → AI Studio, incluindo prévia, download, arquivamento, restauração e exclusão em workspace de teste.
+
+## Encerramento da validação — 08/12/2026
+
+**Fase 2: CONCLUÍDA E APROVADA.** O usuário confirmou a aprovação visual da interface e das funcionalidades diretamente no site, após a validação técnica do CI, dos testes HTTP multi-tenant e do Preview Vercel.
+
+Cobertura confirmada:
+- Exportações Reports CSV/PDF/XLSX conectadas ao serviço de artefatos AI Studio; o botão final é apresentado como “Exportar Excel”.
+- Persistência central no AI Studio, com origem Reports, sem biblioteca paralela.
+- Listagem paginada, preview autenticado de CSV, download, arquivamento, restauração e exclusão.
+- Isolamento multi-tenant e resolução do workspace ativo.
+- Navegação do módulo Arquivos no Drawer desktop e interface responsiva aprovada visualmente pelo usuário.
+- Central de Exportação com formatos organizados em duas colunas.
+
+O workflow HTTP reportou 19 testes aprovados, zero falhas e 2 ignorados por limitação temporária de taxa da Groq (HTTP 429). Os testes ignorados não invalidam os casos de ciclo de vida dos arquivos, que passaram.
+
+A aprovação visual final foi dada pelo usuário em 08/12/2026. Não reabrir esta fase sem regressão ou novo requisito. A próxima etapa técnica é a Fase 3: robustez dos renderizadores PDF/XLSX/CSV.
