@@ -700,6 +700,37 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('falls back to intent and topics nested in the analysis payload', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      assert.match(prompt, /themes/);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Resumo baseado nos registros fornecidos.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestionWithArtifact('Gere um relatório', {
+      scope: 'recent_sample',
+      feedbacks: [{
+        id: 'nested:1',
+        text: 'Como faço para participar?',
+        topics: [],
+        analysis: {
+          sentiment: { label: 'neutral' },
+          urgency: { level: 'low' },
+          intent: { label: 'question' },
+          topics: ['participação', 'acesso'],
+        },
+      }],
+    }, Date.now() + 7000, 'csv');
+    assert.equal(result.document.rows[0]?.intent, 'Pergunta');
+    assert.equal(result.document.rows[0]?.topics, 'participação; acesso');
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('reports provider configuration without exposing API keys', () => {
     restoreEnv = setEnv({ GROQ_API_KEY: 'secret-groq-key', GEMINI_API_KEY: 'secret-gemini-key' });
     const status = getAIProviderStatus();
