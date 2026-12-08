@@ -51,7 +51,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | 'xlsx' | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | 'xlsx' | 'pptx' | null>(null);
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setLoadError(null);
@@ -72,7 +72,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
     return () => controller.abort();
   }, [loadReports]);
 
-  async function createReportsArtifact(format: 'csv' | 'pdf' | 'xlsx') {
+  async function createReportsArtifact(format: 'csv' | 'pdf' | 'xlsx' | 'pptx') {
     if (!reports || loading || exporting) return;
     setExporting(format);
     setExportStatus(null);
@@ -143,6 +143,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
   const handleExportCsv = () => { void createReportsArtifact('csv'); };
   const handleExportPdf = () => { void createReportsArtifact('pdf'); };
   const handleExportXlsx = () => { void createReportsArtifact('xlsx'); };
+  const handleExportPptx = () => { void createReportsArtifact('pptx'); };
 
   const rangeOptions = [
     { id: '7d' as RangeId, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
@@ -391,6 +392,9 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
           </button>
           <button className="reports-export-btn" type="button" onClick={handleExportXlsx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'xlsx'}>
             <Download size={16} /> {pt ? 'Exportar Excel' : 'Export Excel'}
+          </button>
+          <button className="reports-export-btn pptx" type="button" onClick={handleExportPptx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'pptx'}>
+            <Download size={16} /> {exporting === 'pptx' ? (pt ? 'Preparando…' : 'Preparing…') : (pt ? 'Exportar PowerPoint' : 'Export PowerPoint')}
           </button>
         </div>
         {exportStatus && <p className="reports-export-status" role="status">{exportStatus}</p>}
