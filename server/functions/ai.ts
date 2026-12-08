@@ -3,7 +3,7 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 import { retrieveKnowledgeEvidence } from '../lib/knowledge.ts';
 
@@ -157,10 +157,12 @@ export default createHandler({
       if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
         throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
       }
+      // The plus control is optional: natural-language file requests infer a safe default.
+      const artifactFormat = (requestedFormat as 'csv' | 'xlsx' | 'pdf' | undefined) ?? inferChatArtifactFormat(message);
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
       let totalFeedbackCount: number | null = null;
-      const workspaceQuery = !isDirectTextBatch(message) && isWorkspaceFeedbackIntent(message);
+      const workspaceQuery = !isDirectTextBatch(message) && (Boolean(artifactFormat) || isWorkspaceFeedbackIntent(message));
       const targetFeedbackId = requestedFeedbackId(message);
       if (targetFeedbackId !== null) {
         try {
@@ -227,13 +229,13 @@ export default createHandler({
               : 'No workspace feedback was loaded; answer general questions without implying workspace evidence.',
         feedbacks: feedbacks.map(mapFeedbackContext),
       };
-      if (requestedFormat) {
+      if (artifactFormat) {
         if (identity.role === 'viewer') throw new AppError(403, 'INSUFFICIENT_ROLE', 'Viewer role can use chat but cannot create files.', { retryable: false });
-        const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message, null), context, deadlineAt, requestedFormat);
+        const response = await answerWorkspaceQuestionWithArtifact(redactAIText(message, null), context, deadlineAt, artifactFormat);
         return { body: {
           answer: response.answer, model: response.model, evidenceCount: feedbacks.length, evidenceScope: scope,
           evidenceMeta: { totalFeedbackCount: context.totalFeedbackCount, sampleIsComplete: context.sampleIsComplete, sampleDateRange: context.sampleDateRange },
-          artifact: { format: requestedFormat, title: response.document.title, summary: response.summary, document: response.document },
+          artifact: { format: artifactFormat, title: response.document.title, summary: response.summary, document: response.document },
         } };
       }
       const response = await answerWorkspaceQuestion(redactAIText(message, null), context, deadlineAt);
