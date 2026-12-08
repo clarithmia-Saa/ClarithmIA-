@@ -72,7 +72,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
     return () => controller.abort();
   }, [loadReports]);
 
-  async function createReportsArtifact(format: 'csv' | 'pdf') {
+  async function createReportsArtifact(format: 'csv' | 'pdf' | 'xlsx') {
     if (!reports || loading || exporting) return;
     setExporting(format);
     setExportStatus(null);
@@ -142,6 +142,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
 
   const handleExportCsv = () => { void createReportsArtifact('csv'); };
   const handleExportPdf = () => { void createReportsArtifact('pdf'); };
+  const handleExportXlsx = () => { void createReportsArtifact('xlsx'); };
 
   const rangeOptions = [
     { id: '7d' as RangeId, label: pt ? 'Últimos 7 dias' : 'Last 7 days' },
@@ -387,6 +388,9 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
           </button>
           <button className="reports-export-btn pdf" type="button" onClick={handleExportPdf} disabled={!reports || loading || exporting !== null}>
             <Download size={16} /> {t.reports.exportPdf}
+          </button>
+          <button className="reports-export-btn" type="button" onClick={handleExportXlsx} disabled={!reports || loading || exporting !== null} aria-busy={exporting === 'xlsx'}>
+            <Download size={16} /> {pt ? 'Excel (.xlsx)' : 'Excel (.xlsx)'}
           </button>
         </div>
         {exportStatus && <p className="reports-export-status" role="status">{exportStatus}</p>}
