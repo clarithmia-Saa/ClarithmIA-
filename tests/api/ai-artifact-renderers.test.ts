@@ -4,8 +4,8 @@ import { renderCsv, renderPdf, renderXlsx } from "../../server/lib/ai-artifact-r
 
 const document = {
   title: "Relatório ClarithmIA",
-  columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }],
-  rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar' }, { name: "=1+1", note: "texto" }],
+  columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }, { key: "sentiment", label: "Sentimento" }],
+  rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar', sentiment: "Positivo" }, { name: "=1+1", note: "texto", sentiment: "Negativo" }],
   delimiter: ";" as const,
 };
 
