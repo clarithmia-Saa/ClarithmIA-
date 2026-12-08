@@ -279,8 +279,8 @@ describe("AI Studio content-preservation safeguards", () => {
   });
 
   it("preserves the end of long PDF narrative and evidence cells", () => {
-    const narrative = "Contexto ".repeat(1_700) + "NARRATIVE-END-MARKER";
-    const evidence = "Detalhe ".repeat(300) + "EVIDENCE-END-MARKER";
+    const narrative = "Contexto ".repeat(1_700) + "NARRATIVEENDMARKER";
+    const evidence = "Detalhe ".repeat(300) + "EVIDENCEENDMARKER";
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Relatório longo",
       narrative,
