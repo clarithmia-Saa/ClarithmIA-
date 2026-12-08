@@ -270,7 +270,7 @@ describe("Excel business workbook structure", () => {
       "| Categoria | Evidência |",
       "|---|---|",
       ...Array.from({ length: 24 }, (_, index) => `| Tema ${index + 1} | ${"Contexto relevante para análise e decisão ".repeat(5)}${index} |`),
-    ].join("\\n");
+    ].join("\n");
     const pdf = new TextDecoder().decode(renderPdf({
       title: "Tabela extensa",
       narrative: table,
