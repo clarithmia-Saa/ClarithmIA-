@@ -11,28 +11,21 @@ export interface ReportsData {
   availability: { nps: string; problem_resolution: string };
 }
 
-export async function fetchReports(from: Date, to: Date, signal: AbortSignal): Promise<ReportsData> {
+export async function fetchReports(from: Date, to: Date, signal: AbortSignal, organizationId: string | null): Promise<ReportsData> {
   const token = await getAuthToken();
   if (!token) throw new Error('AUTH_REQUIRED');
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) throw new Error('AUTH_REQUIRED');
 
-  const { data: memberships, error: membershipError } = await supabase
-    .from('organization_members')
-    .select('organization_id')
-    .eq('user_id', userData.user.id);
-
-  if (membershipError) throw new Error('ORGANIZATION_LOOKUP_FAILED');
-  if (!memberships?.length) throw new Error('ORGANIZATION_REQUIRED');
-  if (memberships.length !== 1) throw new Error('MULTIPLE_ORGANIZATIONS');
+  if (!organizationId) throw new Error('ORGANIZATION_REQUIRED');
 
   const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
   const response = await fetch('/api/reports?' + params.toString(), {
     method: 'GET',
     headers: {
       authorization: 'Bearer ' + token,
-      'x-organization-id': memberships[0].organization_id,
+      'x-organization-id': organizationId,
     },
     signal,
   });
