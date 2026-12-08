@@ -51,7 +51,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | 'xlsx' | null>(null);
   const loadReports = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setLoadError(null);
