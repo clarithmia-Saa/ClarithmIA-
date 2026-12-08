@@ -1244,6 +1244,35 @@ describe('central AI provider engine', () => {
 
 });
 
+describe('Chat IA artifact knowledge context', () => {
+  it('passes licensed excerpts and metadata-only references to report generation with evidence separation rules', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    let captured = '';
+    const mock = mockFetch((_url, init) => {
+      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
+      captured = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'Relatório sintético baseado nas evidências.' }, finish_reason: 'stop' }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    await answerWorkspaceQuestionWithArtifact('Prepare um relatório', {
+      scope: 'recent_sample', feedbacks: [], totalFeedbackCount: 0, sampleLimit: 250, sampleIsComplete: true,
+      knowledgeEvidence: [
+        { title: 'Licensed research', url: 'https://example.org/licensed', doi: '10.1000/example', publishedAt: '2025-01-01', authors: ['Author A'], sourceName: 'Open source', reusePolicy: 'abstract_allowed', excerpts: [{ contentType: 'licensed_abstract_excerpt', reusePolicy: 'abstract_allowed', licenseName: 'CC BY 4.0', content: 'Licensed abstract excerpt about service quality.' }] },
+        { title: 'Metadata only', url: 'https://example.org/metadata', doi: null, publishedAt: null, authors: [], sourceName: 'Index', reusePolicy: 'metadata_only', excerpts: [] },
+      ],
+    }, Date.now() + 7000, 'pdf');
+    assert.match(captured, /Licensed research/);
+    assert.match(captured, /Licensed abstract excerpt about service quality/);
+    assert.match(captured, /Metadata only/);
+    assert.match(captured, /metadata_only/);
+    assert.match(captured, /never present external literature as workspace user opinion/i);
+    assert.equal(mock.calls.length, 1);
+  });
+});
+
 describe('workspace chat judgment prompt contract (deterministic provider)', () => {
   async function runPrompt(message: string, context: Record<string, unknown>) {
     restoreEnv = setEnv({
