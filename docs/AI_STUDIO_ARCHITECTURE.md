@@ -402,3 +402,23 @@ Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact se
 - Limites explícitos: até 30 slides, 12 colunas e 200 registros de referência; conteúdo acima dos limites deve ser reduzido antes da exportação.
 - A pré-visualização incorporada de PPTX não é oferecida pela biblioteca; o arquivo deve ser baixado e aberto em PowerPoint ou leitor compatível.
 - Testes estruturais verificam ZIP/OOXML, conteúdo editável, escape XML e limites de tamanho. A validação final no Microsoft PowerPoint/LibreOffice e o CI devem ser confirmados antes da liberação da fase.
+
+
+## Decisão de arquitetura — Reports Export é uma ramificação do AI Studio — 08/12/2026
+
+O exportador de dados do Reports é uma ramificação funcional do AI Studio, não um sistema independente. A Central de Exportação continua sendo uma experiência própria dentro do Reports, mas seus formatos, opções e capacidades de produção devem evoluir em conjunto com o AI Studio sempre que a alteração for aplicável aos dois fluxos.
+
+### Regras de evolução compartilhada
+
+- **Formatos:** quando um formato for adicionado ao AI Studio e fizer sentido para exportação de dados/relatórios, avaliar e implementar também sua disponibilidade na Central de Exportação do Reports. A lista de formatos não deve divergir por esquecimento.
+- **PowerPoint (PPTX):** o renderer PPTX já foi implementado para o fluxo do Chat IA, mas ainda falta integrar a opção PowerPoint ao exportador do Reports. Registrar como pendência explícita de implementação; não considerar a entrega PPTX concluída para o produto inteiro enquanto Reports não oferecer essa opção.
+- **Opções e capacidades:** melhorias de renderização, identidade visual, validação, limites, idioma, acessibilidade/legibilidade e compatibilidade de arquivos devem ser avaliadas para Chat IA e Reports. Aplicar o mesmo núcleo compartilhado quando possível, preservando perfis editoriais e contratos específicos de cada origem.
+- **Diferenças justificadas:** Reports pode oferecer configurações próprias do snapshot analítico, enquanto Chat IA pode oferecer opções próprias do contexto conversacional. Uma diferença de interface ou capacidade deve ser intencional, documentada e informada ao usuário quando for relevante — nunca surgir por omissão.
+- **Persistência:** os arquivos exportados pelo Reports continuam sendo produzidos pelo serviço central do AI Studio e salvos na biblioteca central, identificados com `source_module='reports'`. A Central de Exportação permanece responsável pela escolha e entrega imediata; a biblioteca AI Studio permanece responsável pela gestão posterior.
+- **Planejamento e revisão:** toda nova opção de formato ou capacidade adicionada ao AI Studio deve incluir uma verificação explícita de impacto no exportador Reports e vice-versa. Atualizar esta documentação e o roadmap conjunto no mesmo ciclo da implementação.
+
+### Pendência registrada
+
+- [ ] Adicionar PowerPoint (PPTX) como opção na Central de Exportação do Reports, integrando o snapshot analítico ao renderer/serviço compartilhado do AI Studio, persistindo o arquivo com origem Reports e mantendo o fluxo de download imediato e gestão posterior na biblioteca AI Studio.
+
+**Princípio:** Reports é uma ramificação de exportação do AI Studio. As interfaces podem ser distintas e os perfis de conteúdo podem variar, mas formatos e capacidades compartilháveis devem permanecer alinhados.
