@@ -391,3 +391,14 @@ Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact se
 - Groq recebe uma tentativa adicional limitada após HTTP 429 quando o cabeçalho Retry-After e o prazo de execução permitem. Falhas 429/5xx passam a exibir mensagens específicas em português.
 - Esta evolução não altera o número de funções Vercel nem exige nova migration Supabase.
 - A validação de build e testes automatizados deste commit ainda deve ser confirmada antes de declarar a etapa concluída.
+
+
+## PowerPoint nativo no AI Studio
+
+- O formato PPTX possui renderer OOXML próprio em `server/lib/ai-pptx-renderer.ts`, sem serviço externo pago.
+- O Chat IA reconhece pedidos de apresentação/slides/PowerPoint como PPTX; CSV, XLSX e PDF continuam com seus fluxos existentes.
+- O pacote é salvo pelo endpoint e biblioteca centrais `ai_artifacts`, com `source_module='chat'`, respeitando workspace/organização, permissões e ciclo de arquivamento já existente.
+- A apresentação widescreen utiliza tema ClarithmIA, capa, seções narrativas editáveis, dados de referência e escopo/limitações. O conteúdo de slides deriva do documento estruturado e das evidências fornecidas.
+- Limites explícitos: até 30 slides, 12 colunas e 200 registros de referência; conteúdo acima dos limites deve ser reduzido antes da exportação.
+- A pré-visualização incorporada de PPTX não é oferecida pela biblioteca; o arquivo deve ser baixado e aberto em PowerPoint ou leitor compatível.
+- Testes estruturais verificam ZIP/OOXML, conteúdo editável, escape XML e limites de tamanho. A validação final no Microsoft PowerPoint/LibreOffice e o CI devem ser confirmados antes da liberação da fase.
