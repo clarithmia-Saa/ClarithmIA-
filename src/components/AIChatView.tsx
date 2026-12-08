@@ -325,10 +325,14 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       const { data: workspace } = await supabase.from('organizations').select('name').eq('id', activeOrganizationId).maybeSingle();
       const initials = String(workspace?.name || 'Workspace').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase();
       setWorkspaceInitials(initials || 'WS');
+      const conversationHistory = messages.slice(-8).flatMap((item) => {
+        const text = typeof item.text === 'string' ? item.text.trim() : '';
+        return text ? [{ role: item.role, content: text.slice(0, 1200) }] : [];
+      });
       const response = await fetch('/api/ai', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'chat', message: prompt, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
+        body: JSON.stringify({ action: 'chat', message: prompt, history: conversationHistory, ...(formatForRequest ? { requestedFormat: formatForRequest } : {}) }),
         cache: 'no-store',
       });
       const payload = await response.json() as { answer?: string; evidenceScope?: string; evidenceCount?: number; evidenceMeta?: { totalFeedbackCount?: number | null; sampleIsComplete?: boolean; sampleDateRange?: { oldest: string; newest: string } | null }; artifact?: { format: 'csv' | 'xlsx' | 'pdf'; title: string; summary?: string; document: unknown }; error?: { message?: string } };
@@ -337,8 +341,8 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       }
       let artifact: ChatArtifact | undefined;
       let artifactSaveWarning = '';
-      if (formatForRequest && payload.artifact) {
-        const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
+      if (payload.artifact) {
+        const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(payload.artifact.format), {
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
           body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', locale: t.language === 'PT' ? 'pt-BR' : 'en-US', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
         });
