@@ -345,3 +345,34 @@ Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact se
 **Critério de encerramento:** todos os critérios de implementação, testes automatizados, deploy e validação visual pelo usuário foram satisfeitos. Não repetir auditorias da Fase 2, salvo regressão ou novo requisito.
 
 **Próxima etapa:** prosseguir com a Fase 3 (robustez dos renderizadores PDF/XLSX/CSV), mantendo as limitações de compatibilidade de leitores documentadas acima.
+
+## Fase 3 — robustez dos renderizadores e perfis editoriais — 08/12/2026
+
+### Contrato compartilhado e perfis por origem
+
+- Os renderizadores determinísticos continuam compartilhados; cada origem mantém finalidade e composição próprias.
+- sourceModule aceita chat ou reports. O perfil Chat contextualiza a resposta e suas evidências; Reports mantém o painel de indicadores agregados.
+- A API persiste nos metadados do artefato o perfil editorial, a localidade, a finalidade do conteúdo e a versão do renderer. O snapshot permanece sujeito à sanitização existente.
+- Chat IA e Reports passam explicitamente a localidade da interface (pt-BR ou en-US) para a criação do artefato.
+- Motor IA permanece parte do fluxo que alimenta Chat IA/Reports, não uma biblioteca de arquivos ou perfil editorial autônomo.
+
+### CSV interoperável
+
+- UTF-8 com BOM, CRLF, escape de aspas/delimitadores/quebras de linha e proteção contra formula injection.
+- Vírgula é o delimitador padrão interoperável. Delimitadores regionais (; e tabulação) continuam disponíveis explicitamente para fluxos que priorizam Excel local.
+- Campos reconhecidos como datas ISO 8601 com timezone são normalizados para UTC ISO 8601. Valores sem formato inequívoco são preservados.
+- CSV continua estritamente tabular: não adiciona branding, rodapés ou linhas de metadados que contaminem BI/ETL. A origem ClarithmIA fica no nome do arquivo e nos metadados da biblioteca.
+
+### XLSX
+
+- Mantidas as quatro abas, com identidade adaptada: Reports usa Painel executivo / Análise / Dados / Metodologia; Chat usa Síntese / Resposta e evidências / Dados de suporte / Metodologia.
+- Gridlines ocultas, tabela de dados neutra sem listras decorativas e formatação condicional aplicada somente à coluna de sentimento (positivo, neutro, negativo e misto).
+- Permanecem cabeçalhos, filtros, congelamento de linhas, wrap text, larguras/alturas semânticas, gráficos nativos e separação entre narrativa e dados.
+- A condicional não altera dados nem a organização da tabela. Cores existentes de títulos/cabeçalhos são preservadas.
+
+### Limites e validação
+
+- A exportação Reports segue analítica e agregada; não passa a expor feedbacks individuais que não fazem parte do snapshot autorizado.
+- Chat mantém os registros/evidências disponíveis e a narrativa contextual, sem forçar dados brutos desnecessários.
+- Nenhuma migration ou alteração de banco é necessária para esses campos; os metadados ficam no registro existente do artefato.
+- A fase ainda exige execução de testes no SHA final, CI, preflight de Vercel (limite de 12 funções) e inspeção dos arquivos em leitores reais. Não declarar validação final antes desses passos.
