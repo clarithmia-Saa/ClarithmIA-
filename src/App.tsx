@@ -870,7 +870,7 @@ function Dashboard({
         ) : active === 'reports' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="ReportsView" label={activeLabels[active]}>
-              <ReportsView t={t} />
+              <ReportsView t={t} organizationId={organizationId} />
             </ErrorBoundary>
           </div>
         ) : active === 'files' ? (
