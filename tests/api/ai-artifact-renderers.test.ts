@@ -65,6 +65,24 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("&amp;") === false);
   });
 
+  it("uses a contextual Chat workbook profile without generic KPI charts", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Resposta contextual",
+      sourceModule: "chat",
+      locale: "pt-BR",
+      summary: "Síntese baseada em evidências fornecidas.",
+      narrative: "## Principais achados\\nA análise identifica um ponto de atenção.",
+      columns: [{ key: "sentiment", label: "Sentimento" }, { key: "summary", label: "Resumo" }],
+      rows: [{ sentiment: "Negativo", summary: "O fluxo falhou." }],
+    }));
+    assert.ok(raw.includes('name="Síntese"'));
+    assert.ok(raw.includes('name="Resposta e evidências"'));
+    assert.ok(raw.includes('name="Dados de suporte"'));
+    assert.ok(!raw.includes("xl/charts/chart1.xml"));
+    assert.ok(!raw.includes("DISTRIBUIÇÃO DE SENTIMENTO"));
+    assert.ok(raw.includes("Resposta contextual"));
+  });
+
   it("omits drawing content types when no native charts are generated", () => {
     const raw = new TextDecoder().decode(renderXlsx({
       title: "Exportação sem dimensões analíticas",
