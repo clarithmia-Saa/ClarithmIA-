@@ -161,12 +161,12 @@ export default createHandler({
         return content ? [{ role: item.role, content }] : [];
       }) : [];
       const requestedFormat = input.requestedFormat;
-      if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf') {
-        throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx or pdf.');
+      if (requestedFormat !== undefined && requestedFormat !== 'csv' && requestedFormat !== 'xlsx' && requestedFormat !== 'pdf' && requestedFormat !== 'pptx') {
+        throw badRequest('INVALID_ARTIFACT_FORMAT', 'Chat export format must be csv, xlsx, pdf or pptx.');
       }
       // The plus control is optional: natural-language file requests infer a safe default.
       const historyText = history.map((item) => item.content).join('\n');
-      const artifactFormat = (requestedFormat as 'csv' | 'xlsx' | 'pdf' | undefined) ?? inferChatArtifactFormat(message) ?? inferChatArtifactFormat(historyText && /\b(isso|este|esse|this|that|it|arquivo|documento|relatorio|apresentacao)\b/i.test(message) ? historyText + '\n' + message : '');
+      const artifactFormat = (requestedFormat as 'csv' | 'xlsx' | 'pdf' | 'pptx' | undefined) ?? inferChatArtifactFormat(message) ?? inferChatArtifactFormat(historyText && /\b(isso|este|esse|this|that|it|arquivo|documento|relatorio|apresentacao)\b/i.test(message) ? historyText + '\n' + message : '');
       // General conversations should not be biased by, or needlessly load, workspace feedback.
       const feedbacks: Array<Record<string, unknown>> = [];
       let totalFeedbackCount: number | null = null;
