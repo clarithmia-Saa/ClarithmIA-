@@ -87,7 +87,7 @@ function AIStudioFiles({ t, organizationId }: Props) {
     try {
       const token = await getAuthToken();
       if (!token) throw new Error('AUTH_REQUIRED');
-      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id), {
+      const response = await fetch('/api/ai/artifacts?id=' + encodeURIComponent(item.id) + '&preview=true', {
         headers: { authorization: 'Bearer ' + token, 'x-organization-id': organizationId ?? '' },
         cache: 'no-store',
       });
