@@ -328,3 +328,20 @@ Fluxo de referência: **Reports Export Center → AI Studio renderer/artifact se
 - CSV continua com BOM UTF-8, delimitador configurável (padrão ;), CRLF, escaping e neutralização de fórmulas; células acima de 32.000 caracteres são recusadas. XLSX mantém texto como inline strings, filtros, wrap text e alturas calculadas; células acima de 32.000 caracteres são recusadas. PDF mantém paginação A4, cabeçalhos/rodapés e limites explícitos para linhas que não cabem em uma página.
 - Limitações que permanecem: PDF usa Helvetica/WinAnsi e converte caracteres não suportados; a legibilidade visual final precisa ser conferida em leitores reais. CSV é tabular e sua apresentação depende do aplicativo. XLSX pode ter comportamento visual ligeiramente diferente entre Excel, LibreOffice e leitores móveis.
 - Próximos critérios de liberação: CI verde na cabeça final, Preview READY, testes de integridade/segurança e inspeção de arquivos representativos no Excel/LibreOffice e leitor PDF. Até essa validação, Fase 3 permanece em validação, não concluída.
+
+
+### Encerramento da Fase 2 — arquivos AI Studio e integração Reports — 08/12/2026
+
+**Status: CONCLUÍDA E APROVADA pelo usuário (implementação, CI, Preview, interface e funcionalidades no site).**
+
+- A integração Reports → AI Studio foi validada ponta a ponta: criação de CSV/XLSX, identificação da origem Reports, persistência na biblioteca central, listagem, download, arquivamento, restauração e exclusão; a pré-visualização autenticada de CSV também foi validada.
+- Paginação da biblioteca, isolamento por organização e resolução do workspace ativo foram cobertos pelos testes HTTP multi-tenant.
+- CI principal e workflow HTTP multi-tenant foram aprovados na cabeça validada. Os testes HTTP reportaram 19 aprovados, zero falhas e 2 ignorados por limitação de taxa da Groq (HTTP 429); os casos ignorados não são falhas da gestão de arquivos.
+- O Preview Vercel ficou READY. O usuário confirmou expressamente que a interface e as funcionalidades da fase foram aprovadas visualmente no site, em desktop e mobile.
+- Refinamento final de interface: arquivos AI Studio incluído no Drawer desktop; biblioteca alinhada visualmente ao Dashboard/Reports e responsiva; Central de Exportação Reports em duas colunas; rótulo final do botão “Exportar Excel”.
+- Última alteração de rótulo registrada no commit `94ce9de`, na branch `test/vercel-multitenant`.
+- Não houve alteração em `main` nem necessidade de migration ou alteração de dados Supabase nesta etapa.
+
+**Critério de encerramento:** todos os critérios de implementação, testes automatizados, deploy e validação visual pelo usuário foram satisfeitos. Não repetir auditorias da Fase 2, salvo regressão ou novo requisito.
+
+**Próxima etapa:** prosseguir com a Fase 3 (robustez dos renderizadores PDF/XLSX/CSV), mantendo as limitações de compatibilidade de leitores documentadas acima.
