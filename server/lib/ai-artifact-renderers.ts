@@ -472,7 +472,10 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   ].map((rule, index) => '<cfRule type="containsText" dxfId="' + rule.dxf + '" priority="' + (index + 1) + '" operator="containsText" text="' + rule.text + '"><formula>NOT(ISERROR(SEARCH("' + rule.text + '",' + excelColumn(sentimentDataIndex) + '2)))</formula></cfRule>').join('') + '</conditionalFormatting>' : '';
   const dataSheet = dataSheetBase
     .replace('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">')
-    .replace('</worksheet>', sentimentFormatting + '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>');
+    // OOXML worksheet children are ordered: conditionalFormatting must precede
+    // pageMargins/pageSetup; tableParts belongs near the end, after page setup.
+    .replace('<pageMargins', sentimentFormatting + '<pageMargins')
+    .replace('</worksheet>', '<tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>');
   const dataTable = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="FeedbackData" displayName="FeedbackData" ref="A1:${dataLastColumn}${dataLastRow}" totalsRowShown="0"><autoFilter ref="A1:${dataLastColumn}${dataLastRow}"/><tableColumns count="${headers.length}">${headers.map((header, index) => `<tableColumn id="${index + 1}" name="${xmlEscape(header)}"/>`).join("")}</tableColumns><tableStyleInfo name="TableStyleLight1" showFirstColumn="0" showLastColumn="0" showRowStripes="0" showColumnStripes="0"/></table>`;
   const dataSheetRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>`;
 
