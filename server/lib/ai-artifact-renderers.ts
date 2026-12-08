@@ -246,7 +246,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     .map((row): [string, number, number] => {
       const count = Number(row.count);
       const safeCount = Number.isFinite(count) ? count : 0;
-      const percentMatch = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(String(row.percent ?? "").trim());
+      const percentMatch = /^(-?\d+(?:[.,]\d+)?)\s*%$/.exec(String(row.percent ?? "").trim());
       const fraction = percentMatch ? Number((percentMatch[1] ?? "0").replace(",", ".")) / 100
         : reportTotal ? safeCount / reportTotal : 0;
       return [row.indicator || "Não classificado", safeCount, Number.isFinite(fraction) ? fraction : 0];
@@ -522,7 +522,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     const values = document.columns.map((column) => {
       const value = row?.[column.key] ?? "";
       const isDateColumn = /date|data|created_at|received_at|timestamp|per[ií]odo/i.test(column.key + " " + column.label);
-      if (isDateColumn && typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/.test(value)) {
+      if (isDateColumn && typeof value === "string" && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value)) {
         const parsed = new Date(value);
         if (!Number.isNaN(parsed.getTime())) return parsed;
       }
