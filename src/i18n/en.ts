@@ -598,6 +598,7 @@ const en = {
       main: { title: 'Dashboard', desc: 'Metrics and sentiment overview' },
       sources: { title: 'Integrations', desc: 'Connect and manage your channels' },
       reports: { title: 'Reports', desc: 'Executive summaries and exports' },
+      files: { title: 'AI Studio files', desc: 'Generated materials, downloads and archive' },
       settings: { title: 'Workspace & team', desc: 'Company profile and members' },
       billing: { title: 'Plans & billing', desc: 'Subscription and invoices' },
     },
