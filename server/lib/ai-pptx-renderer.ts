@@ -55,7 +55,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
     }
     const trendRows = rows.filter(row => /^(tendência diária|daily trend)$/i.test(row.section));
     if (trendRows.length) {
-      const selected = trendRows.length <= 8 ? trendRows : Array.from({length:8},(_,i)=>trendRows[Math.round(i*(trendRows.length-1)/7)]).filter((row,i,a)=>a.indexOf(row)===i);
+      const selected = trendRows.length <= 8 ? trendRows : Array.from({ length: 8 }, (_, index) => trendRows[Math.round(index * (trendRows.length - 1) / 7)]).filter((row): row is (typeof trendRows)[number] => row !== undefined);
       slides.push(slide('Evolução no período', selected.map(row => row.indicator + ': ' + row.count + ' feedbacks' + (row.details ? ' — ' + row.details : ''))));
     }
     slides.push(slide('Metodologia e limites', [
