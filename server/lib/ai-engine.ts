@@ -129,6 +129,21 @@ function safeFeedbackInput(item: NormalizedFeedback) {
 }
 
 async function callProvider(provider: Provider, prompt: string, jsonMode: boolean, deadlineAt: number, options: { model?: string; maxCompletionTokens?: number } = {}): Promise<ProviderResult> {
+async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: number): Promise<Response> {
+  const response = await fetch(url, init);
+  if (response.status !== 429) return response;
+  const retryAfter = response.headers.get('retry-after');
+  const parsedWait = retryAfter
+    ? (Number.isFinite(Number(retryAfter)) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now()))
+    : 350;
+  const waitMs = Number.isFinite(parsedWait) ? Math.max(0, Math.min(parsedWait, 1200)) : 350;
+  if (parsedWait > 1200 || deadlineAt - Date.now() < waitMs + 1800) return response;
+  await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+  if (deadlineAt - Date.now() < 700) return response;
+  return fetch(url, init);
+}
+
+
   const remaining = deadlineAt - Date.now();
   if (remaining < 500) throw new AppError(504, 'AI_DEADLINE_EXCEEDED', 'AI processing deadline was reached.', { retryable: true });
   const controller = new AbortController();
@@ -138,7 +153,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
       const apiKey = optionalEnv('GROQ_API_KEY');
       if (!apiKey) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'Groq API is not configured.', { retryable: false });
       const model = options.model ?? optionalEnv('GROQ_MODEL') ?? GROQ_DEFAULT_MODEL;
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const response = await fetchGroqWithRetry('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -152,7 +167,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
           ],
         }),
         signal: controller.signal,
-      });
+      }, deadlineAt);
       const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; error?: { message?: string } } | null;
       if (!response.ok) {
         const retryAfter = response.headers.get('retry-after');
@@ -161,7 +176,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
             ? Number(retryAfter) * 1000
             : Math.max(0, Date.parse(retryAfter) - Date.now()))
           : undefined;
-        throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', 'Groq could not complete the AI request.', {
+        throw new AppError(response.status === 429 ? 429 : 502, response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_PROVIDER_ERROR', response.status === 429 ? 'O serviço de IA está temporariamente sobrecarregado. Aguarde alguns segundos e tente novamente.' : response.status >= 500 ? 'O provedor de IA está temporariamente indisponível. Tente novamente em instantes.' : 'O provedor de IA recusou a solicitação. Revise o pedido e tente novamente.', {
           retryable: response.status === 429 || response.status >= 500,
           details: {
             provider: 'groq',
@@ -804,6 +819,9 @@ export function isWorkspaceFeedbackIntent(message: string): boolean {
   const analyticalRequest = /\b(analise|analisar|diagnostique|diagnosticar|identifique|identificar|identify|analyze|analyse|diagnose|review|evaluate|avalie|liste|list|quais|what are|what is|show|mostre|find|encontre|summarize|resuma|explique|explain|compare|como estamos|how are we doing|what is happening|o que esta acontecendo)\b/.test(text);
   const problemFocus = /\b(problemas?|issues?|pain points|pontos fracos|pontos fortes|fraquezas|weaknesses|strengths|melhorias?|improvements?|oportunidades?|opportunities|recomendacoes?|recommendations?|prioridades?|priorities|tendencias?|trends|principais desafios|main challenges|o que devemos melhorar|what should we improve|o que precisa melhorar|what needs improvement|atencao|attention|desempenho|performance|resultados|results|desafios|challenges|dores|frustracoes)\b/.test(text);
   const clearlyExternalSubject = /\b(codigo|code|programacao|programming|typescript|javascript|python|html|css|carro|automovel|receita|recipe|matematica|mathematics|fisica|physics|quimica|chemistry|redacao|essay|livro|book|filme|movie|viagem|travel|treino|workout)\b/.test(text);
+  const deliverableRequest = /\b(relatorio|relatorios|report|reports|panorama|apresentacao|apresentacoes|presentation|presentations|arquivo|arquivos|file|files|documento|documentos|document|documents|planilha|planilhas|spreadsheet|spreadsheets|exportacao|exportar|export)\b/.test(text);
+  const requestVerb = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|make|create|prepare|generate|give me|send me|export)\b/.test(text);
+  if (deliverableRequest && requestVerb && !clearlyExternalSubject) return true;
   return analyticalRequest && problemFocus && !clearlyExternalSubject;
 }
 function workspaceEvidencePromptJson(context: unknown, maxChars = 24000): string {
@@ -979,6 +997,17 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
 
 
 export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf';
+
+/** Infers file requests from natural language; an explicit format always wins. */
+export function inferChatArtifactFormat(message: string): ChatArtifactFormat | null {
+  const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\b(csv|comma[- ]separated|valores separados por virgula)\b/.test(text)) return 'csv';
+  if (/\b(xlsx|excel|planilha|spreadsheet)\b/.test(text)) return 'xlsx';
+  if (/\b(pdf|portable document format)\b/.test(text)) return 'pdf';
+  const artifactNoun = /\b(arquivo|arquivos|file|files|documento|documentos|document|documents|apresentacao|apresentacoes|presentation|presentations|relatorio|relatorios|report|reports|dossie|dossiers)\b/.test(text);
+  const artifactAction = /\b(gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|me de|me envie|me entregue|entregue|transforme|transformar|exporte|exportar|create|generate|prepare|make|give me|send me|turn this into)\b/.test(text);
+  return artifactNoun && artifactAction ? 'pdf' : null;
+}
 export type ChatArtifactDocument = {
   title: string;
   columns: Array<{ key: string; label: string }>;
@@ -997,6 +1026,23 @@ export async function answerWorkspaceQuestionWithArtifact(
     ? context as { scope?: string; feedbacks?: Array<Record<string, unknown>>; totalFeedbackCount?: number | null; sampleDateRange?: { oldest?: string; newest?: string } | null; sampleLimit?: number | null; sampleIsComplete?: boolean }
     : {};
   const feedbacks = Array.isArray(evidence.feedbacks) ? evidence.feedbacks : [];
+  const knowledgeEvidence = context && typeof context === 'object' && Array.isArray((context as Record<string, unknown>).knowledgeEvidence)
+    ? ((context as Record<string, unknown>).knowledgeEvidence as Array<Record<string, unknown>>).slice(0, 8).map((item) => ({
+        title: asString(item.title, 'Referência sem título', 240),
+        url: asString(item.url, '', 500),
+        doi: asString(item.doi, '', 120) || null,
+        publishedAt: asString(item.publishedAt, '', 40) || null,
+        authors: Array.isArray(item.authors) ? item.authors.filter((author): author is string => typeof author === 'string').slice(0, 4) : [],
+        sourceName: asString(item.sourceName || item.provider, 'Fonte bibliográfica', 100),
+        reusePolicy: asString(item.reusePolicy, 'metadata_only', 80),
+        excerpts: Array.isArray(item.excerpts) ? item.excerpts.slice(0, 2).flatMap((excerpt) => {
+          if (!excerpt || typeof excerpt !== 'object' || typeof (excerpt as Record<string, unknown>).content !== 'string') return [];
+          const value = excerpt as Record<string, unknown>;
+          if (value.contentType !== 'licensed_abstract_excerpt' || value.reusePolicy !== 'abstract_allowed') return [];
+          return [{ content: String(value.content).slice(0, 1200), licenseName: asString(value.licenseName, '', 100), language: asString(value.language, '', 20) || null }];
+        }) : [],
+      }))
+    : [];
   const columns = [
     { key: 'recordId', label: 'ID do feedback' }, { key: 'summary', label: 'Resumo do feedback' },
     { key: 'category', label: 'Categoria' }, { key: 'intent', label: 'Intenção' },
@@ -1138,7 +1184,7 @@ export async function answerWorkspaceQuestionWithArtifact(
         : analyzed > 0 ? 'Análise baseada em ' + analyzed + ' registros fornecidos; a cobertura total do workspace não foi confirmada.'
           : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
   const reportPrompt = [
-    'Produza a análise executiva final para um relatório Excel empresarial ClarithmIA. Responda em português, sem emojis.',
+    'Produza o material solicitado em formato ' + (format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'planilha Excel' : 'CSV') + ' para a ClarithmIA. Responda em português, sem emojis.',
     'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
     'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, intenções e temas específicos quando disponíveis, recomendações priorizadas e limitações.',
     'Confira a tabela de cruzamento sentimento-categoria e a distribuição de temas. Conte registros distintos por tema; temas podem se sobrepor e não precisam somar o total da amostra. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente. Não trate “Geral” como um tema real: informe quando a classificação genérica limitar a leitura.',
@@ -1148,6 +1194,8 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
     'Revisão complementar Gemini: ' + geminiContribution,
+    'Evidências do Armazém de Conhecimento (referências externas): ' + JSON.stringify(knowledgeEvidence).slice(0, 9000),
+    'Regras para fontes externas: use somente trechos presentes em excerpts como evidência textual; identifique título, autores, data e DOI/URL quando disponíveis. Registros metadata_only são apenas referências bibliográficas e não comprovam resultados ou conclusões do artigo. Nunca apresente literatura externa como se fosse opinião dos usuários do workspace. Separe claramente evidência externa, dados do workspace, hipóteses e recomendações. Se não houver trechos licenciados, não alegue que o conteúdo integral foi consultado.',
     'Solicitação: ' + message.slice(0, 1600),
   ].join('\n\n');
 
