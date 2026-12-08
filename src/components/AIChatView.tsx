@@ -340,7 +340,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
       if (formatForRequest && payload.artifact) {
         const artifactResponse = await fetch('/api/ai/artifacts?format=' + encodeURIComponent(formatForRequest), {
           method: 'POST', headers: { authorization: 'Bearer ' + token, 'x-organization-id': activeOrganizationId, 'content-type': 'application/json' },
-          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
+          body: JSON.stringify({ title: payload.artifact.title, summary: payload.artifact.summary, source: 'chat', locale: t.language === 'PT' ? 'pt-BR' : 'en-US', conversationId, document: payload.artifact.document, snapshot: { evidenceScope: payload.evidenceScope ?? 'none', evidenceCount: payload.evidenceCount ?? 0, ...(payload.evidenceMeta ? { evidenceMeta: payload.evidenceMeta } : {}) } }), cache: 'no-store',
         });
         const artifactPayload = await artifactResponse.json() as { artifact?: { id: string; title: string; format: 'csv' | 'xlsx' | 'pdf'; summary?: string | null }; error?: { message?: string } };
         if (!artifactResponse.ok || !artifactPayload.artifact?.id) {
