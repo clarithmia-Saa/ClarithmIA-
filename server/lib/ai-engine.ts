@@ -1194,6 +1194,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
     'Revisão complementar Gemini: ' + geminiContribution,
+    'Histórico recente da conversa: ' + JSON.stringify(context && typeof context === 'object' && Array.isArray((context as Record<string, unknown>).conversationHistory) ? (context as Record<string, unknown>).conversationHistory : []).slice(0, 5000),
     'Evidências do Armazém de Conhecimento (referências externas): ' + JSON.stringify(knowledgeEvidence).slice(0, 9000),
     'Regras para fontes externas: use somente trechos presentes em excerpts como evidência textual; identifique título, autores, data e DOI/URL quando disponíveis. Registros metadata_only são apenas referências bibliográficas e não comprovam resultados ou conclusões do artigo. Nunca apresente literatura externa como se fosse opinião dos usuários do workspace. Separe claramente evidência externa, dados do workspace, hipóteses e recomendações. Se não houver trechos licenciados, não alegue que o conteúdo integral foi consultado.',
     'Solicitação: ' + message.slice(0, 1600),
