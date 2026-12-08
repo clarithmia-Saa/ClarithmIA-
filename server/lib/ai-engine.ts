@@ -1001,7 +1001,7 @@ export type ChatArtifactFormat = 'csv' | 'xlsx' | 'pdf';
 /** Infers file requests from natural language; an explicit format always wins. */
 export function inferChatArtifactFormat(message: string): ChatArtifactFormat | null {
   const text = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const asksForDeliverable = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|exporte|exportar|create|generate|make|give me|send me|turn this into)\b/.test(text);
+  const asksForDeliverable = /\b(me de|me envie|me entregue|entregue|gere|gerar|crie|criar|prepare|preparar|produza|produzir|monte|montar|faca|fazer|quero|queria|gostaria|transforme|transformar|converta|converter|exporte|exportar|create|generate|make|give me|send me|turn this into)\b/.test(text);
   if (!asksForDeliverable) return null;
   if (/\b(csv|comma[- ]separated|valores separados por virgula)\b/.test(text)) return 'csv';
   if (/\b(xlsx|excel|planilha|spreadsheet)\b/.test(text)) return 'xlsx';
