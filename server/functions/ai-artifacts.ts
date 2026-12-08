@@ -109,7 +109,7 @@ async function supabaseFetch(path: string, init: RequestInit = {}): Promise<Resp
   }
 }
 
-function contentDispositionFilename(title: string, extension: string): string {
+function contentDispositionFilename(title: string, extension: string, disposition: 'attachment' | 'inline' = 'attachment'): string {
   // CSV is a data-interchange format: preserve its tabular contents and carry the brand in the downloaded filename.
   const brandedTitle = extension === "csv" ? "ClarithmIA - " + title : title;
   const filename = brandedTitle.replace(/[\r\n"]/g, "_") + "." + extension;
@@ -117,7 +117,7 @@ function contentDispositionFilename(title: string, extension: string): string {
     .replace(/[^\x20-\x7e]/g, "_").replace(/[\\"]/g, "_");
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) =>
     "%" + char.charCodeAt(0).toString(16).toUpperCase());
-  return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
+  return disposition + "; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
 }
 function requireUserSession(req: Request) {
   return requireSourcesAuth(req).then((identity) => {
@@ -215,9 +215,11 @@ export default createHandler({
           headers: {
             'content-type': row.mime_type,
             'content-length': String(bytes.byteLength),
-            'content-disposition': contentDispositionFilename(row.title, FORMATS[row.format].extension),
+            'content-disposition': contentDispositionFilename(row.title, FORMATS[row.format].extension,
+              url.searchParams.get('preview') === 'true' && ['pdf', 'html', 'png', 'csv'].includes(row.format) ? 'inline' : 'attachment'),
             'cache-control': 'private, no-store',
             'x-content-type-options': 'nosniff',
+            ...(url.searchParams.get('preview') === 'true' && row.format === 'html' ? { 'content-security-policy': "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; sandbox" } : {}),
             'x-artifact-id': row.id,
             'x-artifact-sha256': row.content_sha256 ?? '',
           },
