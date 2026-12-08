@@ -26,6 +26,7 @@ import { getTranslation, type Language, type Translation } from '@/i18n';
 const InboxView = lazy(() => import('@/components/InboxView'));
 const SourcesView = lazy(() => import('@/components/SourcesView'));
 const ReportsView = lazy(() => import('@/components/ReportsView'));
+const AIStudioFiles = lazy(() => import('@/components/AIStudioFiles'));
 const AIChatView = lazy(() => import('@/components/AIChatView'));
 const DashboardAnalytics = lazy(() => import('@/components/DashboardAnalytics'));
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -680,6 +681,7 @@ function Dashboard({
       if (id === 'inbox') await import('@/components/InboxView');
       else if (id === 'sources') await import('@/components/SourcesView');
       else if (id === 'reports') await import('@/components/ReportsView');
+      else if (id === 'files') await import('@/components/AIStudioFiles');
       else if (id === 'insights') await import('@/components/AIChatView');
       else if (id === 'main') await import('@/components/DashboardAnalytics');
       else if (id === 'billing') await import('@/components/BillingView');
@@ -701,6 +703,7 @@ function Dashboard({
     sources: t.dashboard.dataSources,
     insights: t.dashboard.aiInsights,
     reports: t.dashboard.reports,
+    files: t.appNav.items.files.title,
     settings: t.dashboard.settings,
     workspace: 'Workspace',
     billing: t.billing.title,
@@ -868,6 +871,12 @@ function Dashboard({
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="ReportsView" label={activeLabels[active]}>
               <ReportsView t={t} />
+            </ErrorBoundary>
+          </div>
+        ) : active === 'files' ? (
+          <div className="dashboard-content" key={active}>
+            <ErrorBoundary key="AIStudioFiles" label={activeLabels[active]}>
+              <AIStudioFiles t={t} organizationId={organizationId} />
             </ErrorBoundary>
           </div>
         ) : active === 'insights' ? (
