@@ -71,7 +71,7 @@ export function renderCsv(document: CsvDocument): Uint8Array {
   const normalizeDate = (column: CsvColumn, value: unknown): unknown => {
     if (typeof value !== 'string' || !/(?:date|data|timestamp|created_at|received_at|period|per[ií]odo)/i.test(column.key + ' ' + column.label)) return value;
     const trimmed = value.trim();
-    if (!/^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d{2}:?\\d{2})?)?$/.test(trimmed)) return value;
+    if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(trimmed)) return value;
     const parsed = new Date(trimmed);
     return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
   };
