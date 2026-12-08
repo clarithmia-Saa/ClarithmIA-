@@ -472,7 +472,7 @@ function AIChatView({ t, storageKey, organizationId, onNavigate, onConnectIntegr
                 {([{ id: 'pdf', label: 'PDF', detail: t.language === 'PT' ? 'Documento para leitura' : 'Reading document' }, { id: 'xlsx', label: 'Excel', detail: t.language === 'PT' ? 'Planilha editável' : 'Editable spreadsheet' }, { id: 'csv', label: 'CSV', detail: t.language === 'PT' ? 'Dados tabulares' : 'Tabular data' }] as const).map((option) => <button key={option.id} type="button" role="menuitemradio" aria-checked={requestedFormat === option.id} className={requestedFormat === option.id ? 'active' : ''} onClick={() => { setRequestedFormat(option.id); setFormatOpen(false); }}>
                   <span className="ai-format-type">{option.label}</span><span className="ai-format-detail">{option.detail}</span>{requestedFormat === option.id && <Icon name="check" size={15} />}
                 </button>)}
-                <p>{t.language === 'PT' ? 'A IA responde no chat e salva o arquivo em Reports.' : 'The AI replies in chat and saves the file to Reports.'}</p>
+                <p>{t.language === 'PT' ? 'A IA responde no chat e salva o arquivo nos arquivos do AI Studio.' : 'The AI replies in chat and saves the file in AI Studio files.'}</p>
               </div>}
             </div>
             {requestedFormat && <button type="button" className="ai-format-chip" onClick={() => setRequestedFormat(null)} aria-label={t.language === 'PT' ? 'Remover formato' : 'Remove format'}>{requestedFormat.toUpperCase()} <Icon name="x" size={12} /></button>}
