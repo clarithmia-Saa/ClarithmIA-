@@ -6,7 +6,7 @@ const document = {
   title: "Relatório ClarithmIA",
   columns: [{ key: "name", label: "Nome" }, { key: "note", label: "Observação" }],
   rows: [{ name: "Ana", note: 'Disse "ótimo"; revisar' }, { name: "=1+1", note: "texto" }],
-  delimiter: ";",
+  delimiter: ";" as const,
 };
 
 describe("AI Studio deterministic renderers", () => {
@@ -115,14 +115,6 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(pdf.includes("recomendacao"));
   });
   it("uses comma as the interoperable default and normalizes date columns to ISO 8601", () => {
-    const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv({
-      columns: [{ key: "created_at", label: "Review date" }, { key: "note", label: "Comment" }],
-      rows: [{ created_at: "2026-12-08T10:30:00-03:00", note: "Olá, mundo" }],
-    }));
-    assert.equal(csv, "\uFEFFReview date,Comment\r\n2026-12-08T13:30:00.000Z,\"Olá, mundo\"\r\n");
-  });
-
-  it("uses comma by default and normalizes date columns to ISO 8601", () => {
     const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(renderCsv({
       columns: [{ key: "created_at", label: "Review date" }, { key: "note", label: "Comment" }],
       rows: [{ created_at: "2026-12-08T10:30:00-03:00", note: "Olá, mundo" }],
