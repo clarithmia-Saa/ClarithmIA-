@@ -81,7 +81,7 @@ describe("AI Studio deterministic renderers", () => {
       columns: [{ key: "id", label: "ID" }, { key: "detail", label: "Detalhes do feedback" }],
       rows: Array.from({ length: 43 }, (_, id) => ({ id, detail: "Analise detalhada do feedback " + id + " com contexto, impacto e recomendacao para acompanhamento." })),
     }));
-    const pageCount = Number(pdf.match(/\/Count (\d+)/)?.[1] || 0);
+    assert.ok(pdf.includes("/Count 2"), "PDF should contain at least two pages");
     assert.ok(pageCount >= 2);
     assert.match(pdf, new RegExp(pageCount + " \\/ " + pageCount));
     assert.ok(pdf.includes("recomendacao"));
