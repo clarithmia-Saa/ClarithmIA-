@@ -57,7 +57,7 @@ function AIStudioFiles({ t, organizationId }: Props) {
       ]);
       const [activePayload, archivedPayload] = await Promise.all([
         activeResponse.json() as Promise<{ artifacts?: ArtifactItem[]; hasMore?: boolean; error?: { message?: string } }>,
-        archivedResponse.json() as Promise<{ artifacts?: ArtifactItem[]; error?: { message?: string } }>,
+        archivedResponse.json() as Promise<{ artifacts?: ArtifactItem[]; hasMore?: boolean; error?: { message?: string } }>,
       ]);
       if (!activeResponse.ok) throw new Error(activePayload.error?.message || 'ARTIFACT_LIBRARY_FAILED');
       if (!archivedResponse.ok) throw new Error(archivedPayload.error?.message || 'ARTIFACT_ARCHIVE_LIBRARY_FAILED');
