@@ -205,6 +205,20 @@ describe('AI Studio artifact service', () => {
     assert.ok(call.url.includes('is_archived=eq.false'));
   });
 
+  it('supports bounded offset pagination while keeping the organization filter', async () => {
+    const backend = mockBackend();
+    const response = await artifacts(request('GET', '?limit=25&offset=50'));
+    assert.equal(response.status, 200);
+    const body = await response.json() as any;
+    assert.equal(body.hasMore, false);
+    assert.equal(body.nextOffset, null);
+    const call = backend.calls.find((item) => item.url.includes('/rest/v1/ai_artifacts?') && new URL(item.url).searchParams.get('is_archived') === 'eq.false');
+    assert.ok(call);
+    const query = new URL(call.url).searchParams;
+    assert.equal(query.get('limit'), '26');
+    assert.equal(query.get('offset'), '50');
+    assert.equal(query.get('organization_id'), 'eq.' + ORG_A);
+  });
   it('archives, restores and permanently deletes stored artifacts within the authorized organization', async () => {
     const backend = mockBackend();
     const upload = await artifacts(request('POST', '?format=pdf&title=Lifecycle&source=reports',
