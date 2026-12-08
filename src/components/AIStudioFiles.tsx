@@ -231,6 +231,7 @@ function AIStudioFiles({ t, organizationId }: Props) {
                   {view === 'archived' && item.archived_at && <small className="ai-studio-archived-date"><Clock3 size={12} /> {pt ? 'Arquivado em ' : 'Archived on '}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(item.archived_at))}</small>}
                 </div>
                 <div className="ai-studio-file-actions">
+                  <button type="button" onClick={() => void preview(item)} disabled={busyId === item.id} aria-label={pt ? 'Visualizar arquivo' : 'Preview file'} title={pt ? 'Visualizar' : 'Preview'}><Eye size={17} /></button>
                   <button type="button" onClick={() => void download(item)} disabled={busyId === item.id} aria-label={pt ? 'Baixar arquivo' : 'Download file'} title={pt ? 'Baixar' : 'Download'}><Download size={17} /></button>
                   {view === 'active'
                     ? <button type="button" className="archive" onClick={() => void mutate(item, 'archive')} disabled={busyId === item.id} aria-label={pt ? 'Arquivar' : 'Archive'} title={pt ? 'Arquivar' : 'Archive'}><Archive size={17} /></button>
@@ -246,6 +247,7 @@ function AIStudioFiles({ t, organizationId }: Props) {
             : activeItems.length ? (pt ? 'Nenhum arquivo neste formato.' : 'No files in this format.')
               : (pt ? 'Nenhum arquivo gerado ainda. Use o botão + no Chat IA ou exporte um relatório.' : 'No generated files yet. Use the + button in Chat AI or export a report.')}</div>
         )}
+        {(view === 'archived' ? archivedHasMore : activeHasMore) && !loading && <div style={{ display: 'flex', justifyContent: 'center', padding: 16 }}><button type="button" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? (pt ? 'Carregando…' : 'Loading…') : (pt ? 'Carregar mais arquivos' : 'Load more files')}</button></div>}
       </section>
       {previewItem && (
         <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closePreview(); }} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
