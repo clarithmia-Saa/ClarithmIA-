@@ -237,8 +237,14 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const safeSummary = (document.summary || "Consulte a aba Análise para a interpretação completa.")
     .replace(/amostra completa.{0,80}workspace|100% dos dados|escopo completo foi confirmado/gi,
       "cobertura total do workspace não comprovada; consulte a metodologia");
-  const overviewRows: unknown[][] = [
-    [chatProfile ? "CLARITHMIA | SÍNTESE DA CONVERSA" : "CLARITHMIA | PAINEL EXECUTIVO", "", "", "", ""],
+  const overviewRows: unknown[][] = chatProfile ? [
+    ["CLARITHMIA | SÍNTESE DA CONVERSA", "", "", "", ""],
+    ["Material", document.title || "Entrega do Chat IA", "Gerado em", generatedAtValue, ""],
+    ["RESUMO", safeSummary, "", "", ""],
+    ["CONTEXTO DO MATERIAL", "Conteúdo estruturado conforme a solicitação do Chat IA. Consulte Resposta e evidências para a narrativa e Dados de suporte para os registros efetivamente utilizados.", "", "", ""],
+    ["NAVEGAÇÃO", "Resposta e evidências: análise contextual | Dados de suporte: registros utilizados | Metodologia: escopo e limitações", "", "", ""],
+  ] : [
+    ["CLARITHMIA | PAINEL EXECUTIVO", "", "", "", ""],
     ["Relatório", document.title || "Análise de feedbacks", "Gerado em", generatedAtValue, ""],
     ["INDICADORES-CHAVE", "", "", "", ""],
     ["Feedbacks legítimos analisados", analyticalRows.length, "Sentimento negativo", negativeCount ?? "Não disponível", "Urgência alta/crítica: " + (highUrgency ?? "Não disponível")],
@@ -253,7 +259,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     ...distribution(urgencyColumn),
     ["DISTRIBUIÇÃO POR ORIGEM", "Quantidade", "% da amostra", "", ""],
     ...distribution(sourceColumn),
-    ["NAVEGAÇÃO", (chatProfile ? "Resposta e evidências: conteúdo contextual | Dados de suporte: registros utilizados" : "Análise: conclusões e recomendações | Dados: registros filtráveis") + " | Metodologia: escopo e limitações", "", "", ""],
+    ["NAVEGAÇÃO", "Análise: conclusões e recomendações | Dados: registros filtráveis | Metodologia: escopo e limitações", "", "", ""],
   ];
   // Keep the full executive dashboard (including the four native charts) on one
   // printed page; Excel remains fully zoomable/editable on screen.
@@ -399,7 +405,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const analysisSheet = makeSheet(analysisRows, Array.from({ length: analysisWidth }, (_, columnIndex) => columnIndex === 0 ? 64 : 28), { header: false, freeze: false, percentColumns: [...analysisPercentColumns], sectionRows: [...analysisSectionRows] });
   // Native Excel charts are embedded in the executive dashboard and read the same
   // distribution cells shown to the user (no external BI service required).
-  const chartSpecs = [
+  const chartSpecs = (chatProfile ? [] : [
     { title: "Distribuição de sentimento", heading: "DISTRIBUIÇÃO DE SENTIMENTO", anchor: "" },
     { title: "Distribuição por categoria", heading: "DISTRIBUIÇÃO DE TEMAS/CATEGORIAS", anchor: "" },
     { title: "Distribuição de urgência", heading: "DISTRIBUIÇÃO DE URGÊNCIA", anchor: "" },
