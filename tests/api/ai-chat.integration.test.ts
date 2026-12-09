@@ -21,14 +21,11 @@ function setupAI() {
     SUPABASE_URL: 'https://test-project.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
     SUPABASE_ANON_KEY: 'test-anon-key',
-    AI_PROVIDER_ORDER: 'groq',
-    GROQ_API_KEY: 'synthetic-groq-test-key',
-    GROQ_MODEL: 'test-chat-model',
-    AI_GROQ_REAL_DATA_ENABLED: 'true',
-    AI_GROQ_ZDR_CONFIRMED: 'true',
-    AI_GROQ_SHARED_LIMITER_ENABLED: 'false',
-    GEMINI_API_KEY: undefined,
-    GEMINI_MODEL: undefined,
+    AI_PROVIDER_ORDER: 'gemini',
+    GEMINI_API_KEY: 'synthetic-gemini-test-key',
+    GEMINI_MODEL: 'test-gemini-model',
+    GEMINI_API_KEY: 'synthetic-gemini-test-key',
+    GEMINI_MODEL: 'test-gemini-model',
   });
 }
 
@@ -80,12 +77,10 @@ describe('Chat IA API integration (deterministic provider)', () => {
           analysis_details: { intent: { label: 'complaint', evidence: ['demora muito para carregar'] } },
         }], 200, { 'content-range': '0-0/1' });
       }
-      if (url.hostname === 'api.groq.com') {
-        const body = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
-        providerPrompt = body.messages.find((item) => item.role === 'user')?.content ?? '';
-        return jsonResponse({
-          choices: [{ finish_reason: 'stop', message: { content: 'O feedback disponível relata lentidão na área de relatórios. A evidência é: “demora muito para carregar”.' } }],
-        });
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        const body = JSON.parse(String(init.body)) as { contents: Array<{ parts: Array<{ text: string }> }> };
+        providerPrompt = body.contents.flatMap((item) => item.parts).map((part) => part.text).join(' ');
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: 'O feedback disponível relata lentidão na área de relatórios. A evidência é: “demora muito para carregar”.' }] } }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
@@ -107,7 +102,7 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.doesNotMatch(providerPrompt, /customer@example\.com/);
     assert.doesNotMatch(providerPrompt, /private\.example/);
     assert.equal(mock.calls.filter((call) => call.url.includes('/rest/v1/feedback')).length, 1);
-    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
   });
 
   it('does not load tenant feedback for an unrelated general question', async () => {
@@ -118,12 +113,10 @@ describe('Chat IA API integration (deterministic provider)', () => {
       if (url.pathname === '/rest/v1/feedback') {
         throw new Error('General chat must not query workspace feedback.');
       }
-      if (url.hostname === 'api.groq.com') {
-        const body = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
-        providerPrompt = body.messages.find((item) => item.role === 'user')?.content ?? '';
-        return jsonResponse({
-          choices: [{ finish_reason: 'stop', message: { content: 'TypeScript é uma linguagem tipada construída sobre JavaScript.' } }],
-        });
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        const body = JSON.parse(String(init.body)) as { contents: Array<{ parts: Array<{ text: string }> }> };
+        providerPrompt = body.contents.flatMap((item) => item.parts).map((part) => part.text).join(' ');
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: 'TypeScript é uma linguagem tipada construída sobre JavaScript.' }] } }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
@@ -138,7 +131,7 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.equal(payload.evidenceScope, 'none');
     assert.match(providerPrompt, /No workspace feedback was loaded/i);
     assert.equal(mock.calls.filter((call) => call.url.includes('/rest/v1/feedback')).length, 0);
-    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
   });
 
   it('rejects a request that attempts to switch the internal credential to another tenant', async () => {
@@ -206,12 +199,10 @@ describe('Chat IA API integration (deterministic provider)', () => {
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
         return jsonResponse([], 200, { 'content-range': '*/0' });
       }
-      if (url.hostname === 'api.groq.com') {
-        const body = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }> };
-        providerPrompt = body.messages.find((item) => item.role === 'user')?.content ?? '';
-        return jsonResponse({
-          choices: [{ finish_reason: 'stop', message: { content: 'Ainda não há feedbacks disponíveis neste workspace para identificar problemas ou tendências.' } }],
-        });
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        const body = JSON.parse(String(init.body)) as { contents: Array<{ parts: Array<{ text: string }> }> };
+        providerPrompt = body.contents.flatMap((item) => item.parts).map((part) => part.text).join(' ');
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: 'Ainda não há feedbacks disponíveis neste workspace para identificar problemas ou tendências.' }] } }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
@@ -227,21 +218,18 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.match(providerPrompt, /feedbacks.*0|feedbackCountInPrompt.*0/i);
     assert.match(payload.answer, /não há feedbacks disponíveis/i);
     assert.equal(mock.calls.filter((call) => call.url.includes('/rest/v1/feedback')).length, 1);
-    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
   });
 
-  it('surfaces Groq rate limiting and never falls back to Gemini for workspace data', async () => {
+  it('surfaces Gemini rate limiting without retrying or switching providers', async () => {
     restoreEnv = setEnv({
       ...BASE_ENV,
       SUPABASE_URL: 'https://test-project.supabase.co',
       SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
       SUPABASE_ANON_KEY: 'test-anon-key',
-      AI_PROVIDER_ORDER: 'groq,gemini',
-      GROQ_API_KEY: 'synthetic-groq-test-key',
-      GROQ_MODEL: 'test-chat-model',
-      AI_GROQ_REAL_DATA_ENABLED: 'true',
-      AI_GROQ_ZDR_CONFIRMED: 'true',
-      AI_GROQ_SHARED_LIMITER_ENABLED: 'false',
+      AI_PROVIDER_ORDER: 'gemini',
+      GEMINI_API_KEY: 'synthetic-gemini-test-key',
+      GEMINI_MODEL: 'test-gemini-model',
       GEMINI_API_KEY: 'synthetic-gemini-test-key',
       GEMINI_MODEL: 'test-gemini-model',
     });
@@ -256,11 +244,11 @@ describe('Chat IA API integration (deterministic provider)', () => {
           received_at: '2026-12-01T10:01:00.000Z',
         }], 200, { 'content-range': '0-0/1' });
       }
-      if (url.hostname === 'api.groq.com') {
+      if (url.hostname === 'generativelanguage.googleapis.com') {
         return jsonResponse({ error: { message: 'synthetic rate limit' } }, 429, { 'retry-after': '2' });
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
-        throw new Error('Real workspace data must never fall back to Gemini.');
+        throw new Error('Gemini must not be called more than once after a rate limit.');
       }
       throw new Error('Unexpected outbound request: ' + url.href + ' ' + String(init.method));
     });
@@ -272,8 +260,8 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.equal(response.status, 429);
     assert.equal(payload.ok, false);
     assert.equal(payload.error.code, 'AI_RATE_LIMITED');
-    assert.equal(mock.calls.filter((call) => call.url.includes('api.groq.com')).length, 1);
-    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 0);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
+    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
   });
 
 });
