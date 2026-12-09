@@ -299,9 +299,8 @@ test('Chat IA uses the configured real Gemini provider with synthetic input', { 
   const providers = statusBody.providers as Record<string, unknown>;
   assert.ok(providers.gemini && typeof providers.gemini === 'object');
   const gemini = providers.gemini as Record<string, unknown>;
-  assert.equal(gemini.configured, true, 'Preview runtime must have GROQ_API_KEY configured');
+  assert.equal(gemini.configured, true, 'Preview runtime must have GEMINI_API_KEY configured');
   assert.equal(gemini.realWorkspaceDataEnabled, true);
-  assert.equal(gemini.configured, true);
 
   const response = await request(
     '/api/ai',
