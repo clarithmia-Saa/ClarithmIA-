@@ -352,6 +352,26 @@ A priorização abaixo é recomendação de planejamento, não promessa de entre
 - [ ] Cada função futura deverá passar por priorização e definição própria antes de implementação.
 
 
+## 16. Expansão de cobertura analítica e exportações — dezembro/2026
+
+A consulta Reports foi ampliada na branch de teste para expor dimensões já armazenadas em `public.feedback`, sempre após os filtros tenant-scoped e temporais existentes:
+
+- `source_distribution`: provedor/origem da coleta, separado de canal.
+- `category_distribution`: distribuição por categoria persistida.
+- `topic_distribution`: distribuição de tópicos a partir do array JSON; a contagem é de feedbacks distintos por tópico (um feedback com o mesmo tópico repetido conta uma vez).
+- `data_coverage`: quantidade com `rating` e com `analysis_details`, além de quantidades ausentes.
+
+Limites semânticos:
+- Cobertura de `rating` não é nota média, CSAT ou NPS. A escala e a pergunta continuam sem validação.
+- Presença de `analysis_details` indica disponibilidade de análise estruturada, não satisfação nem qualidade garantida.
+- Não converter `sentiment_score` ou `confidence` em satisfação.
+- Não usar `received_at` como data de ocorrência. A tendência permanece baseada em `created_at`.
+- Não inferir resolução, SLA, tempo de resposta ou backlog a partir de urgência/sync.
+
+Os exports Reports (CSV/XLSX/PPTX/PDF) devem incluir essas dimensões quando presentes no snapshot. O XLSX mantém gráficos nativos editáveis e formata percentuais somente nas linhas de distribuição; contagens absolutas continuam inteiras. O PPTX usa denominador do grupo para percentuais e omite tendência inconsistente quando a soma diária não reconcilia com o total do snapshot. O PDF apresenta sentimento e distribuições adicionais com barras vetoriais, sem inventar valores.
+
+A migration de expansão é uma atualização da RPC existente e não altera schema/tabelas. Aplicar primeiro no Supabase TEST e validar SQL/RLS real antes de sincronizar PRIMARY. Não considerar a expansão operacionalmente disponível até aplicação e validação nos dois ambientes.
+
 ## 15. Implementação da Etapa 2 — primeira entrega do backend
 
 Status desta revisão: implementação inicial versionada na branch `test/vercel-multitenant`; migration ainda não aplicada ao banco e validação CI pendente.
