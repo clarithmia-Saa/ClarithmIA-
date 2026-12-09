@@ -109,6 +109,11 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
         add(pt ? 'Sentimento' : 'Sentiment', label, item?.count ?? 0, pct(item?.percent ?? null));
       }
       for (const item of reports.channel_distribution) add(pt ? 'Canais' : 'Channels', item.channel, item.count, pct(item.percent));
+      for (const item of reports.source_distribution) add(pt ? 'Origens' : 'Sources', item.source, item.count, pct(item.percent));
+      for (const item of reports.category_distribution) add(pt ? 'Categorias' : 'Categories', item.category, item.count, pct(item.percent));
+      for (const item of reports.topic_distribution) add(pt ? 'Tópicos' : 'Topics', item.topic, item.count, pct(item.percent));
+      add(pt ? 'Cobertura de dados' : 'Data coverage', pt ? 'Feedbacks com avaliação' : 'Feedback with rating', reports.data_coverage.rating_count, pct(reports.kpis.total_feedback ? reports.data_coverage.rating_count / reports.kpis.total_feedback * 100 : null));
+      add(pt ? 'Cobertura de dados' : 'Data coverage', pt ? 'Análise estruturada disponível' : 'Structured analysis available', reports.data_coverage.structured_analysis_count, pct(reports.kpis.total_feedback ? reports.data_coverage.structured_analysis_count / reports.kpis.total_feedback * 100 : null));
       for (const item of reports.urgency_distribution) add(pt ? 'Urgência' : 'Urgency', item.level, item.count, pct(item.percent));
       for (const item of reports.trend) add(pt ? 'Tendência diária' : 'Daily trend', item.date, item.total, '', (pt ? 'Positivo' : 'Positive') + ': ' + item.positive + '; ' + (pt ? 'Neutro' : 'Neutral') + ': ' + item.neutral + '; ' + (pt ? 'Negativo' : 'Negative') + ': ' + item.negative);
 
