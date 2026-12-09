@@ -138,6 +138,25 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("xl/worksheets/sheet3.xml"));
   });
 
+  it("adds a PDF sentiment doughnut chart only from verified sentiment counts", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório de sentimento",
+      sourceModule: "reports",
+      columns: [
+        { key: "section", label: "Seção" }, { key: "indicator", label: "Indicador" },
+        { key: "count", label: "Quantidade" }, { key: "percent", label: "Percentual" },
+      ],
+      rows: [
+        { section: "Sentimento", indicator: "Positivo", count: 3, percent: "37,5%" },
+        { section: "Sentimento", indicator: "Neutro", count: 3, percent: "37,5%" },
+        { section: "Sentimento", indicator: "Negativo", count: 2, percent: "25%" },
+      ],
+    }));
+    assert.match(pdf, /Distribui\\347\\343o de sentimento/);
+    assert.match(pdf, /0\\.14 0\\.66 0\\.48 rg/);
+    assert.match(pdf, /3 \(37,5%\)/);
+  });
+
   it("creates a valid PDF header and cross-reference trailer", () => {
     const pdf = new TextDecoder().decode(renderPdf(document));
     assert.ok(pdf.startsWith("%PDF-1.4"));
