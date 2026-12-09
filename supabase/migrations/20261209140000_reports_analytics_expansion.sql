@@ -52,7 +52,7 @@ begin
   if p_category is not null and (char_length(p_category) > 100 or p_category ~ '[[:cntrl:]]') then
     raise exception 'Invalid category filter' using errcode = '22023';
   end if;
-  if p_sentiment is not null and p_sentiment not in ('positive', 'neutral', 'negative') then
+  if p_sentiment is not null and p_sentiment not in ('positive', 'neutral', 'negative', 'mixed') then
     raise exception 'Invalid sentiment filter' using errcode = '22023';
   end if;
 
@@ -271,7 +271,7 @@ begin
     ), '[]'::jsonb),
     'availability', jsonb_build_object(
       'nps', 'blocked_unverified_rating_scale',
-      'problem_resolution', 'blocked_missing_resolution_lifecycle'
+      'problem_resolution', 'available_inbox_feedback_state'
     )
   )
   into v_result
@@ -279,56 +279,6 @@ begin
   cross join sentiment_counts s
   cross join resolution_metrics r
   cross join ticket_metrics t;
-
-  return v_result;
-end;
-$function$;
-
-revoke all on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) from public;
-revoke all on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) from anon;
-grant execute on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) to authenticated;
-
-comment on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text)
-is 'Returns tenant-scoped Reports MVP metrics from real feedback rows, with UTC daily trend, sentiment/source/channel/category/topic/urgency distributions, rating and structured-analysis coverage (not satisfaction scores), filters, and explicit future-metric availability. SECURITY INVOKER preserves feedback RLS.';
-
-commit;
-
-      'rating_count', k.rating_coverage_count,
-      'rating_missing_count', k.total_feedback - k.rating_coverage_count,
-      'structured_analysis_count', k.structured_analysis_count,
-      'structured_analysis_missing_count', k.total_feedback - k.structured_analysis_count,
-      'rating_status', 'coverage_only_scale_unverified',
-      'structured_analysis_status', 'coverage_only_not_customer_satisfaction'
-    ),
-    'urgency_distribution', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'level', u.level,
-        'count', u.count,
-        'percent', case when k.total_feedback = 0 then null
-          else round((u.count::numeric / k.total_feedback) * 100, 1) end
-      ) order by u.sort_order)
-      from urgency_counts u
-    ), '[]'::jsonb),
-    'trend', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'date', d.day,
-        'total', coalesce(x.total, 0),
-        'positive', coalesce(x.positive, 0),
-        'neutral', coalesce(x.neutral, 0),
-        'negative', coalesce(x.negative, 0),
-        'mixed', coalesce(x.mixed, 0)
-      ) order by d.day)
-      from days d
-      left join daily x on x.day = d.day
-    ), '[]'::jsonb),
-    'availability', jsonb_build_object(
-      'nps', 'blocked_unverified_rating_scale',
-      'problem_resolution', 'blocked_missing_resolution_lifecycle'
-    )
-  )
-  into v_result
-  from kpis k
-  cross join sentiment_counts s;
 
   return v_result;
 end;
