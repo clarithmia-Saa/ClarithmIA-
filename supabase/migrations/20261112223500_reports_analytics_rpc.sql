@@ -57,7 +57,7 @@ begin
   end if;
 
   with filtered_feedback as (
-    select f.created_at, f.sentiment_label, f.channel, f.urgency_level
+    select f.created_at, f.sentiment_label, f.channel, f.source, f.category, f.topics, f.rating, f.analysis_details, f.urgency_level
     from public.feedback f
     where f.organization_id = p_organization_id
       and f.created_at >= p_from
@@ -71,7 +71,9 @@ begin
     select
       count(*)::bigint as total_feedback,
       count(*) filter (where urgency_level in ('high', 'critical'))::bigint as high_urgency_count,
-      count(*) filter (where urgency_level = 'critical')::bigint as critical_count
+      count(*) filter (where urgency_level = 'critical')::bigint as critical_count,
+      count(*) filter (where rating is not null)::bigint as rating_coverage_count,
+      count(*) filter (where analysis_details is not null)::bigint as structured_analysis_count
     from filtered_feedback
   ),
   sentiment_counts as (
@@ -118,7 +120,9 @@ begin
     'kpis', jsonb_build_object(
       'total_feedback', k.total_feedback,
       'high_urgency_count', k.high_urgency_count,
-      'critical_count', k.critical_count
+      'critical_count', k.critical_count,
+      'rating_coverage_count', k.rating_coverage_count,
+      'structured_analysis_count', k.structured_analysis_count
     ),
     'sentiment_distribution', jsonb_build_object(
       'positive', jsonb_build_object(
@@ -150,6 +154,52 @@ begin
         group by f.channel
       ) c
     ), '[]'::jsonb),
+    'source_distribution', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'source', s.source, 'count', s.count,
+        'percent', case when k.total_feedback = 0 then null
+          else round((s.count::numeric / k.total_feedback) * 100, 1) end
+      ) order by s.count desc, s.source asc)
+      from (
+        select f.source, count(*)::bigint as count
+        from filtered_feedback f group by f.source
+      ) s
+    ), '[]'::jsonb),
+    'category_distribution', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'category', c.category, 'count', c.count,
+        'percent', case when k.total_feedback = 0 then null
+          else round((c.count::numeric / k.total_feedback) * 100, 1) end
+      ) order by c.count desc, c.category asc)
+      from (
+        select f.category, count(*)::bigint as count
+        from filtered_feedback f group by f.category
+      ) c
+    ), '[]'::jsonb),
+    'topic_distribution', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'topic', t.topic, 'count', t.count,
+        'percent', case when k.total_feedback = 0 then null
+          else round((t.count::numeric / k.total_feedback) * 100, 1) end
+      ) order by t.count desc, t.topic asc)
+      from (
+        select topic, count(*)::bigint as count
+        from filtered_feedback f
+        cross join lateral jsonb_array_elements_text(
+          case when jsonb_typeof(f.topics) = 'array' then f.topics else '[]'::jsonb end
+        ) as topic
+        where nullif(btrim(topic), '') is not null
+        group by topic
+      ) t
+    ), '[]'::jsonb),
+    'data_coverage', jsonb_build_object(
+      'rating_count', k.rating_coverage_count,
+      'rating_missing_count', k.total_feedback - k.rating_coverage_count,
+      'structured_analysis_count', k.structured_analysis_count,
+      'structured_analysis_missing_count', k.total_feedback - k.structured_analysis_count,
+      'rating_status', 'coverage_only_scale_unverified',
+      'structured_analysis_status', 'coverage_only_not_customer_satisfaction'
+    ),
     'urgency_distribution', coalesce((
       select jsonb_agg(jsonb_build_object(
         'level', u.level,
@@ -188,6 +238,6 @@ revoke all on function public.reports_analytics(text, timestamptz, timestamptz, 
 grant execute on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) to authenticated;
 
 comment on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text)
-is 'Returns tenant-scoped Reports MVP metrics from real feedback rows, with UTC daily trend, sentiment/channel/urgency distributions, filters, and explicit future-metric availability. SECURITY INVOKER preserves feedback RLS.';
+is 'Returns tenant-scoped Reports MVP metrics from real feedback rows, with UTC daily trend, sentiment/source/channel/category/topic/urgency distributions, rating and structured-analysis coverage (not satisfaction scores), filters, and explicit future-metric availability. SECURITY INVOKER preserves feedback RLS.';
 
 commit;
