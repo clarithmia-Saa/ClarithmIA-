@@ -132,3 +132,11 @@ Status: modernização inicial dos Engines implementada na branch de Preview; va
 - Erros HTTP do Groq agora preservam, em detalhes técnicos internos, status e mensagem curta retornada pelo provedor, sem incluir chave de API nem conteúdo do feedback.
 - Política mantida: sem fallback Gemini para dados reais, sem novas Functions, sem alteração em Production.
 - Validação funcional dos três formatos e execução dos testes de API ainda são necessárias antes de marcar a etapa como concluída.
+
+
+### UX — avisos contextuais de limitações (ideia registrada em 2026-12-09)
+
+- Adotar avisos pequenos, discretos e contextuais junto aos recursos que tenham uma limitação ou diferença relevante, sem bloquear o uso nem sugerir que o recurso está indisponível.
+- Caso inicial: no módulo Reports, exibir logo abaixo e em conjunto com o botão de exportação PowerPoint um aviso discreto com detalhes em amarelo e preto, recomendando abrir o arquivo no Google Slides.
+- O aviso deve explicar a orientação de compatibilidade de forma objetiva e não alarmista. Manter a exportação PPTX disponível.
+- Tratar como melhoria de UX/backlog; não alterar o gerador PPTX nem reabrir a investigação de compatibilidade neste momento.
