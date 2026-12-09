@@ -205,7 +205,8 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: options.maxCompletionTokens ?? (jsonMode ? 2200 : 1800),
-        thinkingConfig: { thinkingBudget: 0 },
+        // Leave thinking mode at the model default: Flash-Lite does not accept
+        // the MINIMAL thinkingLevel used by newer Gemini model families.
         ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
       },
     });
