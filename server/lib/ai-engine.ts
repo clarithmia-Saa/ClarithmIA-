@@ -66,7 +66,7 @@ const STRICT_BATCH_JUSTIFICATION_RULE = 'Batch consistency: the sentiment label 
 function providerOrder(_realData: boolean): Provider[] {
   // Groq is retained only for isolated legacy adapter tests. Production always
   // routes every AI task through Gemini and never falls back to another provider.
-  if (optionalEnv('AI_TEST_ALLOW_GROQ') === 'true') {
+  if (optionalEnv('NODE_ENV') === 'test' && optionalEnv('AI_TEST_ALLOW_GROQ') === 'true') {
     const configured = (optionalEnv('AI_PROVIDER_ORDER') ?? 'groq')
       .split(',').map((value) => value.trim().toLowerCase()).filter((value): value is Provider => value === 'groq' || value === 'gemini');
     return [...new Set(configured)].filter((provider) => provider === 'groq'
@@ -920,9 +920,8 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     : contextScope === 'recent_sample' ? 1200
     : 1800;
   const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
-  // Gemini free tier is limited to general, non-workspace conversation only.
-  // Any tenant evidence, direct user-supplied batch, or analytical intent stays on Groq.
-  const privacySafeGeneralTask = contextScope === 'none' && !isWorkspaceFeedbackIntent(message) && !isDirectBatch;
+  // Gemini is the sole configured production provider for both general and workspace-backed tasks.
+  const privacySafeGeneralTask = false;
   let result: ProviderResult;
   try {
     result = await generate(prompt, false, deadlineAt, !privacySafeGeneralTask, { maxCompletionTokens: responseTokenBudget }, workspaceId);
@@ -1162,10 +1161,7 @@ export async function answerWorkspaceQuestionWithArtifact(
     sources: countBy('source').slice(0, 12),
   };
 
-  // Gemini is already the primary report generator. Do not spend a second call
-  // on a redundant "complementary" review of the same aggregate dataset.
-  const geminiContribution = 'A análise agregada e as recomendações são produzidas na resposta principal do Gemini.';
-
+  // The report is generated in one Gemini call from deterministic aggregates and bounded records.
 
   const compactRecords = dataRows.map((row) => ({
     id: row.recordId === 'Não informado' ? null : row.recordId,
@@ -1180,7 +1176,7 @@ export async function answerWorkspaceQuestionWithArtifact(
           : 'Nenhum conjunto de feedbacks do workspace foi carregado.';
   const reportPrompt = [
     'Produza o material solicitado em formato ' + (format === 'pptx' ? 'apresentação PowerPoint' : format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'planilha Excel' : 'CSV') + ' para a ClarithmIA. Responda em português, sem emojis.' + (format === 'pptx' ? ' Estruture o conteúdo em slides com títulos curtos, uma ideia central por slide, narrativa progressiva, bullets objetivos e conclusão acionável. Use apenas números e evidências presentes no contexto. O campo narrative deve conter seções Markdown com títulos que serão convertidas em slides.' : ''),
-    'Consolide os indicadores calculados e a revisão do Gemini. Trate sugestões do Gemini como hipóteses, não fatos comprovados.',
+    'Consolide os indicadores calculados. Separe observações verificadas, hipóteses e recomendações; não apresente hipóteses como fatos comprovados.',
     'Inclua resumo executivo, problemas e oportunidades sustentados, leitura de sentimento/categorias/urgência, intenções e temas específicos quando disponíveis, recomendações priorizadas e limitações.',
     'Confira a tabela de cruzamento sentimento-categoria e a distribuição de temas. Conte registros distintos por tema; temas podem se sobrepor e não precisam somar o total da amostra. Se uma categoria não combinar com a interpretação narrativa, sinalize a divergência como problema de classificação; não reclassifique sem evidência textual suficiente. Não trate “Geral” como um tema real: informe quando a classificação genérica limitar a leitura.',
     'Separe observações verificadas, hipóteses e recomendações. Não infira churn, causa raiz ou tendência com amostra pequena. Só mencione cancelamento, abandono ou churn como sinal observado quando explicitRetentionSignals for maior que zero; sem sinal explícito, não descreva risco de churn como fato nem como conclusão provável. Ao citar evidência individual, use exclusivamente o ID literal e os campos do mesmo registro fornecido; nunca use posições, R01/R02 ou índices de ordem como identidade. Não invente nem recomende criar IDs quando eles já existem. Não use reticências para ocultar linhas ou IDs; se listar evidências, liste cada registro explicitamente ou identifique a lista como seleção.',
@@ -1188,7 +1184,6 @@ export async function answerWorkspaceQuestionWithArtifact(
     'Escopo: ' + scopeNote,
     'Indicadores exatos: ' + JSON.stringify(aggregate),
     'Registros resumidos sem dados de contato: ' + JSON.stringify(compactRecords).slice(0, 16000),
-    'Revisão complementar Gemini: ' + geminiContribution,
     'Histórico recente da conversa: ' + JSON.stringify(context && typeof context === 'object' && Array.isArray((context as Record<string, unknown>).conversationHistory) ? (context as Record<string, unknown>).conversationHistory : []).slice(0, 5000),
     'Evidências do Armazém de Conhecimento (referências externas): ' + JSON.stringify(knowledgeEvidence).slice(0, 9000),
     'Regras para fontes externas: use somente trechos presentes em excerpts como evidência textual; identifique título, autores, data e DOI/URL quando disponíveis. Registros metadata_only são apenas referências bibliográficas e não comprovam resultados ou conclusões do artigo. Nunca apresente literatura externa como se fosse opinião dos usuários do workspace. Separe claramente evidência externa, dados do workspace, hipóteses e recomendações. Se não houver trechos licenciados, não alegue que o conteúdo integral foi consultado.',
@@ -1204,7 +1199,6 @@ export async function answerWorkspaceQuestionWithArtifact(
     response = await generate([
       'Escreva uma resposta final completa em português, máximo 300 palavras. Preserve os números exatos, os 3 principais achados, recomendações e limitações. Não invente.',
       'Indicadores: ' + JSON.stringify(aggregate),
-      'Revisão Gemini: ' + geminiContribution,
       'Pedido: ' + message.slice(0, 1000),
     ].join('\n\n'), false, deadlineAt, true, { maxCompletionTokens: 1100 });
   }
