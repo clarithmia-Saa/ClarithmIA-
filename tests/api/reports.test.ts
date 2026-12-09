@@ -18,37 +18,41 @@ afterEach(() => { restoreEnv(); restoreFetch(); restoreFetch = () => {}; });
 const populated = {
   period: { from: '2026-11-01T00:00:00.000Z', to: '2026-11-12T00:00:00.000Z', timezone: 'UTC' },
   filters: { source: null, channel: null, sentiment: null, category: null },
-  kpis: { total_feedback: 3, high_urgency_count: 1, critical_count: 1 },
+  kpis: { total_feedback: 3, high_urgency_count: 1, critical_count: 1, rating_coverage_count: 1, structured_analysis_count: 2 },
   sentiment_distribution: {
     positive: { count: 1, percent: 33.3 },
     neutral: { count: 1, percent: 33.3 },
     negative: { count: 1, percent: 33.3 },
+    mixed: { count: 0, percent: 0 },
   },
   channel_distribution: [{ channel: 'x', count: 3, percent: 100 }],
   source_distribution: [{ source: 'youtube', count: 3, percent: 100 }],
   category_distribution: [{ category: 'support', count: 2, percent: 66.7 }],
   topic_distribution: [{ topic: 'billing', count: 1, percent: 33.3 }],
   data_coverage: { rating_count: 1, rating_missing_count: 2, structured_analysis_count: 2, structured_analysis_missing_count: 1, rating_status: 'coverage_only_scale_unverified', structured_analysis_status: 'coverage_only_not_customer_satisfaction' },
+  inbox_resolution: { tracked_feedback_count: 2, resolved_feedback_count: 1, unresolved_tracked_feedback_count: 1, resolution_rate_tracked_percent: 50, median_resolution_hours: 12.5 },
+  tickets: { total: 2, open: 1, in_progress: 0, waiting: 0, resolved: 1, closed: 0 },
   urgency_distribution: [
     { level: 'low', count: 0, percent: 0 },
     { level: 'medium', count: 2, percent: 66.7 },
     { level: 'high', count: 0, percent: 0 },
     { level: 'critical', count: 1, percent: 33.3 },
   ],
-  trend: [{ date: '2026-11-11', total: 3, positive: 1, neutral: 1, negative: 1 }],
-  availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'blocked_missing_resolution_lifecycle' },
+  trend: [{ date: '2026-11-11', total: 3, positive: 1, neutral: 1, negative: 1, mixed: 0 }],
+  availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'available_inbox_feedback_state' },
 };
 const empty = {
   ...populated,
-  kpis: { total_feedback: 0, high_urgency_count: 0, critical_count: 0 },
+  kpis: { total_feedback: 0, high_urgency_count: 0, critical_count: 0, rating_coverage_count: 0, structured_analysis_count: 0 },
   sentiment_distribution: {
     positive: { count: 0, percent: null },
     neutral: { count: 0, percent: null },
     negative: { count: 0, percent: null },
+    mixed: { count: 0, percent: null },
   },
   channel_distribution: [],
   urgency_distribution: ['low', 'medium', 'high', 'critical'].map((level) => ({ level, count: 0, percent: null })),
-  trend: [{ date: '2026-11-11', total: 0, positive: 0, neutral: 0, negative: 0 }],
+  trend: [{ date: '2026-11-11', total: 0, positive: 0, neutral: 0, negative: 0, mixed: 0 }],
 };
 
 function mockSupabase(memberships: Array<{ organization_id: string; role: string }>, result: unknown = populated) {
@@ -126,7 +130,7 @@ describe('Reports analytics API', () => {
 
   it('forwards all supported filters as independent dimensions', async () => {
     const calls = mockSupabase([{ organization_id: ORG_A, role: 'viewer' }]);
-    const response = await reports(request('from=2026-11-01T00%3A00%3A00Z&to=2026-11-12T00%3A00%3A00Z&source=x&channel=social&sentiment=negative&category=bug'));
+    const response = await reports(request('from=2026-11-01T00%3A00%3A00Z&to=2026-11-12T00%3A00%3A00Z&source=x&channel=social&sentiment=mixed&category=bug'));
     assert.equal(response.status, 200);
     const rpc = calls.find((call) => call.url.includes('/rpc/reports_analytics'));
     assert.ok(rpc);
@@ -136,7 +140,7 @@ describe('Reports analytics API', () => {
       p_to: '2026-11-12T00:00:00.000Z',
       p_source: 'x',
       p_channel: 'social',
-      p_sentiment: 'negative',
+      p_sentiment: 'mixed',
       p_category: 'bug',
     });
   });
