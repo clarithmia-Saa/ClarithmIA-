@@ -45,6 +45,8 @@ describe('PowerPoint artifact renderer', () => {
     const files = unzipStored(bytes);
     assert.ok(files.has('[Content_Types].xml'));
     assert.ok(files.has('ppt/presentation.xml'));
+    const slides = [...files.entries()].filter(([name]) => name.startsWith('ppt/slides/slide') && name.endsWith('.xml')).map(([, xml]) => xml).join(' ');
+    assert.doesNotMatch(slides, /<a:t(?:\s[^>]*)?>\s*<\/a:t>/);
     const master = files.get('ppt/slideMasters/slideMaster1.xml') ?? '';
     assert.match(master, /<p:clrMap[^>]+accent1="accent1"[^>]+bg1="lt1"[^>]+tx1="dk1"/);
     assert.doesNotMatch(master, /<p:clrMap[^>]+accent1="[0-9A-F]{6}"/);
