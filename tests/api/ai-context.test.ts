@@ -79,30 +79,24 @@ describe('Chat IA single-record context mapping', () => {
 
 describe('Chat IA end-to-end Motor IA context handoff', () => {
   it('sends persisted Motor IA evidence through the real Chat prompt to the configured provider', async () => {
-    const envNames = [
-      'AI_PROVIDER_ORDER', 'GROQ_API_KEY', 'GROQ_MODEL',
-      'AI_GROQ_REAL_DATA_ENABLED', 'AI_GROQ_ZDR_CONFIRMED',
-    ] as const;
+    const envNames = ['GEMINI_API_KEY', 'GEMINI_MODEL'] as const;
     const previousEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
     const originalFetch = globalThis.fetch;
     const expectedAnswer = 'A análise aponta uma reclamação sobre navegação; a hipótese e os impactos devem ser tratados conforme as evidências citadas.';
     let capturedPrompt = '';
 
     try {
-      process.env.AI_PROVIDER_ORDER = 'groq';
-      process.env.GROQ_API_KEY = 'test-provider-key';
-      process.env.GROQ_MODEL = 'test-context-model';
-      process.env.AI_GROQ_REAL_DATA_ENABLED = 'true';
-      process.env.AI_GROQ_ZDR_CONFIRMED = 'true';
+      process.env.GEMINI_API_KEY = 'test-provider-key';
+      process.env.GEMINI_MODEL = 'test-context-model';
 
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-        assert.match(String(input), /api\.groq\.com\/openai\/v1\/chat\/completions$/);
+        assert.match(String(input), /generativelanguage\.googleapis\.com\/v1beta\/models\/test-context-model:generateContent$/);
         const requestBody = JSON.parse(String(init?.body)) as {
-          messages?: Array<{ role: string; content: string }>;
+          contents?: Array<{ role: string; parts: Array<{ text: string }> }>;
         };
-        capturedPrompt = requestBody.messages?.find((message) => message.role === 'user')?.content ?? '';
+        capturedPrompt = requestBody.contents?.find((item) => item.role === 'user')?.parts.map((part) => part.text).join('') ?? '';
         return new Response(JSON.stringify({
-          choices: [{ finish_reason: 'stop', message: { content: expectedAnswer } }],
+          candidates: [{ content: { parts: [{ text: expectedAnswer }] } }],
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }) as typeof fetch;
 
@@ -143,7 +137,7 @@ describe('Chat IA end-to-end Motor IA context handoff', () => {
       );
 
       assert.equal(response.answer, expectedAnswer);
-      assert.equal(response.model, 'groq/test-context-model');
+      assert.equal(response.model, 'gemini/test-context-model');
       assert.ok(capturedPrompt.includes('"feedbackCountInPrompt":1'));
       assert.ok(capturedPrompt.includes('"scope":"single_verified_record"'));
       assert.ok(capturedPrompt.includes('"analysisDetails"'));
