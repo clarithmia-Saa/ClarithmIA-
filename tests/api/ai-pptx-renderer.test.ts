@@ -60,7 +60,8 @@ describe('PowerPoint artifact renderer', () => {
     assert.match(files.get('ppt/slides/slide1.xml') ?? '', /Apresentação de feedbacks/);
     assert.match(files.get('ppt/slides/slide2.xml') ?? '', /Principais descobertas/);
     assert.match(files.get('ppt/slides/slide3.xml') ?? '', /Recomendações/);
-    assert.match(files.get('ppt/slides/slide4.xml') ?? '', /Dados de referência/);
+    assert.match(slides, /Visualização dos dados solicitados/);
+    assert.match(slides, /Dados de referência/);
   });
 
   it('escapes untrusted text before writing it into slide XML', () => {
@@ -102,6 +103,7 @@ describe('PowerPoint artifact renderer', () => {
     assert.match(slides, /Distribuição de sentimento/);
     assert.match(slides, /Distribuição por canal/);
     assert.match(slides, /Distribuição de urgência/);
+    assert.match(slides, /Visualização dos dados disponíveis/);
     assert.match(slides, /Evolução no período/);
     assert.match(slides, /Metodologia e limites/);
     assert.doesNotMatch(slides, /Dados de referência/);
