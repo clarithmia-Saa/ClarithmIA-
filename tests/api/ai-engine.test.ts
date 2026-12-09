@@ -243,15 +243,15 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
-  it('uses low thinking and retries a transient Gemini 503 once', async () => {
+  it('uses Gemini model-default thinking mode and retries a transient 503 once', async () => {
     restoreEnv = setEnv({
       GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model',
     });
     let calls = 0;
     const mock = mockFetch((url, init) => {
       assert.equal(url.hostname, 'generativelanguage.googleapis.com');
-      const body = JSON.parse(String(init.body)) as { generationConfig: { thinkingConfig?: { thinkingBudget?: number } } };
-      assert.equal(body.generationConfig.thinkingConfig?.thinkingBudget, 0);
+      const body = JSON.parse(String(init.body)) as { generationConfig: { thinkingConfig?: unknown } };
+      assert.equal(body.generationConfig.thinkingConfig, undefined);
       calls++;
       if (calls === 1) return new Response(JSON.stringify({ error: { message: 'synthetic overloaded' } }), { status: 503 });
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta rápida.' }] } }] }), { status: 200 });
