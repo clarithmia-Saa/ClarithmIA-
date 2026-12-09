@@ -111,7 +111,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
           return { label: row.indicator || 'Não classificado', value: Number.isFinite(parsed) ? parsed : 0,
             percent: percentMatch ? Number((percentMatch[1] ?? '0').replace(',', '.')) : undefined };
         });
-        const visual = visualSlide(group.title, visualEntries);
+        const visual = visualSlide('Visualização: ' + group.title, visualEntries);
         if (visual) slides.push(visual);
       }
     }
