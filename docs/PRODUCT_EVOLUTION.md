@@ -454,28 +454,120 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 
 **Estado:** proposta registrada; não implementada nesta atualização. Prioridade P1 para triagem confiável e P2 para filtros configuráveis/compactação visual.
 
-## 17. Inbox — cotas de feedbacks e política de retenção por plano (2026-12-09)
+## 17. Inbox — cotas, retenção, filtros e resistência a picos (2026-12-09)
 
-### P1 — Cotas de recebimento e armazenamento
-- Definir limites por Workspace/plano para feedbacks recebidos e, separadamente, para armazenamento de dados/anexos quando aplicável.
-- Definir a unidade de contagem: feedback único aceito e persistido após deduplicação, distinguindo tentativas de ingestão, eventos repetidos e registros efetivamente armazenados.
-- Especificar ciclo de renovação, fuso horário, tratamento de importações/backfills e como mudanças de plano afetam cotas.
-- Alertar antes do limite e explicar o comportamento ao atingi-lo; nunca descartar feedback silenciosamente. Avaliar retenção temporária/fila de espera ou política de excedente antes de bloquear ingestão.
-- Aplicar enforcement no servidor, por tenant, com operações idempotentes e proteção contra concorrência.
+### P1 — Política aprovada de ciclo de vida e retenção
 
-### P1 — Retenção e exclusão automatizada
-- Definir prazo de retenção de feedback bruto por plano/Workspace e executar exclusão em lotes pequenos, seguros, idempotentes e isolados por tenant.
-- Mapear dependências antes da exclusão: análises individuais, rascunhos, anexos, relações, tickets e eventos. Preservar registros operacionais apenas quando houver justificativa e política explícita.
-- Exibir prazo/expiração prevista e permitir exportação antes da exclusão, respeitando obrigações legais, solicitações de exclusão e políticas de privacidade.
-- Registrar auditoria da política executada, quantidade removida, falhas e novas tentativas sem reter o conteúdo excluído.
-- Separar retenção de feedback bruto de métricas históricas agregadas. Agregados só podem permanecer quando forem suficientemente anonimizados, não reidentificáveis e compatíveis com a política de privacidade.
+**Regras funcionais aprovadas**
+- Feedback bruto (registro individual original, incluindo conteúdo identificável e metadados que permitam reconstruí-lo) deve ser excluído em até **30 dias**, conforme sua idade. A exclusão deve ocorrer em lotes seguros e não pode depender de ação manual do cliente.
+- A inteligência derivada do feedback pode permanecer por até **90 dias**, respeitando o filtro/janela de inteligência já utilizado no produto. A expiração do feedback bruto não deve apagar prematuramente a inteligência ainda dentro dessa janela, desde que ela não retenha conteúdo bruto ou identificadores desnecessários.
+- Feedback arquivado manualmente pelo usuário tem prazo máximo de **90 dias de idade total**, contado desde a criação/recebimento original, e não ganha retenção permanente. O arquivamento é um estado operacional solicitado pelo usuário, não uma extensão automática da retenção.
+- A exclusão do feedback bruto e a expiração da inteligência são ciclos distintos. A interface e os processos de limpeza devem mostrar e executar cada prazo separadamente.
+- Aplicar as regras respeitando solicitações de exclusão, obrigações legais e compromissos de privacidade. Não manter cópias ocultas do conteúdo excluído em logs, eventos, rascunhos ou anexos.
+- Preservar auditoria mínima da operação (tenant, tipo de evento, data, quantidade e resultado), sem reproduzir o conteúdo removido.
+- Exportação deve estar disponível antes da expiração quando suportada, com aviso claro de prazo; exportar não suspende nem reinicia a retenção.
 
-### P2 — Transparência de consumo
-- Painel de uso com volume no ciclo, limite, percentual consumido, armazenamento, feedbacks próximos da expiração e histórico de consumo.
-- Notificações configuráveis antes de atingir a cota e antes de expirar dados.
-- Diferenciar claramente cota de recebimento, limite de armazenamento e período de retenção; não apresentar tudo como um único “limite de feedbacks”.
+**Separação dos dados**
+- Dado bruto: manifestação individual recebida, com texto e contexto de origem; retenção máxima padrão de 30 dias.
+- Inteligência individual: classificação, sentimento, intenção, temas, urgência, evidências e recomendações vinculáveis a um feedback; janela máxima de 90 dias.
+- Agregados históricos: não presumir retenção indefinida. Só podem sobreviver além da janela individual se forem efetivamente anonimizados, não reidentificáveis, úteis em nível agregado e compatíveis com a política de privacidade. A política de produto atual não deve prometer isso como retenção ilimitada.
 
-### Oportunidade comercial
-- Retenção histórica ampliada pode ser um diferencial de planos superiores, desde que a política seja transparente e não prejudique direitos de privacidade ou exclusão.
+### P1 — Arquivamento manual e avisos de ciclo de vida
 
-**Estado:** proposta registrada; sem alterações em código ou banco. Prioridade P1 para definir regras e proteção contra perda de dados; P2 para painel e alertas.
+- A ação Arquivar deve ser explícita e manual. Não arquivar automaticamente para contornar limites de armazenamento.
+- Exibir no detalhe, de forma discreta, a data de expiração do feedback e, quando aplicável, a data de expiração da inteligência.
+- Ao arquivar, informar que o registro continuará sujeito ao limite máximo de 90 dias de idade total. Permitir desarquivar enquanto o registro ainda existir e estiver dentro da janela permitida.
+- Próximo da expiração, oferecer exportação quando disponível e explicar o que será removido: feedback bruto, inteligência individual ou ambos.
+- Após a expiração, não exibir conteúdo recuperável; eventual trilha de auditoria deve conter somente metadados mínimos.
+
+### P1 — Resistência a picos e proteção da ingestão
+
+- Separar ingestão/persistência de feedback do processamento de IA. Se IA estiver indisponível, limitada ou atrasada, o feedback legítimo deve ser persistido e marcado como aguardando análise, sem bloquear a entrada.
+- Usar fila de processamento com concorrência limitada por Workspace, retries limitados com backoff, idempotência, deduplicação e proteção contra jobs duplicados.
+- Implementar backpressure e limites por tenant/fonte para absorver picos sem permitir que um único Workspace degrade os demais.
+- Aplicar paginação por cursor, consultas seletivas e índices alinhados aos filtros mais usados; evitar carregar grandes coleções no cliente.
+- Priorizar persistência e integridade; processar análises em segundo plano e em lotes controlados. Não criar uma função serverless por integração ou por job. Preservar o limite operacional de **12 funções serverless** da aplicação e reutilizar infraestrutura existente sempre que possível.
+- Não apagar feedback por causa de pico, fila cheia ou indisponibilidade de IA. Quando a capacidade for atingida, aplicar a modalidade de tolerância definida abaixo e informar claramente o estado.
+- Monitorar taxa de entrada, tamanho/idade da fila, falhas, retries, latência e consumo por Workspace sem registrar conteúdo sensível nos logs.
+
+### P1 — Modalidade comercial de tolerância de volume
+
+- Registrar como alternativa comercial uma **margem de tolerância controlada** acima da cota nominal, em vez de bloquear imediatamente a ingestão ao atingir o limite.
+- A tolerância deve ter teto, janela e política de excedente explícitos por plano/Workspace; não representa capacidade ilimitada nem autorização para perda silenciosa.
+- Ao entrar na margem, alertar administradores e indicar consumo, excedente e consequência. Ao esgotar a margem, aplicar a política contratada: fila temporária com prazo definido ou bloqueio de novas entradas com resposta clara à fonte, sem descartar registros já persistidos.
+- Deduplicar antes de contabilizar, diferenciar tentativas/repetições de feedbacks únicos aceitos e impedir que reenvios contem como novos registros.
+- Definir cotas de recebimento, tolerância, armazenamento, processamento de IA e retenção como dimensões separadas. Não implementar limites apenas no frontend; enforcement deve ser server-side e seguro contra concorrência.
+
+### P2 — Filtros visíveis, filtros discretos e filtros ocultos
+
+**Princípio de interface**
+- Manter poucos controles visíveis na barra principal, compacta e consistente com o seletor de período do Dashboard. Não expor dezenas de filtros simultaneamente.
+- Os filtros devem existir somente quando houver suporte real no Workspace. Não inventar estados nem mostrar opções sem dados/funcionalidade.
+- Filtros ocultos significam opções disponíveis em “Mais filtros” ou em menus contextuais, não critérios secretos que removam registros da visão “Todos”.
+
+**Visíveis na barra principal**
+- **Período**.
+- **Triagem**: Todos, Prioritários, Sem encaminhamento e Atenção necessária (reunindo análise/sincronização com falha ou pendente, quando aplicável).
+- **Ação**: Todos, Com ação/ticket e Sem ação, somente quando o ciclo de ações/tickets estiver persistido.
+- Busca textual sempre acessível.
+- Exibir filtros ativos como chips discretos, contagem de resultados e ação “Limpar”; manter acesso fácil à visão “Todos”.
+
+**Discretos em “Mais filtros”, sem aviso persistente**
+- Sentimento, categoria/tópico, canal/fonte, responsável/equipe e prioridade/urgência.
+- Não lidos/novos, reabertos, aguardando resposta e sem responsável.
+- Com rascunho de resposta pendente, com anexo/evidência, relacionados e possíveis duplicados — apenas quando essas dimensões estiverem efetivamente implementadas.
+- Estados detalhados de ticket/ação, como solicitado, criado, ativo, concluído ou atrasado, sem confundir recomendação de IA com ação executada.
+
+**Filtros de sistema/diagnóstico, ocultos por padrão**
+- Aguardando análise, análise concluída, análise falhou/precisa de retry, sincronização pendente/falhou e processamento em andamento.
+- Próximos da expiração, arquivados manualmente, exportados, expirados aguardando limpeza e falha na exclusão.
+- Esses filtros devem aparecer em “Mais filtros” ou em uma área de diagnóstico/gestão, não na barra principal. Um estado crítico pode gerar um aviso contextual, mas não deve criar ruído visual contínuo.
+- Registros com falha ou próximos da expiração nunca podem ficar inacessíveis; visão “Todos” deve continuar abrangendo todos os registros ainda retidos.
+
+**Avisos associados aos filtros**
+- Avisar quando houver falha que exija intervenção, sincronização interrompida, análise presa além do limite operacional ou exclusão/expiração que não tenha sido concluída.
+- Não notificar apenas porque um filtro foi aplicado, porque existe feedback positivo ou porque um registro mudou para um estado rotineiro.
+- Mostrar estados informativos no próprio Inbox sempre que isso resolver a necessidade sem gerar notificação externa.
+
+### P2 — Política de notificações sem spam
+
+- **Notificação imediata/in-app** para eventos que exigem ação: falha persistente de sincronização, falha de processamento que não se recuperou após retries, risco de perda/recusa de ingestão, erro na rotina de exclusão e incidente que afete múltiplos registros.
+- **Avisos agrupados** para expiração: consolidar por Workspace e janela (por exemplo, um resumo diário dos feedbacks que expiram em breve), em vez de enviar uma notificação por registro.
+- **Alertas de cota** em poucos marcos configuráveis (ex.: aproximação do limite, entrada na margem de tolerância e esgotamento), com deduplicação e período de silêncio para não repetir o mesmo alerta continuamente.
+- **Resumo periódico** para eventos informativos e não urgentes: volume recebido, itens próximos da expiração e pendências recuperáveis. Preferir digest diário/semanal configurável.
+- **Sem notificação individual** para cada feedback recebido, cada análise concluída, cada arquivamento manual, cada exclusão rotineira ou cada alteração de filtro. Essas informações ficam no Inbox e no painel de consumo/ciclo de vida.
+- Agrupar alertas iguais por Workspace, deduplicar por evento/causa, aplicar cooldown, respeitar preferências e fuso horário, e permitir configurar destinatários por papel.
+- Alertas críticos de integridade/segurança não devem ser silenciados por preferências comuns; definir canal e escalonamento com parcimônia.
+- Cada aviso deve explicar o que ocorreu, impacto, quantidade afetada, ação recomendada e link para a área correspondente, sem expor conteúdo sensível em notificações externas.
+
+### P2 — Painel de consumo e ciclo de vida
+- Exibir volume recebido no ciclo, cota, tolerância disponível, armazenamento, tamanho/idade da fila, feedbacks próximos da expiração e inteligência dentro da janela de 90 dias.
+- Separar visualmente: recebimento, margem de tolerância, armazenamento, retenção de feedback bruto e retenção de inteligência.
+- Mostrar datas e quantidades agregadas, com acesso aos registros afetados apenas para usuários autorizados.
+- Permitir exportação em lote quando suportada, sem suspender a expiração.
+
+### Oportunidades comerciais futuras — Enterprise
+
+- Registrar como alternativa exclusiva do plano **Enterprise** a retenção de inteligência por até **1 ano**, com política, custos, privacidade, anonimização e controles próprios. Não confundir inteligência anual com conservação de feedback bruto.
+- Registrar como alternativa exclusiva do plano **Enterprise** a retenção de feedback bruto por até **6 meses**, sujeita a limites de armazenamento, obrigações legais, solicitações de exclusão e política de privacidade.
+- Essas modalidades são oportunidades de diferenciação comercial para avaliação futura; não alteram a regra padrão aprovada (feedback bruto até 30 dias; inteligência até 90 dias) e não estão autorizadas para implementação nesta etapa.
+- A extensão Enterprise deve ser contratada e comunicada explicitamente, com limites e datas de expiração visíveis. Não inferir que arquivamento manual concede a extensão.
+
+### Critério de qualidade para comentários de anúncios e engajamento artificial
+
+- O Inbox deve coletar comentários de anúncios somente quando forem manifestações substantivas e legítimas sobre produto, serviço, experiência, suporte, entrega, preço, qualidade ou intenção real do usuário, e quando a API/plataforma fornecer acesso autorizado e contexto suficiente.
+- **Não tratar como feedback útil** comentários de engajamento artificial, como mensagens que apenas repetem uma palavra/frase para receber link, participar de sorteio, desbloquear conteúdo ou cumprir uma mecânica promocional, sem opinião ou manifestação relevante.
+- Excluir esses comentários do conjunto de inteligência por regra de qualidade/classificação, sem confundi-los com reclamações, dúvidas ou intenção de compra. Quando a classificação for incerta, encaminhar para revisão ou categoria de baixo valor, em vez de contaminar métricas e insights.
+- Não prometer coleta universal de comentários de anúncios: cobertura depende das permissões, endpoints, tipo de conta/anúncio e limitações da plataforma. A integração deve declarar exatamente quais comentários consegue obter.
+- Antes de ativar coleta de comentários de anúncios, aplicar o critério permanente de integração: **“Conseguimos obter feedback suficiente e legítimo dessa fonte para produzir inteligência útil ao usuário?”** Se a fonte gerar predominantemente engajamento mecânico ou não fornecer contexto legítimo, não priorizar a coleta.
+- A política deve ser transparente e auditável, respeitando termos da plataforma e privacidade; não descartar manifestações substantivas apenas por serem comentários em anúncios.
+
+### Critérios de conclusão
+- Testes comprovam separação dos prazos de feedback bruto (30 dias), inteligência individual (90 dias) e arquivamento manual (máximo 90 dias de idade total).
+- Limpeza é idempotente, em lotes, isolada por tenant e auditável sem preservar conteúdo excluído.
+- Testes de pico validam ingestão, deduplicação, backpressure, filas, limites por Workspace e recuperação sem perda silenciosa.
+- Filtros visíveis permanecem compactos; filtros avançados e diagnósticos ficam discretos, e “Todos” continua acessível.
+- Notificações são agrupadas, deduplicadas, configuráveis e acionáveis; operações rotineiras não geram spam.
+- Comentários promocionais de engajamento artificial não contaminam a inteligência; comentários substantivos só são coletados quando houver acesso legítimo e suporte da plataforma.
+
+**Estado:** regras de produto e diretrizes acima aprovadas para registro no roadmap; nenhuma implementação de código, banco, cron ou notificação é autorizada por esta atualização documental. P1 para retenção, integridade e resistência a picos; P2 para filtros, notificações e painel. Extensões Enterprise permanecem oportunidades comerciais futuras.
