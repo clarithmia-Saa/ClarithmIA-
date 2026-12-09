@@ -187,9 +187,9 @@ begin
         from filtered_feedback f
         cross join lateral jsonb_array_elements_text(
           case when jsonb_typeof(f.topics) = 'array' then f.topics else '[]'::jsonb end
-        ) as topic
-        where nullif(btrim(topic), '') is not null
-        group by topic
+        ) as topics(topic)
+        where nullif(btrim(topics.topic), '') is not null
+        group by topics.topic
       ) t
     ), '[]'::jsonb),
     'data_coverage', jsonb_build_object(
