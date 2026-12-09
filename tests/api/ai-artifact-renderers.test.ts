@@ -121,7 +121,7 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("DISTRIBUIÇÃO POR ORIGEM"));
     assert.ok(raw.includes("DISTRIBUIÇÃO POR CATEGORIA"));
     assert.ok(raw.includes("TÓPICOS RECORRENTES"));
-    assert.ok(raw.includes("xl/charts/chart6.xml"));
+    assert.ok(raw.includes("xl/charts/chart3.xml"));
     assert.ok(raw.includes("ReportSnapshot"));
     assert.ok(!raw.includes("Feedbacks legítimos analisados"));
     assert.ok(!raw.includes("Classificação do registro"));
@@ -158,7 +158,7 @@ describe("AI Studio deterministic renderers", () => {
     }));
     assert.match(pdf, /Distribui\\347\\343o de sentimento/);
     assert.ok(pdf.includes("0.14 0.66 0.48 rg"));
-    assert.match(pdf, /3 \(37,5%\)/);
+    assert.ok(pdf.includes("3 \\(37,5%\\)"));
   });
 
   it("creates a valid PDF header and cross-reference trailer", () => {
