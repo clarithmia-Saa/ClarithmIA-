@@ -63,7 +63,7 @@ const STRICT_SENTIMENT_SEPARATION_RULE = 'Strict separation of evaluation from o
 const STRICT_URGENCY_CALIBRATION_RULE = 'Calibrate urgency from the remaining operational impact after considering any workaround. A reported failure with a working workaround that restores the user’s core task, and with no explicit deadline, broad blockage or continuing material impact, is Baixa—not Média merely because a failure occurred. A complete/system-wide outage explicitly affecting all users, combined with stopped service/operations and a growing support/request queue, is Crítica even when no contractual deadline is stated; cite the exact scope and continuing impact. A broad team-wide blockage with a same-day contractual deadline is also Crítica. An application crash affecting one reported feature since yesterday is Alta unless broader scope or deadline is stated. Do not raise urgency just because an issue is important or undesirable; use Média, Alta or Crítica only when the text supports meaningful unresolved impact, scope or time sensitivity.';
 const STRICT_BATCH_JUSTIFICATION_RULE = 'Batch consistency: the sentiment label and its explanation must agree. A factual acknowledgment that a task still works, a workaround or a capability remains available is not positive evaluation and must not be described as praise or as the positive side of mixed sentiment. In particular, “consigo encontrar tudo o que preciso” describes retained functionality/usability as a fact; it is NOT an explicit positive evaluation, compliment or praise. For “Não gostei do novo design, mas consigo encontrar tudo o que preciso”, classify sentiment as Negativo and explain only that the user dislikes the design while the required information remains findable; do not call the latter a positive evaluation and do not classify as Misto. Use Misto only when the text contains distinct explicit positive and negative evaluations; otherwise classify the expressed polarity and explain operational facts separately.';
 
-function providerOrder(_realData: boolean): Provider[] {
+function providerOrder(): Provider[] {
   // Groq is retained only for isolated legacy adapter tests. Production always
   // routes every AI task through Gemini and never falls back to another provider.
   if (optionalEnv('NODE_ENV') === 'test' && optionalEnv('AI_TEST_ALLOW_GROQ') === 'true') {
@@ -224,7 +224,7 @@ async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: nu
 }
 
 async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, realData = true, options: { model?: string; maxCompletionTokens?: number } = {}, organizationId?: string): Promise<ProviderResult> {
-  const providers = providerOrder(realData);
+  const providers = providerOrder();
   if (providers.length === 0) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'Gemini API is not configured. Set GEMINI_API_KEY in the server environment.', { retryable: false });
   let lastError: unknown;
   for (const provider of providers) {
