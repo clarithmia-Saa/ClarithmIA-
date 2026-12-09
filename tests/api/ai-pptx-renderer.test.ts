@@ -93,6 +93,9 @@ describe('PowerPoint artifact renderer', () => {
         { section: 'Sentimento', indicator: 'Positivo', count: 3, percent: '37,5%' },
         { section: 'Sentimento', indicator: 'Negativo', count: 2, percent: '25%' },
         { section: 'Canais', indicator: 'YouTube', count: 8, percent: '100%' },
+        { section: 'Origens', indicator: 'YouTube', count: 7, percent: '87,5%' },
+        { section: 'Categorias', indicator: 'Bug', count: 5, percent: '62,5%' },
+        { section: 'Tópicos', indicator: 'Login', count: 4, percent: '50%' },
         { section: 'Urgência', indicator: 'low', count: 7, percent: '87,5%' },
         { section: 'Tendência diária', indicator: '2026-12-08', count: 8, details: 'Positivo: 3; Neutro: 3; Negativo: 2' },
       ],
@@ -102,6 +105,9 @@ describe('PowerPoint artifact renderer', () => {
     assert.match(slides, /Resumo executivo/);
     assert.match(slides, /Distribuição de sentimento/);
     assert.match(slides, /Distribuição por canal/);
+    assert.match(slides, /Distribuição por origem/);
+    assert.match(slides, /Distribuição por categoria/);
+    assert.match(slides, /Tópicos recorrentes/);
     assert.match(slides, /Distribuição de urgência/);
     assert.match(slides, /Visualização: Distribuição de sentimento/);
     assert.match(slides, /Evolução no período/);
