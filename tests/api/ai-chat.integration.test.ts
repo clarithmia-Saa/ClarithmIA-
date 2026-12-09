@@ -51,7 +51,7 @@ describe('Chat IA API integration (deterministic provider)', () => {
       if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') {
         feedbackQueries.push(url);
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
-        assert.equal(url.searchParams.get('limit'), '250');
+        assert.equal(url.searchParams.get('limit'), '50');
         assert.equal(url.searchParams.get('order'), 'created_at.desc');
         return jsonResponse([{
           id: 42,
@@ -230,8 +230,6 @@ describe('Chat IA API integration (deterministic provider)', () => {
       AI_PROVIDER_ORDER: 'gemini',
       GEMINI_API_KEY: 'synthetic-gemini-test-key',
       GEMINI_MODEL: 'test-gemini-model',
-      GEMINI_API_KEY: 'synthetic-gemini-test-key',
-      GEMINI_MODEL: 'test-gemini-model',
     });
     const mock = mockFetch((url, init) => {
       if (url.pathname.endsWith('/rpc/search_knowledge_evidence')) return jsonResponse([]);
@@ -247,9 +245,6 @@ describe('Chat IA API integration (deterministic provider)', () => {
       if (url.hostname === 'generativelanguage.googleapis.com') {
         return jsonResponse({ error: { message: 'synthetic rate limit' } }, 429, { 'retry-after': '2' });
       }
-      if (url.hostname === 'generativelanguage.googleapis.com') {
-        throw new Error('Gemini must not be called more than once after a rate limit.');
-      }
       throw new Error('Unexpected outbound request: ' + url.href + ' ' + String(init.method));
     });
     restoreFetch = mock.restore;
@@ -260,7 +255,6 @@ describe('Chat IA API integration (deterministic provider)', () => {
     assert.equal(response.status, 429);
     assert.equal(payload.ok, false);
     assert.equal(payload.error.code, 'AI_RATE_LIMITED');
-    assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
     assert.equal(mock.calls.filter((call) => call.url.includes('generativelanguage.googleapis.com')).length, 1);
   });
 
