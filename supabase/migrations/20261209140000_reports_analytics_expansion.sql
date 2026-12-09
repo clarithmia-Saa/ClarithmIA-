@@ -80,7 +80,8 @@ begin
     select
       count(*) filter (where sentiment_label = 'positive')::bigint as positive_count,
       count(*) filter (where sentiment_label = 'neutral')::bigint as neutral_count,
-      count(*) filter (where sentiment_label = 'negative')::bigint as negative_count
+      count(*) filter (where sentiment_label = 'negative')::bigint as negative_count,
+      count(*) filter (where sentiment_label = 'mixed')::bigint as mixed_count
     from filtered_feedback
   ),
   daily as (
@@ -89,7 +90,8 @@ begin
       count(*)::bigint as total,
       count(*) filter (where f.sentiment_label = 'positive')::bigint as positive,
       count(*) filter (where f.sentiment_label = 'neutral')::bigint as neutral,
-      count(*) filter (where f.sentiment_label = 'negative')::bigint as negative
+      count(*) filter (where f.sentiment_label = 'negative')::bigint as negative,
+      count(*) filter (where f.sentiment_label = 'mixed')::bigint as mixed
     from filtered_feedback f
     group by 1
   ),
@@ -99,6 +101,30 @@ begin
       date_trunc('day', (p_to - interval '1 microsecond') at time zone 'UTC'),
       interval '1 day'
     )::date as day
+  ),
+  resolution_metrics as (
+    select
+      count(*) filter (where s.feedback_id is not null)::bigint as tracked_feedback_count,
+      count(*) filter (where s.is_resolved)::bigint as resolved_feedback_count,
+      count(*) filter (where s.feedback_id is not null and not s.is_resolved)::bigint as unresolved_tracked_feedback_count,
+      percentile_cont(0.5) within group (
+        order by extract(epoch from (s.resolved_at - f.created_at)) / 3600.0
+      ) filter (where s.is_resolved and s.resolved_at is not null and s.resolved_at >= f.created_at) as median_resolution_hours
+    from filtered_feedback f
+    left join public.inbox_feedback_state s
+      on s.organization_id = p_organization_id and s.feedback_id = f.id
+  ),
+  ticket_metrics as (
+    select
+      count(t.id)::bigint as total_tickets,
+      count(t.id) filter (where t.status = 'open')::bigint as open_tickets,
+      count(t.id) filter (where t.status = 'in_progress')::bigint as in_progress_tickets,
+      count(t.id) filter (where t.status = 'waiting')::bigint as waiting_tickets,
+      count(t.id) filter (where t.status = 'resolved')::bigint as resolved_tickets,
+      count(t.id) filter (where t.status = 'closed')::bigint as closed_tickets
+    from filtered_feedback f
+    left join public.inbox_tickets t
+      on t.organization_id = p_organization_id and t.feedback_id = f.id
   ),
   urgency_levels(level, sort_order) as (
     values ('low', 1), ('medium', 2), ('high', 3), ('critical', 4)
@@ -139,6 +165,11 @@ begin
         'count', s.negative_count,
         'percent', case when k.total_feedback = 0 then null
           else round((s.negative_count::numeric / k.total_feedback) * 100, 1) end
+      ),
+      'mixed', jsonb_build_object(
+        'count', s.mixed_count,
+        'percent', case when k.total_feedback = 0 then null
+          else round((s.mixed_count::numeric / k.total_feedback) * 100, 1) end
       )
     ),
     'channel_distribution', coalesce((
@@ -192,6 +223,23 @@ begin
         group by topics.topic
       ) t
     ), '[]'::jsonb),
+    'inbox_resolution', jsonb_build_object(
+      'tracked_feedback_count', r.tracked_feedback_count,
+      'resolved_feedback_count', r.resolved_feedback_count,
+      'unresolved_tracked_feedback_count', r.unresolved_tracked_feedback_count,
+      'resolution_rate_tracked_percent', case when r.tracked_feedback_count = 0 then null
+        else round((r.resolved_feedback_count::numeric / r.tracked_feedback_count) * 100, 1) end,
+      'median_resolution_hours', case when r.median_resolution_hours is null then null
+        else round(r.median_resolution_hours::numeric, 1) end
+    ),
+    'tickets', jsonb_build_object(
+      'total', t.total_tickets,
+      'open', t.open_tickets,
+      'in_progress', t.in_progress_tickets,
+      'waiting', t.waiting_tickets,
+      'resolved', t.resolved_tickets,
+      'closed', t.closed_tickets
+    ),
     'data_coverage', jsonb_build_object(
       'rating_count', k.rating_coverage_count,
       'rating_missing_count', k.total_feedback - k.rating_coverage_count,
@@ -215,7 +263,60 @@ begin
         'total', coalesce(x.total, 0),
         'positive', coalesce(x.positive, 0),
         'neutral', coalesce(x.neutral, 0),
-        'negative', coalesce(x.negative, 0)
+        'negative', coalesce(x.negative, 0),
+        'mixed', coalesce(x.mixed, 0)
+      ) order by d.day)
+      from days d
+      left join daily x on x.day = d.day
+    ), '[]'::jsonb),
+    'availability', jsonb_build_object(
+      'nps', 'blocked_unverified_rating_scale',
+      'problem_resolution', 'blocked_missing_resolution_lifecycle'
+    )
+  )
+  into v_result
+  from kpis k
+  cross join sentiment_counts s
+  cross join resolution_metrics r
+  cross join ticket_metrics t;
+
+  return v_result;
+end;
+$function$;
+
+revoke all on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) from public;
+revoke all on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) from anon;
+grant execute on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text) to authenticated;
+
+comment on function public.reports_analytics(text, timestamptz, timestamptz, text, text, text, text)
+is 'Returns tenant-scoped Reports MVP metrics from real feedback rows, with UTC daily trend, sentiment/source/channel/category/topic/urgency distributions, rating and structured-analysis coverage (not satisfaction scores), filters, and explicit future-metric availability. SECURITY INVOKER preserves feedback RLS.';
+
+commit;
+
+      'rating_count', k.rating_coverage_count,
+      'rating_missing_count', k.total_feedback - k.rating_coverage_count,
+      'structured_analysis_count', k.structured_analysis_count,
+      'structured_analysis_missing_count', k.total_feedback - k.structured_analysis_count,
+      'rating_status', 'coverage_only_scale_unverified',
+      'structured_analysis_status', 'coverage_only_not_customer_satisfaction'
+    ),
+    'urgency_distribution', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'level', u.level,
+        'count', u.count,
+        'percent', case when k.total_feedback = 0 then null
+          else round((u.count::numeric / k.total_feedback) * 100, 1) end
+      ) order by u.sort_order)
+      from urgency_counts u
+    ), '[]'::jsonb),
+    'trend', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'date', d.day,
+        'total', coalesce(x.total, 0),
+        'positive', coalesce(x.positive, 0),
+        'neutral', coalesce(x.neutral, 0),
+        'negative', coalesce(x.negative, 0),
+        'mixed', coalesce(x.mixed, 0)
       ) order by d.day)
       from days d
       left join daily x on x.day = d.day
