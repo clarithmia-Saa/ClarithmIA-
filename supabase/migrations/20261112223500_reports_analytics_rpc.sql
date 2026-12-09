@@ -57,7 +57,7 @@ begin
   end if;
 
   with filtered_feedback as (
-    select f.created_at, f.sentiment_label, f.channel, f.source, f.category, f.topics, f.rating, f.analysis_details, f.urgency_level
+    select f.id, f.created_at, f.sentiment_label, f.channel, f.source, f.category, f.topics, f.rating, f.analysis_details, f.urgency_level
     from public.feedback f
     where f.organization_id = p_organization_id
       and f.created_at >= p_from
@@ -183,7 +183,7 @@ begin
           else round((t.count::numeric / k.total_feedback) * 100, 1) end
       ) order by t.count desc, t.topic asc)
       from (
-        select topic, count(*)::bigint as count
+        select topics.topic, count(distinct f.id)::bigint as count
         from filtered_feedback f
         cross join lateral jsonb_array_elements_text(
           case when jsonb_typeof(f.topics) = 'array' then f.topics else '[]'::jsonb end
