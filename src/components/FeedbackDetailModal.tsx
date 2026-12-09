@@ -226,8 +226,10 @@ function FeedbackDetailModal({
       .then(({ data, error }) => {
         if (!active) return;
         if (!error && typeof data?.body === 'string') setAiDraft(data.body);
-      })
-      .finally(() => { if (active) setLoadingAiDraft(false); });
+        setLoadingAiDraft(false);
+      }, () => {
+        if (active) setLoadingAiDraft(false);
+      });
     return () => { active = false; };
   }, [organizationId, item.id]);
 
