@@ -42,6 +42,10 @@ describe('PowerPoint artifact renderer', () => {
     assert.equal(bytes[0], 0x50);
     assert.equal(bytes[1], 0x4b);
     assert.equal(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(8, true), 8, 'PPTX entries must use DEFLATE compression (ZIP method 8)');
+    const zipView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(zipView.getUint16(12, true), 0x0021, 'PPTX local ZIP entries must use a valid DOS date (1980-01-01), not month/day zero');
+    const centralDirectoryOffset = zipView.getUint32(bytes.length - 22 + 16, true);
+    assert.equal(zipView.getUint16(centralDirectoryOffset + 14, true), 0x0021, 'PPTX central directory entries must use the same valid DOS date');
     const files = unzipStored(bytes);
     assert.ok(files.has('[Content_Types].xml'));
     assert.ok(files.has('ppt/presentation.xml'));
