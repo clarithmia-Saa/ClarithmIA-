@@ -304,7 +304,7 @@ describe('central AI provider engine', () => {
 
   it('preserves every user-supplied item in direct multi-item analysis requests', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      NODE_ENV: 'test', AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
     const suppliedItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Frase de teste ' + (index + 1) + '."').join('\n');
@@ -332,7 +332,7 @@ describe('central AI provider engine', () => {
 
   it('scales direct-batch response tokens down for small batches while preserving all rows', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      NODE_ENV: 'test', AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
     const mock = mockFetch((_url, init) => {
