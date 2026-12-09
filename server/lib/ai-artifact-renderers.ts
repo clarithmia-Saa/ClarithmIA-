@@ -220,7 +220,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       const label = String(row?.[column.key] ?? "Não classificado").trim() || "Não classificado";
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]) => [label, count, analyticalRows.length ? count / analyticalRows.length : 0]);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, count]): [string, number, number] => [label, count, analyticalRows.length ? count / analyticalRows.length : 0]);
   };
   const countLabel = (column: CsvColumn | undefined, expected: RegExp) => column
     ? analyticalRows.filter((row) => expected.test(String(row?.[column.key] ?? ""))).length : null;
