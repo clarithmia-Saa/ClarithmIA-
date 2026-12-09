@@ -58,7 +58,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
         for(let j=0;j<usable.length;j++){acc+=usable[j].value/distributionTotal;if(ratio<=acc){chosen=j;break;}}
         const w=Math.round(radius*Math.PI*2/segments*1.12), h=ring;
         const x=cx+Math.cos(theta)*radius, y=cy+Math.sin(theta)*radius;
-        xml+='<p:sp><p:nvSpPr><p:cNvPr id="'+(20+step)+'" name="Donut segment '+step+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="'+Math.round((theta+Math.PI/2)*180/Math.PI*60000)+'"><a:off x="'+Math.round(x-w/2)+'" y="'+Math.round(y-h/2)+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+colors[chosen]+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+        xml+='<p:sp><p:nvSpPr><p:cNvPr id="'+(20+step)+'" name="Donut segment '+step+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="'+Math.round((theta+Math.PI/2)*180/Math.PI*60000)+'"><a:off x="'+Math.round(x-w/2)+'" y="'+Math.round(y-h/2)+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+(colors[chosen] ?? '147D83')+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
       }
       xml+=box(180,'Donut center',cx-radius+ring,cy-radius+ring,(radius-ring)*2,(radius-ring)*2,'','FFFFFF');
       xml+=box(181,'Donut total',cx-radius+ring+100000,cy-110000,(radius-ring)*2-200000,380000,para(distributionTotal.toLocaleString('pt-BR'),2700,'173342',true));
