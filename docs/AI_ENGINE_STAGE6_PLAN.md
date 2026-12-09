@@ -140,3 +140,19 @@ Status: modernização inicial dos Engines implementada na branch de Preview; va
 - Caso inicial: no módulo Reports, exibir logo abaixo e em conjunto com o botão de exportação PowerPoint um aviso discreto com detalhes em amarelo e preto, recomendando abrir o arquivo no Google Slides.
 - O aviso deve explicar a orientação de compatibilidade de forma objetiva e não alarmista. Manter a exportação PPTX disponível.
 - Tratar como melhoria de UX/backlog; não alterar o gerador PPTX nem reabrir a investigação de compatibilidade neste momento.
+
+## Padrão global de visualização executiva de arquivos (autorizado em 2026-12-09)
+
+- Escopo: todo arquivo criado ou exportado pela ClarithmIA, respeitando as capacidades nativas de cada formato e a intenção do módulo de origem.
+- Excel (XLSX) segue a Proposta A: painel executivo com gráficos nativos editáveis, indicadores, cores semânticas e dados tabulares preservados.
+- PowerPoint (PPTX) segue a Proposta B: apresentação moderna, visual e narrativa; gráficos/visuais executivos devem complementar o conteúdo e variar conforme o pedido e as evidências.
+- PDF usa gráficos simples de rosca/pizza, incorporados ao documento, quando existir uma dimensão categórica e contagens verificadas suficientes.
+- CSV permanece estritamente tabular, sem gráficos; formatos como DOCX/HTML/PNG só recebem visualizações quando seu renderer e propósito suportarem a representação sem degradar conteúdo.
+- Chat IA adapta métricas e visualizações à pergunta, à narrativa e aos campos efetivamente solicitados. Não adicionar KPIs genéricos a documentos cujo objetivo não seja analítico.
+- Reports mantém identidade e estrutura de snapshot executivo, período, filtros, métricas agregadas, metodologia e limitações; não é convertido em narrativa do Chat IA.
+- Gráficos são omitidos quando não houver dados suficientes, categoria confiável, escala coerente ou espaço legível. Não inferir denominadores, não fabricar séries temporais e não converter percentuais desconhecidos em valores.
+- Cores devem diferenciar métricas e categorias com semântica consistente (ex.: sentimento positivo/neutro/negativo; urgência/criticidade), com contraste acessível e detalhes discretos de marca ClarithmIA.
+- Preservar dados originais, ordenação e estrutura existentes; gráficos são camada complementar, nunca substituição da base/tabelas.
+- Não introduzir dependências ou serviços pagos; preservar isolamento multi-tenant, privacidade/ZDR, limites de payload/memória e o teto de 12 Vercel Functions. Nenhuma migration Supabase é necessária para renderização.
+- Implementação inicial em progresso na branch test/vercel-multitenant: gráficos de distribuição nativos no XLSX já existem; novo slide visual no PPTX para distribuições do Reports e dados categóricos/numeráveis do Chat; rosca vetorial de sentimento no PDF. Validar especialmente OOXML, renderização no Excel/PowerPoint/Google Slides e compatibilidade do PDF antes de ampliar tipos de gráfico.
+- CSV não recebe visualização por limitação inerente ao formato; manter os dados portáveis e completos.
