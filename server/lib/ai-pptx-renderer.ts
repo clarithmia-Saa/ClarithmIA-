@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib';
 import type { ArtifactDocument } from './ai-artifact-renderers.ts';
 
 export function renderPptx(document: ArtifactDocument): Uint8Array {
@@ -8,8 +9,28 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
   const crc32 = (bytes: Uint8Array) => { let crc = 0xffffffff; for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; };
   const zip = (files: Array<{name:string; content:string}>) => {
     const local: Uint8Array[] = [], central: Uint8Array[] = []; let offset = 0;
-    for (const file of files) { const name=encoder.encode(file.name), data=encoder.encode(file.content), crc=crc32(data); const h=new Uint8Array(30+name.length), v=new DataView(h.buffer); v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,name.length,true);h.set(name,30);local.push(h,data); const d=new Uint8Array(46+name.length),q=new DataView(d.buffer);q.setUint32(0,0x02014b50,true);q.setUint16(4,20,true);q.setUint16(6,20,true);q.setUint16(8,0x0800,true);q.setUint32(16,crc,true);q.setUint32(20,data.length,true);q.setUint32(24,data.length,true);q.setUint16(28,name.length,true);q.setUint32(42,offset,true);d.set(name,46);central.push(d);offset+=h.length+data.length; }
-    const csize=central.reduce((n,x)=>n+x.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,csize,true);ev.setUint32(16,offset,true);const parts=[...local,...central,end],out=new Uint8Array(parts.reduce((n,x)=>n+x.length,0));let p=0;for(const part of parts){out.set(part,p);p+=part.length;}return out;
+    for (const file of files) {
+      const name = encoder.encode(file.name), data = encoder.encode(file.content);
+      // OPC/OOXML packages must use raw DEFLATE (ZIP method 8), not Stored (method 0).
+      const compressed = new Uint8Array(deflateRawSync(data));
+      const crc = crc32(data);
+      const h = new Uint8Array(30 + name.length), v = new DataView(h.buffer);
+      v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true);
+      v.setUint16(8, 8, true); v.setUint32(14, crc, true);
+      v.setUint32(18, compressed.length, true); v.setUint32(22, data.length, true);
+      v.setUint16(26, name.length, true); h.set(name, 30); local.push(h, compressed);
+      const d = new Uint8Array(46 + name.length), q = new DataView(d.buffer);
+      q.setUint32(0, 0x02014b50, true); q.setUint16(4, 20, true); q.setUint16(6, 20, true);
+      q.setUint16(8, 0x0800, true); q.setUint16(10, 8, true); q.setUint32(16, crc, true);
+      q.setUint32(20, compressed.length, true); q.setUint32(24, data.length, true);
+      q.setUint16(28, name.length, true); q.setUint32(42, offset, true); d.set(name, 46);
+      central.push(d); offset += h.length + compressed.length;
+    }
+    const csize = central.reduce((n, x) => n + x.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, csize, true); ev.setUint32(16, offset, true);
+    const parts = [...local, ...central, end], out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
+    let p = 0; for (const part of parts) { out.set(part, p); p += part.length; } return out;
   };
   const A='http://schemas.openxmlformats.org/drawingml/2006/main', P='http://schemas.openxmlformats.org/presentationml/2006/main', R='http://schemas.openxmlformats.org/officeDocument/2006/relationships', W=12192000,H=6858000;
   const para=(text:string,size=1800,color='263D4A',bold=false,bullet=false)=>'<a:p>'+(bullet?'<a:pPr marL="285750" indent="-190500"><a:buChar char="•"/></a:pPr>':'<a:pPr/>')+'<a:r><a:rPr lang="pt-BR" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Aptos"/></a:rPr><a:t xml:space="preserve">'+esc(text)+'</a:t></a:r><a:endParaRPr lang="pt-BR" sz="'+size+'"/></a:p>';
