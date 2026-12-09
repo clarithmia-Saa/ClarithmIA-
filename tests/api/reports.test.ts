@@ -25,6 +25,10 @@ const populated = {
     negative: { count: 1, percent: 33.3 },
   },
   channel_distribution: [{ channel: 'x', count: 3, percent: 100 }],
+  source_distribution: [{ source: 'youtube', count: 3, percent: 100 }],
+  category_distribution: [{ category: 'support', count: 2, percent: 66.7 }],
+  topic_distribution: [{ topic: 'billing', count: 1, percent: 33.3 }],
+  data_coverage: { rating_count: 1, rating_missing_count: 2, structured_analysis_count: 2, structured_analysis_missing_count: 1, rating_status: 'coverage_only_scale_unverified', structured_analysis_status: 'coverage_only_not_customer_satisfaction' },
   urgency_distribution: [
     { level: 'low', count: 0, percent: 0 },
     { level: 'medium', count: 2, percent: 66.7 },
