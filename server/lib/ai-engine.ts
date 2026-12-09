@@ -56,7 +56,7 @@ async function releaseGroqLease(lease: GroqLease): Promise<void> {
     console.warn('[ai-provider-limiter] lease release failed; it will expire automatically');
   }
 }
-const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const SCHEMA_VERSION = 'clarithmia.feedback.v1';
 const MAX_FEEDBACK_TEXT = 4000;
 const STRICT_SENTIMENT_SEPARATION_RULE = 'Strict separation of evaluation from operational facts: capability, workaround, completion or impact are NOT positive sentiment by themselves (for example: “consegui”, “consigo”, “foi possível”, “encontrei uma alternativa”). Blockage, outage, delay, failure, lost time, growing queue, deadlines or business impact are NOT negative sentiment by themselves. These facts may support intent, impact and urgency, but sentiment stays neutral unless the author explicitly evaluates the experience or expresses an emotion. “Consegui baixar por CSV manual” is not praise; “consigo encontrar tudo” does not cancel “não gostei”; “toda a equipe está impedida” and “a fila continua crescendo” do not prove dissatisfaction. A contrast word (“mas”, “porém”, “entretanto”) never creates a sentiment polarity. Classify only the evaluation actually expressed by the author, not whether the event seems good or bad to an observer.';
