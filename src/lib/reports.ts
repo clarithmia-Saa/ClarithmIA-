@@ -3,9 +3,13 @@ import { getAuthToken, supabase } from '@/lib/supabase';
 export interface ReportsData {
   period: { from: string; to: string; timezone: string };
   filters: { source: string | null; channel: string | null; sentiment: string | null; category: string | null };
-  kpis: { total_feedback: number; high_urgency_count: number; critical_count: number };
+  kpis: { total_feedback: number; high_urgency_count: number; critical_count: number; rating_coverage_count: number; structured_analysis_count: number };
   sentiment_distribution: Record<string, { count: number; percent: number | null }>;
   channel_distribution: Array<{ channel: string; count: number; percent: number | null }>;
+  source_distribution: Array<{ source: string; count: number; percent: number | null }>;
+  category_distribution: Array<{ category: string; count: number; percent: number | null }>;
+  topic_distribution: Array<{ topic: string; count: number; percent: number | null }>;
+  data_coverage: { rating_count: number; rating_missing_count: number; structured_analysis_count: number; structured_analysis_missing_count: number; rating_status: string; structured_analysis_status: string };
   urgency_distribution: Array<{ level: string; count: number; percent: number | null }>;
   trend: Array<{ date: string; total: number; positive: number; neutral: number; negative: number }>;
   availability: { nps: string; problem_resolution: string };
