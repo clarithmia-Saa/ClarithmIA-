@@ -804,6 +804,47 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
     }
     y-=5;
   }
+  // Compact vector donut chart: only verified categorical counts are plotted.
+  // No inferred values or decorative chart when the source lacks a usable dimension.
+  const pdfSentimentColumn = document.columns.find(column => /sentiment|sentimento/i.test(column.key + " " + column.label));
+  if (pdfSentimentColumn && document.rows.length) {
+    const counts = new Map<string, number>();
+    for (const row of document.rows) {
+      const label = String(row?.[pdfSentimentColumn.key] ?? "Não classificado").trim() || "Não classificado";
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    const entries = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0, 6);
+    const total = entries.reduce((sum,item) => sum + item[1], 0);
+    if (total > 0 && entries.length) {
+      ensure(150);
+      heading("Distribuição de sentimento", 2);
+      const cx = left + 74, cy = y - 53, radius = 42;
+      const palette = ["0.14 0.66 0.48", "0.82 0.30 0.29", "0.52 0.59 0.63", "0.91 0.62 0.25", "0.12 0.49 0.51", "0.45 0.43 0.68"];
+      let angle = -Math.PI / 2;
+      entries.forEach(([label,value], index) => {
+        const next = angle + (value / total) * Math.PI * 2;
+        const steps = Math.max(3, Math.ceil((next-angle) / (Math.PI/24)));
+        const parts = [palette[index] ?? "0.50 0.55 0.58", cx + " " + cy + " m"];
+        for (let step=0; step<=steps; step++) {
+          const a = angle + (next-angle) * step / steps;
+          parts.push((cx + Math.cos(a)*radius).toFixed(2) + " " + (cy + Math.sin(a)*radius).toFixed(2) + (step===0 ? " l" : " l"));
+        }
+        parts.push("h f");
+        commands.push(...parts);
+        angle = next;
+      });
+      // White center turns the pie into a restrained doughnut chart.
+      commands.push("1 1 1 rg", cx + " " + cy + " 23 0 360 arc f");
+      writeText(cx-14,cy-3,String(total),11,"0.10 0.22 0.27 rg",true);
+      entries.forEach(([label,value],index) => {
+        const legendY = cy + 27 - index*19;
+        rect(left+145, legendY+5, 8, 8, palette[index] ?? "0.50 0.55 0.58");
+        const pct = (value/total*100).toFixed(1).replace(".", ",");
+        writeText(left+160,legendY,String(label).slice(0,38) + ": " + value + " (" + pct + "%)",9.5,"0.20 0.25 0.29 rg");
+      });
+      y -= 125;
+    }
+  }
   ensure(30);heading("Evidências e registros",2);
   const evidenceHeader=()=>{
     const wrappedHeaders=document.columns.map((column,index)=>{
