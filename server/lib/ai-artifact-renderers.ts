@@ -807,12 +807,23 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   // Compact vector donut chart: only verified categorical counts are plotted.
   // No inferred values or decorative chart when the source lacks a usable dimension.
   const pdfSentimentColumn = document.columns.find(column => /sentiment|sentimento/i.test(column.key + " " + column.label));
-  if (pdfSentimentColumn && document.rows.length) {
-    const counts = new Map<string, number>();
+  const pdfSnapshotProfile = document.sourceModule === "reports"
+    && ["section", "indicator", "count"].every(key => document.columns.some(column => column.key === key));
+  const pdfSentimentCounts = new Map<string, number>();
+  if (pdfSnapshotProfile) {
+    for (const row of document.rows) {
+      if (!/^(sentimento|sentiment)$/i.test(String(row.section ?? ""))) continue;
+      const value = Number(row.count);
+      if (Number.isFinite(value) && value > 0) pdfSentimentCounts.set(String(row.indicator ?? "Não classificado"), value);
+    }
+  } else if (pdfSentimentColumn) {
     for (const row of document.rows) {
       const label = String(row?.[pdfSentimentColumn.key] ?? "Não classificado").trim() || "Não classificado";
-      counts.set(label, (counts.get(label) ?? 0) + 1);
+      pdfSentimentCounts.set(label, (pdfSentimentCounts.get(label) ?? 0) + 1);
     }
+  }
+  if (pdfSentimentCounts.size) {
+    const counts = pdfSentimentCounts;
     const entries = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0, 6);
     const total = entries.reduce((sum,item) => sum + item[1], 0);
     if (total > 0 && entries.length) {
@@ -834,7 +845,13 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
         angle = next;
       });
       // White center turns the pie into a restrained doughnut chart.
-      commands.push("1 1 1 rg", cx + " " + cy + " 23 0 360 arc f");
+      const k = 23 * 0.55228475;
+      commands.push("1 1 1 rg",
+        (cx+23)+" "+cy+" m",
+        (cx+23)+" "+(cy+k)+" "+(cx+k)+" "+(cy+23)+" "+cx+" "+(cy+23)+" c",
+        (cx-k)+" "+(cy+23)+" "+(cx-23)+" "+(cy+k)+" "+(cx-23)+" "+cy+" c",
+        (cx-23)+" "+(cy-k)+" "+(cx-k)+" "+(cy-23)+" "+cx+" "+(cy-23)+" c",
+        (cx+k)+" "+(cy-23)+" "+(cx+23)+" "+(cy-k)+" "+(cx+23)+" "+cy+" c h f");
       writeText(cx-14,cy-3,String(total),11,"0.10 0.22 0.27 rg",true);
       entries.forEach(([label,value],index) => {
         const legendY = cy + 27 - index*19;
