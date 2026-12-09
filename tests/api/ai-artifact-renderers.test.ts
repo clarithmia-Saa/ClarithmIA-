@@ -109,6 +109,10 @@ describe("AI Studio deterministic renderers", () => {
         { section: "Sentimento", indicator: "Neutro", count: 3, percent: "37,5%" },
         { section: "Sentimento", indicator: "Negativo", count: 2, percent: "25%" },
         { section: "Canais", indicator: "YouTube", count: 8, percent: "100%" },
+        { section: "Origens", indicator: "YouTube", count: 8, percent: "100%" },
+        { section: "Categorias", indicator: "Suporte", count: 5, percent: "62,5%" },
+        { section: "Tópicos", indicator: "Login", count: 4, percent: "50%" },
+        { section: "Urgência", indicator: "low", count: 7, percent: "87,5%" },
       ],
     }));
     assert.ok(raw.includes('name="Painel executivo"'));
