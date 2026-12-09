@@ -209,7 +209,7 @@ function FeedbackDetailModal({
   const [creatingTicket, setCreatingTicket] = useState(false);
 
   async function createTicket() {
-    if (actions.ticket || !ticketEligible || creatingTicket || !item.id || !/^\\d+$/.test(item.id)) return;
+    if (actions.ticket || !ticketEligible || creatingTicket || !item.id || !/^\d+$/.test(item.id)) return;
     setCreatingTicket(true);
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
@@ -271,7 +271,7 @@ function FeedbackDetailModal({
   }
 
   async function sendReply() {
-    if (replyText.trim().length === 0 || !item.id || !/^\\d+$/.test(item.id)) return;
+    if (replyText.trim().length === 0 || !item.id || !/^\d+$/.test(item.id)) return;
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { notify(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.'); return; }
     const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
