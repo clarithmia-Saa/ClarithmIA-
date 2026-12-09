@@ -474,7 +474,7 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const analysisSheet = makeSheet(analysisRows, Array.from({ length: analysisWidth }, (_, columnIndex) => columnIndex === 0 ? 64 : 28), { header: false, freeze: false, percentColumns: [...analysisPercentColumns], sectionRows: [...analysisSectionRows] });
   // Native Excel charts are embedded in the executive dashboard and read the same
   // distribution cells shown to the user (no external BI service required).
-  const chartSpecs = (chatProfile ? [] : (reportSnapshotProfile ? [
+  const chartSpecs = (reportSnapshotProfile ? [
     { title: "Distribuição de sentimento", heading: "DISTRIBUIÇÃO DE SENTIMENTO", anchor: "" },
     { title: "Distribuição por canal", heading: "DISTRIBUIÇÃO POR CANAL", anchor: "" },
     { title: "Distribuição de urgência", heading: "DISTRIBUIÇÃO DE URGÊNCIA", anchor: "" },
