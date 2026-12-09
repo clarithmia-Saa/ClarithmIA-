@@ -94,19 +94,20 @@ export function getAIProviderStatus() {
     gemini: {
       configured: Boolean(optionalEnv('GEMINI_API_KEY')),
       model: optionalEnv('GEMINI_MODEL') ?? GEMINI_DEFAULT_MODEL,
-      realWorkspaceDataEnabled: optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true',
+      realWorkspaceDataEnabled: false,
     },
     taskRouting: {
-      chat_assistant: 'groq',
-      feedback_analysis: 'groq',
-      inbox_suggestions: 'groq',
-      tickets_and_research: 'groq',
-      insights: 'groq',
+      general_assistant: 'gemini_80_groq_20_privacy_safe_only',
+      chat_assistant_with_workspace_context: 'groq_only_real_data_zdr',
+      feedback_analysis: 'groq_only_real_data_zdr',
+      inbox_suggestions: 'groq_only_real_data_zdr',
+      tickets_and_research: 'groq_only_real_data_zdr',
+      insights: 'groq_only_real_data_zdr',
       connector_sync: 'clarithmia_backend',
-      post_sync_complementary_review: 'gemini_best_effort_only',
+      post_sync_complementary_review: 'gemini_best_effort_minimized_aggregates_only',
     },
-    geminiPolicy: 'post_sync_only_minimized_derived_signals_no_raw_feedback',
-    realDataPolicy: 'Real workspace data is routed only to Groq with explicit enablement and confirmed Zero Data Retention. Gemini is reserved for post-sync complementary tasks using minimized derived signals; it is never a fallback for real-data requests.'
+    geminiPolicy: '80_percent_primary_for_privacy_safe_non_workspace_tasks; never_raw_workspace_data_on_free_tier',
+    realDataPolicy: 'Real workspace data is routed only to Groq with explicit enablement and confirmed Zero Data Retention. Gemini free tier is excluded from all raw or identifiable workspace data.',
   };
 }
 
@@ -925,9 +926,12 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     : contextScope === 'recent_sample' ? 1600
     : 4500;
   const workspaceId = context && typeof context === 'object' && 'workspaceId' in context && typeof (context as { workspaceId?: unknown }).workspaceId === 'string' ? (context as { workspaceId: string }).workspaceId : undefined;
+  // Gemini free tier is limited to general, non-workspace conversation only.
+  // Any tenant evidence, direct user-supplied batch, or analytical intent stays on Groq.
+  const privacySafeGeneralTask = contextScope === 'none' && !isWorkspaceFeedbackIntent(message) && !isDirectBatch;
   let result: ProviderResult;
   try {
-    result = await generate(prompt, false, deadlineAt, true, { maxCompletionTokens: responseTokenBudget }, workspaceId);
+    result = await generate(prompt, false, deadlineAt, !privacySafeGeneralTask, { maxCompletionTokens: responseTokenBudget }, workspaceId);
   } catch (error) {
     // A token-limit response is never shown as a partial answer. If the request
     // still has time, regenerate from the same evidence with a strict concise format.
@@ -941,7 +945,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       'User request: ' + message.slice(0, 3000),
       'Workspace evidence (authoritative, complete JSON): ' + workspaceEvidencePromptJson(context),
     ].join('\n\n');
-    result = await generate(compactPrompt, false, deadlineAt, true, { maxCompletionTokens: 1800 }, workspaceId);
+    result = await generate(compactPrompt, false, deadlineAt, !privacySafeGeneralTask, { maxCompletionTokens: 1800 }, workspaceId);
   }
   if (isDirectBatch) {
     result = { ...result, text: normalizeDirectBatchTable(normalizeDirectBatchSentiment(result.text, directBatchItems), directBatchItems) };
