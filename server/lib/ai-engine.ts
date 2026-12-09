@@ -129,7 +129,6 @@ function safeFeedbackInput(item: NormalizedFeedback) {
   };
 }
 
-async function callProvider(provider: Provider, prompt: string, jsonMode: boolean, deadlineAt: number, options: { model?: string; maxCompletionTokens?: number } = {}): Promise<ProviderResult> {
 async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: number): Promise<Response> {
   const response = await fetch(url, init);
   if (response.status !== 429) return response;
@@ -143,6 +142,9 @@ async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: nu
   if (deadlineAt - Date.now() < 700) return response;
   return fetch(url, init);
 }
+
+async function callProvider(provider: Provider, prompt: string, jsonMode: boolean, deadlineAt: number, options: { model?: string; maxCompletionTokens?: number } = {}): Promise<ProviderResult> {
+
 
 
   const remaining = deadlineAt - Date.now();
