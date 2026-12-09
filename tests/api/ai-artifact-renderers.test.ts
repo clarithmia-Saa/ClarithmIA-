@@ -157,7 +157,7 @@ describe("AI Studio deterministic renderers", () => {
       ],
     }));
     assert.match(pdf, /Distribui\\347\\343o de sentimento/);
-    assert.match(pdf, /0\\.14 0\\.66 0\\.48 rg/);
+    assert.ok(pdf.includes("0.14 0.66 0.48 rg"));
     assert.match(pdf, /3 \(37,5%\)/);
   });
 
