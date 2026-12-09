@@ -137,16 +137,18 @@ describe('Gemini primary provider routing', () => {
 });
 
 describe('central AI provider engine', () => {
-  it('uses Groq for real workspace data and redacts contact data before sending', async () => {
+  it('uses Gemini for real workspace analysis and redacts contact data before sending', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq,gemini', GROQ_API_KEY: 'groq-test-key', GEMINI_API_KEY: 'gemini-test-key',
-      AI_GEMINI_REAL_DATA_ENABLED: 'false', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true', GROQ_MODEL: 'openai/gpt-oss-120b',
+      GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
+      GEMINI_MODEL: 'gemini-test-model',
     });
     const mock = mockFetch((url, init) => {
-      assert.equal(url.hostname, 'api.groq.com');
-      const request = JSON.parse(String(init.body)) as { messages: Array<{ content: string }>; max_completion_tokens: number };
-      assert.ok(request.max_completion_tokens >= 2600 && request.max_completion_tokens < 3600, 'short single-record analysis should reserve less than the full structured-output ceiling');
-      const serialized = JSON.stringify(request.messages);
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      assert.match(url.pathname, /models\/gemini-test-model:generateContent$/);
+      const request = JSON.parse(String(init.body)) as { contents: Array<{ parts: Array<{ text: string }> }>; generationConfig: { maxOutputTokens: number; responseMimeType: string } };
+      assert.ok(request.generationConfig.maxOutputTokens >= 1800 && request.generationConfig.maxOutputTokens <= 2600);
+      assert.equal(request.generationConfig.responseMimeType, 'application/json');
+      const serialized = JSON.stringify(request.contents);
       assert.match(serialized, /Single-record isolation/);
       assert.match(serialized, /does not prove lag caused a loss/);
       assert.match(serialized, /overall confidence describes the reliability/);
@@ -158,12 +160,12 @@ describe('central AI provider engine', () => {
       assert.ok(!serialized.includes('person@example.com'));
       assert.ok(!serialized.includes('+1 555 123 4567'));
       assert.ok(!serialized.includes('private.example'));
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(validAnalysis) } }] }), { status: 200 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
     assert.equal(result.sentiment.label, 'negative');
-    assert.equal(result.model, 'groq/openai/gpt-oss-120b');
+    assert.equal(result.model, 'gemini/gemini-test-model');
     assert.equal(result.schemaVersion, 'clarithmia.feedback.v1');
     assert.equal(mock.calls.length, 1);
   });
@@ -219,36 +221,22 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
     assert.equal(new URL(mock.calls[0]!.url).hostname, 'test-project.supabase.co');
   });
-  it('never sends real workspace data to Gemini, even if the legacy opt-in flag is true', async () => {
+  it('does not retry or switch away from Gemini when Gemini is rate-limited', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', AI_GEMINI_REAL_DATA_ENABLED: 'true',
-    });
-    const mock = mockFetch(() => { throw new Error('Gemini must not be called with real workspace data'); });
-    restoreFetch = mock.restore;
-    await assert.rejects(
-      analyzeFeedbackWithAI(feedback, Date.now() + 7000),
-      (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_PROVIDER_NOT_CONFIGURED',
-    );
-    assert.equal(mock.calls.length, 0);
-  });
-
-  it('does not fall back from rate-limited Groq to Gemini for real workspace data', async () => {
-    restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq,gemini', GROQ_API_KEY: 'groq-test-key', GEMINI_API_KEY: 'gemini-test-key',
-      AI_GEMINI_REAL_DATA_ENABLED: 'true', AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
+      GEMINI_MODEL: 'gemini-test-model',
     });
     const mock = mockFetch((url) => {
-      assert.equal(url.hostname, 'api.groq.com');
-      return new Response('{}', { status: 429 });
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      return new Response(JSON.stringify({ error: { message: 'synthetic rate limit' } }), { status: 429, headers: { 'retry-after': '2' } });
     });
     restoreFetch = mock.restore;
     await assert.rejects(
       analyzeFeedbackWithAI(feedback, Date.now() + 7000),
       (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_RATE_LIMITED',
     );
-    assert.equal(mock.calls.length, 2);
+    assert.equal(mock.calls.length, 1);
   });
-
 
   it('answers greetings conversationally without requiring workspace evidence', async () => {
     restoreEnv = setEnv({
