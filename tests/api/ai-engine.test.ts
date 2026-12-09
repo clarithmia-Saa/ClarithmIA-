@@ -221,6 +221,28 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
     assert.equal(new URL(mock.calls[0]!.url).hostname, 'test-project.supabase.co');
   });
+  it('sends real workspace feedback to Gemini with contact data redacted', async () => {
+    restoreEnv = setEnv({
+      GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model',
+      GROQ_API_KEY: 'groq-unused-test-key', AI_GEMINI_REAL_DATA_ENABLED: 'false',
+    });
+    let prompt = '';
+    const mock = mockFetch((url, init) => {
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      const request = JSON.parse(String(init.body)) as { contents: Array<{ parts: Array<{ text: string }> }> };
+      prompt = request.contents.flatMap((item) => item.parts).map((part) => part.text).join(' ');
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.model, 'gemini/gemini-test-model');
+    assert.match(prompt, /Single-record isolation/);
+    assert.match(prompt, /\[email redacted\]/);
+    assert.doesNotMatch(prompt, /person@example\.com|private\.example|555 123 4567/);
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('does not retry or switch away from Gemini when Gemini is rate-limited', async () => {
     restoreEnv = setEnv({
       GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
