@@ -469,7 +469,7 @@ describe("Executive chart defaults for generated artifacts", () => {
         { section: "Sentimento", indicator: "Negativo", count: 2, percent: "20%" },
       ],
     }));
-    assert.ok(pdf.includes("DISTRIBUIÇÃO DE SENTIMENTO"));
+    assert.ok(pdf.includes("DISTRIBUI\\307\\303O DE SENTIMENTO"));
     assert.ok(pdf.includes("FEEDBACKS"));
     assert.ok(pdf.includes("/Count 3"));
   });
