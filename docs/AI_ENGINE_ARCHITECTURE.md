@@ -1,16 +1,16 @@
 # ClarithmIA Central AI Engine
 
-Status: core engine and Chat IA integration are implemented on `main`; deterministic CI is green. Groq live diagnostics are optional and manual-only; they do not gate development, merge or release.
-Working branch: `main`.
+Status: Gemini is the sole production AI provider in the implementation branch `test/vercel-multitenant`. The migration is in progress; automated tests/build and Preview validation are still pending.
+Working branch: `test/vercel-multitenant`.
 
 ## Product and architecture decisions
 
 - One central engine serves Inbox, feedback details, AI Chat, Insights/Reports, Search and future modules.
-- Providers are adapters behind a single server-side engine; task ownership is explicit (Groq operational, Gemini post-sync complementary only).
-- Groq GPT-OSS 120B is the initial real-data provider candidate; it is metered, not an unlimited free API.
-- Gemini is not a real-data fallback. It is reserved for a future post-sync complementary reviewer that receives only allowlisted derived signals; the unpaid Gemini tier must never receive raw customer feedback.
+- The central server-side engine routes general chat, workspace chat, individual feedback analysis and report generation exclusively through Gemini. There is no production fallback to Groq.
+- Gemini uses `gemini-2.5-flash` by default; `GEMINI_MODEL` may override the model without changing provider ownership.
+- Groq adapter code remains temporarily available only for isolated legacy adapter tests and must never be enabled in a deployed runtime.
 - All model credentials stay in server-side runtime environment variables. Never expose provider keys to the browser. Keep provider keys out of source control, client bundles and logs.
-- Groq real-data processing is fail-closed until both `AI_GROQ_REAL_DATA_ENABLED=true` and `AI_GROQ_ZDR_CONFIRMED=true`; the latter must only be set after enabling Zero Data Retention in Groq Console.
+- Development currently permits workspace feedback text to be sent to Gemini as explicitly requested for test accounts. Before production, verify the applicable Google API data-use, retention, DPA, region and compliance terms; do not assume free-tier ZDR or GDPR guarantees.
 - Real feedback processing requires an authenticated workspace membership and the workspace ID is resolved by the backend, not trusted from user input.
 - AI results must distinguish direct evidence, hypotheses and recommendations. Insufficient evidence must remain explicit.
 - No autonomous ticket creation, reply sending, or destructive action. AI may recommend; a user with permission confirms the action.
@@ -28,18 +28,13 @@ Working branch: `main`.
 ## Server runtime environment variables
 
 Required:
-- `GROQ_API_KEY` — secret from Groq Console.
+- `GEMINI_API_KEY` — secret from Google AI Studio, configured only in server runtime environments.
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` — existing server configuration.
 
 Optional:
-- `GEMINI_API_KEY` — secret from Google AI Studio.
-- `AI_PROVIDER_ORDER=groq,gemini`
-- `GROQ_MODEL=openai/gpt-oss-120b`
-- `GEMINI_MODEL=gemini-3.8-flash`
-- `AI_GEMINI_REAL_DATA_ENABLED=false` — keep false for free-tier Gemini; enable only after approved privacy/data-processing terms.
-- `AI_GROQ_REAL_DATA_ENABLED=false` — real-data Groq processing remains blocked until explicitly approved.
-- `AI_GROQ_ZDR_CONFIRMED=false` — set true only after confirming Global Zero Data Retention in Groq Console.
-- `AI_GEMINI_SYNTHETIC_ONLY` is reserved for future model-evaluation workflows.
+- `GEMINI_MODEL=gemini-2.5-flash` — model override; Gemini remains the only production provider.
+
+Legacy Groq variables (`GROQ_API_KEY`, `GROQ_MODEL`, `AI_GROQ_*`) are not used by production routing. `AI_TEST_ALLOW_GROQ` is accepted only when `NODE_ENV=test`, for legacy adapter tests. Do not configure it in Vercel.
 
 Do not store API keys in Git, source files, client environment variables, issues, or logs.
 
@@ -53,11 +48,11 @@ Do not store API keys in Git, source files, client environment variables, issues
 
 ## Important limitations and rollout notes
 
-1. Provider API keys are not present in source control. Real workspace calls require `GROQ_API_KEY`, `AI_GROQ_REAL_DATA_ENABLED=true` and `AI_GROQ_ZDR_CONFIRMED=true` only after Zero Data Retention has been verified in the provider console. Without these conditions, the engine fails closed rather than pretending heuristic output is an LLM response. Live validation must use synthetic data and a server-side test key; do not depend on Vercel Preview.
+1. Provider API keys are not present in source control. The deployed engine requires `GEMINI_API_KEY`; without it, requests fail closed with `AI_PROVIDER_NOT_CONFIGURED`. Test fixtures use synthetic keys and mocked provider responses; no live key is required for deterministic CI.
 2. Workspace Chat retrieves up to the latest 250 feedback rows for the organization. The prompt builder then applies a 24,000-character budget and includes the newest records that fit; older retrieved records may be omitted. When that happens, the context is marked incomplete and the omission is disclosed. This is not the full workspace history unless the API confirms the retrieved sample covers the total.
 3. Multi-workspace accounts currently need an explicit workspace selector in the product. The current chat and feedback detail integration deliberately fail closed unless exactly one membership exists.
-4. There is no unlimited free API suitable for unrestricted private B2B feedback processing. Gemini's free tier is free but its terms say prompts and outputs may be used to improve Google products; Groq GPT-OSS 120B is metered. Keep private real data on a provider with approved data-processing terms and ZDR. Verify model IDs, pricing and rate limits before production rollout.
-5. Gemini is never used as a fallback for real workspace data, even if the legacy `AI_GEMINI_REAL_DATA_ENABLED` flag is true. It is reserved for post-sync complementary review with a minimized derived-data contract.
+4. The current development decision allows workspace feedback to be processed by Gemini because only test accounts and development data are in scope. This is not a production privacy approval. Verify Google's current API terms, data retention, training use, DPA, subprocessors, regions, GDPR/LGPD coverage and pricing before production rollout.
+5. Gemini is the primary and sole production provider; a rate limit or provider error is returned to the caller rather than silently switching to Groq. This avoids unexpected data sharing and inconsistent model behavior.
 6. The current feedback analysis endpoint runs on demand. Bulk/queued processing, deduplication/cache, usage budgets, retention controls, deletion propagation and cross-feedback clustering remain future work.
 7. The existing connector ingestion path still has a deterministic heuristic analysis stage. Do not describe all newly ingested feedback as LLM-analyzed until a bounded asynchronous ingestion design is implemented and load-tested.
 
@@ -96,7 +91,9 @@ Do not store API keys in Git, source files, client environment variables, issues
 - "ClarithmIA: inteligência que transforma escuta em ação."
 
 
-## Architecture decision — provider responsibilities (2026-11-26)
+## Superseded historical decision — provider responsibilities (2026-11-26)
+
+The Groq-primary/Gemini-complementary policy below is historical and was superseded on 2026-12-09 by the Gemini-primary decision documented at the top of this file. It must not be used as current implementation guidance.
 
 The provider split is explicit and task-based; provider selection must not be an automatic fallback across privacy boundaries.
 
