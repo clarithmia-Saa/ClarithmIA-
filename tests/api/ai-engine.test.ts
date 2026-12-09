@@ -81,6 +81,20 @@ describe('Chat IA workspace intent detection', () => {
   });
 });
 
+describe('privacy-safe weighted provider routing', () => {
+  it('reports the 80/20 policy while keeping real workspace data restricted to Groq', () => {
+    restoreEnv = setEnv({
+      GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const status = getAIProviderStatus();
+    assert.equal(status.strategy, 'gemini_80_groq_20_on_privacy_safe_tasks');
+    assert.equal(status.taskRouting.general_assistant, 'gemini_80_groq_20_privacy_safe');
+    assert.equal(status.taskRouting.feedback_analysis, 'groq_only_real_data_zdr');
+    assert.match(status.realDataPolicy, /Gemini free tier is excluded from all raw or identifiable workspace data/i);
+  });
+});
+
 describe('central AI provider engine', () => {
   it('uses Groq for real workspace data and redacts contact data before sending', async () => {
     restoreEnv = setEnv({
