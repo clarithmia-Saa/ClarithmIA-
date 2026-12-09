@@ -303,14 +303,11 @@ describe('central AI provider engine', () => {
   });
 
   it('preserves every user-supplied item in direct multi-item analysis requests', async () => {
-    restoreEnv = setEnv({
-      NODE_ENV: 'test', AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
-      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
-    });
+    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model' });
     const suppliedItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Frase de teste ' + (index + 1) + '."').join('\n');
     const mock = mockFetch((_url, init) => {
-      const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens: number };
-      const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      const request = JSON.parse(String(init.body)) as { contents: Array<{ role: string; parts: Array<{ text: string }> }>; generationConfig: { maxOutputTokens: number } };
+      const prompt = request.contents.find((item) => item.role === 'user')?.parts.map((part) => part.text).join('') ?? '';
       assert.match(prompt, /reproduce the complete source text verbatim/i);
       assert.match(prompt, /one result for every source message/i);
       assert.match(prompt, /Do not invent a domain/i);
@@ -319,9 +316,9 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /“consegui baixar por CSV manual” is not praise/i);
       assert.match(prompt, /“consigo encontrar tudo” does not cancel “não gostei”/i);
       assert.match(prompt, /“a fila continua crescendo” do not prove dissatisfaction/i);
-      assert.ok(request.max_completion_tokens >= 4500);
+      assert.ok(request.generationConfig.maxOutputTokens >= 4500);
       const rows = Array.from({ length: 12 }, (_, index) => '| ' + (index + 1) + ' | "Frase de teste ' + (index + 1) + '." | Análise |');
-      return new Response(JSON.stringify({ choices: [{ message: { content: 'Recebi e analisei 12 itens.\n\n| Nº | Texto original completo | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Recebi e analisei 12 itens.\n\n| Nº | Texto original completo | Resultado |\n|---|---|---|\n' + rows.join('\n') }] } }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Analise cada frase fornecida, sem consultar o workspace:\n' + suppliedItems, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
@@ -331,17 +328,14 @@ describe('central AI provider engine', () => {
   });
 
   it('scales direct-batch response tokens down for small batches while preserving all rows', async () => {
-    restoreEnv = setEnv({
-      NODE_ENV: 'test', AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
-      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
-    });
+    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model' });
     const mock = mockFetch((_url, init) => {
-      const request = JSON.parse(String(init.body)) as { max_completion_tokens: number };
-      assert.ok(request.max_completion_tokens >= 900);
-      assert.ok(request.max_completion_tokens < 4500);
-      return new Response(JSON.stringify({ choices: [{ message: { content:
+      const request = JSON.parse(String(init.body)) as { generationConfig: { maxOutputTokens: number } };
+      assert.ok(request.generationConfig.maxOutputTokens >= 900);
+      assert.ok(request.generationConfig.maxOutputTokens < 4500);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text:
         '| Nº | Texto original completo | Resultado |\n|---|---|---|\n| 1 | "Gostei do suporte." | Positivo |\n| 2 | "O prazo foi longo." | Neutro |'
-      }, finish_reason: 'stop' }] }), { status: 200 });
+      }] } }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(
