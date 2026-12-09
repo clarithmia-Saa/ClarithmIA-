@@ -418,3 +418,64 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 - PowerPoint usa elementos vetoriais editáveis; Excel usa gráficos nativos; PDF usa desenho vetorial.
 
 **Estado:** padrão aprovado e aplicado parcialmente nesta branch de teste; validação pendente.
+
+
+---
+
+## 16. Inbox — filtros inteligentes, priorização e experiência compacta (2026-12-09)
+
+### P1 — Triagem operacional automática (filtros internos/padrão)
+- Criar estados operacionais derivados de dados persistidos, sem depender de filtros manuais: **IA analisado**, **aguardando análise**, **análise falhou/precisa de nova tentativa**, **sincronização pendente**, **sincronização falhou** e **processamento em andamento**.
+- Diferenciar falha de análise por IA de falha de sincronização da fonte; são problemas distintos e devem encaminhar para ações de correção diferentes.
+- Identificar feedbacks que já originaram uma solicitação/ação operacional (ex.: ticket criado/solicitado, escalonamento, atribuição ou outra ação suportada) e os que ainda não receberam encaminhamento.
+- Priorizar a triagem de feedbacks ainda sem encaminhamento, para reduzir manifestações esquecidas. Essa prioridade nunca deve se sobrepor a sinais críticos/urgentes, SLAs ou regras explícitas de prioridade.
+- Sugestão de ordem padrão: (1) críticos/urgentes e itens com SLA vencendo; (2) feedbacks sem ação/encaminhamento; (3) falhas de análise ou sincronização que bloqueiem a inteligência; (4) itens já encaminhados aguardando acompanhamento; (5) itens concluídos/arquivados. A ordenação deve ser configurável e explicável.
+- Não ocultar silenciosamente registros por meio desses padrões: filtros automáticos devem funcionar como visões/segmentos padrão, com indicação discreta do escopo ativo, contagens e acesso fácil a “Todos”. Falhas nunca podem desaparecer da fila.
+- Estados devem vir de eventos/campos reais e auditáveis. Não inferir que um ticket foi criado apenas porque a IA o recomendou; distinguir recomendação, solicitação aceita, criação confirmada e ticket ativo.
+
+### P2 — Filtros adicionais escolhidos pelo usuário
+- Manter os filtros que já existem e permitir combinações com: status do feedback, estado da análise IA, estado da sincronização, existência/estado de ticket ou ação, prioridade/urgência, sentimento, categoria/tópico, canal/fonte, responsável/equipe e período.
+- Considerar filtros úteis adicionais: não lidos/novos, sem responsável, aguardando resposta, reabertos, feedbacks relacionados/possíveis duplicados e com rascunho de resposta pendente.
+- Exibir apenas opções aplicáveis aos dados e recursos efetivamente disponíveis no Workspace; não apresentar filtros de integrações ou ações ainda não implementadas como se fossem funcionais.
+- Preservar filtros e ordenação ao abrir/fechar detalhes, navegar entre feedbacks e retornar do Dashboard/Reports. Oferecer limpeza individual e “limpar tudo”.
+
+### P2 — Barra compacta de filtros no padrão do Dashboard
+- Substituir a apresentação extensa/espalhada dos filtros por seletores compactos no estilo do seletor de **período** do Dashboard, adaptados ao Inbox.
+- Agrupar por dimensões claras (ex.: Período, Triagem, Ação/Ticket, Prioridade, Fonte e Mais filtros), usando popovers/menus compactos quando houver muitas opções.
+- Manter busca textual acessível e mostrar filtros ativos como resumo/chips discretos, com contagem de resultados e ação para limpar.
+- Em telas menores, permitir quebra/rolagem horizontal sem esconder o estado ativo nem prejudicar teclado, leitores de tela ou toque.
+- A seleção deve atualizar a consulta/listagem real, não apenas o estado visual. Evitar consultas redundantes e preservar paginação/ordenação de forma consistente.
+
+### Critérios de conclusão
+- Cada estado automático tem definição, origem de dados e transições documentadas.
+- Testes cobrem combinações de filtros, tenant isolation, paginação, persistência de estado e casos de falha/retry.
+- Nenhum feedback fica inacessível por estar em estado de falha, com ticket ou sem encaminhamento.
+- A ordenação prioriza criticidade e trabalho sem encaminhamento sem confundir recomendação de IA com ação efetivamente executada.
+
+**Estado:** proposta registrada; não implementada nesta atualização. Prioridade P1 para triagem confiável e P2 para filtros configuráveis/compactação visual.
+
+## 17. Inbox — cotas de feedbacks e política de retenção por plano (2026-12-09)
+
+### P1 — Cotas de recebimento e armazenamento
+- Definir limites por Workspace/plano para feedbacks recebidos e, separadamente, para armazenamento de dados/anexos quando aplicável.
+- Definir a unidade de contagem: feedback único aceito e persistido após deduplicação, distinguindo tentativas de ingestão, eventos repetidos e registros efetivamente armazenados.
+- Especificar ciclo de renovação, fuso horário, tratamento de importações/backfills e como mudanças de plano afetam cotas.
+- Alertar antes do limite e explicar o comportamento ao atingi-lo; nunca descartar feedback silenciosamente. Avaliar retenção temporária/fila de espera ou política de excedente antes de bloquear ingestão.
+- Aplicar enforcement no servidor, por tenant, com operações idempotentes e proteção contra concorrência.
+
+### P1 — Retenção e exclusão automatizada
+- Definir prazo de retenção de feedback bruto por plano/Workspace e executar exclusão em lotes pequenos, seguros, idempotentes e isolados por tenant.
+- Mapear dependências antes da exclusão: análises individuais, rascunhos, anexos, relações, tickets e eventos. Preservar registros operacionais apenas quando houver justificativa e política explícita.
+- Exibir prazo/expiração prevista e permitir exportação antes da exclusão, respeitando obrigações legais, solicitações de exclusão e políticas de privacidade.
+- Registrar auditoria da política executada, quantidade removida, falhas e novas tentativas sem reter o conteúdo excluído.
+- Separar retenção de feedback bruto de métricas históricas agregadas. Agregados só podem permanecer quando forem suficientemente anonimizados, não reidentificáveis e compatíveis com a política de privacidade.
+
+### P2 — Transparência de consumo
+- Painel de uso com volume no ciclo, limite, percentual consumido, armazenamento, feedbacks próximos da expiração e histórico de consumo.
+- Notificações configuráveis antes de atingir a cota e antes de expirar dados.
+- Diferenciar claramente cota de recebimento, limite de armazenamento e período de retenção; não apresentar tudo como um único “limite de feedbacks”.
+
+### Oportunidade comercial
+- Retenção histórica ampliada pode ser um diferencial de planos superiores, desde que a política seja transparente e não prejudique direitos de privacidade ou exclusão.
+
+**Estado:** proposta registrada; sem alterações em código ou banco. Prioridade P1 para definir regras e proteção contra perda de dados; P2 para painel e alertas.
