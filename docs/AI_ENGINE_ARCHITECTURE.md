@@ -17,12 +17,12 @@ Working branch: `test/vercel-multitenant`.
 
 ## Current implementation
 
-- `server/lib/ai-engine.ts`: central provider routing, Groq/Gemini adapters, JSON normalization, redaction of email/phone/URLs, structured analysis and evidence-grounded chat response.
+- `server/lib/ai-engine.ts`: central provider routing with Gemini as production adapter (Groq retained for isolated tests), JSON normalization, redaction of email/phone/URLs, structured analysis and evidence-grounded chat response.
 - `server/functions/ai.ts`: authenticated API for provider status, per-feedback analysis and workspace chat.
 - `api/index.ts`: dispatches `/api/ai` through the existing single Vercel API function.
 - `src/components/AIChatView.tsx`: replaces the hardcoded delayed demo answers with workspace-backed AI chat.
 - `src/components/FeedbackDetailModal.tsx`: adds an explicit action to run and persist real AI analysis.
-- `tests/api/ai-engine.test.ts`: provider selection, redaction, privacy gate and fallback tests.
+- `tests/api/ai-engine.test.ts`: Gemini routing, structured output, redaction, token budgets and no-fallback tests.
 - Inbox ticket and AI suggestion schema is retained; model recommendations can later populate `inbox_ai_suggestions`.
 
 ## Server runtime environment variables
@@ -49,7 +49,7 @@ Do not store API keys in Git, source files, client environment variables, issues
 ## Important limitations and rollout notes
 
 1. Provider API keys are not present in source control. The deployed engine requires `GEMINI_API_KEY`; without it, requests fail closed with `AI_PROVIDER_NOT_CONFIGURED`. Test fixtures use synthetic keys and mocked provider responses; no live key is required for deterministic CI.
-2. Workspace Chat retrieves up to the latest 250 feedback rows for the organization. The prompt builder then applies a 24,000-character budget and includes the newest records that fit; older retrieved records may be omitted. When that happens, the context is marked incomplete and the omission is disclosed. This is not the full workspace history unless the API confirms the retrieved sample covers the total.
+2. Workspace Chat retrieves up to the latest 50 feedback rows for the organization. The prompt builder then applies a 24,000-character budget and includes the newest records that fit; older retrieved records may be omitted. When that happens, the context is marked incomplete and the omission is disclosed. This is not the full workspace history unless the API confirms the retrieved sample covers the total.
 3. Multi-workspace accounts currently need an explicit workspace selector in the product. The current chat and feedback detail integration deliberately fail closed unless exactly one membership exists.
 4. The current development decision allows workspace feedback to be processed by Gemini because only test accounts and development data are in scope. This is not a production privacy approval. Verify Google's current API terms, data retention, training use, DPA, subprocessors, regions, GDPR/LGPD coverage and pricing before production rollout.
 5. Gemini is the primary and sole production provider; a rate limit or provider error is returned to the caller rather than silently switching to Groq. This avoids unexpected data sharing and inconsistent model behavior.
