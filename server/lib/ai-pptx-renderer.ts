@@ -44,6 +44,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
     const usable = entries.filter(item => Number.isFinite(item.value) && item.value >= 0).slice(0, 8);
     if (!usable.length) return '';
     const maximum = Math.max(1, ...usable.map(item => item.value));
+    const distributionTotal = usable.reduce((sum, item) => sum + item.value, 0);
     let xml = box(2, 'Background', 0, 0, W, H, '', 'F7F9FA');
     xml += box(3, 'Accent', 0, 0, W, 100000, '', '147D83');
     xml += box(4, 'Brand', 650000, 300000, 10500000, 260000, para('CLARITHMIA  /  INSIGHTS EXECUTIVOS', 1000, '147D83', true));
@@ -56,7 +57,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
         : /urg[eê]ncia|urgent|alta|high/i.test(title + ' ' + item.label) ? 'E5A044' : '147D83';
       const width = Math.max(10000, Math.round(5200000 * item.value / maximum));
       const percent = item.percent !== undefined && Number.isFinite(item.percent)
-        ? Math.max(0, Math.min(100, item.percent)) : item.value / maximum * 100;
+        ? Math.max(0, Math.min(100, item.percent)) : (distributionTotal > 0 ? item.value / distributionTotal * 100 : 0);
       xml += box(10 + index * 4, 'Label ' + index, 700000, y, 3000000, 260000, para(item.label.slice(0, 52), 1450, '344955', true));
       xml += box(11 + index * 4, 'Track ' + index, 3900000, y + 25000, 5200000, 170000, '', 'E4EAEC');
       xml += box(12 + index * 4, 'Bar ' + index, 3900000, y + 25000, width, 170000, '', semantic);
@@ -116,10 +117,18 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
       }
     }
     const trendRows = rows.filter(row => /^(tendência diária|daily trend)$/i.test(row.section));
-    if (trendRows.length) {
+    const trendTotal = trendRows.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+    const trendMatchesSnapshot = total?.count !== undefined && total?.count !== '' && Number.isFinite(Number(total.count))
+      ? trendTotal === Number(total.count) : true;
+    if (trendRows.length && trendMatchesSnapshot) {
       const selected = trendRows.length <= 8 ? trendRows : Array.from({ length: 8 }, (_, index) => trendRows[Math.round(index * (trendRows.length - 1) / 7)]).filter((row): row is (typeof trendRows)[number] => row !== undefined);
       slides.push(slide('Evolução no período', selected.map(row => row.indicator + ': ' + row.count + ' feedbacks' + (row.details ? ' — ' + row.details : ''))));
     }
+    if (trendRows.length && !trendMatchesSnapshot) slides.push(slide('Limitação da série temporal', [
+      'A soma da tendência diária não corresponde ao total de feedbacks do snapshot.',
+      'A série foi omitida para evitar uma visualização quantitativa inconsistente.',
+      'Recarregue o Reports após a correção da consulta de origem.'
+    ]));
     slides.push(slide('Metodologia e limites', [
       'Apresentação produzida exclusivamente a partir do snapshot carregado no Reports.',
       'Os dados são agregados; feedbacks individuais não são incluídos.',
