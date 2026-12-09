@@ -55,7 +55,7 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
       for(let step=0;step<segments;step++){
         const theta=-Math.PI/2+(step+0.5)*Math.PI*2/segments;
         const ratio=(step+0.5)/segments; let acc=0, chosen=0;
-        for(let j=0;j<usable.length;j++){acc+=usable[j].value/distributionTotal;if(ratio<=acc){chosen=j;break;}}
+        for(let j=0;j<usable.length;j++){const item=usable[j];if(!item)continue;acc+=item.value/distributionTotal;if(ratio<=acc){chosen=j;break;}}
         const w=Math.round(radius*Math.PI*2/segments*1.12), h=ring;
         const x=cx+Math.cos(theta)*radius, y=cy+Math.sin(theta)*radius;
         xml+='<p:sp><p:nvSpPr><p:cNvPr id="'+(20+step)+'" name="Donut segment '+step+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm rot="'+Math.round((theta+Math.PI/2)*180/Math.PI*60000)+'"><a:off x="'+Math.round(x-w/2)+'" y="'+Math.round(y-h/2)+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+(colors[chosen] ?? '147D83')+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
