@@ -224,6 +224,8 @@ async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: nu
 }
 
 async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, realData = true, options: { model?: string; maxCompletionTokens?: number } = {}, organizationId?: string): Promise<ProviderResult> {
+  // Retained for call-site compatibility; provider selection is deliberately Gemini-only.
+  void realData;
   const providers = providerOrder();
   if (providers.length === 0) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'Gemini API is not configured. Set GEMINI_API_KEY in the server environment.', { retryable: false });
   let lastError: unknown;
