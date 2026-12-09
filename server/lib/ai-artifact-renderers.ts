@@ -878,6 +878,41 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       y -= 125;
     }
   }
+  if (pdfSnapshotProfile) {
+    const reportGroups = [
+      { title: "Distribuição por canal", section: /^(?:canais|channels)$/i },
+      { title: "Distribuição por origem", section: /^(?:origens|sources)$/i },
+      { title: "Distribuição por categoria", section: /^(?:categorias|categories)$/i },
+      { title: "Tópicos recorrentes", section: /^(?:tópicos|topics)$/i },
+      { title: "Distribuição de urgência", section: /^(?:urgência|urgency)$/i },
+    ];
+    for (const group of reportGroups) {
+      const items = document.rows.filter(row => group.section.test(String(row.section ?? "")))
+        .map(row => {
+          const count = Number(row.count);
+          const parsedPercent = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(String(row.percent ?? "").trim());
+          const percent = parsedPercent ? Number((parsedPercent[1] ?? "0").replace(",", ".")) : null;
+          return { label: String(row.indicator ?? "Não classificado"), count, percent };
+        }).filter(item => Number.isFinite(item.count) && item.count > 0)
+        .sort((a,b) => b.count-a.count).slice(0, 6);
+      if (!items.length) continue;
+      ensure(70 + items.length * 25);
+      heading(group.title, 2);
+      const max = Math.max(1, ...items.map(item => item.count));
+      for (const item of items) {
+        ensure(25);
+        const barY = y - 2;
+        const width = Math.max(2, 190 * item.count / max);
+        writeText(left, y, item.label.slice(0, 34), 9.5, "0.20 0.25 0.29 rg");
+        rect(left + 190, barY + 7, 190, 7, "0.90 0.93 0.94 rg");
+        rect(left + 190, barY + 7, width, 7, "0.12 0.49 0.51 rg");
+        const percentLabel = item.percent === null ? "" : " · " + item.percent.toFixed(1).replace(".", ",") + "%";
+        writeText(left + 390, y, item.count + percentLabel, 9, "0.25 0.34 0.37 rg", true);
+        y -= 24;
+      }
+      y -= 5;
+    }
+  }
   ensure(30);heading("Evidências e registros",2);
   const evidenceHeader=()=>{
     const wrappedHeaders=document.columns.map((column,index)=>{
