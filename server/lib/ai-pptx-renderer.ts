@@ -40,6 +40,33 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
   const para=(text:string,size=1800,color='263D4A',bold=false,bullet=false)=>'<a:p>'+(bullet?'<a:pPr marL="285750" indent="-190500"><a:buChar char="•"/></a:pPr>':'<a:pPr/>')+'<a:r><a:rPr lang="pt-BR" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Aptos"/></a:rPr><a:t xml:space="preserve">'+esc(text)+'</a:t></a:r><a:endParaRPr lang="pt-BR" sz="'+size+'"/></a:p>';
   const box=(id:number,name:string,x:number,y:number,w:number,h:number,body:string,fill?:string)=>'<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'+(fill?'<a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill>':'<a:noFill/>')+'<a:ln><a:noFill/></a:ln></p:spPr>'+(body?'<p:txBody><a:bodyPr wrap="square" anchor="t" lIns="150000" rIns="120000" tIns="90000"/><a:lstStyle/>'+body+'</p:txBody>':'')+'</p:sp>';
   const slide=(title:string,items:string[],cover=false)=>{const bg=cover?'102A3A':'F7F9FA',accent='147D83';let s=box(2,'Background',0,0,W,H,'',bg);if(cover){s+=box(3,'Brand',750000,1050000,10500000,500000,para('CLARITHMIA  /  INSIGHTS',1400,'77D4D0',true));s+=box(4,'Title',750000,1950000,10500000,2000000,para(title,3400,'FFFFFF',true));s+=box(5,'Subtitle',800000,4300000,10000000,900000,para(items[0]||'Inteligência de feedback para decisões melhores',1900,'D9E5E9'));}else{s+=box(3,'Accent',0,0,W,100000,'',accent);s+=box(4,'Section',650000,420000,10500000,300000,para('CLARITHMIA  /  APRESENTAÇÃO',1000,accent,true));s+=box(5,'Title',650000,850000,10800000,850000,para(title,2700,'173342',true));s+=box(6,'Content',700000,1850000,10600000,4200000,items.slice(0,8).map(x=>para(x,1650,'344955',false,true)).join(''));s+=box(7,'Footer',650000,6380000,10500000,250000,para('Material baseado nas evidências disponíveis',900,'71828B'));}return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="'+A+'" xmlns:r="'+R+'" xmlns:p="'+P+'"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';};
+  const visualSlide = (title: string, entries: Array<{ label: string; value: number; percent?: number }>) => {
+    const usable = entries.filter(item => Number.isFinite(item.value) && item.value >= 0).slice(0, 8);
+    if (!usable.length) return '';
+    const maximum = Math.max(1, ...usable.map(item => item.value));
+    let xml = box(2, 'Background', 0, 0, W, H, '', 'F7F9FA');
+    xml += box(3, 'Accent', 0, 0, W, 100000, '', '147D83');
+    xml += box(4, 'Brand', 650000, 300000, 10500000, 260000, para('CLARITHMIA  /  INSIGHTS EXECUTIVOS', 1000, '147D83', true));
+    xml += box(5, 'Title', 650000, 700000, 10800000, 650000, para(title, 2600, '173342', true));
+    usable.forEach((item, index) => {
+      const y = 1550000 + index * 570000;
+      const semantic = /positiv|positive/i.test(item.label) ? '25A879'
+        : /negativ|negative|cr[ií]tic/i.test(item.label) ? 'D45B58'
+        : /neutr/i.test(item.label) ? '89979E'
+        : /urg[eê]ncia|urgent|alta|high/i.test(title + ' ' + item.label) ? 'E5A044' : '147D83';
+      const width = Math.max(10000, Math.round(5200000 * item.value / maximum));
+      const percent = item.percent !== undefined && Number.isFinite(item.percent)
+        ? Math.max(0, Math.min(100, item.percent)) : item.value / maximum * 100;
+      xml += box(10 + index * 4, 'Label ' + index, 700000, y, 3000000, 260000, para(item.label.slice(0, 52), 1450, '344955', true));
+      xml += box(11 + index * 4, 'Track ' + index, 3900000, y + 25000, 5200000, 170000, '', 'E4EAEC');
+      xml += box(12 + index * 4, 'Bar ' + index, 3900000, y + 25000, width, 170000, '', semantic);
+      xml += box(13 + index * 4, 'Value ' + index, 9350000, y - 10000, 1900000, 260000,
+        para(item.value.toLocaleString('pt-BR') + '  ·  ' + percent.toFixed(1).replace('.', ',') + '%', 1250, '52636B', true));
+    });
+    xml += box(50, 'Footer', 650000, 6380000, 10500000, 250000,
+      para('Visualização calculada somente a partir dos valores disponíveis no arquivo.', 900, '71828B'));
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="' + A + '" xmlns:r="' + R + '" xmlns:p="' + P + '"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' + xml + '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+  };
   const isReportsSnapshot = document.sourceModule === 'reports'
     && ['section','indicator','count','percent','details'].every(key => document.columns.some(column => column.key === key));
   let slides: string[];
@@ -76,7 +103,17 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
     for (const group of distributions) {
       const items = rows.filter(row => group.pattern.test(row.section))
         .map(row => row.indicator + ': ' + (row.count || '0') + (row.percent ? ' (' + row.percent + ')' : ''));
-      if (items.length) slides.push(slide(group.title, items));
+      if (items.length) {
+        slides.push(slide(group.title, items));
+        const visualEntries = rows.filter(row => group.pattern.test(row.section)).map(row => {
+          const parsed = Number(row.count);
+          const percentMatch = /^(-?\\d+(?:[.,]\\d+)?)\\s*%$/.exec(row.percent.trim());
+          return { label: row.indicator || 'Não classificado', value: Number.isFinite(parsed) ? parsed : 0,
+            percent: percentMatch ? Number((percentMatch[1] ?? '0').replace(',', '.')) : undefined };
+        });
+        const visual = visualSlide(group.title, visualEntries);
+        if (visual) slides.push(visual);
+      }
     }
     const trendRows = rows.filter(row => /^(tendência diária|daily trend)$/i.test(row.section));
     if (trendRows.length) {
@@ -91,7 +128,21 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
     ]));
   } else {
     const narrative=(document.narrative||document.summary||'').replace(/\r/g,'').split('\n');const sections:Array<{title:string;items:string[]}>=[];let section={title:'Visão geral',items:[] as string[]};const flush=()=>{if(section.items.length)sections.push(section);};for(const raw of narrative){const line=raw.trim();if(!line)continue;const h=line.match(/^#{1,6}\s+(.+)$/);if(h){flush();section={title:(h[1] ?? 'Seção').replace(/[*_]/g,''),items:[]};}else{section.items.push(line.replace(/^[-*+]\s+/,'').replace(/^\d+[.)]\s+/,'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/[*_`]/g,'').slice(0,420));if(section.items.length===8){flush();section={title:'Continuação',items:[]};}}}flush();
-    slides=[slide((document.title||'Apresentação ClarithmIA').slice(0,160),[document.summary||'Inteligência de feedback para decisões melhores'],true)];for(const part of sections){for(let i=0;i<part.items.length;i+=8)slides.push(slide(part.title,part.items.slice(i,i+8)));}if(document.columns.length&&document.rows.length){const cols=document.columns.slice(0,4);slides.push(slide('Dados de referência',[cols.map(c=>c.label).join(' | '),...document.rows.slice(0,9).map(row=>cols.map(c=>String(row?.[c.key]??'').replace(/\s+/g,' ').slice(0,60)).join(' | '))]));}slides.push(slide('Escopo e limitações',['A apresentação reflete somente os dados e evidências fornecidos ao processo.','Interpretações não verificadas devem ser tratadas como hipóteses.','Gerado pelo AI Studio da ClarithmIA.']));
+    slides=[slide((document.title||'Apresentação ClarithmIA').slice(0,160),[document.summary||'Inteligência de feedback para decisões melhores'],true)];for(const part of sections){for(let i=0;i<part.items.length;i+=8)slides.push(slide(part.title,part.items.slice(i,i+8)));}
+    const categoryColumn = document.columns.find(column => /sentiment|sentimento|categor|tema|topic|channel|canal|source|origem|status|prioridade/i.test(column.key + ' ' + column.label));
+    const numericColumn = document.columns.find(column => /count|quantidade|total|volume|score|pontua|percent|valor|value/i.test(column.key + ' ' + column.label));
+    if (categoryColumn && numericColumn && document.rows.length) {
+      const grouped = new Map<string, number>();
+      for (const row of document.rows) {
+        const label = String(row?.[categoryColumn.key] ?? 'Não classificado').trim() || 'Não classificado';
+        const value = Number(row?.[numericColumn.key]);
+        if (Number.isFinite(value) && value >= 0) grouped.set(label, (grouped.get(label) ?? 0) + value);
+      }
+      const entries = [...grouped.entries()].sort((a,b) => b[1]-a[1]).slice(0,8).map(([label,value]) => ({label,value}));
+      const visual = visualSlide('Visualização dos dados solicitados', entries);
+      if (visual) slides.push(visual);
+    }
+    if(document.columns.length&&document.rows.length){const cols=document.columns.slice(0,4);slides.push(slide('Dados de referência',[cols.map(c=>c.label).join(' | '),...document.rows.slice(0,9).map(row=>cols.map(c=>String(row?.[c.key]??'').replace(/\s+/g,' ').slice(0,60)).join(' | '))]));}slides.push(slide('Escopo e limitações',['A apresentação reflete somente os dados e evidências fornecidos ao processo.','Interpretações não verificadas devem ser tratadas como hipóteses.','Gerado pelo AI Studio da ClarithmIA.']));
 
   }
   if(slides.length>30)throw new RangeError('PowerPoint exceeds the 30-slide safety limit.');
