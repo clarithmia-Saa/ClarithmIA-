@@ -36,7 +36,7 @@ function parseFilter(url: URL, name: FilterName): string | null {
   if (value.length > 100 || [...value].some((character) => character.charCodeAt(0) < 32)) {
     throw badRequest('INVALID_REPORT_FILTER', `The "${name}" filter is invalid.`);
   }
-  if (name === 'sentiment' && !['positive', 'neutral', 'negative'].includes(value)) {
+  if (name === 'sentiment' && !['positive', 'neutral', 'negative', 'mixed'].includes(value)) {
     throw badRequest('INVALID_REPORT_FILTER', 'The sentiment filter is invalid.');
   }
   return value;
