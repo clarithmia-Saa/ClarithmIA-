@@ -81,34 +81,58 @@ describe('Chat IA workspace intent detection', () => {
   });
 });
 
-describe('privacy-safe weighted provider routing', () => {
-  it('routes general non-workspace chat to Gemini first at the 80/20 weighted split', async () => {
+describe('Gemini primary provider routing', () => {
+  it('uses Gemini for general chat even when a Groq key is also configured', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq,gemini', GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-test-key',
-      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
+      GEMINI_MODEL: 'gemini-test-model',
     });
-    const originalRandom = Math.random;
-    Math.random = () => 0.2;
-    const mock = mockFetch((url) => {
+    const mock = mockFetch((url, init) => {
       assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      assert.match(url.pathname, /models\/gemini-test-model:generateContent$/);
+      const body = JSON.parse(String(init.body)) as { generationConfig: { maxOutputTokens: number } };
+      assert.ok(body.generationConfig.maxOutputTokens <= 1800);
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Explicação geral sintética.' }] } }] }), { status: 200 });
     });
-    restoreFetch = () => { mock.restore(); Math.random = originalRandom; };
+    restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Explique o que é análise SWOT.', { scope: 'none', feedbacks: [] }, Date.now() + 7000);
-    assert.equal(result.model, 'gemini/gemini-3.8-flash');
+    assert.equal(result.model, 'gemini/gemini-test-model');
     assert.equal(mock.calls.length, 1);
   });
 
-  it('reports the 80/20 policy while keeping real workspace data restricted to Groq', () => {
+  it('uses Gemini for real workspace feedback analysis and sends a bounded, redacted request', async () => {
     restoreEnv = setEnv({
-      GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-test-key',
-      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
+      GEMINI_MODEL: 'gemini-test-model',
+    });
+    const mock = mockFetch((url, init) => {
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      const body = JSON.parse(String(init.body)) as { generationConfig: { maxOutputTokens: number }; contents: Array<{ parts: Array<{ text: string }> }> };
+      assert.ok(body.generationConfig.maxOutputTokens <= 2600);
+      const prompt = body.contents.flatMap((item) => item.parts).map((part) => part.text).join(' ');
+      assert.match(prompt, /Single-record isolation/);
+      assert.doesNotMatch(prompt, /person@example\.com|private\.example|555 123 4567/);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI(feedback, Date.now() + 7000);
+    assert.equal(result.sentiment.label, 'negative');
+    assert.equal(result.model, 'gemini/gemini-test-model');
+    assert.equal(mock.calls.length, 1);
+  });
+
+  it('reports Gemini as the sole provider for workspace and general AI tasks', () => {
+    restoreEnv = setEnv({
+      GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
+      GEMINI_MODEL: 'gemini-test-model',
     });
     const status = getAIProviderStatus();
-    assert.equal(status.strategy, 'gemini_80_groq_20_on_privacy_safe_tasks');
-    assert.equal(status.taskRouting.general_assistant, 'gemini_80_groq_20_privacy_safe');
-    assert.equal(status.taskRouting.feedback_analysis, 'groq_only_real_data_zdr');
-    assert.match(status.realDataPolicy, /Gemini free tier is excluded from all raw or identifiable workspace data/i);
+    assert.equal(status.strategy, 'gemini_only');
+    assert.equal(status.gemini.configured, true);
+    assert.equal(status.gemini.realWorkspaceDataEnabled, true);
+    assert.equal(status.taskRouting.general_assistant, 'gemini_only');
+    assert.equal(status.taskRouting.feedback_analysis, 'gemini_only');
+    assert.match(status.realDataPolicy, /Gemini is the sole AI provider/i);
   });
 });
 
