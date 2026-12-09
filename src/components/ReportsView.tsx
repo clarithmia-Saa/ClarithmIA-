@@ -382,6 +382,37 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
         </section>
       </div>
 
+      <div className="reports-charts reports-distribution-grid">
+        <DistributionPanel title={pt ? 'Distribuição por origem' : 'Source distribution'} labelKey="source" rows={reports?.source_distribution ?? []} formatNumber={formatNumber} pt={pt} />
+        <DistributionPanel title={pt ? 'Distribuição por categoria' : 'Category distribution'} labelKey="category" rows={reports?.category_distribution ?? []} formatNumber={formatNumber} pt={pt} />
+        <DistributionPanel title={pt ? 'Tópicos recorrentes' : 'Recurring topics'} labelKey="topic" rows={reports?.topic_distribution ?? []} formatNumber={formatNumber} pt={pt} />
+      </div>
+      {reports && (
+        <section className="panel reports-channel-panel" aria-labelledby="reports-coverage-title">
+          <div className="panel-header">
+            <div>
+              <span className="panel-kicker"><AlertCircle size={13} /> {pt ? 'QUALIDADE DOS DADOS' : 'DATA COVERAGE'}</span>
+              <h2 id="reports-coverage-title">{pt ? 'Cobertura de dados disponíveis' : 'Available data coverage'}</h2>
+            </div>
+          </div>
+          <div className="channel-bars">
+            <div className="channel-bar-row">
+              <span className="channel-bar-label">{pt ? 'Feedbacks com avaliação' : 'Feedback with rating'}</span>
+              <div className="channel-bar-track"><div className="channel-bar-fill" style={{ width: `${reports.kpis.total_feedback ? reports.data_coverage.rating_count / reports.kpis.total_feedback * 100 : 0}%`, background: '#d4a84a' }} /></div>
+              <strong>{formatNumber(reports.data_coverage.rating_count)} / {formatNumber(reports.kpis.total_feedback)}</strong>
+            </div>
+            <div className="channel-bar-row">
+              <span className="channel-bar-label">{pt ? 'Análise estruturada disponível' : 'Structured analysis available'}</span>
+              <div className="channel-bar-track"><div className="channel-bar-fill" style={{ width: `${reports.kpis.total_feedback ? reports.data_coverage.structured_analysis_count / reports.kpis.total_feedback * 100 : 0}%`, background: '#7ba8e8' }} /></div>
+              <strong>{formatNumber(reports.data_coverage.structured_analysis_count)} / {formatNumber(reports.kpis.total_feedback)}</strong>
+            </div>
+          </div>
+          <p className="summary-caption">{pt
+            ? 'Cobertura indica apenas presença dos campos. Rating não é NPS/CSAT validado e análise estruturada não representa satisfação.'
+            : 'Coverage indicates field presence only. Rating is not validated NPS/CSAT, and structured analysis is not customer satisfaction.'}</p>
+        </section>
+      )}
+
       <section className="panel reports-export-panel">
         <div className="reports-export-info">
           <span className="panel-kicker"><Download size={13} /> {t.reports.exportKicker}</span>
@@ -405,6 +436,39 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
         {exportStatus && <p className="reports-export-status" role="status">{exportStatus}</p>}
       </section>
     </div>
+  );
+}
+
+function DistributionPanel({ title, labelKey, rows, formatNumber, pt }: {
+  title: string;
+  labelKey: 'source' | 'category' | 'topic';
+  rows: Array<{ source?: string; category?: string; topic?: string; count: number; percent: number | null }>;
+  formatNumber: (value: number) => string;
+  pt: boolean;
+}) {
+  const max = Math.max(1, ...rows.map(row => row.count));
+  return (
+    <section className="panel reports-channel-panel">
+      <div className="panel-header">
+        <div><span className="panel-kicker">{pt ? 'DISTRIBUIÇÃO' : 'DISTRIBUTION'}</span><h2>{title}</h2></div>
+      </div>
+      {rows.length ? (
+        <div className="channel-bars">
+          {rows.slice(0, 8).map((row, index) => {
+            const label = String(row[labelKey] ?? (pt ? 'Não classificado' : 'Unclassified'));
+            return (
+              <div className="channel-bar-row" key={label}>
+                <span className="channel-bar-label">{label}</span>
+                <div className="channel-bar-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.count}>
+                  <div className="channel-bar-fill" style={{ width: `${Math.max(0, Math.min(100, row.count / max * 100))}%`, background: ['#8de7d2','#7ba8e8','#d4a84a','#d99aa2'][index % 4] }} />
+                </div>
+                <strong>{formatNumber(row.count)} <small>{row.percent === null ? '—' : `${row.percent.toFixed(1)}%`}</small></strong>
+              </div>
+            );
+          })}
+        </div>
+      ) : <div className="reports-chart-empty">{pt ? 'Sem dados disponíveis para esta dimensão.' : 'No data available for this dimension.'}</div>}
+    </section>
   );
 }
 
