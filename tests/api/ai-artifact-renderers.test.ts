@@ -118,6 +118,10 @@ describe("AI Studio deterministic renderers", () => {
     assert.ok(raw.includes("Feedbacks no período"));
     assert.ok(raw.includes("Linhas de métricas exportadas"));
     assert.ok(raw.includes("Distribuição por canal"));
+    assert.ok(raw.includes("DISTRIBUIÇÃO POR ORIGEM"));
+    assert.ok(raw.includes("DISTRIBUIÇÃO POR CATEGORIA"));
+    assert.ok(raw.includes("TÓPICOS RECORRENTES"));
+    assert.ok(raw.includes("xl/charts/chart6.xml"));
     assert.ok(raw.includes("ReportSnapshot"));
     assert.ok(!raw.includes("Feedbacks legítimos analisados"));
     assert.ok(!raw.includes("Classificação do registro"));
