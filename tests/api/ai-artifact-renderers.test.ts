@@ -160,10 +160,10 @@ describe("AI Studio deterministic renderers", () => {
         { section: "Sentimento", indicator: "Negativo", count: 2, percent: "25%" },
       ],
     }));
-    assert.match(pdf, /Distribui\\347\\343o de sentimento/);
+    assert.match(pdf, /DISTRIBUI\\307\\303O DE SENTIMENTO/);
     assert.ok(pdf.includes("0.14 0.66 0.48 rg"));
     assert.ok(pdf.includes("FEEDBACKS"));
-    assert.ok(pdf.includes("DISTRIBUIÇÃO DE SENTIMENTO"));
+    assert.ok(pdf.includes("DISTRIBUI\\307\\303O DE SENTIMENTO"));
     assert.ok(pdf.includes("3 \\(37,5%\\)"));
   });
 
