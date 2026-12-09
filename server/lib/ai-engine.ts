@@ -1162,22 +1162,10 @@ export async function answerWorkspaceQuestionWithArtifact(
     sources: countBy('source').slice(0, 12),
   };
 
-  let geminiContribution = 'Nenhuma revisão complementar disponível.';
-  let geminiModel: string | null = null;
-  if (optionalEnv('GEMINI_API_KEY') && optionalEnv('AI_GEMINI_REAL_DATA_ENABLED') === 'true' && deadlineAt - Date.now() > 9500) {
-    try {
-      const review = await callProvider('gemini', [
-        'Você é o revisor analítico complementar da ClarithmIA. Analise apenas os indicadores agregados abaixo.',
-        'Não identifique pessoas ou registros. Não invente causalidade nem tendências temporais.',
-        'Em português, forneça até 3 leituras relevantes, até 3 perguntas de investigação e até 3 recomendações proporcionais. Sinalize amostra pequena.',
-        'Indicadores agregados: ' + JSON.stringify(aggregate),
-      ].join('\n\n'), false, deadlineAt, { maxCompletionTokens: 750 });
-      geminiContribution = review.text.slice(0, 3500);
-      geminiModel = review.model;
-    } catch {
-      // Gemini is best-effort: its failure must never block the export.
-    }
-  }
+  // Gemini is already the primary report generator. Do not spend a second call
+  // on a redundant "complementary" review of the same aggregate dataset.
+  const geminiContribution = 'A análise agregada e as recomendações são produzidas na resposta principal do Gemini.';
+
 
   const compactRecords = dataRows.map((row) => ({
     id: row.recordId === 'Não informado' ? null : row.recordId,
@@ -1256,6 +1244,6 @@ export async function answerWorkspaceQuestionWithArtifact(
       .trim();
     if (!narrative.startsWith(scopeNote)) narrative = scopeNote + '\n\n' + narrative;
   }
-  const model = 'groq/' + response.model + (geminiModel ? ' + gemini/' + geminiModel : '');
+  const model = response.provider + '/' + response.model;
   return { answer: narrative, model, summary, document: { title, summary, narrative, columns, rows } };
 }
