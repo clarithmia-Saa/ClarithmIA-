@@ -6,16 +6,18 @@ import type { ReportsData } from '../../src/lib/reports.ts';
 const fixture: ReportsData = {
   period: { from: '2026-11-01T00:00:00.000Z', to: '2026-11-14T23:59:59.000Z', timezone: 'UTC' },
   filters: { source: null, channel: 'support, email', sentiment: null, category: 'Billing' },
-  kpis: { total_feedback: 2, high_urgency_count: 1, critical_count: 0 },
-  sentiment_distribution: { positive: { count: 1, percent: 50 }, neutral: { count: 1, percent: 50 }, negative: { count: 0, percent: null } },
+  kpis: { total_feedback: 2, high_urgency_count: 1, critical_count: 0, rating_coverage_count: 1, structured_analysis_count: 2 },
+  sentiment_distribution: { positive: { count: 1, percent: 50 }, neutral: { count: 1, percent: 50 }, negative: { count: 0, percent: null }, mixed: { count: 0, percent: 0 } },
   channel_distribution: [{ channel: 'Support "VIP", email; chat', count: 2, percent: 100 }],
   source_distribution: [{ source: 'support', count: 2, percent: 100 }],
   category_distribution: [{ category: 'Billing', count: 2, percent: 100 }],
   topic_distribution: [{ topic: 'invoice', count: 1, percent: 50 }],
   data_coverage: { rating_count: 1, rating_missing_count: 1, structured_analysis_count: 2, structured_analysis_missing_count: 0, rating_status: 'coverage_only_scale_unverified', structured_analysis_status: 'coverage_only_not_customer_satisfaction' },
+  inbox_resolution: { tracked_feedback_count: 1, resolved_feedback_count: 1, unresolved_tracked_feedback_count: 0, resolution_rate_tracked_percent: 100, median_resolution_hours: 2.5 },
+  tickets: { total: 1, open: 0, in_progress: 0, waiting: 0, resolved: 1, closed: 0 },
   urgency_distribution: [{ level: 'high', count: 1, percent: 50 }, { level: 'low', count: 1, percent: 50 }],
-  trend: [{ date: '2026-11-14', total: 2, positive: 1, neutral: 1, negative: 0 }],
-  availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'blocked_missing_resolution_lifecycle' },
+  trend: [{ date: '2026-11-14', total: 2, positive: 1, neutral: 1, negative: 0, mixed: 0 }],
+  availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'available_inbox_feedback_state' },
 };
 
 function parseCsv(text: string, delimiter: string): string[][] {
@@ -87,6 +89,9 @@ test('PDF print document escapes untrusted values and includes report sections',
   const html = buildReportsPrintHtml(fixture, 'clarithmia-reports-2026-11-14');
   assert.match(html, /Distribuição de sentimento/);
   assert.match(html, /Distribuição por canal/);
+  assert.match(html, /Distribuição por origem/);
+  assert.match(html, /Tópicos recorrentes/);
+  assert.match(html, /Feedbacks acompanhados no Inbox/);
   assert.match(html, /Distribuição de urgência/);
   assert.match(html, /Support &quot;VIP&quot;, email; chat/);
   assert.doesNotMatch(html, /<script>alert/);
