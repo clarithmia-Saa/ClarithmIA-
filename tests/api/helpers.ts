@@ -3,7 +3,8 @@ export const WEBHOOK_SECRET = 'webhook-test-secret-123456';
 
 export function setEnv(values: Record<string, string | undefined>): () => void {
   const previous: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(values)) {
+  const testValues = values.AI_PROVIDER_ORDER?.split(',').includes('groq') ? { ...values, AI_TEST_ALLOW_GROQ: 'true' } : values;
+  for (const [key, value] of Object.entries(testValues)) {
     previous[key] = process.env[key];
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
