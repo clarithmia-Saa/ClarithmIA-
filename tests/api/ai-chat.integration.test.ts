@@ -24,8 +24,6 @@ function setupAI() {
     AI_PROVIDER_ORDER: 'gemini',
     GEMINI_API_KEY: 'synthetic-gemini-test-key',
     GEMINI_MODEL: 'test-gemini-model',
-    GEMINI_API_KEY: 'synthetic-gemini-test-key',
-    GEMINI_MODEL: 'test-gemini-model',
   });
 }
 
