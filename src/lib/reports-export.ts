@@ -32,18 +32,27 @@ export function buildReportsCsv(data: ReportsData, locale: Locale = 'pt-BR'): st
   add(l.metrics,l.high,data.kpis.high_urgency_count);
   add(l.metrics,l.critical,data.kpis.critical_count);
   add(l.metrics,l.nps,'','',l.unavailable);
-  add(l.metrics,l.resolution,'','',l.unavailable);
+  add(l.metrics,l.resolution,'','',data.inbox_resolution.resolution_rate_tracked_percent === null ? l.unavailable : pct(data.inbox_resolution.resolution_rate_tracked_percent,locale));
+  add(l.metrics,locale === 'pt-BR' ? 'Feedbacks acompanhados no Inbox' : 'Inbox tracked feedback',data.inbox_resolution.tracked_feedback_count);
+  add(l.metrics,locale === 'pt-BR' ? 'Feedbacks resolvidos no Inbox' : 'Inbox resolved feedback',data.inbox_resolution.resolved_feedback_count);
+  add(l.metrics,locale === 'pt-BR' ? 'Mediana de resolução (horas)' : 'Median resolution (hours)',data.inbox_resolution.median_resolution_hours ?? '');
+  for (const [key,label] of [['total',locale === 'pt-BR' ? 'Tickets totais' : 'Total tickets'],['open',locale === 'pt-BR' ? 'Tickets abertos' : 'Open tickets'],['in_progress',locale === 'pt-BR' ? 'Em andamento' : 'In progress'],['waiting',locale === 'pt-BR' ? 'Aguardando' : 'Waiting'],['resolved',locale === 'pt-BR' ? 'Tickets resolvidos' : 'Resolved tickets'],['closed',locale === 'pt-BR' ? 'Tickets encerrados' : 'Closed tickets']] as const) add(locale === 'pt-BR' ? 'Ciclo de tickets' : 'Ticket lifecycle',label,data.tickets[key]);
 
   if (data.kpis.total_feedback <= 0) {
     add(l.status,l.status,'','','' + l.noData);
   } else {
-    for (const [key,label] of [['positive',l.positive],['neutral',l.neutral],['negative',l.negative]] as const) {
+    for (const [key,label] of [['positive',l.positive],['neutral',l.neutral],['negative',l.negative],['mixed',locale === 'pt-BR' ? 'Misto' : 'Mixed']] as const) {
       const item=data.sentiment_distribution[key];
       add(l.sentimentDist,label,item?.count ?? 0,pct(item?.percent ?? null,locale));
     }
     for (const item of data.channel_distribution) add(l.channelDist,item.channel,item.count,pct(item.percent,locale));
+    for (const item of data.source_distribution) add(locale === 'pt-BR' ? 'Distribuição por origem' : 'Source distribution',item.source,item.count,pct(item.percent,locale));
+    for (const item of data.category_distribution) add(locale === 'pt-BR' ? 'Distribuição por categoria' : 'Category distribution',item.category,item.count,pct(item.percent,locale));
+    for (const item of data.topic_distribution) add(locale === 'pt-BR' ? 'Tópicos recorrentes' : 'Recurring topics',item.topic,item.count,pct(item.percent,locale));
+    add(locale === 'pt-BR' ? 'Cobertura de dados' : 'Data coverage',locale === 'pt-BR' ? 'Feedbacks com avaliação' : 'Feedback with rating',data.data_coverage.rating_count,pct(data.kpis.total_feedback ? data.data_coverage.rating_count / data.kpis.total_feedback * 100 : null,locale));
+    add(locale === 'pt-BR' ? 'Cobertura de dados' : 'Data coverage',locale === 'pt-BR' ? 'Análise estruturada disponível' : 'Structured analysis available',data.data_coverage.structured_analysis_count,pct(data.kpis.total_feedback ? data.data_coverage.structured_analysis_count / data.kpis.total_feedback * 100 : null,locale));
     for (const item of data.urgency_distribution) add(l.urgencyDist,item.level,item.count,pct(item.percent,locale));
-    for (const item of data.trend) add(l.trend,item.date,item.total,'',`${l.positive}: ${item.positive}; ${l.neutral}: ${item.neutral}; ${l.negative}: ${item.negative}`);
+    for (const item of data.trend) add(l.trend,item.date,item.total,'',`${l.positive}: ${item.positive}; ${l.neutral}: ${item.neutral}; ${l.negative}: ${item.negative}; ${locale === 'pt-BR' ? 'Misto' : 'Mixed'}: ${item.mixed}`);
   }
 
   return String.fromCharCode(0xfeff) + lines.join(String.fromCharCode(13,10));
