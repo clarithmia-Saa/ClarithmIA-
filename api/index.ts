@@ -4,6 +4,7 @@ import organizationsHandler from '../server/functions/organizations.ts';
 import dashboardHandler from '../server/functions/dashboard.ts';
 import billingSimulationHandler from '../server/functions/billing-simulate.ts';
 import feedbackHandler from '../server/functions/feedback.ts';
+import inboxProcessHandler from '../server/functions/inbox-process.ts';
 import reportsHandler from '../server/functions/reports.ts';
 import searchHandler from '../server/functions/search.ts';
 import sourcesHandler from '../server/functions/sources.ts';
@@ -61,6 +62,7 @@ export default async function api(req: VercelRequest, res: ServerResponse): Prom
   else if (pathname === '/api/billing/simulate') handler = billingSimulationHandler;
   else if (pathname === '/api/dashboard') handler = dashboardHandler;
   else if (pathname === '/api/feedback') handler = feedbackHandler;
+  else if (pathname === '/api/inbox/process') handler = inboxProcessHandler;
   else if (pathname === '/api/reports') handler = reportsHandler;
   else if (pathname === '/api/search') handler = searchHandler;
   else if (pathname === '/api/sources') handler = sourcesHandler;
