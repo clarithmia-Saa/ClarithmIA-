@@ -372,3 +372,27 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 4. Similaridade entre feedbacks e análise agregada por fonte/período, com isolamento multitenant.
 
 **Estado:** contrato e apresentação inicial em implementação; motor real e recomendações geradas por IA ainda não implementados.
+
+
+---
+
+## 14. Roteamento de provedores de IA — Gemini/Groq (2026-12-09)
+
+### Direção aprovada
+- Meta de distribuição: Gemini como provedor primário em 80% e Groq em 20% das tarefas estritamente seguras e sem contexto do Workspace.
+- Groq permanece como provedor de todas as tarefas que analisam feedbacks reais, registros do Workspace, dados de Inbox/Tickets, relatórios com evidências do tenant ou texto fornecido pelo usuário para análise.
+- O roteamento de dados reais para Groq exige habilitação explícita e confirmação de Zero Data Retention.
+- Gemini gratuito não recebe feedback bruto, texto de cliente, identificadores, registros individuais nem contexto de Workspace. Não usar o Gemini como fallback para requisições que contenham dados reais.
+- Em tarefas genéricas elegíveis, o provedor secundário configurado funciona como fallback quando o primário falha ou está limitado; o percentual 80/20 descreve a seleção primária, não o total final após fallback.
+- Não adicionar serviços pagos, novas funções serverless ou migrações de banco para esta alteração.
+
+### Limitações e monitoramento
+- A proporção real depende de ambos os provedores estarem configurados e disponíveis; sem credencial Gemini, não há participação Gemini.
+- A distribuição 80/20 é probabilística e sem estado, não uma garantia estatística em janelas pequenas.
+- Medir futuramente apenas provedor, categoria geral da tarefa, resultado e latência; nunca registrar prompts, feedbacks, conteúdo pessoal ou payloads de clientes.
+- Reavaliar a política somente mediante mudança documentada nos termos/controles de privacidade do provedor ou autorização específica para serviço pago com proteção contratual adequada.
+
+### Ideia comercial
+- Posicionar a arquitetura como “IA híbrida com roteamento consciente de privacidade”: eficiência em tarefas gerais sem comprometer o isolamento e a confidencialidade dos dados dos clientes.
+
+**Estado:** política implementada na branch de teste; aguardando CI e validação do Preview.
