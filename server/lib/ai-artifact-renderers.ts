@@ -286,6 +286,12 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     ...reportDistribution(/^(?:sentimento|sentiment)$/i),
     ["DISTRIBUIÇÃO POR CANAL", "Quantidade", "% da amostra", "", ""],
     ...reportDistribution(/^(?:canais|channels)$/i),
+    ["DISTRIBUIÇÃO POR ORIGEM", "Quantidade", "% da amostra", "", ""],
+    ...reportDistribution(/^(?:origens|sources)$/i),
+    ["DISTRIBUIÇÃO POR CATEGORIA", "Quantidade", "% da amostra", "", ""],
+    ...reportDistribution(/^(?:categorias|categories)$/i),
+    ["TÓPICOS RECORRENTES", "Quantidade", "% da amostra", "", ""],
+    ...reportDistribution(/^(?:tópicos|topics)$/i),
     ["DISTRIBUIÇÃO DE URGÊNCIA", "Quantidade", "% da amostra", "", ""],
     ...reportDistribution(/^(?:urgência|urgency)$/i),
     ["NAVEGAÇÃO", "Análise: leitura do snapshot | Dados: indicadores agregados e filtros | Metodologia: escopo e limitações", "", "", ""],
@@ -490,6 +496,9 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   const chartSpecs = (reportSnapshotProfile ? [
     { title: "Distribuição de sentimento", heading: "DISTRIBUIÇÃO DE SENTIMENTO", anchor: "" },
     { title: "Distribuição por canal", heading: "DISTRIBUIÇÃO POR CANAL", anchor: "" },
+    { title: "Distribuição por origem", heading: "DISTRIBUIÇÃO POR ORIGEM", anchor: "" },
+    { title: "Distribuição por categoria", heading: "DISTRIBUIÇÃO POR CATEGORIA", anchor: "" },
+    { title: "Tópicos recorrentes", heading: "TÓPICOS RECORRENTES", anchor: "" },
     { title: "Distribuição de urgência", heading: "DISTRIBUIÇÃO DE URGÊNCIA", anchor: "" },
   ] : [
     { title: "Distribuição de sentimento", heading: "DISTRIBUIÇÃO DE SENTIMENTO", anchor: "" },
@@ -501,13 +510,16 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
     const headingIndex = overviewRows.findIndex((row) => row[0] === spec.heading);
     const firstDataRow = headingIndex + 2;
     const distributionColumn = spec.heading.includes("SENTIMENTO") ? sentimentColumn
-      : spec.heading.includes("CATEGORIAS") ? categoryColumn
+      : spec.heading.includes("CATEGORIA") || spec.heading.includes("TÓPICOS") ? categoryColumn
         : spec.heading.includes("CANAL") ? sourceColumn
           : spec.heading.includes("ORIGEM") ? sourceColumn : urgencyColumn;
     const distributionRows = headingIndex < 0 ? [] : reportSnapshotProfile
       ? spec.heading.includes("SENTIMENTO") ? reportDistribution(/^(?:sentimento|sentiment)$/i)
         : spec.heading.includes("CANAL") ? reportDistribution(/^(?:canais|channels)$/i)
-          : reportDistribution(/^(?:urgência|urgency)$/i)
+          : spec.heading.includes("ORIGEM") ? reportDistribution(/^(?:origens|sources)$/i)
+            : spec.heading.includes("CATEGORIA") ? reportDistribution(/^(?:categorias|categories)$/i)
+              : spec.heading.includes("TÓPICOS") ? reportDistribution(/^(?:tópicos|topics)$/i)
+                : reportDistribution(/^(?:urgência|urgency)$/i)
       : distribution(distributionColumn);
     if (!distributionRows.length) return null;
     const lastDataRow = firstDataRow + distributionRows.length - 1;
