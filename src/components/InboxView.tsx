@@ -332,6 +332,7 @@ function InboxView({
           key={selected}
           t={t}
           item={selectedItem}
+          organizationId={organizationId}
           position={selectedPos + 1}
           total={filtered.length}
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
