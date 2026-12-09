@@ -104,7 +104,12 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
       add(pt ? 'Indicadores' : 'Metrics', pt ? 'Total de feedbacks' : 'Total feedback', reports.kpis.total_feedback);
       add(pt ? 'Indicadores' : 'Metrics', pt ? 'Alta urgência' : 'High urgency', reports.kpis.high_urgency_count);
       add(pt ? 'Indicadores' : 'Metrics', pt ? 'Críticos' : 'Critical', reports.kpis.critical_count);
-      for (const [key, label] of [['positive', pt ? 'Positivo' : 'Positive'], ['neutral', pt ? 'Neutro' : 'Neutral'], ['negative', pt ? 'Negativo' : 'Negative']] as const) {
+      add(pt ? 'Resolução Inbox' : 'Inbox resolution', pt ? 'Feedbacks acompanhados' : 'Tracked feedback', reports.inbox_resolution.tracked_feedback_count);
+      add(pt ? 'Resolução Inbox' : 'Inbox resolution', pt ? 'Feedbacks resolvidos' : 'Resolved feedback', reports.inbox_resolution.resolved_feedback_count);
+      add(pt ? 'Resolução Inbox' : 'Inbox resolution', pt ? 'Taxa entre acompanhados' : 'Rate among tracked', '', pct(reports.inbox_resolution.resolution_rate_tracked_percent));
+      add(pt ? 'Resolução Inbox' : 'Inbox resolution', pt ? 'Mediana de resolução (horas)' : 'Median resolution (hours)', reports.inbox_resolution.median_resolution_hours ?? '');
+      for (const [key, label] of [['total', pt ? 'Tickets totais' : 'Total tickets'], ['open', pt ? 'Tickets abertos' : 'Open tickets'], ['in_progress', pt ? 'Em andamento' : 'In progress'], ['waiting', pt ? 'Aguardando' : 'Waiting'], ['resolved', pt ? 'Tickets resolvidos' : 'Resolved tickets'], ['closed', pt ? 'Tickets encerrados' : 'Closed tickets']] as const) add(pt ? 'Ciclo de tickets' : 'Ticket lifecycle', label, reports.tickets[key]);
+      for (const [key, label] of [['positive', pt ? 'Positivo' : 'Positive'], ['neutral', pt ? 'Neutro' : 'Neutral'], ['negative', pt ? 'Negativo' : 'Negative'], ['mixed', pt ? 'Misto' : 'Mixed']] as const) {
         const item = reports.sentiment_distribution[key];
         add(pt ? 'Sentimento' : 'Sentiment', label, item?.count ?? 0, pct(item?.percent ?? null));
       }
@@ -115,7 +120,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
       add(pt ? 'Cobertura de dados' : 'Data coverage', pt ? 'Feedbacks com avaliação' : 'Feedback with rating', reports.data_coverage.rating_count, pct(reports.kpis.total_feedback ? reports.data_coverage.rating_count / reports.kpis.total_feedback * 100 : null));
       add(pt ? 'Cobertura de dados' : 'Data coverage', pt ? 'Análise estruturada disponível' : 'Structured analysis available', reports.data_coverage.structured_analysis_count, pct(reports.kpis.total_feedback ? reports.data_coverage.structured_analysis_count / reports.kpis.total_feedback * 100 : null));
       for (const item of reports.urgency_distribution) add(pt ? 'Urgência' : 'Urgency', item.level, item.count, pct(item.percent));
-      for (const item of reports.trend) add(pt ? 'Tendência diária' : 'Daily trend', item.date, item.total, '', (pt ? 'Positivo' : 'Positive') + ': ' + item.positive + '; ' + (pt ? 'Neutro' : 'Neutral') + ': ' + item.neutral + '; ' + (pt ? 'Negativo' : 'Negative') + ': ' + item.negative);
+      for (const item of reports.trend) add(pt ? 'Tendência diária' : 'Daily trend', item.date, item.total, '', (pt ? 'Positivo' : 'Positive') + ': ' + item.positive + '; ' + (pt ? 'Neutro' : 'Neutral') + ': ' + item.neutral + '; ' + (pt ? 'Negativo' : 'Negative') + ': ' + item.negative + '; ' + (pt ? 'Misto' : 'Mixed') + ': ' + item.mixed);
 
       const title = (pt ? 'Relatório ClarithmIA ' : 'ClarithmIA Report ') + new Date(reports.period.to).toISOString().slice(0, 10);
       const summary = (pt ? 'Relatório de ' : 'Report for ') + reports.period.from + ' — ' + reports.period.to + ' · ' + reports.kpis.total_feedback + (pt ? ' feedbacks' : ' feedback records');
@@ -163,6 +168,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
   }, [reports]);
 
   const positive = trend.map((item) => item.total ? Math.round(item.positive / item.total * 1000) / 10 : 0);
+  const mixed = trend.map((item) => item.total ? Math.round(item.mixed / item.total * 1000) / 10 : 0);
   const negative = trend.map((item) => item.total ? Math.round(item.negative / item.total * 1000) / 10 : 0);
   const channelRows = reports?.channel_distribution ?? [];
   const maxChannel = Math.max(1, ...channelRows.map((item) => item.count));
@@ -240,8 +246,8 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
               <div className="metric-icon cyan"><ShieldCheck size={19} /></div>
               <div className="metric-content">
                 <span>{pt ? 'Taxa de resolução' : 'Resolution rate'}</span>
-                <div><strong>—</strong></div>
-                <small className="metric-note">{pt ? 'Indisponível: ciclo de resolução não registrado' : 'Unavailable: resolution lifecycle not recorded'}</small>
+                <div><strong>{reports?.inbox_resolution.resolution_rate_tracked_percent == null ? '—' : `${reports.inbox_resolution.resolution_rate_tracked_percent.toFixed(1)}%`}</strong></div>
+                <small className="metric-note">{pt ? `${formatNumber(reports?.inbox_resolution.resolved_feedback_count ?? 0)} de ${formatNumber(reports?.inbox_resolution.tracked_feedback_count ?? 0)} feedbacks acompanhados no Inbox` : `${formatNumber(reports?.inbox_resolution.resolved_feedback_count ?? 0)} of ${formatNumber(reports?.inbox_resolution.tracked_feedback_count ?? 0)} feedback tracked in Inbox`}</small>
               </div>
             </div>
             <div className="report-metric-card">
@@ -271,6 +277,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
                 <div className="legend">
                   <span><i className="legend-dot positive" /> {t.dashboard.positive}</span>
                   <span><i className="legend-dot negative" /> {t.dashboard.negative}</span>
+                  <span><i className="legend-dot" style={{ background: '#a78bdb' }} /> {pt ? 'Misto' : 'Mixed'}</span>
                 </div>
               </div>
               {trend.length ? (
@@ -286,6 +293,7 @@ function ReportsView({ t, organizationId }: { t: Translation; organizationId: st
                     days={trend.map((item) => new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(new Date(item.date + 'T00:00:00Z')))}
                     positive={positive}
                     negative={negative}
+                    mixed={mixed}
                   />
                 </>
               ) : (
@@ -472,7 +480,7 @@ function DistributionPanel({ title, labelKey, rows, formatNumber, pt }: {
   );
 }
 
-function TrendChart({ days, positive, negative }: { days: readonly string[]; positive: number[]; negative: number[] }) {
+function TrendChart({ days, positive, negative, mixed }: { days: readonly string[]; positive: number[]; negative: number[]; mixed: number[] }) {
   const w = 700;
   const h = 200;
   const pad = 10;
@@ -493,8 +501,10 @@ function TrendChart({ days, positive, negative }: { days: readonly string[]; pos
   };
   const positivePoints = points(positive);
   const negativePoints = points(negative);
+  const mixedPoints = points(mixed);
   const positivePath = smoothPath(positivePoints);
   const negativePath = smoothPath(negativePoints);
+  const mixedPath = smoothPath(mixedPoints);
   const positiveFill = positivePoints.length > 1
     ? `${positivePath} L ${positivePoints[positivePoints.length - 1][0]},${h} L ${positivePoints[0][0]},${h} Z`
     : '';
@@ -511,6 +521,7 @@ function TrendChart({ days, positive, negative }: { days: readonly string[]; pos
         </defs>
         {positiveFill && <path d={positiveFill} fill="url(#trendPosFill)" />}
         <path className="line-negative" d={negativePath} />
+        <path d={mixedPath} fill="none" stroke="#a78bdb" strokeWidth="2.5" strokeDasharray="5 4" />
         <path className="line-positive" d={positivePath} />
         {positivePoints.length > 0 && <circle cx={positivePoints[positivePoints.length - 1][0]} cy={positivePoints[positivePoints.length - 1][1]} r="4" className="point-positive" />}
         {negativePoints.length > 0 && <circle cx={negativePoints[negativePoints.length - 1][0]} cy={negativePoints[negativePoints.length - 1][1]} r="4" className="point-negative" />}
