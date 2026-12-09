@@ -303,7 +303,7 @@ describe('central AI provider engine', () => {
   });
 
   it('preserves every user-supplied item in direct multi-item analysis requests', async () => {
-    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model' });
+    restoreEnv = setEnv({ AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model' });
     const suppliedItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Frase de teste ' + (index + 1) + '."').join('\n');
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { contents: Array<{ role: string; parts: Array<{ text: string }> }>; generationConfig: { maxOutputTokens: number } };
