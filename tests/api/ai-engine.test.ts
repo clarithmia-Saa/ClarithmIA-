@@ -250,8 +250,8 @@ describe('central AI provider engine', () => {
     let calls = 0;
     const mock = mockFetch((url, init) => {
       assert.equal(url.hostname, 'generativelanguage.googleapis.com');
-      const body = JSON.parse(String(init.body)) as { generationConfig: { thinkingConfig?: { thinkingLevel?: string } } };
-      assert.equal(body.generationConfig.thinkingConfig?.thinkingLevel, 'minimal');
+      const body = JSON.parse(String(init.body)) as { generationConfig: { thinkingConfig?: { thinkingBudget?: number } } };
+      assert.equal(body.generationConfig.thinkingConfig?.thinkingBudget, 0);
       calls++;
       if (calls === 1) return new Response(JSON.stringify({ error: { message: 'synthetic overloaded' } }), { status: 503 });
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta rápida.' }] } }] }), { status: 200 });
