@@ -103,7 +103,7 @@ describe('PowerPoint artifact renderer', () => {
     assert.match(slides, /Distribuição de sentimento/);
     assert.match(slides, /Distribuição por canal/);
     assert.match(slides, /Distribuição de urgência/);
-    assert.match(slides, /Visualização dos dados disponíveis/);
+    assert.match(slides, /Visualização: Distribuição de sentimento/);
     assert.match(slides, /Evolução no período/);
     assert.match(slides, /Metodologia e limites/);
     assert.doesNotMatch(slides, /Dados de referência/);
