@@ -113,6 +113,7 @@ function FdMeter({ label, value, valueLabel }: { label: string; value: number; v
 function FeedbackDetailModal({
   t,
   item,
+  organizationId,
   position,
   total,
   actions,
@@ -123,6 +124,7 @@ function FeedbackDetailModal({
 }: {
   t: Translation;
   item: FeedbackItem;
+  organizationId: string | null;
   position: number;
   total: number;
   actions: FeedbackActionState;
@@ -137,6 +139,8 @@ function FeedbackDetailModal({
   const [assignOpen, setAssignOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [aiDraft, setAiDraft] = useState<string | null>(null);
+  const [loadingAiDraft, setLoadingAiDraft] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -205,6 +209,28 @@ function FeedbackDetailModal({
   }
 
 
+  useEffect(() => {
+    let active = true;
+    setAiDraft(null);
+    if (!organizationId || !item.id || !/^\d+$/.test(item.id)) return () => { active = false; };
+    setLoadingAiDraft(true);
+    void supabase.from('inbox_replies')
+      .select('body')
+      .eq('organization_id', organizationId)
+      .eq('feedback_id', Number(item.id))
+      .eq('reply_type', 'ai_recommended')
+      .eq('status', 'draft')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error && typeof data?.body === 'string') setAiDraft(data.body);
+      })
+      .finally(() => { if (active) setLoadingAiDraft(false); });
+    return () => { active = false; };
+  }, [organizationId, item.id]);
+
   const ticketEligible = item.sentiment === 'negative' || item.sentiment === 'mixed' || item.sentiment === 'neutral';
   const [creatingTicket, setCreatingTicket] = useState(false);
 
@@ -214,9 +240,7 @@ function FeedbackDetailModal({
     try {
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
-      const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-      if (membershipError || !memberships || memberships.length !== 1) throw new Error(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.');
-      const organizationId = memberships[0].organization_id as string;
+      if (!organizationId) throw new Error(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.');
       const { data: existing, error: existingError } = await supabase.from('inbox_tickets').select('id,ticket_number').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).maybeSingle();
       if (existingError) throw existingError;
       let ticket = existing;
@@ -274,9 +298,8 @@ function FeedbackDetailModal({
     if (replyText.trim().length === 0 || !item.id || !/^\d+$/.test(item.id)) return;
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { notify(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.'); return; }
-    const { data: memberships, error: membershipError } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-    if (membershipError || !memberships || memberships.length !== 1) { notify(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.'); return; }
-    const { error } = await supabase.from('inbox_replies').insert({ organization_id: memberships[0].organization_id, feedback_id: Number(item.id), author_id: auth.user.id, reply_type: 'manual', status: 'draft', body: replyText.trim() });
+    if (!organizationId) { notify(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.'); return; }
+    const { error } = await supabase.from('inbox_replies').insert({ organization_id: organizationId, feedback_id: Number(item.id), author_id: auth.user.id, reply_type: 'manual', status: 'draft', body: replyText.trim() });
     if (error) { notify(t.language === 'PT' ? 'Não foi possível salvar o rascunho.' : 'Could not save the draft.'); return; }
     setReplyOpen(false);
     setReplyText('');
@@ -339,7 +362,6 @@ function FeedbackDetailModal({
             </div>
           </div>
           <div className="fd-chips">
-            {item.id && <span className="fd-chip" title={t.language === 'PT' ? 'Identificador do feedback' : 'Feedback identifier'}>ID {item.id}</span>}
             <span className="fd-chip">{channelLabel}</span>
             <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
             <span className="fd-chip">{item.category}</span>
@@ -384,6 +406,17 @@ function FeedbackDetailModal({
             <blockquote className="fd-quote">{item.text}</blockquote>
           </section>
 
+          {aiDraft && (
+            <section className="fd-section fd-ai-draft">
+              <h3><Icon name="sparkles" size={14} /> {t.language === 'PT' ? 'Sugestão de resposta da IA' : 'AI reply suggestion'}</h3>
+              <p>{aiDraft}</p>
+              <button type="button" className="fd-action primary" onClick={() => { setReplyText(aiDraft); setReplyOpen(true); setAssignOpen(false); }}>
+                {t.language === 'PT' ? 'Usar sugestão' : 'Use suggestion'}
+              </button>
+              <small>{t.language === 'PT' ? 'Rascunho automático para revisão. Nenhuma mensagem foi enviada.' : 'Automatically generated draft for review. No message has been sent.'}</small>
+            </section>
+          )}
+          {loadingAiDraft && <div className="fd-section"><small>{t.language === 'PT' ? 'Carregando sugestão de resposta…' : 'Loading reply suggestion…'}</small></div>}
           <section className="fd-section fd-urgency">
             <div className="fd-section-head">
               <h3>{d.urgencyScore}</h3>
