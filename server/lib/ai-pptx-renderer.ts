@@ -88,6 +88,9 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
       { title: 'Distribuição de sentimento', pattern: /^(sentimento|sentiment)$/i },
       { title: 'Distribuição por canal', pattern: /^(canais|channels)$/i },
       { title: 'Distribuição de urgência', pattern: /^(urgência|urgency)$/i },
+      { title: 'Distribuição por origem', pattern: /^(origens|sources)$/i },
+      { title: 'Distribuição por categoria', pattern: /^(categorias|categories)$/i },
+      { title: 'Tópicos recorrentes', pattern: /^(tópicos|topics)$/i },
     ];
     const summary = document.summary || 'Apresentação executiva baseada no snapshot carregado do Reports.';
     slides = [slide((document.title || 'Relatório executivo ClarithmIA').slice(0,160), [
