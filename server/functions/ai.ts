@@ -198,7 +198,7 @@ export default createHandler({
         const { url, key } = backendConfig();
         const query = new URLSearchParams({
           organization_id: 'eq.' + identity.orgId, select: 'id,source,channel,subject,text,rating,sentiment_label,sentiment_score,category,urgency_level,urgency_score,urgency_reasons,confidence,summary,analysis_details,analysis_model,analysis_schema_version,created_at',
-          order: 'created_at.desc', limit: '250',
+          order: 'created_at.desc', limit: '50',
         });
         const result = await fetchJson<Array<Record<string, unknown>>>({
           upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(),
@@ -227,14 +227,14 @@ export default createHandler({
         feedbackCountInContext: feedbacks.length,
         totalFeedbackCount: workspaceQuery ? totalFeedbackCount : null,
         sampleIsComplete: workspaceQuery && totalFeedbackCount !== null ? totalFeedbackCount <= feedbacks.length : false,
-        sampleLimit: workspaceQuery ? 250 : null,
+        sampleLimit: workspaceQuery ? 50 : null,
         sampleDateRange: sampleDates.length ? { oldest: sampleDates[0], newest: sampleDates[sampleDates.length - 1] } : null,
         note: verifiedSingleRecord
           ? 'Exactly one record was retrieved from this organization by ID and is verified. No other records or history are included.'
           : userSuppliedSingleRecord
             ? 'The ID was not found in this organization. The accompanying text was supplied by the user and is not a verified workspace record.'
             : workspaceQuery
-              ? 'The supplied records are up to 250 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
+              ? 'The supplied records are up to 50 most recent feedbacks. totalFeedbackCount is the exact organization-wide count when available. Content analysis applies only to this recent sample unless sampleIsComplete is true.'
               : 'No workspace feedback was loaded; answer general questions without implying workspace evidence.',
         feedbacks: feedbacks.map(mapFeedbackContext),
       };
