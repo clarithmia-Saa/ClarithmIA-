@@ -396,3 +396,25 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 - Posicionar a arquitetura como “IA híbrida com roteamento consciente de privacidade”: eficiência em tarefas gerais sem comprometer o isolamento e a confidencialidade dos dados dos clientes.
 
 **Estado:** política implementada na branch de teste; aguardando CI e validação do Preview.
+
+
+---
+
+## 15. Padrão de entregas executivas — Reports e Chat IA (2026-12-09)
+
+### Direção aprovada
+- PDF, Excel e PowerPoint seguem padrão executivo visual, consistente e orientado a evidências, tanto no Reports quanto no Chat IA.
+- Distribuição de sentimento prioriza gráfico de rosca, com total central, legenda, quantidades e percentuais.
+- No PDF, a rosca de sentimento ocupa uma página A4 exclusiva, com gráfico grande e legenda lateral.
+- No Excel, gráficos nativos e editáveis acompanham as tabelas de origem: rosca para sentimento e barras para comparações/rankings de categorias, canais, origens, tópicos e urgência.
+- No PowerPoint, sentimento recebe rosca ampla; barras permanecem para comparações. Narrativa e dados de suporte são preservados.
+- O padrão é automático para Reports e Chat IA. Só muda quando o usuário solicitar explicitamente outro formato ou estilo.
+- Não inventar gráficos quando faltarem valores verificáveis, denominador coerente ou dimensão quantitativa adequada. CSV permanece tabular.
+
+### Integridade e limitações
+- Percentuais usam o denominador e o snapshot efetivamente exportados.
+- Não preencher datas sem dados como zeros fictícios nem misturar registros individuais com snapshots agregados.
+- A rosca é omitida quando não há classificações positivas válidas; os demais conteúdos permanecem disponíveis.
+- PowerPoint usa elementos vetoriais editáveis; Excel usa gráficos nativos; PDF usa desenho vetorial.
+
+**Estado:** padrão aprovado e aplicado parcialmente nesta branch de teste; validação pendente.
