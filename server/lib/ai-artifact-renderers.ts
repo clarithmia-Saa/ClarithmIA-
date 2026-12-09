@@ -169,14 +169,14 @@ function zipStored(files: Array<{ name: string; content: string }>): Uint8Array 
 /** Multi-sheet business workbook. Uses native XLSX structures and no paid service dependency. */
 export function renderXlsx(document: ArtifactDocument): Uint8Array {
   validateDocument(document, 'xlsx');
-  const makeSheet = (rows: unknown[][], widths: number[], options: { header?: boolean; autoFilter?: boolean; freeze?: boolean; percentColumns?: number[]; sectionRows?: number[] } = {}) => {
-    const { header = false, autoFilter = false, freeze = header, percentColumns = [], sectionRows = [] } = options;
+  const makeSheet = (rows: unknown[][], widths: number[], options: { header?: boolean; autoFilter?: boolean; freeze?: boolean; percentColumns?: number[]; percentRowIndices?: number[]; sectionRows?: number[] } = {}) => {
+    const { header = false, autoFilter = false, freeze = header, percentColumns = [], percentRowIndices = [], sectionRows = [] } = options;
     const sheetRows = rows.map((row, rowIndex) => {
       const section = (typeof row[0] === "string" && /^(CLARITHMIA|DISTRIBUIÇÃO DE |INDICADORES|METODOLOGIA|LEITURA EXECUTIVA)/i.test(row[0])) || sectionRows.includes(rowIndex);
       const cells = row.map((value, columnIndex) => {
         let style = (header && rowIndex === 0) || section ? 1 : (rowIndex > 0 && rowIndex % 2 === 0 ? 2 : 3);
         if (!(header && rowIndex === 0) && !section && value instanceof Date) style = 8;
-        else if (!(header && rowIndex === 0) && !section && percentColumns.includes(columnIndex) && typeof value === "number") style = 5;
+        else if (!(header && rowIndex === 0) && !section && percentColumns.includes(columnIndex) && (percentRowIndices.length === 0 || percentRowIndices.includes(rowIndex)) && typeof value === "number") style = 5;
         else if (!(header && rowIndex === 0) && !section && typeof value === "number") style = 7;
         return excelCell(value, excelColumn(columnIndex) + (rowIndex + 1), style);
       }).join("");
@@ -309,8 +309,21 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
   ];
   // Keep the full executive dashboard (including the four native charts) on one
   // printed page; Excel remains fully zoomable/editable on screen.
-  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], { freeze: false, percentColumns: [2] })
-    .replace('fitToHeight="0"', 'fitToHeight="1"');
+  const overviewPercentRows = new Set<number>();
+  if (!chatProfile) {
+    for (const heading of ["DISTRIBUIÇÃO DE SENTIMENTO", "DISTRIBUIÇÃO DE TEMAS/CATEGORIAS", "DISTRIBUIÇÃO POR CANAL", "DISTRIBUIÇÃO DE URGÊNCIA", "DISTRIBUIÇÃO POR ORIGEM"]) {
+      const headingIndex = overviewRows.findIndex((row) => row[0] === heading);
+      if (headingIndex < 0) continue;
+      for (let rowIndex = headingIndex + 1; rowIndex < overviewRows.length; rowIndex++) {
+        const row = overviewRows[rowIndex] ?? [];
+        if (typeof row[0] === "string" && /^(?:DISTRIBUIÇÃO|NAVEGAÇÃO|LEITURA EXECUTIVA)/i.test(row[0])) break;
+        if (typeof row[1] === "number" && typeof row[2] === "number") overviewPercentRows.add(rowIndex);
+      }
+    }
+  }
+  const overviewSheet = makeSheet(overviewRows, [34, 64, 24, 30, 34], {
+    freeze: false, percentColumns: [2], percentRowIndices: [...overviewPercentRows],
+  }).replace('fitToHeight="0"', 'fitToHeight="1"');
 
   const idColumn = document.columns.find((column) => /(^|[_. -])id($|[_. -])|identificador/i.test(column.key + " " + column.label));
   const recordById = new Map<string, Record<string, unknown>>();
