@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ArtifactDocument } from '../../server/lib/ai-artifact-renderers.ts';
@@ -11,11 +12,17 @@ function unzipStored(bytes: Uint8Array): Map<string, string> {
   while (offset + 4 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
     const nameLength = view.getUint16(offset + 26, true);
     const extraLength = view.getUint16(offset + 28, true);
-    const size = view.getUint32(offset + 18, true);
+    const method = view.getUint16(offset + 8, true);
+    const compressedSize = view.getUint32(offset + 18, true);
+    const uncompressedSize = view.getUint32(offset + 22, true);
     const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
     const start = offset + 30 + nameLength + extraLength;
-    files.set(name, decoder.decode(bytes.subarray(start, start + size)));
-    offset = start + size;
+    const payload = bytes.subarray(start, start + compressedSize);
+    const data = method === 8 ? inflateRawSync(payload) : method === 0 ? payload : null;
+    assert.ok(data, `Unsupported ZIP compression method ${method}`);
+    assert.equal(data.byteLength, uncompressedSize);
+    files.set(name, decoder.decode(data));
+    offset = start + compressedSize;
   }
   return files;
 }
@@ -34,6 +41,7 @@ describe('PowerPoint artifact renderer', () => {
     const bytes = renderPptx(document);
     assert.equal(bytes[0], 0x50);
     assert.equal(bytes[1], 0x4b);
+    assert.equal(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(8, true), 8, 'PPTX entries must use DEFLATE compression (ZIP method 8)');
     const files = unzipStored(bytes);
     assert.ok(files.has('[Content_Types].xml'));
     assert.ok(files.has('ppt/presentation.xml'));
