@@ -9,6 +9,10 @@ const fixture: ReportsData = {
   kpis: { total_feedback: 2, high_urgency_count: 1, critical_count: 0 },
   sentiment_distribution: { positive: { count: 1, percent: 50 }, neutral: { count: 1, percent: 50 }, negative: { count: 0, percent: null } },
   channel_distribution: [{ channel: 'Support "VIP", email; chat', count: 2, percent: 100 }],
+  source_distribution: [{ source: 'support', count: 2, percent: 100 }],
+  category_distribution: [{ category: 'Billing', count: 2, percent: 100 }],
+  topic_distribution: [{ topic: 'invoice', count: 1, percent: 50 }],
+  data_coverage: { rating_count: 1, rating_missing_count: 1, structured_analysis_count: 2, structured_analysis_missing_count: 0, rating_status: 'coverage_only_scale_unverified', structured_analysis_status: 'coverage_only_not_customer_satisfaction' },
   urgency_distribution: [{ level: 'high', count: 1, percent: 50 }, { level: 'low', count: 1, percent: 50 }],
   trend: [{ date: '2026-11-14', total: 2, positive: 1, neutral: 1, negative: 0 }],
   availability: { nps: 'blocked_unverified_rating_scale', problem_resolution: 'blocked_missing_resolution_lifecycle' },
@@ -43,6 +47,10 @@ test('PT-BR CSV has real UTF-8 BOM/CRLF, Excel delimiter directive and rectangul
   assert.ok(records.slice(1).every(record => record.length === 5));
   assert.equal(records[1][0], 'Seção');
   assert.ok(records.some(row => row[1] === 'support, email'));
+  assert.ok(records.some(row => row[0] === 'Origens' && row[1] === 'support'));
+  assert.ok(records.some(row => row[0] === 'Categorias' && row[1] === 'Billing'));
+  assert.ok(records.some(row => row[0] === 'Tópicos' && row[1] === 'invoice'));
+  assert.ok(records.some(row => row[0] === 'Cobertura de dados' && row[1] === 'Feedbacks com avaliação' && row[2] === '1'));
   assert.ok(records.some(row => row[1] === 'Support "VIP", email; chat'));
   assert.ok(records.some(row => row[1] === 'Total de feedbacks' && row[2] === '2'));
   assert.ok(records.some(row => row[1] === 'NPS / satisfação' && row[4] === 'Indisponível'));
