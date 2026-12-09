@@ -865,9 +865,11 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       : sortedCounts;
     const total = entries.reduce((sum,item) => sum + item[1], 0);
     if (total > 0 && entries.length) {
-      ensure(150);
-      heading("Distribuição de sentimento", 2);
-      const cx = left + 74, cy = y - 53, radius = 42;
+      // Dedicated A4 page for the executive sentiment infographic.
+      newPage(true);
+      writeText(left, pageHeight-112, "DISTRIBUIÇÃO DE SENTIMENTO", 18, "0.10 0.22 0.27 rg", true);
+      writeText(left, pageHeight-137, "Composição da amostra analisada", 10.5, "0.38 0.45 0.50 rg");
+      const cx = 215, cy = 420, radius = 142;
       const palette = ["0.14 0.66 0.48", "0.82 0.30 0.29", "0.52 0.59 0.63", "0.91 0.62 0.25", "0.12 0.49 0.51", "0.45 0.43 0.68"];
       let angle = -Math.PI / 2;
       entries.forEach(([, value], index) => {
@@ -883,21 +885,26 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
         angle = next;
       });
       // White center turns the pie into a restrained doughnut chart.
-      const k = 23 * 0.55228475;
+      const innerRadius = 82;
+      const k = innerRadius * 0.55228475;
       commands.push("1 1 1 rg",
-        (cx+23)+" "+cy+" m",
-        (cx+23)+" "+(cy+k)+" "+(cx+k)+" "+(cy+23)+" "+cx+" "+(cy+23)+" c",
-        (cx-k)+" "+(cy+23)+" "+(cx-23)+" "+(cy+k)+" "+(cx-23)+" "+cy+" c",
-        (cx-23)+" "+(cy-k)+" "+(cx-k)+" "+(cy-23)+" "+cx+" "+(cy-23)+" c",
-        (cx+k)+" "+(cy-23)+" "+(cx+23)+" "+(cy-k)+" "+(cx+23)+" "+cy+" c h f");
-      writeText(cx-14,cy-3,String(total),11,"0.10 0.22 0.27 rg",true);
+        (cx+innerRadius)+" "+cy+" m",
+        (cx+innerRadius)+" "+(cy+k)+" "+(cx+k)+" "+(cy+innerRadius)+" "+cx+" "+(cy+innerRadius)+" c",
+        (cx-k)+" "+(cy+innerRadius)+" "+(cx-innerRadius)+" "+(cy+k)+" "+(cx-innerRadius)+" "+cy+" c",
+        (cx-innerRadius)+" "+(cy-k)+" "+(cx-k)+" "+(cy-innerRadius)+" "+cx+" "+(cy-innerRadius)+" c",
+        (cx+k)+" "+(cy-innerRadius)+" "+(cx+innerRadius)+" "+(cy-k)+" "+(cx+innerRadius)+" "+cy+" c h f");
+      const totalText = String(total);
+      writeText(cx-totalText.length*7,cy+4,totalText,22,"0.10 0.22 0.27 rg",true);
+      writeText(cx-36,cy-18,"FEEDBACKS",8.5,"0.38 0.45 0.50 rg",true);
       entries.forEach(([label,value],index) => {
-        const legendY = cy + 27 - index*19;
-        rect(left+145, legendY+5, 8, 8, palette[index] ?? "0.50 0.55 0.58");
+        const legendY = 540 - index*48;
+        rect(390, legendY+2, 14, 14, palette[index] ?? "0.50 0.55 0.58");
         const pct = (value/total*100).toFixed(1).replace(".", ",");
-        writeText(left+160,legendY,String(label).slice(0,38) + ": " + value + " (" + pct + "%)",9.5,"0.20 0.25 0.29 rg");
+        writeText(414,legendY+5,String(label).slice(0,26),11,"0.20 0.25 0.29 rg",true);
+        writeText(414,legendY-12,value.toLocaleString("pt-BR") + " feedbacks · " + pct + "%",9.5,"0.38 0.45 0.50 rg");
       });
-      y -= 125;
+      writeText(left,pageHeight-740,"Distribuição calculada somente com as classificações de sentimento presentes no arquivo.",8.5,"0.38 0.45 0.50 rg");
+      newPage(true);
     }
   }
   if (pdfSnapshotProfile) {
