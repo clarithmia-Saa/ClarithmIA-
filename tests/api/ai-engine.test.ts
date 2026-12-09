@@ -82,6 +82,23 @@ describe('Chat IA workspace intent detection', () => {
 });
 
 describe('privacy-safe weighted provider routing', () => {
+  it('routes general non-workspace chat to Gemini first at the 80/20 weighted split', async () => {
+    restoreEnv = setEnv({
+      AI_PROVIDER_ORDER: 'groq,gemini', GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-test-key',
+      AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+    });
+    const originalRandom = Math.random;
+    Math.random = () => 0.2;
+    const mock = mockFetch((url) => {
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Explicação geral sintética.' }] } }] }), { status: 200 });
+    });
+    restoreFetch = () => { mock.restore(); Math.random = originalRandom; };
+    const result = await answerWorkspaceQuestion('Explique o que é análise SWOT.', { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.equal(result.model, 'gemini/gemini-3.8-flash');
+    assert.equal(mock.calls.length, 1);
+  });
+
   it('reports the 80/20 policy while keeping real workspace data restricted to Groq', () => {
     restoreEnv = setEnv({
       GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-test-key',
