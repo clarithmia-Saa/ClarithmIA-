@@ -47,7 +47,7 @@ export default createHandler({
     const claimed = await fetchJson<Job[]>({
       upstream: 'Supabase', url: url + '/rest/v1/rpc/claim_inbox_ai_jobs',
       method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
-      body: { p_limit: 3 }, deadlineAt, log,
+      body: { p_limit: 1 }, deadlineAt, log,
     });
     const jobs = Array.isArray(claimed.data) ? claimed.data : [];
     let completed = 0;
@@ -137,6 +137,6 @@ export default createHandler({
       }
     }
     log.info('inbox.ai.batch_finished', { claimed: jobs.length, completed, failed });
-    return { body: { claimed: jobs.length, completed, failed, remaining: jobs.length === 3 } };
+    return { body: { claimed: jobs.length, completed, failed, remaining: jobs.length === 1 } };
   },
 });
