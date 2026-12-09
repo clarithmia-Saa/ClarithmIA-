@@ -243,6 +243,26 @@ describe('central AI provider engine', () => {
     assert.equal(mock.calls.length, 1);
   });
 
+  it('uses low thinking and retries a transient Gemini 503 once', async () => {
+    restoreEnv = setEnv({
+      GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-test-model',
+    });
+    let calls = 0;
+    const mock = mockFetch((url, init) => {
+      assert.equal(url.hostname, 'generativelanguage.googleapis.com');
+      const body = JSON.parse(String(init.body)) as { generationConfig: { thinkingConfig?: { thinkingLevel?: string } } };
+      assert.equal(body.generationConfig.thinkingConfig?.thinkingLevel, 'minimal');
+      calls++;
+      if (calls === 1) return new Response(JSON.stringify({ error: { message: 'synthetic overloaded' } }), { status: 503 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Resposta rápida.' }] } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await answerWorkspaceQuestion('Explique em uma frase o que é feedback.', { scope: 'none', feedbacks: [] }, Date.now() + 7000);
+    assert.equal(result.answer, 'Resposta rápida.');
+    assert.equal(result.model, 'gemini/gemini-test-model');
+    assert.equal(mock.calls.length, 2);
+  });
+
   it('does not retry or switch away from Gemini when Gemini is rate-limited', async () => {
     restoreEnv = setEnv({
       GEMINI_API_KEY: 'gemini-test-key', GROQ_API_KEY: 'groq-unused-test-key',
