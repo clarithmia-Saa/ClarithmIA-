@@ -430,3 +430,47 @@ describe("AI Studio content-preservation safeguards", () => {
     assert.ok(pdf.includes("/Count "));
   });
 });
+
+
+describe("Executive chart defaults for generated artifacts", () => {
+  it("embeds an editable native doughnut chart for sentiment in Reports workbooks", () => {
+    const raw = new TextDecoder().decode(renderXlsx({
+      title: "Relatório executivo",
+      sourceModule: "reports",
+      columns: [
+        { key: "section", label: "Seção" }, { key: "indicator", label: "Indicador" },
+        { key: "count", label: "Quantidade" }, { key: "percent", label: "Percentual" },
+        { key: "details", label: "Detalhes" },
+      ],
+      rows: [
+        { section: "Indicadores", indicator: "Total de feedbacks", count: 10 },
+        { section: "Sentimento", indicator: "Positivo", count: 5, percent: "50%" },
+        { section: "Sentimento", indicator: "Neutro", count: 3, percent: "30%" },
+        { section: "Sentimento", indicator: "Negativo", count: 2, percent: "20%" },
+      ],
+    }));
+    assert.ok(raw.includes("xl/charts/chart1.xml"));
+    assert.ok(raw.includes("<c:doughnutChart>"));
+    assert.ok(raw.includes("<c:holeSize val=\"64\"/>"));
+    assert.ok(raw.includes("<c:showPercent val=\"1\"/>"));
+  });
+
+  it("allocates a dedicated PDF page for the large sentiment doughnut", () => {
+    const pdf = new TextDecoder().decode(renderPdf({
+      title: "Relatório executivo",
+      sourceModule: "reports",
+      columns: [
+        { key: "section", label: "Seção" }, { key: "indicator", label: "Indicador" },
+        { key: "count", label: "Quantidade" }, { key: "percent", label: "Percentual" },
+      ],
+      rows: [
+        { section: "Sentimento", indicator: "Positivo", count: 5, percent: "50%" },
+        { section: "Sentimento", indicator: "Neutro", count: 3, percent: "30%" },
+        { section: "Sentimento", indicator: "Negativo", count: 2, percent: "20%" },
+      ],
+    }));
+    assert.ok(pdf.includes("DISTRIBUIÇÃO DE SENTIMENTO"));
+    assert.ok(pdf.includes("FEEDBACKS"));
+    assert.ok(pdf.includes("/Count 3"));
+  });
+});
