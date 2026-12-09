@@ -16,12 +16,16 @@ export function renderPptx(document: ArtifactDocument): Uint8Array {
       const crc = crc32(data);
       const h = new Uint8Array(30 + name.length), v = new DataView(h.buffer);
       v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true);
+      // ZIP DOS timestamps must contain a valid calendar date; zero encodes month/day 0,
+      // which tolerant desktop readers accept but stricter Office mobile readers may reject.
+      v.setUint16(10, 0, true); v.setUint16(12, 0x0021, true); // 1980-01-01 00:00:00 (deterministic)
       v.setUint16(8, 8, true); v.setUint32(14, crc, true);
       v.setUint32(18, compressed.length, true); v.setUint32(22, data.length, true);
       v.setUint16(26, name.length, true); h.set(name, 30); local.push(h, compressed);
       const d = new Uint8Array(46 + name.length), q = new DataView(d.buffer);
       q.setUint32(0, 0x02014b50, true); q.setUint16(4, 20, true); q.setUint16(6, 20, true);
-      q.setUint16(8, 0x0800, true); q.setUint16(10, 8, true); q.setUint32(16, crc, true);
+      q.setUint16(8, 0x0800, true); q.setUint16(10, 8, true); q.setUint16(12, 0, true); q.setUint16(14, 0x0021, true);
+      q.setUint32(16, crc, true);
       q.setUint32(20, compressed.length, true); q.setUint32(24, data.length, true);
       q.setUint16(28, name.length, true); q.setUint32(42, offset, true); d.set(name, 46);
       central.push(d); offset += h.length + compressed.length;
