@@ -64,21 +64,27 @@ const STRICT_URGENCY_CALIBRATION_RULE = 'Calibrate urgency from the remaining op
 const STRICT_BATCH_JUSTIFICATION_RULE = 'Batch consistency: the sentiment label and its explanation must agree. A factual acknowledgment that a task still works, a workaround or a capability remains available is not positive evaluation and must not be described as praise or as the positive side of mixed sentiment. In particular, “consigo encontrar tudo o que preciso” describes retained functionality/usability as a fact; it is NOT an explicit positive evaluation, compliment or praise. For “Não gostei do novo design, mas consigo encontrar tudo o que preciso”, classify sentiment as Negativo and explain only that the user dislikes the design while the required information remains findable; do not call the latter a positive evaluation and do not classify as Misto. Use Misto only when the text contains distinct explicit positive and negative evaluations; otherwise classify the expressed polarity and explain operational facts separately.';
 
 function providerOrder(realData: boolean): Provider[] {
-  const configured = (optionalEnv('AI_PROVIDER_ORDER') ?? 'groq,gemini')
+  const configured = (optionalEnv('AI_PROVIDER_ORDER') ?? 'gemini,groq')
     .split(',').map((value) => value.trim().toLowerCase()).filter((value): value is Provider => value === 'groq' || value === 'gemini');
-  return [...new Set(configured)].filter((provider) => {
+  const available = [...new Set(configured)].filter((provider) => {
     if (provider === 'groq') return Boolean(optionalEnv('GROQ_API_KEY')) && (!realData || (optionalEnv('AI_GROQ_REAL_DATA_ENABLED') === 'true' && optionalEnv('AI_GROQ_ZDR_CONFIRMED') === 'true'));
-    // Real workspace data is never routed to Gemini. Its free-tier terms permit
-    // submitted content to be used to improve Google products. Gemini is reserved
-    // for a separate post-sync task using a strictly minimized derived payload.
+    // Never send raw workspace data to Gemini's free tier. Safe, non-workspace
+    // tasks may use Gemini; real-data calls remain restricted to Groq with ZDR.
     if (realData) return false;
     return Boolean(optionalEnv('GEMINI_API_KEY'));
   });
+
+  // Weighted primary selection for privacy-safe tasks: 80% Gemini / 20% Groq.
+  // The other configured provider remains the fallback if the primary is busy.
+  if (!realData && available.includes('gemini') && available.includes('groq')) {
+    return Math.random() < 0.8 ? ['gemini', 'groq'] : ['groq', 'gemini'];
+  }
+  return available;
 }
 
 export function getAIProviderStatus() {
   return {
-    strategy: optionalEnv('AI_PROVIDER_ORDER') ?? 'groq,gemini',
+    strategy: 'gemini_80_groq_20_on_privacy_safe_tasks',
     groq: {
       configured: Boolean(optionalEnv('GROQ_API_KEY')),
       model: optionalEnv('GROQ_MODEL') ?? GROQ_DEFAULT_MODEL,
