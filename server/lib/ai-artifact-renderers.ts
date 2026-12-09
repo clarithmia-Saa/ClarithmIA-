@@ -513,14 +513,24 @@ export function renderXlsx(document: ArtifactDocument): Uint8Array {
       : spec.heading.includes("CATEGORIA") || spec.heading.includes("TÓPICOS") ? categoryColumn
         : spec.heading.includes("CANAL") ? sourceColumn
           : spec.heading.includes("ORIGEM") ? sourceColumn : urgencyColumn;
-    const distributionRows = headingIndex < 0 ? [] : reportSnapshotProfile
-      ? spec.heading.includes("SENTIMENTO") ? reportDistribution(/^(?:sentimento|sentiment)$/i)
-        : spec.heading.includes("CANAL") ? reportDistribution(/^(?:canais|channels)$/i)
-          : spec.heading.includes("ORIGEM") ? reportDistribution(/^(?:origens|sources)$/i)
-            : spec.heading.includes("CATEGORIA") ? reportDistribution(/^(?:categorias|categories)$/i)
-              : spec.heading.includes("TÓPICOS") ? reportDistribution(/^(?:tópicos|topics)$/i)
-                : reportDistribution(/^(?:urgência|urgency)$/i)
-      : distribution(distributionColumn);
+    let distributionRows: Array<[string, number, number]> = [];
+    if (headingIndex >= 0) {
+      if (!reportSnapshotProfile) {
+        distributionRows = distribution(distributionColumn);
+      } else if (spec.heading.includes("SENTIMENTO")) {
+        distributionRows = reportDistribution(/^(?:sentimento|sentiment)$/i);
+      } else if (spec.heading.includes("CANAL")) {
+        distributionRows = reportDistribution(/^(?:canais|channels)$/i);
+      } else if (spec.heading.includes("ORIGEM")) {
+        distributionRows = reportDistribution(/^(?:origens|sources)$/i);
+      } else if (spec.heading.includes("CATEGORIA")) {
+        distributionRows = reportDistribution(/^(?:categorias|categories)$/i);
+      } else if (spec.heading.includes("TÓPICOS")) {
+        distributionRows = reportDistribution(/^(?:tópicos|topics)$/i);
+      } else {
+        distributionRows = reportDistribution(/^(?:urgência|urgency)$/i);
+      }
+    }
     if (!distributionRows.length) return null;
     const lastDataRow = firstDataRow + distributionRows.length - 1;
     const chart = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><c:lang val="pt-BR"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr/><a:r><a:rPr lang="pt-BR" sz="1400" b="1"/><a:t>${spec.title}</a:t></a:r><a:endParaRPr lang="pt-BR"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:plotArea><c:layout/><c:barChart><c:barDir val="bar"/><c:grouping val="clustered"/><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>Quantidade</c:v></c:tx><c:cat><c:strRef><c:f>'${overviewName}'!$A${firstDataRow}:$A${lastDataRow}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>'${overviewName}'!$B${firstDataRow}:$B${lastDataRow}</c:f></c:numRef></c:val></c:ser><c:dLbls><c:showVal val="1"/></c:dLbls><c:gapWidth val="65"/><c:axId val="123456"/><c:axId val="123457"/></c:barChart><c:catAx><c:axId val="123456"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:tickLblPos val="nextTo"/><c:crossAx val="123457"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx><c:valAx><c:axId val="123457"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:majorGridlines/><c:numFmt formatCode="0" sourceLinked="1"/><c:tickLblPos val="nextTo"/><c:crossAx val="123456"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.75" l="0.7" r="0.7" t="0.75" header="0.3" footer="0.3"/><c:pageSetup/></c:printSettings></c:chartSpace>`;
