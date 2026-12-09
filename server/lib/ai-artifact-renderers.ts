@@ -824,7 +824,10 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
   }
   if (pdfSentimentCounts.size) {
     const counts = pdfSentimentCounts;
-    const entries = [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0, 6);
+    const sortedCounts = [...counts.entries()].sort((a,b) => b[1]-a[1]);
+    const entries = sortedCounts.length > 6
+      ? [...sortedCounts.slice(0, 5), ["Outros", sortedCounts.slice(5).reduce((sum,item) => sum + item[1], 0)] as [string, number]]
+      : sortedCounts;
     const total = entries.reduce((sum,item) => sum + item[1], 0);
     if (total > 0 && entries.length) {
       ensure(150);
@@ -832,16 +835,16 @@ export function renderPdf(document: ArtifactDocument): Uint8Array {
       const cx = left + 74, cy = y - 53, radius = 42;
       const palette = ["0.14 0.66 0.48", "0.82 0.30 0.29", "0.52 0.59 0.63", "0.91 0.62 0.25", "0.12 0.49 0.51", "0.45 0.43 0.68"];
       let angle = -Math.PI / 2;
-      entries.forEach(([label,value], index) => {
+      entries.forEach(([, value], index) => {
         const next = angle + (value / total) * Math.PI * 2;
         const steps = Math.max(3, Math.ceil((next-angle) / (Math.PI/24)));
-        const parts = [palette[index] ?? "0.50 0.55 0.58", cx + " " + cy + " m"];
+        const path = [cx + " " + cy + " m"];
         for (let step=0; step<=steps; step++) {
           const a = angle + (next-angle) * step / steps;
-          parts.push((cx + Math.cos(a)*radius).toFixed(2) + " " + (cy + Math.sin(a)*radius).toFixed(2) + (step===0 ? " l" : " l"));
+          path.push((cx + Math.cos(a)*radius).toFixed(2) + " " + (cy + Math.sin(a)*radius).toFixed(2) + " l");
         }
-        parts.push("h f");
-        commands.push(...parts);
+        path.push("h f");
+        commands.push((palette[index] ?? "0.50 0.55 0.58") + " rg", path.join(" "));
         angle = next;
       });
       // White center turns the pie into a restrained doughnut chart.
