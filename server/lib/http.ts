@@ -110,7 +110,8 @@ export function createHandler(options: HandlerOptions): (req: Request) => Promis
         else if (options.auth === 'webhook') await requireWebhookToken(req);
         else if (options.auth === 'sources') authIdentity = await requireSourcesAuth(req);
 
-        const deadlineAt = startedAt + intEnv('REQUEST_DEADLINE_MS', 8000, 1000, 25000);
+        // Allow normal AI/database latency while keeping a hard ceiling below the Vercel function limit.
+        const deadlineAt = startedAt + intEnv('REQUEST_DEADLINE_MS', 30000, 1000, 55000);
         const result = await options.handle({ req, authIdentity, url, requestId, log, startedAt, deadlineAt });
         response =
           result instanceof Response
