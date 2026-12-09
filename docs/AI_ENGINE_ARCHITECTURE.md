@@ -1,6 +1,6 @@
 # ClarithmIA Central AI Engine
 
-Status: Gemini is the sole production AI provider in the implementation branch `test/vercel-multitenant`. The migration is in progress; automated tests/build and Preview validation are still pending.
+Status: Gemini is the sole production AI provider in the implementation branch `test/vercel-multitenant`. CI previously exposed two blocking static checks (`realData` unused and an unchecked PPTX donut palette index); both source corrections are now present. A fresh full CI result and Preview validation are still pending.
 
 Latest CI corrections: the legacy `realData` argument is explicitly marked compatibility-only (provider routing remains Gemini-only), and the PPTX donut renderer now guards both palette and distribution-array indexing. Re-run typecheck, lint, API regression tests and build before considering this migration complete.
 Working branch: `test/vercel-multitenant`.
