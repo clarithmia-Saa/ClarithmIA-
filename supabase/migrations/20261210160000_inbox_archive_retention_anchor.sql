@@ -15,6 +15,34 @@ where a.organization_id = s.organization_id
   and (s.archived_at is null or s.archive_expires_at is null);
 
 
+-- A restored record keeps its first archive timestamps for the next archive cycle.
+-- The historical window is retained even while is_archived=false.
+alter table public.inbox_feedback_state
+  drop constraint if exists inbox_feedback_state_archive_consistency;
+
+alter table public.inbox_feedback_state
+  add constraint inbox_feedback_state_archive_consistency check (
+    (
+      is_archived = false
+      and (
+        (archived_at is null and archive_expires_at is null)
+        or (
+          archived_at is not null
+          and archive_expires_at is not null
+          and archive_expires_at > archived_at
+          and archive_expires_at <= archived_at + interval '90 days'
+        )
+      )
+    )
+    or (
+      is_archived = true
+      and archived_at is not null
+      and archive_expires_at is not null
+      and archive_expires_at > archived_at
+      and archive_expires_at <= archived_at + interval '90 days'
+    )
+  );
+
 -- Keep the original archive timestamps even when the daily retention job
 -- automatically returns expired archived items to the normal Inbox view.
 create or replace function public.preserve_inbox_archive_window()
