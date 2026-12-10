@@ -406,7 +406,7 @@ function FeedbackDetailModal({
                 <Icon name={isArchived ? 'archive' : 'fileText'} size={13} />
                 <span className="fd-retention-copy">
                   <span>{label}</span>
-                  <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
+                  <strong>{isArchived ? (t.language === 'PT' ? 'até' : 'until') : (t.language === 'PT' ? 'em' : 'on')} {formatted}</strong>
                 </span>
                 <span className={`fd-retention-count${isArchived ? ' is-archived' : ''}`}>
                   {activeDays === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? activeDays + ' dias' : activeDays + ' days')}
