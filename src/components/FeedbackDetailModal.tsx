@@ -29,6 +29,7 @@ export type FeedbackItem = {
   urgency: string;
   time: string;
   receivedAt?: string;
+  archiveExpiresAt?: string;
   text: string;
   subject?: string;
   metadata?: Record<string, unknown>;
@@ -119,6 +120,7 @@ function FeedbackDetailModal({
   total,
   actions,
   isArchived,
+  archiveExpiresAt,
   archiveError,
   archivePending,
   onArchive,
@@ -134,6 +136,7 @@ function FeedbackDetailModal({
   total: number;
   actions: FeedbackActionState;
   isArchived: boolean;
+  archiveExpiresAt: string | null;
   archiveError: string | null;
   archivePending: boolean;
   onArchive: () => void;
@@ -392,13 +395,26 @@ function FeedbackDetailModal({
               const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
               const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
               const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
-              return <div className="fd-retention-note" title={t.language === 'PT' ? 'Após 30 dias, o conteúdo original é anonimizado; o registro permanece sem dados pessoais.' : 'After 30 days, original content is anonymized; the record remains without personal data.'}>
-                <Icon name="fileText" size={13} />
-                <span className="fd-retention-copy">
-                  <span>{t.language === 'PT' ? 'Conteúdo removido' : 'Content redacted'}</span>
-                  <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
-                  <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? `${daysLeft} dias` : `${daysLeft} days`)}</span>
-                </span>
+              const archiveDate = archiveExpiresAt && Number.isFinite(new Date(archiveExpiresAt).getTime()) ? new Date(archiveExpiresAt) : null;
+              const archiveDays = archiveDate ? Math.max(0, Math.ceil((archiveDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : null;
+              const archiveFormatted = archiveDate ? new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(archiveDate) : null;
+              return <div className="fd-retention-stack">
+                {isArchived && archiveDate && <div className="fd-retention-note" title={t.language === 'PT' ? 'O prazo de 90 dias começa no primeiro arquivamento e não reinicia ao restaurar ou arquivar novamente.' : 'The 90-day period starts at first archive and does not reset when restored or archived again.'}>
+                  <Icon name="archive" size={13} />
+                  <span className="fd-retention-copy">
+                    <span>{t.language === 'PT' ? 'Arquivo expira' : 'Archive expires'}</span>
+                    <strong>{t.language === 'PT' ? 'em' : 'on'} {archiveFormatted}</strong>
+                    <span className="fd-retention-count">{archiveDays === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? archiveDays + ' dias' : archiveDays + ' days')}</span>
+                  </span>
+                </div>}
+                <div className="fd-retention-note" title={t.language === 'PT' ? 'O conteúdo original é anonimizado 30 dias após o recebimento, independentemente do arquivamento.' : 'Original content is anonymized 30 days after receipt, regardless of archive status.'}>
+                  <Icon name="fileText" size={13} />
+                  <span className="fd-retention-copy">
+                    <span>{t.language === 'PT' ? 'Conteúdo removido' : 'Content redacted'}</span>
+                    <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
+                    <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? daysLeft + ' dias' : daysLeft + ' days')}</span>
+                  </span>
+                </div>
               </div>;
             })()}
           </div>
@@ -601,7 +617,7 @@ function FeedbackDetailModal({
                     <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                   </div>
                 )}
-                {analysis.details?.impact && (
+                {analysis.details?.impact && (['experience', 'retention', 'reputation', 'operations'].some((key) => Boolean(analysis.details?.impact?.[key as 'experience' | 'retention' | 'reputation' | 'operations'])) || Boolean(analysis.details.impact.evidence?.length)) && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Impacto potencial' : 'Potential impact'}</h4>
                     {(['experience', 'retention', 'reputation', 'operations'] as const).map((key) => analysis.details?.impact?.[key] ? (
