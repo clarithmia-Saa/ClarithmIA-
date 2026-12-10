@@ -92,10 +92,12 @@ function initials(name: string): string {
 
 function InboxView({
   t,
+  organizationId,
   actions,
   onActionsChange,
 }: {
   t: Translation;
+  organizationId: string | null;
   actions: ActionsMap;
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
@@ -108,8 +110,8 @@ function InboxView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
   const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
@@ -132,6 +134,7 @@ function InboxView({
         sentiment: item.sentiment === 'critical' ? 'negative' : item.sentiment, category: item.category,
         urgency: item.urgency,
         time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
+        receivedAt: item.createdAt,
         text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
         analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons, model: item.analysisModel, schemaVersion: item.analysisSchemaVersion, details: item.analysisDetails },
       } as FeedbackItem));
@@ -145,22 +148,35 @@ function InboxView({
 
   useEffect(() => {
     let active = true;
+    setArchivedIds(new Set());
+    if (!organizationId) {
+      setLoadError(t.language === 'PT' ? 'Workspace não identificado. Atualize a página e tente novamente.' : 'Workspace not identified. Refresh and try again.');
+      return () => { active = false; };
+    }
     void (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return;
-      const { data: memberships, error } = await supabase.from('organization_members').select('organization_id').eq('user_id', auth.user.id);
-      if (!active || error || !memberships || memberships.length !== 1) return;
-      const orgId = memberships[0].organization_id as string;
-      setOrganizationId(orgId);
-      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state').select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved,is_archived').eq('organization_id', orgId);
-      if (!active || stateError || !rows) return;
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const { data: membership, error: membershipError } = await supabase.from('organization_members')
+        .select('organization_id').eq('user_id', auth.user.id).eq('organization_id', organizationId).maybeSingle();
+      if (membershipError) throw membershipError;
+      if (!membership) throw new Error(t.language === 'PT' ? 'Você não tem acesso a este Workspace.' : 'You do not have access to this Workspace.');
+      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state')
+        .select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved,is_archived')
+        .eq('organization_id', organizationId);
+      if (stateError) throw stateError;
+      if (!active) return;
       const restored: ActionsMap = {};
-      setArchivedIds(new Set(rows.filter((row) => row.is_archived === true).map((row) => String(row.feedback_id))));
-      for (const row of rows) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
+      setArchivedIds(new Set((rows ?? []).filter((row) => row.is_archived === true).map((row) => String(row.feedback_id))));
+      for (const row of rows ?? []) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
       onActionsChange(() => restored);
-    })();
+      setLoadError(null);
+    })().catch((error: unknown) => {
+      if (!active) return;
+      console.error('[ClarithmIA Inbox] Could not load workspace state:', error);
+      setLoadError(error instanceof Error ? error.message : 'Não foi possível carregar o estado do Inbox.');
+    });
     return () => { active = false; };
-  }, [onActionsChange]);
+  }, [organizationId, onActionsChange, t.language]);
 
   useEffect(() => { void loadFeedbacks(); }, [loadFeedbacks]);
 
@@ -208,11 +224,34 @@ function InboxView({
   const closeDetail = useCallback(() => setSelected(null), []);
 
   async function toggleArchive(feedbackId: string, archived: boolean) {
-    if (!organizationId || !/^\d+$/.test(feedbackId)) return;
-    const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', { p_organization_id: organizationId, p_feedback_id: Number(feedbackId) });
-    if (error) { setLoadError(t.language === 'PT' ? 'Não foi possível atualizar o arquivamento. Tente novamente.' : 'Could not update archive status. Please try again.'); return; }
+    setArchiveError(null);
+    const numericId = Number(feedbackId);
+    if (!organizationId) {
+      setArchiveError(t.language === 'PT' ? 'Workspace não identificado. Atualize a página e tente novamente.' : 'Workspace not identified. Refresh and try again.');
+      return;
+    }
+    if (!/^\d+$/.test(feedbackId) || !Number.isSafeInteger(numericId) || numericId <= 0) {
+      setArchiveError(t.language === 'PT' ? 'Identificador do feedback inválido.' : 'Invalid feedback identifier.');
+      return;
+    }
+    const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', {
+      p_organization_id: organizationId, p_feedback_id: numericId,
+    });
+    if (error) {
+      console.error('[ClarithmIA Inbox] Archive RPC failed:', { code: error.code, message: error.message, details: error.details, hint: error.hint, organizationId, feedbackId });
+      const message = error.code === '42501'
+        ? (t.language === 'PT' ? 'Seu perfil precisa ter permissão de Editor para arquivar feedbacks.' : 'Your role needs Editor permission to archive feedback.')
+        : error.code === '28000'
+          ? (t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.')
+          : error.code === 'P0002'
+            ? (t.language === 'PT' ? 'Feedback não encontrado neste Workspace ou já não está arquivado.' : 'Feedback not found in this Workspace or is no longer archived.')
+            : (t.language === 'PT' ? 'Falha ao arquivar: ' : 'Archive failed: ') + error.message;
+      setArchiveError(message);
+      return;
+    }
     setArchivedIds((previous) => { const next = new Set(previous); if (archived) next.delete(feedbackId); else next.add(feedbackId); return next; });
     setSelected(null);
+    setArchiveError(null);
     void loadFeedbacks();
   }
 
@@ -356,6 +395,7 @@ function InboxView({
           total={filtered.length}
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
           isArchived={selectedItem.id ? archivedIds.has(selectedItem.id) : false}
+          archiveError={archiveError}
           onArchive={() => { if (selectedItem.id) void toggleArchive(selectedItem.id, archivedIds.has(selectedItem.id)); }}
           onChange={(patch) => { if (selectedItem.id) void patchActions(selectedItem.id, patch); }}
           onClose={closeDetail}
