@@ -582,3 +582,15 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 - Preservação: mantém o registro base de feedback para evitar cascata em tickets, comentários e atividades; mantém estado, atribuição, prioridade e histórico humano dos tickets; limpa detalhes de atividade derivados, rascunhos de IA não enviados e payloads de sugestões vencidas. Jobs pendentes de feedback já expirado são interrompidos.
 - A função não foi executada manualmente durante a implantação; a primeira execução ocorrerá pelo cron. Portanto, a quantidade de registros efetivamente redigidos ainda não foi validada.
 - Processamento automático de IA continua pendente: a fila existe, mas o acionamento autenticado do worker no Preview ainda não foi validado. Não ativar cron de processamento enquanto o bypass da proteção Vercel e o segredo do worker não estiverem comprovadamente sincronizados.
+
+
+## 2026-12-10 — Inbox: acionamento automático de IA (diagnóstico e correções)
+
+- Diagnóstico confirmado no banco de teste: fila inbox_ai_jobs tinha 19 itens pendentes, todos sem tentativa (attempt_count = 0); o único cron ativo do Inbox era o de retenção, sem acionador do worker.
+- A rota centralizada POST /api/inbox/process está publicada e responde 405 corretamente a GET. Isso confirma roteamento, não autenticação nem processamento real.
+- O banco de teste possui pg_cron e pg_net; o banco principal ainda não possui pg_net. Nenhum cron do worker foi ativado nesta intervenção.
+- Correção de código: em server/functions/inbox-process.ts, o agendamento de retry agora usa um prazo curto independente (5 s) quando a execução principal já esgotou seu deadline. Evita deixar job preso até o lease expirar só porque a gravação do retry herdou um deadline vencido.
+- Correção de configuração: api/index.ts permanece como função serverless centralizada; vercel.json define maxDuration: 60 para permitir que o worker use o deadline interno de 30 s com margem para persistência/retry, sem criar nova função serverless.
+- Pendente / bloqueio operacional: as credenciais de worker e bypass Preview não foram validadas ponta a ponta e a tentativa de sincronização Vault/Vercel não foi concluída com confirmação segura. Não habilitar cron até que os dois segredos sejam sincronizados e uma chamada POST autenticada retorne sucesso.
+- Pendente: processar um job de teste, confirmar análise + rascunho draft + job concluído; testar retry e idempotência; só então ativar cron no banco de teste e posteriormente preparar configuração de produção separada.
+- Estado: correção parcial em implementação; automação ainda não validada. Não declarar o Bloco A concluído.
