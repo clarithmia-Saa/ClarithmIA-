@@ -379,21 +379,26 @@ function FeedbackDetailModal({
               <span>{item.handle} · {item.time}</span>
             </div>
           </div>
-          <div className="fd-chips">
-            <span className="fd-chip">{channelLabel}</span>
-            <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
-            <span className="fd-chip">{item.category}</span>
+          <div className="fd-classification-row">
+            <div className="fd-chips">
+              <span className="fd-chip">{channelLabel}</span>
+              <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
+              <span className="fd-chip">{item.category}</span>
+            </div>
+            {item.receivedAt && Number.isFinite(new Date(item.receivedAt).getTime()) && (() => {
+              const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
+              const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+              const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
+              return <div className="fd-retention-note" title={t.language === 'PT' ? 'Após 30 dias, o conteúdo original é anonimizado; o registro permanece sem dados pessoais.' : 'After 30 days, original content is anonymized; the record remains without personal data.'}>
+                <Icon name="fileText" size={13} />
+                <span className="fd-retention-copy">
+                  <span>{t.language === 'PT' ? 'Conteúdo removido' : 'Content redacted'}</span>
+                  <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
+                  <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? `${daysLeft} dias` : `${daysLeft} days`)}</span>
+                </span>
+              </div>;
+            })()}
           </div>
-          {item.receivedAt && Number.isFinite(new Date(item.receivedAt).getTime()) && (() => {
-            const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
-            const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
-            const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
-            return <div className="fd-retention-note" title={t.language === 'PT' ? 'Após 30 dias, o conteúdo original é anonimizado; o registro permanece sem dados pessoais.' : 'After 30 days, original content is anonymized; the record remains without personal data.'}>
-              <Icon name="fileText" size={12} />
-              <span>{t.language === 'PT' ? 'Conteúdo removido em' : 'Content redacted on'} <strong>{formatted}</strong></span>
-              <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? `${daysLeft} dias` : `${daysLeft} days`)}</span>
-            </div>;
-          })()}
           {archiveError && <div className="fd-archive-error" role="alert">{archiveError}</div>}
 
           {statusChips.length > 0 && (
