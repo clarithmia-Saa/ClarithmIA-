@@ -137,6 +137,6 @@ export default createHandler({
       }
     }
     log.info('inbox.ai.batch_finished', { claimed: jobs.length, completed, failed });
-    return { body: { claimed: jobs.length, completed, failed, remaining: jobs.length === 1 } };
+    return { body: { claimed: jobs.length, completed, failed } };
   },
 });
