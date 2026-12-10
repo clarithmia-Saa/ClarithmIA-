@@ -859,7 +859,7 @@ function Dashboard({
         {active === 'inbox' ? (
           <div className="dashboard-content" key={active}>
             <ErrorBoundary key="InboxView" label={activeLabels[active]}>
-              <InboxView t={t} actions={feedbackActions} onActionsChange={setFeedbackActions} />
+              <InboxView t={t} organizationId={organizationId} actions={feedbackActions} onActionsChange={setFeedbackActions} />
             </ErrorBoundary>
           </div>
         ) : active === 'sources' ? (
