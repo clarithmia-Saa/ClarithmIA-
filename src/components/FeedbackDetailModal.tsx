@@ -120,6 +120,7 @@ function FeedbackDetailModal({
   actions,
   isArchived,
   archiveError,
+  archivePending,
   onArchive,
   onChange,
   onClose,
@@ -134,6 +135,7 @@ function FeedbackDetailModal({
   actions: FeedbackActionState;
   isArchived: boolean;
   archiveError: string | null;
+  archivePending: boolean;
   onArchive: () => void;
   onChange: (patch: Partial<FeedbackActionState>) => void;
   onClose: () => void;
@@ -359,8 +361,9 @@ function FeedbackDetailModal({
             <button
               type="button"
               className={`fd-icon-btn fd-archive-btn ${isArchived ? 'active' : ''}`}
-              aria-label={isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
-              title={isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
+              aria-label={archivePending ? (t.language === 'PT' ? 'Salvando…' : 'Saving…') : isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
+              title={archivePending ? (t.language === 'PT' ? 'Salvando…' : 'Saving…') : isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
+              disabled={archivePending}
               onClick={onArchive}
             >
               <Icon name={isArchived ? 'rotate' : 'inbox'} size={16} />
@@ -383,7 +386,7 @@ function FeedbackDetailModal({
             <div className="fd-chips">
               <span className="fd-chip">{channelLabel}</span>
               <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
-              <span className="fd-chip">{item.category}</span>
+              <span className="fd-chip">{t.language === 'PT' ? ({ general: 'Geral', other: 'Outros', performance: 'Desempenho', support: 'Suporte', usability: 'Usabilidade', bug: 'Erro', feature: 'Funcionalidade' } as Record<string, string>)[item.category.toLowerCase()] || item.category : item.category}</span>
             </div>
             {item.receivedAt && Number.isFinite(new Date(item.receivedAt).getTime()) && (() => {
               const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -573,7 +576,7 @@ function FeedbackDetailModal({
                 {analysis.details?.intent && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
-                    <p>{analysis.details.intent.label.replace(/_/g, ' ')}</p>
+                    <p>{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</p>
                     {analysis.details.intent.evidence?.length ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e) => <li key={e}>{e}</li>)}</ul> : null}
                   </div>
                 )}
