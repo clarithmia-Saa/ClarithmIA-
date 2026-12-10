@@ -241,15 +241,16 @@ function InboxView({
           <h1 className="inbox-title">{t.inbox.title}</h1>
           <p className="inbox-subtitle">{t.inbox.subtitle}</p>
         </div>
-        <div className="inbox-header-tools">
-          <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
-          <button type="button" className={`inbox-archive-toggle ${showArchived ? "active" : ""}`} aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
-            <Icon name="inbox" size={13} /> {showArchived ? (t.language === "PT" ? "Voltar ao Inbox" : "Back to Inbox") : (t.language === "PT" ? "Arquivados" : "Archived")}
-          </button>
-        </div>
+        <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
       </div>
 
       <div className="inbox-filters">
+        <div className="filter-group inbox-archive-filter">
+          <span className="filter-label"><Icon name="inbox" size={12} /> {t.language === 'PT' ? 'Visualização' : 'View'}</span>
+          <button type="button" className={`inbox-archive-toggle ${showArchived ? 'active' : ''}`} aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
+            <Icon name="inbox" size={13} /> {showArchived ? (t.language === 'PT' ? 'Voltar ao Inbox' : 'Back to Inbox') : (t.language === 'PT' ? 'Arquivados' : 'Archived')}
+          </button>
+        </div>
         <div className="filter-group">
           <span className="filter-label"><Icon name="sliders" size={12} /> {t.inbox.filterSentiment}</span>
           <div className="filter-pills">
