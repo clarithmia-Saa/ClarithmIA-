@@ -25,21 +25,32 @@
 - [ ] Não ativar o cron de IA no banco principal ainda: não há os três segredos operacionais Inbox no Vault principal nem configuração Preview/Production equivalente validada para esse banco. Não reutilizar credenciais do Preview no banco principal.
 - [x] Cron diário de retenção `clarithmia-inbox-retention` permanece ativo nos dois bancos.
 
+## Auditoria complementar — 10/12/2026 11:02 BRT
+
+- [x] Fila no banco de teste esvaziada: 19 concluídos, 0 pendentes, 0 em processamento e 0 falhas na consulta.
+- [x] `pg_cron` e `pg_net` presentes nos dois bancos.
+- [x] Cron de IA ativo somente no teste; o principal não possui jobs Inbox de processamento.
+- [x] Vault de teste contém os três nomes de segredos operacionais. Vault principal não contém esses segredos.
+- [x] Último Preview observado READY, commit `b7c893d8022956f0fb214532456af9902b7f430f`.
+- [!] A rotina `apply_inbox_retention()` redige o feedback aos 30 dias, mas não limpa `inbox_internal_comments.body` nem `inbox_ticket_comments.body`. Também não há arquivamento implementado em `inbox_feedback_state`.
+- [!] A limpeza de 90 dias atualmente trata análise e sugestões, mas não cobre integralmente comentários de ticket, comentários internos e todos os corpos de respostas. Corrigir isso antes de declarar retenção completa.
+- [!] A ativação no banco principal está bloqueada por isolamento de ambiente: o Vault principal está vazio para o Inbox e as credenciais Preview existentes apontam para o banco de teste. Copiar cron/segredos sem separar endpoint e credenciais faria o worker atingir o banco errado.
+
 ## Próximas etapas — apenas Inbox
 
 ### Bloco B — retenção e arquivamento
 - [ ] Decidir/implementar exclusão física do feedback original após 30 dias ou manter a linha operacional com conteúdo irrecuperavelmente redigido. Hoje a função redige o conteúdo e identificadores; não exclui fisicamente a linha, pois tickets e histórico dependem da relação.
-- [ ] Garantir limpeza de todos os dados derivados de feedback após 90 dias, incluindo sugestões, snapshots, comentários/atividade e eventuais cópias em tabelas auxiliares.
-- [ ] Implementar arquivamento somente por solicitação do usuário, com limite máximo de 90 dias e expiração automática; a tabela `inbox_feedback_state` atual tem `is_resolved`, `is_roadmap`, `is_escalated`, mas não tem `archived_at`.
+- [ ] Garantir limpeza de todos os dados derivados de feedback após 90 dias, incluindo sugestões, snapshots, comentários internos (`inbox_internal_comments`), comentários de tickets (`inbox_ticket_comments`), respostas e atividade.
+- [ ] Implementar arquivamento somente por solicitação do usuário, com limite máximo de 90 dias e expiração automática; `inbox_feedback_state` ainda não tem `archived_at`/`archive_expires_at` nem ação de arquivar na interface.
 - [ ] Validar notificações de retenção sem spam e a idempotência da rotina.
 
 ### Bloco C — sincronização operacional principal
-- [ ] Configurar segredos próprios e URL correta para o ambiente principal, com isolamento de credenciais e autorização explícita do ambiente.
+- [ ] Provisionar segredos próprios no Vault principal e URL de worker apontando para deployment/ambiente ligado ao banco principal, com isolamento de credenciais e autorização explícita do ambiente.
 - [ ] Ativar cron de IA no principal somente após validar endpoint, proteção Vercel, credenciais, smoke test e ausência de risco de processar dados do ambiente errado.
 - [ ] Testar fila, retries e retenção nos dois bancos.
 
 ### Bloco D — experiência Inbox
-- [ ] Filtros visíveis compactos por período/visão e filtros avançados discretos.
+- [ ] Filtros visíveis compactos por período/visão e filtros avançados discretos; hoje a interface tem apenas sentimento, canal e busca textual.
 - [ ] Estados de IA: analisado, pendente, falhou e precisa sincronizar.
 - [ ] Priorizar feedback sem ação solicitada e destacar tickets/solicitações de recurso.
 - [ ] Manter IDs técnicos discretos nos detalhes.
