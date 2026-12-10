@@ -389,7 +389,7 @@ function FeedbackDetailModal({
             const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
             const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
             return <div className="fd-retention-note" title={t.language === 'PT' ? 'Após 30 dias, o conteúdo original é anonimizado; o registro permanece sem dados pessoais.' : 'After 30 days, original content is anonymized; the record remains without personal data.'}>
-              <Icon name="clock" size={12} />
+              <Icon name="fileText" size={12} />
               <span>{t.language === 'PT' ? 'Conteúdo removido em' : 'Content redacted on'} <strong>{formatted}</strong></span>
               <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? `${daysLeft} dias` : `${daysLeft} days`)}</span>
             </div>;
