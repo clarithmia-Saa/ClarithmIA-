@@ -39,8 +39,10 @@
 ## Próximas etapas — apenas Inbox
 
 ### Bloco B — retenção e arquivamento
-- [ ] Decidir/implementar exclusão física do feedback original após 30 dias ou manter a linha operacional com conteúdo irrecuperavelmente redigido. Hoje a função redige o conteúdo e identificadores; não exclui fisicamente a linha, pois tickets e histórico dependem da relação.
-- [ ] Garantir limpeza de todos os dados derivados de feedback após 90 dias, incluindo sugestões, snapshots, comentários internos (`inbox_internal_comments`), comentários de tickets (`inbox_ticket_comments`), respostas e atividade.
+- [x] Decisão de retenção: manter a linha operacional com conteúdo e identificadores diretos irrecuperavelmente redigidos após 30 dias. Exclusão física não será usada enquanto tickets e histórico dependerem da FK com `ON DELETE CASCADE`.
+- [x] Rotina `apply_inbox_retention()` ampliada nos dois bancos: redige comentários internos e de tickets aos 90 dias, limpa snapshots/corpos de respostas e dados de entrega, além de sugestões e inteligência derivada.
+- [x] Preservada a linha relacional do feedback após 30 dias para não apagar tickets/histórico; o conteúdo original e identificadores diretos são redigidos.
+- [ ] Validar com registros de teste controlados os casos-limite de 30/90 dias e todos os dados derivados, antes de declarar retenção encerrada.
 - [ ] Implementar arquivamento somente por solicitação do usuário, com limite máximo de 90 dias e expiração automática; `inbox_feedback_state` ainda não tem `archived_at`/`archive_expires_at` nem ação de arquivar na interface.
 - [ ] Validar notificações de retenção sem spam e a idempotência da rotina.
 
@@ -65,6 +67,14 @@
 - Para volumes/picos, o worker começa com 1 job por minuto e 1 job por execução. Aumentar throughput somente após medir duração, erros, custos e concorrência.
 - Comentários artificiais de anúncio/“palavra mágica para ganhar link” devem ser descartados na ingestão antes de consumir capacidade de IA.
 - Alternativa futura Enterprise: inteligência anual e retenção operacional de feedbacks organizada por semestre.
+
+## Implementação de retenção — 10/12/2026
+
+- [x] Migration `inbox_retention_complete_related_content` aplicada no banco de teste e no principal.
+- [x] Verificação nos dois bancos: rotina inclui `inbox_internal_comments`, `inbox_ticket_comments` e expiração de respostas aos 90 dias.
+- [x] Cron diário de retenção continua ativo em ambos (`03:30 UTC`).
+- [ ] Arquivamento manual com expiração máxima de 90 dias ainda não implementado.
+- [ ] Testes de retenção com dados controlados e verificação de notificações ainda pendentes.
 
 ## Registro de 10/12/2026
 
