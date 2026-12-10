@@ -154,3 +154,14 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [x] O botão reflete o estado atual: arquivar na Inbox e restaurar na visualização de Arquivados.
 - [x] Removida a ação duplicada e mais proeminente da grade de Ações rápidas.
 - [ ] Validar visualmente e funcionalmente no Preview com sessão autenticada.
+
+
+## Correção do arquivamento e indicador de retenção — 10/12/2026
+
+- [x] Corrigido o contexto multi-tenant: Inbox agora recebe o `organizationId` ativo do Dashboard, em vez de inferir organização consultando associações e exigir exatamente uma. Essa condição impedia a operação para usuários multi-organização e podia deixar o ID nulo.
+- [x] Estado do Inbox é carregado validando associação do usuário ao Workspace atualmente selecionado.
+- [x] Erros da RPC são registrados com código/detalhes e apresentados no modal com mensagem específica para falta de sessão, permissão, feedback inexistente ou falha SQL.
+- [x] Adicionado indicador discreto da data em que o conteúdo original será anonimizado/removido, calculado como `receivedAt + 30 dias`, com dias restantes.
+- [x] Texto esclarece que o conteúdo é anonimizado; o registro operacional não é fisicamente excluído nessa etapa.
+- [ ] Testar arquivar/restaurar com sessão autenticada no Preview; confirmar o caso de papel sem permissão.
+- [ ] Verificar visualmente o indicador em mobile e desktop.
