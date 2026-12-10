@@ -1,22 +1,5 @@
 -- Preserve the first archive window across every restore/re-archive cycle.
 -- The source-content 30-day retention remains anchored to feedback.received_at.
-with first_archive as (
-  select organization_id, feedback_id, min(created_at) as first_archived_at
-  from public.inbox_activity
-  where event_type = 'feedback_archived'
-  group by organization_id, feedback_id
-)
-update public.inbox_feedback_state s
-set archived_at = coalesce(s.archived_at, a.first_archived_at),
-    archive_expires_at = coalesce(s.archive_expires_at, coalesce(s.archived_at, a.first_archived_at) + interval '90 days')
-from first_archive a
-where a.organization_id = s.organization_id
-  and a.feedback_id = s.feedback_id
-  and (s.archived_at is null or s.archive_expires_at is null);
-
-
--- A restored record keeps its first archive timestamps for the next archive cycle.
--- The historical window is retained even while is_archived=false.
 alter table public.inbox_feedback_state
   drop constraint if exists inbox_feedback_state_archive_consistency;
 
@@ -43,6 +26,24 @@ alter table public.inbox_feedback_state
     )
   );
 
+
+with first_archive as (
+  select organization_id, feedback_id, min(created_at) as first_archived_at
+  from public.inbox_activity
+  where event_type = 'feedback_archived'
+  group by organization_id, feedback_id
+)
+update public.inbox_feedback_state s
+set archived_at = coalesce(s.archived_at, a.first_archived_at),
+    archive_expires_at = coalesce(s.archive_expires_at, coalesce(s.archived_at, a.first_archived_at) + interval '90 days')
+from first_archive a
+where a.organization_id = s.organization_id
+  and a.feedback_id = s.feedback_id
+  and (s.archived_at is null or s.archive_expires_at is null);
+
+
+-- A restored record keeps its first archive timestamps for the next archive cycle.
+-- The historical window is retained even while is_archived=false.
 -- Keep the original archive timestamps even when the daily retention job
 -- automatically returns expired archived items to the normal Inbox view.
 create or replace function public.preserve_inbox_archive_window()
