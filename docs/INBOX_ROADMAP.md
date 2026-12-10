@@ -182,3 +182,32 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [x] Ícone integrado ao texto: “Conteúdo removido” / “em [data]”.
 - [x] Faixa com quebra automática e sem divisória visível; filtros e aviso passam para novas linhas quando a largura disponível não comporta ambos, evitando sobreposição.
 - [ ] Validar visualmente no Preview em larguras mobile e desktop.
+
+## Retenção unificada e ciclo de arquivamento — 10/12/2026
+
+### Regra aprovada
+- [x] Visualização normal: informativo único “Conteúdo removido em [data]”, contagem regressiva de 30 dias e ícone de documento.
+- [x] Visualização Arquivados: o mesmo informativo muda para amarelo, ícone de arquivo e texto “Arquivado até [data]”, com contagem regressiva do prazo de 90 dias.
+- [x] Restaurar devolve o informativo ao estado normal, sem reiniciar os 30 dias originais.
+- [x] O primeiro arquivamento ancora a janela de 90 dias. Restaurar e arquivar novamente não reinicia essa janela.
+- [x] A anonimização do conteúdo original continua ancorada em `feedback.received_at + 30 dias`; o prazo do Arquivo não prorroga a retenção do conteúdo original.
+
+### Implementação nesta etapa
+- [x] RPCs de arquivar/restaurar preservam `archived_at` e `archive_expires_at` no ciclo de restauração.
+- [x] Trigger e constraint permitem manter o histórico do prazo enquanto o feedback está ativo/restaurado.
+- [x] Rotina diária pode retirar o item da visualização Arquivados ao vencer 90 dias sem reabrir uma nova janela.
+- [x] Interface consolidada em um único informativo responsivo; amarelo e ícone de arquivo somente no estado arquivado.
+- [x] Inbox carrega `received_at` real e `archive_expires_at` do estado do Workspace.
+- [x] Migration `inbox_archive_retention_anchor_v2` aplicada nos bancos de teste e principal; a constraint e as RPCs foram consultadas após aplicação.
+- [ ] Build TypeScript/Vite e deployment Preview READY.
+- [ ] Teste autenticado de arquivar, restaurar e arquivar novamente antes dos 90 dias, confirmando que a data permanece idêntica.
+- [ ] Testar expiração natural/limpeza aos 90 dias sem usar feedback real como amostra destrutiva.
+- [ ] Validação visual mobile/desktop do informativo amarelo e do retorno ao estado normal.
+
+### Próximas correções do módulo
+- [ ] Validar o fluxo de arquivamento no Preview com Editor e o caso negativo sem permissão.
+- [ ] Validar fluidez e latência da transição após arquivar/restaurar em dispositivo mobile.
+- [ ] Revisar a consistência de idioma da análise IA com dados reais gerados em português e outro idioma de Workspace.
+- [ ] Confirmar espaçamento, hierarquia e conteúdo dos blocos de análise IA em mobile/desktop.
+- [ ] Concluir testes controlados de retenção 30/90 dias e verificar a deduplicação/frequência das notificações de retenção.
+- [ ] Preparar o worker de IA no banco principal somente após Vault, endpoint e segredos independentes; não reutilizar credenciais do teste.
