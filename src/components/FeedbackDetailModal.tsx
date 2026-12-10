@@ -394,27 +394,23 @@ function FeedbackDetailModal({
             {item.receivedAt && Number.isFinite(new Date(item.receivedAt).getTime()) && (() => {
               const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
               const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
-              const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
-              const archiveDate = archiveExpiresAt && Number.isFinite(new Date(archiveExpiresAt).getTime()) ? new Date(archiveExpiresAt) : null;
-              const archiveDays = archiveDate ? Math.max(0, Math.ceil((archiveDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : null;
-              const archiveFormatted = archiveDate ? new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(archiveDate) : null;
-              return <div className="fd-retention-stack">
-                {isArchived && archiveDate && <div className="fd-retention-note" title={t.language === 'PT' ? 'O prazo de 90 dias começa no primeiro arquivamento e não reinicia ao restaurar ou arquivar novamente.' : 'The 90-day period starts at first archive and does not reset when restored or archived again.'}>
-                  <Icon name="archive" size={13} />
-                  <span className="fd-retention-copy">
-                    <span>{t.language === 'PT' ? 'Arquivo expira' : 'Archive expires'}</span>
-                    <strong>{t.language === 'PT' ? 'em' : 'on'} {archiveFormatted}</strong>
-                    <span className="fd-retention-count">{archiveDays === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? archiveDays + ' dias' : archiveDays + ' days')}</span>
-                  </span>
-                </div>}
-                <div className="fd-retention-note" title={t.language === 'PT' ? 'O conteúdo original é anonimizado 30 dias após o recebimento, independentemente do arquivamento.' : 'Original content is anonymized 30 days after receipt, regardless of archive status.'}>
-                  <Icon name="fileText" size={13} />
-                  <span className="fd-retention-copy">
-                    <span>{t.language === 'PT' ? 'Conteúdo removido' : 'Content redacted'}</span>
-                    <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
-                    <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? daysLeft + ' dias' : daysLeft + ' days')}</span>
-                  </span>
-                </div>
+              const archivedDate = archiveExpiresAt && Number.isFinite(new Date(archiveExpiresAt).getTime()) ? new Date(archiveExpiresAt) : null;
+              const activeDate = isArchived && archivedDate ? archivedDate : removalDate;
+              const activeDays = isArchived && archivedDate ? Math.max(0, Math.ceil((archivedDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000))) : daysLeft;
+              const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(activeDate);
+              const label = isArchived ? (t.language === 'PT' ? 'Arquivado até' : 'Archived until') : (t.language === 'PT' ? 'Conteúdo removido' : 'Content redacted');
+              const title = isArchived
+                ? (t.language === 'PT' ? 'Prazo de 90 dias contado desde o primeiro arquivamento. Restaurar não reinicia o prazo.' : '90-day period counted from first archive. Restoring does not reset it.')
+                : (t.language === 'PT' ? 'O conteúdo original é anonimizado 30 dias após o recebimento.' : 'Original content is anonymized 30 days after receipt.');
+              return <div className={`fd-retention-note${isArchived ? ' is-archived' : ''}`} title={title} aria-live="polite">
+                <Icon name={isArchived ? 'archive' : 'fileText'} size={13} />
+                <span className="fd-retention-copy">
+                  <span>{label}</span>
+                  <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
+                </span>
+                <span className={`fd-retention-count${isArchived ? ' is-archived' : ''}`}>
+                  {activeDays === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? activeDays + ' dias' : activeDays + ' days')}
+                </span>
               </div>;
             })()}
           </div>
