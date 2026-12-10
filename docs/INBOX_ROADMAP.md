@@ -96,3 +96,13 @@
 - Havia 15 jobs pendentes após o teste; o cron continua processando no ritmo conservador de 1 job/minuto.
 - Nenhuma resposta foi enviada automaticamente.
 - Nenhuma alteração em Production/Vercel Production.
+
+
+## Ajuste visual — contador e filtros (10/12/2026)
+
+- [x] Contador de feedbacks reposicionado na coluna esquerda do cabeçalho, junto ao título e subtítulo.
+- [x] Navegação Arquivados/Voltar ao Inbox movida para dentro do card de filtros, no grupo de visualização.
+- [x] Alternância preserva a lógica existente de exibir feedbacks arquivados ou ativos; filtros de sentimento, canal e pesquisa permanecem disponíveis.
+- [x] Grupo de visualização responsivo em telas menores.
+- [x] Validação numérica do ID no handler de arquivamento conferida; expressão regex corrigida para permitir chamada das RPCs.
+- [ ] Validar visualmente em Preview desktop/mobile e testar arquivar/restaurar com usuário editor e usuário sem permissão.
