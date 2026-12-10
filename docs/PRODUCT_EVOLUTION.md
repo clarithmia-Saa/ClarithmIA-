@@ -571,3 +571,14 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 - Comentários promocionais de engajamento artificial não contaminam a inteligência; comentários substantivos só são coletados quando houver acesso legítimo e suporte da plataforma.
 
 **Estado:** regras de produto e diretrizes acima aprovadas para registro no roadmap; nenhuma implementação de código, banco, cron ou notificação é autorizada por esta atualização documental. P1 para retenção, integridade e resistência a picos; P2 para filtros, notificações e painel. Extensões Enterprise permanecem oportunidades comerciais futuras.
+
+
+### Atualização de implementação — retenção Inbox (10/12/2026)
+
+- Migration versionada: `supabase/migrations/20261210010000_inbox_retention_30_90_days.sql`.
+- Aplicada no banco de teste `gzxvyfhaxeyurdkqdvwm` e no banco principal `tawvmtfqvcniaoqovpzq`.
+- Função `public.apply_inbox_retention()` executa redação do conteúdo bruto a partir de 30 dias e expiração da inteligência individual aos 90 dias, sempre calculados a partir de `feedback.received_at`.
+- O job `clarithmia-inbox-retention` foi agendado diariamente às 03:30 UTC via `pg_cron` nos dois bancos.
+- Preservação: mantém o registro base de feedback para evitar cascata em tickets, comentários e atividades; mantém estado, atribuição, prioridade e histórico humano dos tickets; limpa detalhes de atividade derivados, rascunhos de IA não enviados e payloads de sugestões vencidas. Jobs pendentes de feedback já expirado são interrompidos.
+- A função não foi executada manualmente durante a implantação; a primeira execução ocorrerá pelo cron. Portanto, a quantidade de registros efetivamente redigidos ainda não foi validada.
+- Processamento automático de IA continua pendente: a fila existe, mas o acionamento autenticado do worker no Preview ainda não foi validado. Não ativar cron de processamento enquanto o bypass da proteção Vercel e o segredo do worker não estiverem comprovadamente sincronizados.
