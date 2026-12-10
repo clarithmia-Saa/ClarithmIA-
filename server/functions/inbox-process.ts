@@ -127,9 +127,13 @@ export default createHandler({
         failed += 1;
         const message = error instanceof Error ? error.message.slice(0, 500) : 'Unknown AI processing error';
         try {
+          // Failure bookkeeping must still run when the AI request consumed the
+          // handler's main deadline; otherwise the job remains locked until its
+          // four-minute lease expires and the retry is unnecessarily delayed.
+          const recoveryDeadlineAt = Date.now() + 5000;
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/rpc/fail_inbox_ai_job',
             method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
-            body: { p_job_id: job.id, p_error: message }, deadlineAt, log });
+            body: { p_job_id: job.id, p_error: message }, deadlineAt: recoveryDeadlineAt, log });
         } catch (retryError) {
           log.error('inbox.ai.job_retry_schedule_failed', { jobId: job.id, error: retryError instanceof Error ? retryError.message : 'unknown' });
         }
