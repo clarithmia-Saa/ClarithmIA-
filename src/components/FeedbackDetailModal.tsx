@@ -28,6 +28,7 @@ export type FeedbackItem = {
   category: string;
   urgency: string;
   time: string;
+  receivedAt?: string;
   text: string;
   subject?: string;
   metadata?: Record<string, unknown>;
@@ -118,6 +119,7 @@ function FeedbackDetailModal({
   total,
   actions,
   isArchived,
+  archiveError,
   onArchive,
   onChange,
   onClose,
@@ -131,6 +133,7 @@ function FeedbackDetailModal({
   total: number;
   actions: FeedbackActionState;
   isArchived: boolean;
+  archiveError: string | null;
   onArchive: () => void;
   onChange: (patch: Partial<FeedbackActionState>) => void;
   onClose: () => void;
@@ -381,6 +384,17 @@ function FeedbackDetailModal({
             <span className={`fd-chip sentiment ${item.sentiment}`}>{sentimentLabel}</span>
             <span className="fd-chip">{item.category}</span>
           </div>
+          {item.receivedAt && Number.isFinite(new Date(item.receivedAt).getTime()) && (() => {
+            const removalDate = new Date(new Date(item.receivedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
+            const daysLeft = Math.max(0, Math.ceil((removalDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+            const formatted = new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' }).format(removalDate);
+            return <div className="fd-retention-note" title={t.language === 'PT' ? 'Após 30 dias, o conteúdo original é anonimizado; o registro permanece sem dados pessoais.' : 'After 30 days, original content is anonymized; the record remains without personal data.'}>
+              <Icon name="clock" size={12} />
+              <span>{t.language === 'PT' ? 'Conteúdo removido em' : 'Content redacted on'} <strong>{formatted}</strong></span>
+              <span className="fd-retention-count">{daysLeft === 0 ? (t.language === 'PT' ? 'prazo atingido' : 'due') : (t.language === 'PT' ? `${daysLeft} dias` : `${daysLeft} days`)}</span>
+            </div>;
+          })()}
+          {archiveError && <div className="fd-archive-error" role="alert">{archiveError}</div>}
 
           {statusChips.length > 0 && (
             <div className="fd-status" aria-live="polite">
