@@ -77,7 +77,7 @@
 - [x] Migration `inbox_retention_complete_related_content` aplicada no banco de teste e no principal.
 - [x] Verificação nos dois bancos: rotina inclui `inbox_internal_comments`, `inbox_ticket_comments` e expiração de respostas aos 90 dias.
 - [x] Cron diário de retenção continua ativo em ambos (`03:30 UTC`).
-- [ ] Arquivamento manual com expiração máxima de 90 dias ainda não implementado.
+- [x] Arquivamento manual com expiração máxima de 90 dias implementado posteriormente; ver seção “Arquivamento — implementação de backend 10/12/2026”.
 - [ ] Testes de retenção com dados controlados e verificação de notificações ainda pendentes.
 
 ## Arquivamento — implementação de backend 10/12/2026
@@ -114,3 +114,35 @@
 - [x] Grupo Visualização redesenhado como faixa compacta com rótulo à esquerda e controle de alternância à direita.
 - [x] Estados ativo/inativo, hover e foco visível diferenciados sem transformar o controle em um botão largo isolado.
 - [ ] Conferir visualmente no Preview em larguras mobile e desktop.
+
+
+## Consolidação de estado e validação — 10/12/2026 13:21 BRT
+
+Esta seção prevalece sobre itens antigos contraditórios acima.
+
+### Confirmado nesta conferência
+- [x] Branch de trabalho continua sendo `test/vercel-multitenant`.
+- [x] Refinamento visual de contador e alternador Arquivados foi publicado em Preview; deployment do commit `5ef503d1ef3483dff87471b66a138a3ef30a1cbc` está READY.
+- [x] Atualização documental no commit `8d33c94146bf750ace44803f95c7687564f601ad` também tem deployment Preview READY.
+- [x] RPCs `archive_inbox_feedback` e `unarchive_inbox_feedback` existem nos dois bancos; são SECURITY INVOKER, exigem usuário autenticado e papel editor na organização.
+- [x] A rotina `apply_inbox_retention()` existe nos dois bancos e inclui redação do feedback aos 30 dias, inteligência/comentários/respostas aos 90 dias e expiração do arquivamento.
+- [x] Cron diário `clarithmia-inbox-retention` está ativo nos dois bancos (03:30 UTC). Última execução consultada no teste: succeeded.
+- [x] Banco de teste contém 71 feedbacks, nenhum com idade superior a 30 dias na consulta; não há registros naturais elegíveis para provar a redação por idade.
+- [x] Banco principal não contém feedbacks no momento da consulta.
+- [x] No banco de teste, as duas associações organizacionais existentes têm papel admin; não foi identificado usuário editor ou membro sem permissão para teste end-to-end. Não simular identidades nem alterar papéis reais para forçar um teste.
+- [x] O worker automático permanece ativo apenas no banco de teste. O banco principal não tem cron de IA e não deve ser ativado até existir Vault e endpoint/credenciais próprios e isolados.
+- [x] A tabela genérica `notifications` existe, mas esta conferência não confirmou um fluxo específico de notificações de retenção nem política anti-spam.
+
+### Pendências reais — não marcar como concluídas sem prova
+- [ ] Teste end-to-end de arquivar/restaurar no Preview com sessão real de editor.
+- [ ] Teste negativo com usuário autenticado sem papel editor, confirmando erro de autorização.
+- [ ] Testes controlados e reversíveis dos limites de 30/90 dias, incluindo comentários, tickets, rascunhos e dados derivados. Os dados atuais não oferecem amostras naturais vencidas.
+- [ ] Implementar/confirmar desenho de notificações de retenção com deduplicação e frequência limitada; a existência da tabela notifications, isoladamente, não prova esse fluxo.
+- [ ] Validar visualmente o último refinamento em viewport mobile e desktop autenticados.
+- [ ] Preparar ativação do worker no banco principal somente após provisionamento independente de Vault, URL e segredos, seguido de smoke test isolado.
+
+### Segurança e escopo
+- Não foram alterados dados de feedback, papéis de usuários, cron, Vault ou configurações Production durante esta conferência.
+- Não foram executados testes destrutivos nem criados usuários artificiais.
+- Não ativar o worker no banco principal nem reutilizar segredos do Preview.
+- Manter o teto de 12 funções serverless; o worker segue na API centralizada.
