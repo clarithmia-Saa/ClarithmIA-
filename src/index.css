@@ -818,6 +818,10 @@ em { color: #7fede0; font-style: normal; }
 .fd-head-title h2 { color: #f8fafc; font-size: 16px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .fd-head-title span { color: #64748b; font-size: 12px; }
 .fd-head-actions { display: flex; gap: 2px; }
+.fd-archive-btn { border-color: rgba(148,163,184,.16); color: #9aabb5; margin-right: 3px; }
+.fd-archive-btn:hover:not(:disabled) { background: rgba(148,163,184,.1); border-color: rgba(148,163,184,.32); color: #e2e8f0; }
+.fd-archive-btn.active { background: rgba(126,229,211,.09); border-color: rgba(126,229,211,.28); color: #8fe2d1; }
+
 .fd-body { display: block; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; padding: 22px 22px 36px; -webkit-overflow-scrolling: touch; scrollbar-gutter: stable; touch-action: pan-y; }
 .fd-body > * { flex-shrink: 0; }
 .fd-body > * + * { margin-top: 22px; }
