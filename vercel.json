@@ -12,7 +12,8 @@
   ],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "server/**/*.ts"
+      "includeFiles": "server/**/*.ts",
+      "maxDuration": 60
     }
   }
 }
