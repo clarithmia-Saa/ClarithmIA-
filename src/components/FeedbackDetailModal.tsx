@@ -353,6 +353,15 @@ function FeedbackDetailModal({
             <button type="button" className="fd-icon-btn" aria-label={d.next} disabled={!onNext} onClick={() => { onNext?.(); bodyRef.current?.scrollTo(0, 0); }}>
               <Icon name="chevronRight" size={18} />
             </button>
+            <button
+              type="button"
+              className={`fd-icon-btn fd-archive-btn ${isArchived ? 'active' : ''}`}
+              aria-label={isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
+              title={isArchived ? (t.language === 'PT' ? 'Restaurar feedback' : 'Restore feedback') : (t.language === 'PT' ? 'Arquivar feedback' : 'Archive feedback')}
+              onClick={onArchive}
+            >
+              <Icon name={isArchived ? 'rotate' : 'inbox'} size={16} />
+            </button>
             <button type="button" className="fd-icon-btn" aria-label={d.close} onClick={onClose}>
               <Icon name="x" size={18} />
             </button>
@@ -448,10 +457,6 @@ function FeedbackDetailModal({
           <section className="fd-section">
             <h3>{d.quickActions}</h3>
             <div className="fd-actions">
-              <button type="button" className={`fd-action ${isArchived ? "done" : ""}`} onClick={onArchive}>
-                <Icon name="inbox" size={16} />
-                {isArchived ? (t.language === "PT" ? "Restaurar do arquivo" : "Restore from archive") : (t.language === "PT" ? "Arquivar feedback" : "Archive feedback")}
-              </button>
               <button type="button" className={`fd-action primary ${actions.ticket ? 'done' : ''}`} onClick={createTicket} disabled={Boolean(actions.ticket) || !ticketEligible || creatingTicket}>
                 <Icon name={actions.ticket ? 'check' : 'ticket'} size={16} />
                 {actions.ticket ? d.status.ticket.replace('{id}', actions.ticket) : creatingTicket ? (t.language === 'PT' ? 'Criando…' : 'Creating…') : d.actions.ticket}
