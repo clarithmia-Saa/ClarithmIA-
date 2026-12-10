@@ -109,6 +109,8 @@ function InboxView({
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
+  const [showArchived, setShowArchived] = useState(false);
 
   const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -150,9 +152,10 @@ function InboxView({
       if (!active || error || !memberships || memberships.length !== 1) return;
       const orgId = memberships[0].organization_id as string;
       setOrganizationId(orgId);
-      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state').select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved').eq('organization_id', orgId);
+      const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state').select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved,is_archived').eq('organization_id', orgId);
       if (!active || stateError || !rows) return;
       const restored: ActionsMap = {};
+      setArchivedIds(new Set(rows.filter((row) => row.is_archived === true).map((row) => String(row.feedback_id))));
       for (const row of rows) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
       onActionsChange(() => restored);
     })();
@@ -167,12 +170,13 @@ function InboxView({
         .map((fb, originalIndex) => ({ fb, originalIndex }))
         .filter(
           ({ fb }) =>
+            (showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))) &&
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
             (channelFilter === 'all' || fb.source === channelFilter) &&
             (!searchQuery.trim() || [fb.author, fb.handle, fb.text, fb.category, fb.source, fb.channel, fb.analysis?.summary, ...(fb.analysis?.topics ?? [])]
               .some((value) => String(value ?? '').toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
         ),
-    [feedbacks, sentimentFilter, channelFilter, searchQuery],
+    [feedbacks, sentimentFilter, channelFilter, searchQuery, archivedIds, showArchived],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
@@ -203,6 +207,15 @@ function InboxView({
 
   const closeDetail = useCallback(() => setSelected(null), []);
 
+  async function toggleArchive(feedbackId: string, archived: boolean) {
+    if (!organizationId || !/^\\d+$/.test(feedbackId)) return;
+    const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', { p_organization_id: organizationId, p_feedback_id: Number(feedbackId) });
+    if (error) { setLoadError(t.language === 'PT' ? 'Não foi possível atualizar o arquivamento. Tente novamente.' : 'Could not update archive status. Please try again.'); return; }
+    setArchivedIds((previous) => { const next = new Set(previous); if (archived) next.delete(feedbackId); else next.add(feedbackId); return next; });
+    setSelected(null);
+    void loadFeedbacks();
+  }
+
   const selectedPos = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
   const prevEntry = selectedPos > 0 ? filtered[selectedPos - 1] : null;
   const nextEntry = selectedPos >= 0 && selectedPos < filtered.length - 1 ? filtered[selectedPos + 1] : null;
@@ -228,7 +241,12 @@ function InboxView({
           <h1 className="inbox-title">{t.inbox.title}</h1>
           <p className="inbox-subtitle">{t.inbox.subtitle}</p>
         </div>
-        <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
+        <div className="inbox-header-tools">
+          <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
+          <button type="button" className={`inbox-archive-toggle ${showArchived ? "active" : ""}`} aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
+            <Icon name="inbox" size={13} /> {showArchived ? (t.language === "PT" ? "Voltar ao Inbox" : "Back to Inbox") : (t.language === "PT" ? "Arquivados" : "Archived")}
+          </button>
+        </div>
       </div>
 
       <div className="inbox-filters">
@@ -336,6 +354,8 @@ function InboxView({
           position={selectedPos + 1}
           total={filtered.length}
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
+          isArchived={selectedItem.id ? archivedIds.has(selectedItem.id) : false}
+          onArchive={() => { if (selectedItem.id) void toggleArchive(selectedItem.id, archivedIds.has(selectedItem.id)); }}
           onChange={(patch) => { if (selectedItem.id) void patchActions(selectedItem.id, patch); }}
           onClose={closeDetail}
           onPrev={prevEntry ? () => setSelected(prevEntry.originalIndex) : null}
