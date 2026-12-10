@@ -208,7 +208,7 @@ function InboxView({
   const closeDetail = useCallback(() => setSelected(null), []);
 
   async function toggleArchive(feedbackId: string, archived: boolean) {
-    if (!organizationId || !/^\\d+$/.test(feedbackId)) return;
+    if (!organizationId || !/^\d+$/.test(feedbackId)) return;
     const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', { p_organization_id: organizationId, p_feedback_id: Number(feedbackId) });
     if (error) { setLoadError(t.language === 'PT' ? 'Não foi possível atualizar o arquivamento. Tente novamente.' : 'Could not update archive status. Please try again.'); return; }
     setArchivedIds((previous) => { const next = new Set(previous); if (archived) next.delete(feedbackId); else next.add(feedbackId); return next; });
