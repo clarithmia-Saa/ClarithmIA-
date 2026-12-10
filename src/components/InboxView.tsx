@@ -111,6 +111,7 @@ function InboxView({
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
+  const [archiveExpiries, setArchiveExpiries] = useState<Record<string, string>>({});
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [archivePending, setArchivePending] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -125,7 +126,7 @@ function InboxView({
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
       const payload = await response.json() as {
-        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
+        feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; receivedAt?: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails }>;
         pagination?: { nextOffset: number | null }; error?: { message?: string };
       };
       if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
@@ -135,7 +136,7 @@ function InboxView({
         sentiment: item.sentiment === 'critical' ? 'negative' : item.sentiment, category: item.category,
         urgency: item.urgency,
         time: new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.createdAt)),
-        receivedAt: item.createdAt,
+        receivedAt: item.receivedAt || item.createdAt,
         text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
         analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons, model: item.analysisModel, schemaVersion: item.analysisSchemaVersion, details: item.analysisDetails },
       } as FeedbackItem));
@@ -162,12 +163,13 @@ function InboxView({
       if (membershipError) throw membershipError;
       if (!membership) throw new Error(t.language === 'PT' ? 'Você não tem acesso a este Workspace.' : 'You do not have access to this Workspace.');
       const { data: rows, error: stateError } = await supabase.from('inbox_feedback_state')
-        .select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved,is_archived')
+        .select('feedback_id,assigned_team,ticket_reference,is_escalated,is_roadmap,is_resolved,is_archived,archive_expires_at')
         .eq('organization_id', organizationId);
       if (stateError) throw stateError;
       if (!active) return;
       const restored: ActionsMap = {};
       setArchivedIds(new Set((rows ?? []).filter((row) => row.is_archived === true).map((row) => String(row.feedback_id))));
+      setArchiveExpiries(Object.fromEntries((rows ?? []).filter((row) => row.archive_expires_at).map((row) => [String(row.feedback_id), String(row.archive_expires_at)])));
       for (const row of rows ?? []) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
       onActionsChange(() => restored);
       setLoadError(null);
@@ -239,7 +241,7 @@ function InboxView({
       setArchivePending(false);
       return;
     }
-    const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', {
+    const { data: archiveResult, error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', {
       p_organization_id: organizationId, p_feedback_id: numericId,
     });
     if (error) {
@@ -256,6 +258,9 @@ function InboxView({
       return;
     }
     setArchivedIds((previous) => { const next = new Set(previous); if (archived) next.delete(feedbackId); else next.add(feedbackId); return next; });
+    if (!archived && archiveResult && typeof archiveResult === 'object' && 'expires_at' in archiveResult && typeof archiveResult.expires_at === 'string') {
+      setArchiveExpiries((previous) => ({ ...previous, [feedbackId]: archiveResult.expires_at as string }));
+    }
     setSelected(null);
     setArchiveError(null);
     setArchivePending(false);
@@ -401,6 +406,7 @@ function InboxView({
           total={filtered.length}
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
           isArchived={selectedItem.id ? archivedIds.has(selectedItem.id) : false}
+          archiveExpiresAt={selectedItem.id ? archiveExpiries[selectedItem.id] ?? null : null}
           archiveError={archiveError}
           archivePending={archivePending}
           onArchive={() => { if (selectedItem.id) void toggleArchive(selectedItem.id, archivedIds.has(selectedItem.id)); }}
