@@ -174,3 +174,11 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [x] Constraint consultada novamente nos dois bancos e confirmada com os oito eventos permitidos.
 - [x] Indicador de retenção reorganizado em grade: ícone à esquerda, data alinhada à direita e nome do prazo em linha própria; contador permanece compacto.
 - [ ] Aguardar Preview READY e validar arquivar/restaurar com sessão autenticada. A validação estrutural da constraint não substitui teste end-to-end.
+
+
+## Ajuste responsivo do aviso de retenção — 10/12/2026
+
+- [x] Reposicionado o aviso de remoção para a mesma faixa dos filtros de fonte, sentimento e categoria.
+- [x] Ícone integrado ao texto: “Conteúdo removido” / “em [data]”.
+- [x] Faixa com quebra automática e sem divisória visível; filtros e aviso passam para novas linhas quando a largura disponível não comporta ambos, evitando sobreposição.
+- [ ] Validar visualmente no Preview em larguras mobile e desktop.
