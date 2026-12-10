@@ -403,7 +403,7 @@ function FeedbackDetailModal({
                 ? (t.language === 'PT' ? 'Prazo de 90 dias contado desde o primeiro arquivamento. Restaurar não reinicia o prazo.' : '90-day period counted from first archive. Restoring does not reset it.')
                 : (t.language === 'PT' ? 'O conteúdo original é anonimizado 30 dias após o recebimento.' : 'Original content is anonymized 30 days after receipt.');
               return <div className={`fd-retention-note${isArchived ? ' is-archived' : ''}`} title={title} aria-live="polite">
-                <Icon name={isArchived ? 'inbox' : 'fileText'} size={13} />
+                <Icon name={isArchived ? 'archive' : 'fileText'} size={13} />
                 <span className="fd-retention-copy">
                   <span>{label}</span>
                   <strong>{t.language === 'PT' ? 'em' : 'on'} {formatted}</strong>
