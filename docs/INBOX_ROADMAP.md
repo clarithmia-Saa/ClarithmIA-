@@ -146,3 +146,11 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - Não foram executados testes destrutivos nem criados usuários artificiais.
 - Não ativar o worker no banco principal nem reutilizar segredos do Preview.
 - Manter o teto de 12 funções serverless; o worker segue na API centralizada.
+
+
+## Ação discreta de arquivamento nos detalhes — 10/12/2026
+
+- [x] A ação Arquivar/Restaurar foi movida para o cabeçalho dos detalhes, junto aos controles de navegação e fechamento, como botão compacto com ícone e tooltip/aria-label.
+- [x] O botão reflete o estado atual: arquivar na Inbox e restaurar na visualização de Arquivados.
+- [x] Removida a ação duplicada e mais proeminente da grade de Ações rápidas.
+- [ ] Validar visualmente e funcionalmente no Preview com sessão autenticada.
