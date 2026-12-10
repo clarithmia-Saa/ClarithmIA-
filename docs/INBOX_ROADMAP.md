@@ -43,8 +43,11 @@
 - [x] Rotina `apply_inbox_retention()` ampliada nos dois bancos: redige comentários internos e de tickets aos 90 dias, limpa snapshots/corpos de respostas e dados de entrega, além de sugestões e inteligência derivada.
 - [x] Preservada a linha relacional do feedback após 30 dias para não apagar tickets/histórico; o conteúdo original e identificadores diretos são redigidos.
 - [ ] Validar com registros de teste controlados os casos-limite de 30/90 dias e todos os dados derivados, antes de declarar retenção encerrada.
-- [ ] Implementar arquivamento somente por solicitação do usuário, com limite máximo de 90 dias e expiração automática; `inbox_feedback_state` ainda não tem `archived_at`/`archive_expires_at` nem ação de arquivar na interface.
-- [ ] Validar notificações de retenção sem spam e a idempotência da rotina.
+- [x] Backend de arquivamento aplicado nos dois bancos: `is_archived`, `archived_at`, `archive_expires_at`, constraint de no máximo 90 dias, índice de expiração e RPCs autenticadas `archive_inbox_feedback`/`unarchive_inbox_feedback` com verificação de papel editor.
+- [x] Rotina diária de retenção desfaz o estado de arquivado ao atingir `archive_expires_at`, sem apagar o feedback ou suas relações.
+- [ ] Integrar as RPCs à interface: ação arquivar/restaurar, ocultar arquivados da lista padrão e oferecer filtro/visão de arquivados.
+- [ ] Validar com registros controlados os limites de 30/90 dias e idempotência da rotina.
+- [ ] Validar notificações de retenção sem spam.
 
 ### Bloco C — sincronização operacional principal
 - [ ] Provisionar segredos próprios no Vault principal e URL de worker apontando para deployment/ambiente ligado ao banco principal, com isolamento de credenciais e autorização explícita do ambiente.
@@ -75,6 +78,14 @@
 - [x] Cron diário de retenção continua ativo em ambos (`03:30 UTC`).
 - [ ] Arquivamento manual com expiração máxima de 90 dias ainda não implementado.
 - [ ] Testes de retenção com dados controlados e verificação de notificações ainda pendentes.
+
+## Arquivamento — implementação de backend 10/12/2026
+
+- [x] Colunas e constraint de arquivamento aplicadas no teste e principal.
+- [x] RPCs autenticadas para arquivar/restaurar; autorização exige papel `editor` na organização e valida pertencimento do feedback.
+- [x] Expiração automática conectada à rotina diária, com restauração do estado ao completar 90 dias.
+- [x] Verificação estrutural nos dois bancos: 3 colunas, 2 RPCs, rotina com hook de expiração e cron de retenção ativo.
+- [ ] Interface ainda não conectada às RPCs; não considerar arquivamento funcional ao usuário até integrar e testar o fluxo completo.
 
 ## Registro de 10/12/2026
 
