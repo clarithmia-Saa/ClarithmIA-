@@ -165,3 +165,12 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [x] Texto esclarece que o conteúdo é anonimizado; o registro operacional não é fisicamente excluído nessa etapa.
 - [ ] Testar arquivar/restaurar com sessão autenticada no Preview; confirmar o caso de papel sem permissão.
 - [ ] Verificar visualmente o indicador em mobile e desktop.
+
+
+## Correção do histórico de arquivamento e layout da retenção — 10/12/2026 13:55 BRT
+
+- [x] Causa confirmada nos dois bancos: as RPCs gravavam `feedback_archived` e `feedback_unarchived`, mas a constraint `inbox_activity_event_type_check` aceitava somente seis eventos anteriores.
+- [x] Migration `inbox_activity_archive_event_types` criada na branch e aplicada nos bancos de teste e principal; agora a constraint aceita os dois eventos de arquivamento, sem alterar autorização SECURITY INVOKER ou regras de papel.
+- [x] Constraint consultada novamente nos dois bancos e confirmada com os oito eventos permitidos.
+- [x] Indicador de retenção reorganizado em grade: ícone à esquerda, data alinhada à direita e nome do prazo em linha própria; contador permanece compacto.
+- [ ] Aguardar Preview READY e validar arquivar/restaurar com sessão autenticada. A validação estrutural da constraint não substitui teste end-to-end.
