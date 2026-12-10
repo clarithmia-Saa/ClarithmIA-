@@ -4489,9 +4489,11 @@ select.clarithmia-select option {
 
 .fd-classification-row { align-items:flex-start; display:flex; flex-wrap:wrap; gap:10px 14px; min-width:0; }
 .fd-classification-row .fd-chips { flex:1 1 190px; min-width:0; }
-.fd-retention-note { align-items:flex-start; color:#82939b; display:flex; flex:0 1 158px; font-size:10px; gap:7px; line-height:1.45; margin-left:auto; min-width:132px; }
+.fd-retention-note { align-items:flex-start; color:#82939b; display:flex; flex:0 1 190px; font-size:10px; gap:7px; line-height:1.45; margin-left:auto; min-width:132px; }
 .fd-retention-note > svg { color:#8fa4aa; flex:0 0 auto; margin-top:1px; }
-.fd-retention-copy { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
+.fd-retention-copy { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
 .fd-retention-note strong { color:#b8c7cb; display:block; font-weight:650; }
-.fd-retention-count { align-self:flex-start; background:rgba(148,163,184,.08); border:1px solid rgba(148,163,184,.13); border-radius:99px; color:#9eafb5; font-size:9px; margin-top:3px; padding:2px 7px; white-space:nowrap; }
+.fd-retention-note.is-archived, .fd-retention-note.is-archived > svg, .fd-retention-note.is-archived strong { color:#e6b94f; }
+.fd-retention-count { align-self:flex-start; background:rgba(148,163,184,.08); border:1px solid rgba(148,163,184,.13); border-radius:99px; color:#9eafb5; flex:0 0 auto; font-size:9px; margin-top:3px; padding:2px 7px; white-space:nowrap; }
+.fd-retention-count.is-archived { background:rgba(230,185,79,.09); border-color:rgba(230,185,79,.25); color:#e6b94f; }
 .fd-archive-error { background:rgba(194,82,82,.09); border:1px solid rgba(214,112,112,.25); border-radius:9px; color:#e4aaa7; font-size:11px; line-height:1.5; padding:9px 11px; }
