@@ -476,7 +476,7 @@ function safeAnalysisText(value: unknown, fallback: string, max = 500): string {
   return text;
 }
 
-function normalizeAnalysis(raw: Record<string, unknown>, model: string, processingMs: number, safe: ReturnType<typeof safeFeedbackInput>): AiAnalysis {
+function normalizeAnalysis(raw: Record<string, unknown>, model: string, processingMs: number, safe: ReturnType<typeof safeFeedbackInput>, outputLanguage: 'pt' | 'en' = 'en'): AiAnalysis {
   const sentimentRaw = record(raw.sentiment);
   const urgencyRaw = record(raw.urgency);
   const score = clamp(sentimentRaw.score, -1, 1, 0);
@@ -534,7 +534,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
   const urgencyReasons = urgencySupported
     ? asStringArray(urgencyRaw.reasons, 6).filter((entry) => !hasCrossRecordClaim(entry))
     : proposedUrgencyScore >= 35
-      ? ['Urgency indeterminate; no exact source evidence supports the proposed operational severity.']
+      ? [outputLanguage === 'pt' ? 'Urgência indeterminada; não há evidência exata no texto que sustente a gravidade operacional proposta.' : 'Urgency indeterminate; no exact source evidence supports the proposed operational severity.']
       : asStringArray(urgencyRaw.reasons, 6).filter((entry) => !hasCrossRecordClaim(entry));
 
   const normalizedText = normalizedEvidenceText([safe.subject ?? '', safe.text].join(' '));
@@ -554,7 +554,7 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
     ...(!semanticAmbiguous && calibratedConfidence < rawConfidence ? ['Overall confidence was capped because this record contains limited context or incomplete source content; sentiment confidence may be higher than confidence in intent, cause or impact.'] : []),
   ];
   const calibratedDetails = confidenceNotes.length ? { ...(details ?? {}), confidenceNotes } : details;
-  const summary = safeAnalysisText(raw.summary, 'Insufficient information for a reliable summary.', 500);
+  const summary = safeAnalysisText(raw.summary, outputLanguage === 'pt' ? 'Informações insuficientes para um resumo confiável.' : 'Insufficient information for a reliable summary.', 500);
   return {
     model,
     schemaVersion: SCHEMA_VERSION,
@@ -564,17 +564,18 @@ function normalizeAnalysis(raw: Record<string, unknown>, model: string, processi
     topics: asStringArray(raw.topics).filter((entry) => !hasCrossRecordClaim(entry)),
     urgency: { score: urgencyScore, level, inboxLevel: level === 'critical' || level === 'high' ? 'high' : level === 'medium' ? 'medium' : 'low', reasons: urgencyReasons },
     confidence: calibratedConfidence,
-    summary: safe.textTruncated || safe.subjectTruncated ? 'Partial analysis: the source text was truncated at the 4,000-character limit. ' + summary : summary,
+    summary: safe.textTruncated || safe.subjectTruncated ? (outputLanguage === 'pt' ? 'Análise parcial: o texto de origem foi limitado a 4.000 caracteres. ' : 'Partial analysis: the source text was truncated at the 4,000-character limit. ') + summary : summary,
     processedAt: new Date().toISOString(),
     processingMs,
   };
 }
 
-export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt: number, organizationId?: string): Promise<AiAnalysis> {
+export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt: number, organizationId?: string, outputLanguage: 'pt' | 'en' = 'en'): Promise<AiAnalysis> {
   const started = Date.now();
   const safe = safeFeedbackInput(item);
   const prompt = [
     'Analyze this customer feedback. Return ONLY one JSON object with this shape:',
+    outputLanguage === 'pt' ? 'Language consistency: write every human-readable analysis value in Brazilian Portuguese, including summary, category, topics, urgency reasons, semantic context, intent explanations, causes, impact, recommendations and confidence notes. Do not mix Portuguese and English. Keep only schema enum values and exact evidence quotations in the original language.' : 'Language consistency: write every human-readable analysis value in English. Do not mix languages. Keep only schema enum values and exact evidence quotations in the original language.',
     '{"sentiment":{"label":"positive|neutral|negative|mixed","score":-1 to 1},"sentimentEvidence":["exact short quote"],"sentimentAspects":[{"aspect":"specific aspect","sentiment":"positive|negative|neutral","evidence":["exact short quote"]}],"category":"short category","topics":["topic"],"urgency":{"score":0 to 100,"level":"low|medium|high|critical","evidence":["exact short quote supporting operational severity"],"reasons":["evidence-based reason"]},"confidence":0 to 1,"summary":"one or two sentence summary","semanticContext":{"domain":"specific domain or unknown","interpretation":"meaning of the key terms in this exact context","ambiguousTerms":["term"],"confidence":0 to 1},"details":{"intent":{"label":"complaint|question|praise|feature_request|cancellation|other","confidence":0 to 1,"evidence":["short quote"]},"emotionalIntensity":0 to 100,"rootCause":{"hypothesis":"hypothesis or empty string","contributingFactors":[],"evidence":[],"needsInvestigation":true},"impact":{"experience":"...","retention":"...","reputation":"...","operations":"...","confidence":0 to 1,"evidence":[]},"recommendations":[{"action":"create_ticket|assign_team|escalate|add_to_roadmap|draft_reply|investigate|monitor","title":"...","rationale":"...","evidence":[]}],"confidenceNotes":[]}}',
     'Single-record isolation: this request contains exactly one feedback record. Never mention another feedback ID, workspace history, previous classification, frequency, trends, related records or patterns. Do not populate relatedPatterns. Never claim to have queried the workspace.',
     'Evidence rules: evidence arrays must contain exact short excerpts copied only from this record text or subject; never use channel, source, rating, language, IDs or other metadata as quoted evidence, and never paraphrase evidence. If no exact excerpt supports a claim, omit that claim or leave its field empty. Separate direct observations, interpretations, hypotheses and recommendations. Every factual claim about this record must be supported by its supplied text or metadata; use short evidence snippets where useful. Do not turn a perceived cause into a proven cause: for example, “lag atrapalhou” does not prove lag caused a loss. Mark possible causes explicitly as hypotheses and include at most two only when they are plausible and useful to investigate. Do not invent technical details or list generic possibilities. A short generic compliment indicates positive sentiment but does not reveal what specifically was liked; do not add speculative explanations such as fandom, community presence or implicit invitations. Do not infer audience-wide sentiment, social proof, engagement, retention loss, churn, recurrence or future behavior from an isolated comment.',
@@ -597,7 +598,7 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
   const analysisSourceChars = JSON.stringify(safe).length;
   const analysisTokenBudget = Math.min(2600, Math.max(1800, Math.ceil(analysisSourceChars / 7) + 1500));
   const result = await generate(prompt, true, deadlineAt, true, { maxCompletionTokens: analysisTokenBudget }, organizationId);
-  return normalizeAnalysis(parseJson(result.text), result.provider + '/' + result.model, Date.now() - started, safe);
+  return normalizeAnalysis(parseJson(result.text), result.provider + '/' + result.model, Date.now() - started, safe, outputLanguage);
 }
 
 type DirectBatchItem = { number: number; text: string };
