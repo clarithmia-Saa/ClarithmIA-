@@ -240,8 +240,8 @@ function InboxView({
           <p className="panel-kicker"><Icon name="inbox" size={13} /> {t.dashboard.workspace}</p>
           <h1 className="inbox-title">{t.inbox.title}</h1>
           <p className="inbox-subtitle">{t.inbox.subtitle}</p>
+          <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
         </div>
-        <span className="inbox-count">{t.inbox.resultsCount(filtered.length)}</span>
       </div>
 
       <div className="inbox-filters">
