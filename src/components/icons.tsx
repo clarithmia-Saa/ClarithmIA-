@@ -5,7 +5,7 @@ export type IconName =
   | 'inbox' | 'sliders' | 'appWindow' | 'heart' | 'minus' | 'zap' | 'lifeBuoy'
   | 'lock' | 'eye' | 'eyeOff' | 'chevronLeft' | 'chevronRight' | 'ticket' | 'userPlus'
   | 'alert' | 'flag' | 'reply' | 'checkCircle' | 'rotate' | 'sparkles' | 'users'
-  | 'send' | 'search' | 'chevronDown' | 'grid' | 'layout' | 'fileText' | 'card' | 'building' | 'arrowRight' | 'arrowUp' | 'logOut' | 'copy';
+  | 'send' | 'search' | 'chevronDown' | 'grid' | 'layout' | 'fileText' | 'archive' | 'card' | 'building' | 'arrowRight' | 'arrowUp' | 'logOut' | 'copy';
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -186,6 +186,13 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
       <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M4 9h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+      <path d="M9 13h6" />
     </>
   ),
   card: (
