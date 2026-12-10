@@ -106,3 +106,11 @@
 - [x] Grupo de visualização responsivo em telas menores.
 - [x] Validação numérica do ID no handler de arquivamento conferida; expressão regex corrigida para permitir chamada das RPCs.
 - [ ] Validar visualmente em Preview desktop/mobile e testar arquivar/restaurar com usuário editor e usuário sem permissão.
+
+
+## Refinamento visual do Inbox mobile — 10/12/2026
+
+- [x] Aumentado o respiro entre subtítulo e contador de feedbacks, preservando a proximidade com o cabeçalho.
+- [x] Grupo Visualização redesenhado como faixa compacta com rótulo à esquerda e controle de alternância à direita.
+- [x] Estados ativo/inativo, hover e foco visível diferenciados sem transformar o controle em um botão largo isolado.
+- [ ] Conferir visualmente no Preview em larguras mobile e desktop.
