@@ -45,7 +45,8 @@
 - [ ] Validar com registros de teste controlados os casos-limite de 30/90 dias e todos os dados derivados, antes de declarar retenção encerrada.
 - [x] Backend de arquivamento aplicado nos dois bancos: `is_archived`, `archived_at`, `archive_expires_at`, constraint de no máximo 90 dias, índice de expiração e RPCs autenticadas `archive_inbox_feedback`/`unarchive_inbox_feedback` com verificação de papel editor.
 - [x] Rotina diária de retenção desfaz o estado de arquivado ao atingir `archive_expires_at`, sem apagar o feedback ou suas relações.
-- [ ] Integrar as RPCs à interface: ação arquivar/restaurar, ocultar arquivados da lista padrão e oferecer filtro/visão de arquivados.
+- [x] Integrar as RPCs à interface: ação arquivar/restaurar nos detalhes, ocultar arquivados da lista padrão e alternar para a visão de arquivados pelo botão junto ao contador de feedbacks.
+- [ ] Validar fluxo completo com usuário editor e usuário sem permissão, inclusive estados vazios e troca entre Inbox/Arquivados.
 - [ ] Validar com registros controlados os limites de 30/90 dias e idempotência da rotina.
 - [ ] Validar notificações de retenção sem spam.
 
@@ -85,7 +86,8 @@
 - [x] RPCs autenticadas para arquivar/restaurar; autorização exige papel `editor` na organização e valida pertencimento do feedback.
 - [x] Expiração automática conectada à rotina diária, com restauração do estado ao completar 90 dias.
 - [x] Verificação estrutural nos dois bancos: 3 colunas, 2 RPCs, rotina com hook de expiração e cron de retenção ativo.
-- [ ] Interface ainda não conectada às RPCs; não considerar arquivamento funcional ao usuário até integrar e testar o fluxo completo.
+- [x] Interface conectada às RPCs: botão Arquivados junto ao contador, filtro de listagem e ações Arquivar/Restaurar nos detalhes.
+- [ ] Teste end-to-end no Preview com autenticação e permissões reais ainda pendente.
 
 ## Registro de 10/12/2026
 
