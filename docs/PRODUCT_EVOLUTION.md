@@ -598,3 +598,23 @@ O pipeline atual `clarithmia-sim-1` é um classificador heurístico determiníst
 - Verificação posterior (2026-12-10): deployment da branch no commit f354aab8 está READY e a URL alias oficial da branch responde 405 em GET, confirmando que a rota está publicada e que o Vercel MCP consegue acessá-la via share-link temporário. Isso não valida POST nem a autenticação do worker.
 - A consulta ao Vault confirma somente os segredos inbox_worker_secret e inbox_worker_url; não há segredo de bypass registrado. O último teste pg_net recebeu HTTP 401 Protected deployment. A criação/rotação e sincronização de segredos foi bloqueada pelo controle de segurança da ferramenta; nenhum valor foi gravado nem deve ser presumido correto.
 - Situação atual: acionamento automático continua bloqueado pela proteção SSO do Preview até provisionar, de forma coordenada, o bypass Vercel e o bearer do worker nos dois lados. Não criar cron ativo antes de testar POST autenticado.
+
+## 2026-12-10 — Inbox: acionamento recorrente validado
+
+Esta atualização substitui os estados pendentes de acionamento automático registrados acima.
+
+- O cron `clarithmia-inbox-ai-worker` já está **ativo** no banco de teste `gzxvyfhaxeyurdkqdvwm`, com frequência de **1 minuto** (`* * * * *`).
+- O acionador usa `pg_cron` + `pg_net` e lê URL, bearer do worker e bypass exclusivamente do Supabase Vault. A URL aponta para o alias Preview da branch `test/vercel-multitenant`.
+- Os três segredos necessários estão presentes no Vault; seus valores não são registrados nesta documentação.
+- Validação operacional: as 12 respostas HTTP mais recentes do worker foram 200, sem timeout ou erro de transporte. As cinco execuções mais recentes do cron foram `succeeded`.
+- A resposta mais recente do worker confirmou `claimed: 0`, `completed: 0`, `failed: 0`, esperado porque a fila já estava vazia.
+- Fila no momento da verificação: 19 jobs `completed`, nenhum pendente/falho/em processamento. Há 19 sugestões de IA com status `pending`, preservadas para revisão humana; isso não representa jobs de processamento pendentes.
+- O worker reivindica no máximo **1 job por chamada** (`p_limit: 1`); a RPC usa `FOR UPDATE SKIP LOCKED`, lease de 4 minutos e limite de 5 tentativas. O endpoint continua centralizado em `api/index.ts`; nenhuma função serverless adicional foi criada.
+- A RPC de reivindicação não concede execução a `anon` ou `authenticated`; somente `service_role` pode executá-la.
+- O cron de retenção `clarithmia-inbox-retention` segue ativo diariamente às 03:30 UTC.
+
+**Limitação operacional informada:** a cadência atual consome até um job por minuto por chamada. Isso prioriza previsibilidade e baixa concorrência; filas maiores podem levar mais tempo para esvaziar. Ajustar o lote exige reavaliar duração de IA, limites de execução e backpressure antes de elevar concorrência.
+
+**Escopo:** somente banco de teste e Preview da branch. O banco principal não foi alterado nem recebeu cron de IA; a produção permanece deliberadamente desativada até provisionar e validar separadamente `pg_net`, Vault e credenciais Production.
+
+**Estado:** acionamento automático no ambiente de teste validado e ativo. Retenção recorrente também está agendada; a execução efetiva da rotina de retenção ainda precisa de validação de resultado. O Bloco A completo permanece aberto até validar retenção real, retry/idempotência sob falha e teste de carga/backpressure.
