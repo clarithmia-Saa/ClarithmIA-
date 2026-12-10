@@ -4422,3 +4422,9 @@ select.clarithmia-select option {
   border-color: #ffad69;
   color: #fff0df;
 }
+
+/* Inbox archive shortcut — aligned with the feedback counter */
+.inbox-header-tools { align-items: center; display: flex; flex: 0 0 auto; gap: 8px; }
+.inbox-archive-toggle { align-items: center; background: rgba(15,22,25,.88); border: 1px solid #344047; border-radius: 999px; color: #c4d0d4; cursor: pointer; display: inline-flex; font: inherit; font-size: 10px; gap: 6px; justify-content: center; min-height: 34px; padding: 7px 11px; white-space: nowrap; }
+.inbox-archive-toggle:hover, .inbox-archive-toggle.active { border-color: #65d9dc; color: #65d9dc; }
+@media (max-width: 520px) { .inbox-header-tools { align-self: flex-end; flex-direction: column; align-items: flex-end; gap: 7px; } .inbox-archive-toggle { font-size: 9px; min-height: 30px; padding: 6px 9px; } }
