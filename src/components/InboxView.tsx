@@ -112,6 +112,7 @@ function InboxView({
   const [loadingMore, setLoadingMore] = useState(false);
   const [archivedIds, setArchivedIds] = useState<Set<string>>(new Set());
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archivePending, setArchivePending] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
   const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
@@ -224,14 +225,18 @@ function InboxView({
   const closeDetail = useCallback(() => setSelected(null), []);
 
   async function toggleArchive(feedbackId: string, archived: boolean) {
+    if (archivePending) return;
+    setArchivePending(true);
     setArchiveError(null);
     const numericId = Number(feedbackId);
     if (!organizationId) {
       setArchiveError(t.language === 'PT' ? 'Workspace não identificado. Atualize a página e tente novamente.' : 'Workspace not identified. Refresh and try again.');
+      setArchivePending(false);
       return;
     }
     if (!/^\d+$/.test(feedbackId) || !Number.isSafeInteger(numericId) || numericId <= 0) {
       setArchiveError(t.language === 'PT' ? 'Identificador do feedback inválido.' : 'Invalid feedback identifier.');
+      setArchivePending(false);
       return;
     }
     const { error } = await supabase.rpc(archived ? 'unarchive_inbox_feedback' : 'archive_inbox_feedback', {
@@ -247,12 +252,13 @@ function InboxView({
             ? (t.language === 'PT' ? 'Feedback não encontrado neste Workspace ou já não está arquivado.' : 'Feedback not found in this Workspace or is no longer archived.')
             : (t.language === 'PT' ? 'Falha ao arquivar: ' : 'Archive failed: ') + error.message;
       setArchiveError(message);
+      setArchivePending(false);
       return;
     }
     setArchivedIds((previous) => { const next = new Set(previous); if (archived) next.delete(feedbackId); else next.add(feedbackId); return next; });
     setSelected(null);
     setArchiveError(null);
-    void loadFeedbacks();
+    setArchivePending(false);
   }
 
   const selectedPos = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
@@ -396,6 +402,7 @@ function InboxView({
           actions={selectedItem.id ? actions[selectedItem.id] ?? {} : {}}
           isArchived={selectedItem.id ? archivedIds.has(selectedItem.id) : false}
           archiveError={archiveError}
+          archivePending={archivePending}
           onArchive={() => { if (selectedItem.id) void toggleArchive(selectedItem.id, archivedIds.has(selectedItem.id)); }}
           onChange={(patch) => { if (selectedItem.id) void patchActions(selectedItem.id, patch); }}
           onClose={closeDetail}
