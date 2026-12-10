@@ -14,6 +14,31 @@ where a.organization_id = s.organization_id
   and a.feedback_id = s.feedback_id
   and (s.archived_at is null or s.archive_expires_at is null);
 
+
+-- Keep the original archive timestamps even when the daily retention job
+-- automatically returns expired archived items to the normal Inbox view.
+create or replace function public.preserve_inbox_archive_window()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if tg_op = 'UPDATE' and old.archived_at is not null then
+    new.archived_at := old.archived_at;
+    new.archive_expires_at := old.archive_expires_at;
+  elsif new.is_archived and new.archived_at is null then
+    new.archived_at := now();
+    new.archive_expires_at := new.archived_at + interval '90 days';
+  end if;
+  return new;
+end
+$function$;
+
+drop trigger if exists preserve_inbox_archive_window on public.inbox_feedback_state;
+create trigger preserve_inbox_archive_window
+before insert or update on public.inbox_feedback_state
+for each row execute function public.preserve_inbox_archive_window();
+
 create or replace function public.archive_inbox_feedback(p_organization_id text, p_feedback_id bigint)
 returns jsonb
 language plpgsql
