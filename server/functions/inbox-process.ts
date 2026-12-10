@@ -71,7 +71,12 @@ export default createHandler({
           continue;
         }
         const item = normalize(row);
-        const analysis = await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id);
+        const settingsQuery = new URLSearchParams({ organization_id: 'eq.' + job.organization_id, select: 'language', limit: '1' });
+        const workspaceSettings = await fetchJson<Array<{ language?: string }>>({
+          upstream: 'Supabase', url: url + '/rest/v1/organization_settings?' + settingsQuery.toString(), headers, deadlineAt, log,
+        });
+        const outputLanguage = workspaceSettings.data?.[0]?.language === 'pt' ? 'pt' : 'en';
+        const analysis = await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id, outputLanguage);
         await fetchJson({
           upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
           method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
