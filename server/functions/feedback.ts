@@ -80,6 +80,39 @@ export default createHandler({
       query.set('received_at', 'gte.' + new Date(timestamp).toISOString());
     }
 
+    const action = url.searchParams.get('action');
+    const supportedActions = ['ticket', 'reply_saved', 'resolved', 'escalated', 'assigned', 'roadmap'];
+    if (action && !supportedActions.includes(action)) throw badRequest('INVALID_ACTION_FILTER', 'The action filter is invalid.');
+    if (action) {
+      const stateUrl = supabaseUrl + '/rest/v1/inbox_feedback_state?' + new URLSearchParams({
+        organization_id: 'eq.' + identity.orgId,
+        select: 'feedback_id,ticket_reference,assigned_team,is_escalated,is_roadmap,is_resolved',
+      }).toString();
+      const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({
+        upstream: 'Supabase', url: stateUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
+      });
+      let matchingIds: number[] = [];
+      if (action === 'reply_saved') {
+        const replyUrl = supabaseUrl + '/rest/v1/inbox_replies?' + new URLSearchParams({
+          organization_id: 'eq.' + identity.orgId, status: 'eq.draft', reply_type: 'eq.manual', select: 'feedback_id',
+        }).toString();
+        const replyResult = await fetchJson<Array<{ feedback_id: number }>>({
+          upstream: 'Supabase', url: replyUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
+        });
+        matchingIds = [...new Set((replyResult.data ?? []).map(row => Number(row.feedback_id)).filter(Number.isSafeInteger))];
+      } else {
+        matchingIds = (stateResult.data ?? []).filter(row =>
+          action === 'ticket' ? Boolean(row.ticket_reference) :
+          action === 'resolved' ? row.is_resolved === true :
+          action === 'escalated' ? row.is_escalated === true :
+          action === 'assigned' ? Boolean(row.assigned_team) :
+          action === 'roadmap' ? row.is_roadmap === true : false
+        ).map(row => Number(row.feedback_id)).filter(Number.isSafeInteger);
+      }
+      if (matchingIds.length === 0) return { body: { feedbacks: [], pagination: { limit: rawLimit, offset: rawOffset, nextOffset: null, hasMore: false }, persistedTo: 'supabase' } };
+      query.set('id', 'in.(' + matchingIds.join(',') + ')');
+    }
+
     const endpoint = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + query.toString();
     const result = await fetchJson<FeedbackRow[]>({
       upstream: 'Supabase',
