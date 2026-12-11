@@ -308,7 +308,7 @@ describe('Feedback analysis persistent cache integration', () => {
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
         patchCalls += 1;
         row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
-        return jsonResponse(null, 204);
+        return jsonResponse([row]);
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
         providerCalls += 1;
@@ -342,11 +342,11 @@ describe('Feedback analysis persistent cache integration', () => {
       if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') return jsonResponse([row]);
       if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
         row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
-        return jsonResponse(null, 204);
+        return jsonResponse([row]);
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
         providerCalls += 1;
-        return jsonResponse({ candidates: [{ parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] } }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
@@ -374,11 +374,11 @@ describe('Feedback analysis persistent cache integration', () => {
       if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
         assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
         row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
-        return jsonResponse(null, 204);
+        return jsonResponse([row]);
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
         providerCalls += 1;
-        return jsonResponse({ candidates: [{ parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] } }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
