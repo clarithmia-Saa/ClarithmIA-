@@ -103,7 +103,7 @@ function InboxFilterDropdown({ label, value, options, onChange }: {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, [open]);
   return (
-    <div className="inbox-filter-select" ref={root}>
+    <div className={`inbox-filter-select${open ? " is-open" : ""}`} ref={root}>
       <button type="button" className="inbox-filter-trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen((current) => !current)}>
         <span className="inbox-filter-trigger-copy"><small>{label}</small><strong>{selectedOption?.label}</strong></span>
         <span className={'dash-filter-chevron' + (open ? ' open' : '')} aria-hidden="true" />
