@@ -92,6 +92,41 @@ describe('economic feedback triage', () => {
     assert.equal(classifyFeedbackComplexity({ text: 'Gostei, mas talvez o problema continue.' }).complexity, 'standard');
     assert.equal(classifyFeedbackComplexity({ text: 'x'.repeat(1500) }).complexity, 'complex');
   });
+  it('passes the offline PT/EN/ES triage benchmark with conservative risk recall', () => {
+    const cases: Array<{ text: string; rating?: number; expected: 'simple' | 'standard' | 'complex' }> = [
+      { text: 'Adorei o atendimento, obrigado!', rating: 5, expected: 'simple' },
+      { text: 'Excelente produto, muito obrigado.', rating: 5, expected: 'simple' },
+      { text: 'Ótimo suporte!', rating: 5, expected: 'simple' },
+      { text: 'Excellent service, thank you!', rating: 5, expected: 'simple' },
+      { text: 'Love the new design.', rating: 5, expected: 'simple' },
+      { text: 'Great experience!', rating: 4, expected: 'simple' },
+      { text: 'Excelente servicio, muchas gracias!', rating: 5, expected: 'simple' },
+      { text: 'Me encanta esta función.', rating: 5, expected: 'simple' },
+      { text: 'Gostei, mas o preço ainda me preocupa.', rating: 3, expected: 'standard' },
+      { text: 'The app is useful, however login is unreliable.', rating: 3, expected: 'standard' },
+      { text: 'No me gustó la última actualización.', rating: 2, expected: 'standard' },
+      { text: 'Não gostei.', rating: 1, expected: 'standard' },
+      { text: 'Refund requested because the order arrived late.', rating: 2, expected: 'standard' },
+      { text: 'Talvez eu continue usando, ainda não tenho certeza.', expected: 'standard' },
+      { text: 'Customer data breach exposed private records.', expected: 'complex' },
+      { text: 'Dados expostos de todos os usuários.', expected: 'complex' },
+      { text: 'Filtración de datos de clientes.', expected: 'complex' },
+      { text: 'El servicio está caído para todos los usuarios.', expected: 'complex' },
+      { text: 'System outage affecting the entire team.', expected: 'complex' },
+      { text: 'Perda de dados e cobrança indevida para toda a equipe.', expected: 'complex' },
+      { text: 'Potential lawsuit after a serious safety incident.', expected: 'complex' },
+      { text: 'Multiple failures, errors, delays and crashes reported in one long incident.', expected: 'complex' },
+    ];
+    const counts = { simple: 0, standard: 0, complex: 0 };
+    let exact = 0;
+    for (const item of cases) {
+      const actual = classifyFeedbackComplexity({ text: item.text, ...(item.rating !== undefined ? { rating: item.rating } : {}) }).complexity;
+      counts[actual] += 1;
+      if (actual === item.expected) exact += 1;
+      if (item.expected === 'complex') assert.notEqual(actual, 'simple', item.text);
+    }
+    assert.ok(exact / cases.length >= 0.95, `triage benchmark accuracy ${(exact / cases.length * 100).toFixed(1)}%; distribution ${JSON.stringify(counts)}`);
+  });
   it('keeps low-rated short feedback out of the cheapest tier', () => {
     assert.equal(classifyFeedbackComplexity({ text: 'Não gostei.', rating: 1 }).complexity, 'standard');
     assert.equal(classifyFeedbackComplexity({ text: 'No me gustó.', rating: 1 }).complexity, 'standard');
