@@ -170,3 +170,14 @@ O teste em duas chamadas concorrentes ao RPC foi executado através de duas invo
 - Documentos de roadmap e fase foram relidos; não há evidência nova que libere promoção.
 
 **Decisão:** não sincronizar com Production agora. Critérios obrigatórios antes da sincronização: (1) Vercel Preview/implantação de validação executável sem comprar plano, para o commit exato, com deployment READY e HTTP multi-tenant aprovado; (2) CI verde no mesmo SHA de código; (3) revisão da sequência e conteúdo das migrations, checagem de compatibilidade e plano de rollback; (4) autorização específica para aplicar as migrations no projeto Production. A migração deve ser feita em janela controlada, em ordem, e verificada após cada aplicação. Até lá, manter TEST como único banco alterado.
+
+
+## Política operacional atualizada: GitHub Actions como gate único — 11/12/2026
+
+Por decisão do projeto, Vercel/Preview deixa de fazer parte do fluxo operacional de validação e não bloqueia mais avanço ou sincronização. A validação contínua passa a ser feita pelo GitHub Actions.
+
+Critério de aprovação: workflow CI concluído com sucesso no SHA exato do código candidato, incluindo lint, typechecks, API tests, password/recovery, RLS integration tests contra Supabase TEST e build. Mudanças somente documentais podem não exigir nova execução de CI quando não alteram código/workflows; mudanças de código, migrations ou workflow exigem CI no novo SHA.
+
+Estado desta fase: commit de código `02efec32fdae8739382a2f9d7f5892f86b49ff92`, CI run `48871344682` = success (344/344 testes API; demais jobs/etapas reportados como aprovados). A retificação documental posterior não alterou código. Com a remoção do Preview como gate, **a Fase 1A pode avançar para encerramento e revisão de promoção**.
+
+A aprovação de CI não aplica migrations ao banco principal automaticamente. Antes da promoção: comparar migrations TEST/PRIMARY, conferir pré-condições/dados e compatibilidade, confirmar backup/rollback e aplicar as migrations em ordem, somente após autorização explícita para Production. Até então, somente TEST é ambiente de escrita.
