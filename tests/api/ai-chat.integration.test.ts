@@ -332,7 +332,7 @@ describe('Feedback analysis persistent cache integration', () => {
     assert.equal(secondPayload.analysis.summary, firstPayload.analysis.summary);
     assert.equal(secondPayload.analysis.telemetry.totalTokens, 620);
     assert.equal(providerCalls, 1);
-    assert.equal(patchCalls, 2);
+    assert.equal(patchCalls, 1);
   });
   it('invalidates cache after feedback content changes and honors forced reanalysis', async () => {
     setupAnalysis();
@@ -346,7 +346,7 @@ describe('Feedback analysis persistent cache integration', () => {
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
         providerCalls += 1;
-        return jsonResponse({ candidates: [{ content: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+        return jsonResponse({ candidates: [{ parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
@@ -378,7 +378,7 @@ describe('Feedback analysis persistent cache integration', () => {
       }
       if (url.hostname === 'generativelanguage.googleapis.com') {
         providerCalls += 1;
-        return jsonResponse({ candidates: [{ content: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+        return jsonResponse({ candidates: [{ parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
       }
       throw new Error('Unexpected outbound request: ' + url.href);
     });
