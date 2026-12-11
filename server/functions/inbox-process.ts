@@ -4,6 +4,7 @@ import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, generateInboxReply } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
+import { restorePersistedAnalysis } from '../lib/inbox-analysis.ts';
 
 type Job = { id: string; organization_id: string; feedback_id: number; attempt_count: number; job_mode: 'full' | 'analysis_only' };
 type FeedbackRow = {
@@ -11,6 +12,12 @@ type FeedbackRow = {
   author_name: string; author_handle: string | null; subject: string | null; text: string;
   rating: number | null; url: string | null; language: string | null; metadata: Record<string, unknown> | null;
   created_at: string; received_at: string;
+  sentiment_label: 'positive' | 'neutral' | 'negative' | 'mixed' | null;
+  sentiment_score: number | null; category: string | null; topics: string[] | null;
+  urgency_score: number | null; urgency_level: 'low' | 'medium' | 'high' | 'critical' | null;
+  urgency_reasons: string[] | null; confidence: number | null; summary: string | null;
+  analysis_model: string | null; analysis_schema_version: string | null;
+  analysis_details: Record<string, unknown> | null; synced_at: string | null;
 };
 
 function backendConfig() {
@@ -56,7 +63,7 @@ export default createHandler({
       try {
         const query = new URLSearchParams({
           id: 'eq.' + job.feedback_id, organization_id: 'eq.' + job.organization_id,
-          select: 'id,organization_id,source,channel,external_id,author_name,author_handle,subject,text,rating,url,language,metadata,created_at,received_at',
+          select: 'id,organization_id,source,channel,external_id,author_name,author_handle,subject,text,rating,url,language,metadata,created_at,received_at,sentiment_label,sentiment_score,category,topics,urgency_score,urgency_level,urgency_reasons,confidence,summary,analysis_model,analysis_schema_version,analysis_details,synced_at',
           limit: '1',
         });
         const loaded = await fetchJson<FeedbackRow[]>({
@@ -76,19 +83,26 @@ export default createHandler({
           upstream: 'Supabase', url: url + '/rest/v1/organization_settings?' + settingsQuery.toString(), headers, deadlineAt, log,
         });
         const outputLanguage = workspaceSettings.data?.[0]?.language === 'pt' ? 'pt' : 'en';
-        const analysis = await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id, outputLanguage);
-        await fetchJson({
-          upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
-          method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: {
-            sentiment_label: analysis.sentiment.label, sentiment_score: analysis.sentiment.score,
-            category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
-            urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
-            confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
-            analysis_schema_version: analysis.schemaVersion, analysis_details: analysis.details ?? {},
-            synced_at: new Date().toISOString(),
-          }, deadlineAt, log,
-        });
+        // Analysis and reply generation are separate logical stages. A reply-stage retry
+        // reuses a complete analysis persisted with the current schema instead of calling Gemini again.
+        const persistedAnalysis = restorePersistedAnalysis(row);
+        const analysis = persistedAnalysis ?? await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id, outputLanguage);
+        if (persistedAnalysis) {
+          log.info('inbox.ai.analysis_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id, model: analysis.model });
+        } else {
+          await fetchJson({
+            upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: {
+              sentiment_label: analysis.sentiment.label, sentiment_score: analysis.sentiment.score,
+              category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
+              urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
+              confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
+              analysis_schema_version: analysis.schemaVersion, analysis_details: analysis.details ?? {},
+              synced_at: new Date().toISOString(),
+            }, deadlineAt, log,
+          });
+        }
         if (job.job_mode === 'analysis_only') {
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
