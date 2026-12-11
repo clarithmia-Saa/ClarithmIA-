@@ -4540,3 +4540,13 @@ select.clarithmia-select option {
   .inbox-filter-option { font-size:11px; }
 }
 @media (max-width: 360px) { .inbox-filter-row { grid-template-columns:minmax(0,1fr); } }
+
+
+/* Keep the search field fully inside the Inbox filter card */
+.inbox-filters { box-sizing:border-box; min-width:0; width:100%; }
+.inbox-filter-row { box-sizing:border-box; min-width:0; width:100%; }
+.inbox-filter-select { box-sizing:border-box; }
+.inbox-search { box-sizing:border-box; flex:0 0 100%; margin-left:0; margin-right:0; min-width:0; width:100%; }
+.inbox-search input { box-sizing:border-box; min-width:0; width:100%; }
+.inbox-search > svg { flex:0 0 auto; }
+.inbox-search button { flex:0 0 25px; }
