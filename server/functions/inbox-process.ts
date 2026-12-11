@@ -18,6 +18,8 @@ type FeedbackRow = {
   urgency_reasons: string[] | null; confidence: number | null; summary: string | null;
   analysis_model: string | null; analysis_schema_version: string | null;
   analysis_details: Record<string, unknown> | null; synced_at: string | null;
+  analysis_status: 'pending' | 'processing' | 'completed' | 'retryable_failed' | 'terminal_failed';
+  reply_status: 'not_required' | 'not_eligible' | 'pending' | 'processing' | 'draft_available' | 'retryable_failed' | 'terminal_failed';
 };
 
 function backendConfig() {
@@ -60,10 +62,11 @@ export default createHandler({
     let completed = 0;
     let failed = 0;
     for (const job of jobs) {
+      let analysisComplete = false;
       try {
         const query = new URLSearchParams({
           id: 'eq.' + job.feedback_id, organization_id: 'eq.' + job.organization_id,
-          select: 'id,organization_id,source,channel,external_id,author_name,author_handle,subject,text,rating,url,language,metadata,created_at,received_at,sentiment_label,sentiment_score,category,topics,urgency_score,urgency_level,urgency_reasons,confidence,summary,analysis_model,analysis_schema_version,analysis_details,synced_at',
+          select: 'id,organization_id,source,channel,external_id,author_name,author_handle,subject,text,rating,url,language,metadata,created_at,received_at,sentiment_label,sentiment_score,category,topics,urgency_score,urgency_level,urgency_reasons,confidence,summary,analysis_model,analysis_schema_version,analysis_details,synced_at,analysis_status,reply_status',
           limit: '1',
         });
         const loaded = await fetchJson<FeedbackRow[]>({
@@ -71,7 +74,10 @@ export default createHandler({
         });
         const row = loaded.data?.[0];
         if (!row) {
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+          method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: { reply_status: 'draft_available' }, deadlineAt, log });
+        await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null }, deadlineAt, log });
           completed += 1;
@@ -86,8 +92,19 @@ export default createHandler({
         // Analysis and reply generation are separate logical stages. A reply-stage retry
         // reuses a complete analysis persisted with the current schema instead of calling Gemini again.
         const persistedAnalysis = restorePersistedAnalysis(row);
+        if (!persistedAnalysis) {
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { analysis_status: 'processing', reply_status: job.job_mode === 'full' ? 'pending' : 'not_required' }, deadlineAt, log });
+        }
         const analysis = persistedAnalysis ?? await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id, outputLanguage);
         if (persistedAnalysis) {
+          analysisComplete = true;
+          if (row.analysis_status !== 'completed') {
+            await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+              method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+              body: { analysis_status: 'completed' }, deadlineAt, log });
+          }
           log.info('inbox.ai.analysis_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id, model: analysis.model });
         } else {
           await fetchJson({
@@ -99,34 +116,47 @@ export default createHandler({
               urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
               confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
               analysis_schema_version: analysis.schemaVersion, analysis_details: analysis.details ?? {},
-              synced_at: new Date().toISOString(),
+              analysis_status: 'completed', synced_at: new Date().toISOString(),
             }, deadlineAt, log,
           });
+          analysisComplete = true;
         }
         if (job.job_mode === 'analysis_only') {
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { reply_status: 'not_required' }, deadlineAt, log });
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
           completed += 1;
           continue;
         }
-        const draft = await generateInboxReply(item, analysis, deadlineAt, job.organization_id);
         const draftQuery = new URLSearchParams({
           organization_id: 'eq.' + job.organization_id, feedback_id: 'eq.' + row.id,
-          reply_type: 'eq.ai_recommended', status: 'eq.draft', select: 'id', limit: '1',
+          reply_type: 'eq.ai_recommended', status: 'eq.draft', select: 'id,body,context_snapshot', limit: '1',
         });
-        const existingDraft = await fetchJson<Array<{ id: string }>>({
+        const existingDraft = await fetchJson<Array<{ id: string; body: string; context_snapshot: Record<string, unknown> }>>({
           upstream: 'Supabase', url: url + '/rest/v1/inbox_replies?' + draftQuery.toString(), headers, deadlineAt, log,
         });
-        const contextSnapshot = { model: draft.model, analysis_model: analysis.model, generated_at: new Date().toISOString() };
+        let draftBody: string;
+        let draftModel: string;
         if (existingDraft.data?.[0]?.id) {
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_replies?id=eq.' + existingDraft.data[0].id,
-            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { body: draft.body, context_snapshot: contextSnapshot, updated_at: new Date().toISOString() }, deadlineAt, log });
+          // Preserve any existing AI draft: it may already have been reviewed or edited.
+          draftBody = existingDraft.data[0].body;
+          draftModel = typeof existingDraft.data[0].context_snapshot.model === 'string'
+            ? existingDraft.data[0].context_snapshot.model : 'previously-generated';
+          log.info('inbox.ai.reply_draft_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id });
         } else {
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { reply_status: 'processing' }, deadlineAt, log });
+          const draft = await generateInboxReply(item, analysis, deadlineAt, job.organization_id);
+          draftBody = draft.body;
+          draftModel = draft.model;
+          const contextSnapshot = { model: draft.model, analysis_model: analysis.model, generated_at: new Date().toISOString() };
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_replies',
             method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { organization_id: job.organization_id, feedback_id: row.id, reply_type: 'ai_recommended', status: 'draft', body: draft.body, context_snapshot: contextSnapshot }, deadlineAt, log });
+            body: { organization_id: job.organization_id, feedback_id: row.id, reply_type: 'ai_recommended', status: 'draft', body: draftBody, context_snapshot: contextSnapshot }, deadlineAt, log });
         }
         const suggestionQuery = new URLSearchParams({
           organization_id: 'eq.' + job.organization_id, feedback_id: 'eq.' + row.id,
@@ -135,15 +165,15 @@ export default createHandler({
         const existingSuggestion = await fetchJson<Array<{ id: string }>>({
           upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions?' + suggestionQuery.toString(), headers, deadlineAt, log,
         });
-        const suggestionPayload = { reply: draft.body, analysis_summary: analysis.summary, analysis_model: analysis.model };
+        const suggestionPayload = { reply: draftBody, analysis_summary: analysis.summary, analysis_model: analysis.model };
         if (existingSuggestion.data?.[0]?.id) {
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions?id=eq.' + existingSuggestion.data[0].id,
             method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { payload: suggestionPayload, model_name: draft.model }, deadlineAt, log });
+            body: { payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
         } else {
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions',
             method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { organization_id: job.organization_id, feedback_id: row.id, suggestion_type: 'reply', status: 'pending', payload: suggestionPayload, model_name: draft.model }, deadlineAt, log });
+            body: { organization_id: job.organization_id, feedback_id: row.id, suggestion_type: 'reply', status: 'pending', payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
         }
         await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
           headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
@@ -152,6 +182,17 @@ export default createHandler({
       } catch (error) {
         failed += 1;
         const message = error instanceof Error ? error.message.slice(0, 500) : 'Unknown AI processing error';
+        try {
+          const terminal = job.attempt_count >= 5;
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + job.feedback_id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: analysisComplete
+              ? { analysis_status: 'completed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
+              : { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed' },
+            deadlineAt: Date.now() + 5000, log });
+        } catch (stageError) {
+          log.error('inbox.ai.stage_failure_persist_failed', { jobId: job.id, error: stageError instanceof Error ? stageError.message : 'unknown' });
+        }
         try {
           // Failure bookkeeping must still run when the AI request consumed the
           // handler's main deadline; otherwise the job remains locked until its
