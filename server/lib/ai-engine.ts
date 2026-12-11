@@ -111,12 +111,13 @@ export interface FeedbackTriage { complexity: FeedbackComplexity; confidence: nu
 export function classifyFeedbackComplexity(item: Pick<NormalizedFeedback, 'text' | 'subject' | 'rating'>): FeedbackTriage {
   const source = ((item.subject ?? '') + '\n' + item.text).trim();
   const normalized = source.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (/\b(vazamento|fraude|processo judicial|advogado|morte|ferimento|seguranca|dados expostos|data breach|lawsuit|fraud|injury|safety|security breach|legal action)\b/.test(normalized)) return { complexity: 'complex', confidence: 0.98, reason: 'critical_risk_signal' };
-  if (/\b(todos os usuarios|toda a equipe|sistema indisponivel|servico parado|perda de dados|cobranca indevida|cancelamento|nao consigo acessar|all users|entire team|outage|service down|data loss|cannot access)\b/.test(normalized)) return { complexity: 'complex', confidence: 0.92, reason: 'high_operational_impact' };
+  if (/\b(vazamento|vazamento de dados|dados expostos|fraude|processo judicial|advogado|morte|ferimento|seguranca|filtracion de datos|violacion de datos|data breach|data leak|lawsuit|fraud|injury|safety|security breach|legal action)\b/.test(normalized)) return { complexity: 'complex', confidence: 0.98, reason: 'critical_risk_signal' };
+  if (/\b(todos os usuarios|toda a equipe|sistema indisponivel|servico parado|servico caiu|servicio caido|perda de dados|cobranca indevida|nao consigo acessar|no puedo acceder|todos los usuarios|all users|entire team|outage|service down|data loss|cannot access)\b/.test(normalized)) return { complexity: 'complex', confidence: 0.92, reason: 'high_operational_impact' };
   if (/\b(mas|porem|entretanto|talvez|acho|parece|nao sei|depende|however|although|maybe|perhaps|not sure|depends)\b/.test(normalized)) return { complexity: 'standard', confidence: 0.72, reason: 'ambiguous_or_contrasting_context' };
   const issueCount = (normalized.match(/\b(erro|falha|problema|demora|trav|lento|bug|crash|error|fail|issue|delay|slow|broken|refund|reembolso|reclam|complaint)\b/g) ?? []).length;
   if (source.length > 1400 || issueCount >= 3) return { complexity: 'complex', confidence: 0.86, reason: source.length > 1400 ? 'long_context' : 'multiple_issue_signals' };
-  if (source.length <= 280 && issueCount <= 1) return { complexity: 'simple', confidence: 0.9, reason: 'short_and_unambiguous' };
+  if (source.length <= 280 && issueCount <= 1 && (item.rating === undefined || item.rating >= 4)) return { complexity: 'simple', confidence: 0.9, reason: 'short_and_unambiguous' };
+  if (item.rating !== undefined && item.rating <= 2) return { complexity: 'standard', confidence: 0.86, reason: 'low_rating_requires_standard_review' };
   return { complexity: 'standard', confidence: 0.8, reason: 'default_conservative_route' };
 }
 function feedbackModelForTriage(triage: FeedbackTriage): string {
