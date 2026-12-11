@@ -5,7 +5,7 @@ import type { AiAnalysis, AiAnalysisDetails, NormalizedFeedback } from './types.
 import { KNOWLEDGE_FRAMEWORK_AI_GUIDANCE } from './knowledge-framework.ts';
 
 type Provider = 'groq' | 'gemini';
-type ProviderResult = { provider: Provider; model: string; text: string };
+type ProviderResult = { provider: Provider; model: string; text: string; usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number }; attempts: number; latencyMs: number };
 
 const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
 
@@ -150,24 +150,26 @@ function safeFeedbackInput(item: NormalizedFeedback) {
   };
 }
 
-async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: number): Promise<Response> {
+async function fetchGroqWithRetry(url: string, init: RequestInit, deadlineAt: number): Promise<{ response: Response; attempts: number }> {
   const response = await fetch(url, init);
-  if (response.status !== 429) return response;
+  if (response.status !== 429) return { response, attempts: 1 };
   const retryAfter = response.headers.get('retry-after');
   const parsedWait = retryAfter
     ? (Number.isFinite(Number(retryAfter)) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now()))
     : 350;
   const waitMs = Number.isFinite(parsedWait) ? Math.max(0, Math.min(parsedWait, 1200)) : 350;
-  if (parsedWait > 1200 || deadlineAt - Date.now() < waitMs + 1800) return response;
+  if (parsedWait > 1200 || deadlineAt - Date.now() < waitMs + 1800) return { response, attempts: 1 };
   await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
-  if (deadlineAt - Date.now() < 700) return response;
-  return fetch(url, init);
+  if (deadlineAt - Date.now() < 700) return { response, attempts: 1 };
+  return { response: await fetch(url, init), attempts: 2 };
 }
 
 async function callProvider(provider: Provider, prompt: string, jsonMode: boolean, deadlineAt: number, options: { model?: string; maxCompletionTokens?: number } = {}): Promise<ProviderResult> {
 
 
 
+  const providerStarted = Date.now();
+  let attempts = 0;
   const remaining = deadlineAt - Date.now();
   if (remaining < 500) throw new AppError(504, 'AI_DEADLINE_EXCEEDED', 'AI processing deadline was reached.', { retryable: true });
   const controller = new AbortController();
@@ -177,7 +179,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
       const apiKey = optionalEnv('GROQ_API_KEY');
       if (!apiKey) throw new AppError(503, 'AI_PROVIDER_NOT_CONFIGURED', 'Groq API is not configured.', { retryable: false });
       const model = options.model ?? optionalEnv('GROQ_MODEL') ?? GROQ_DEFAULT_MODEL;
-      const response = await fetchGroqWithRetry('https://api.groq.com/openai/v1/chat/completions', {
+      const groqResult = await fetchGroqWithRetry('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -192,7 +194,9 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
         }),
         signal: controller.signal,
       }, deadlineAt);
-      const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; error?: { message?: string } } | null;
+      attempts = groqResult.attempts;
+      const response = groqResult.response;
+      const payload = await response.json().catch(() => null) as { choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }; error?: { message?: string } } | null;
       if (!response.ok) {
         const retryAfter = response.headers.get('retry-after');
         const retryAfterMs = retryAfter
@@ -214,7 +218,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
       if (choice?.finish_reason === 'length') throw new AppError(502, 'AI_OUTPUT_TRUNCATED', jsonMode ? 'The AI provider reached the structured-output token limit.' : 'The AI provider reached the response token limit; the answer was not complete.', { retryable: true, details: { provider: 'groq', finishReason: 'length', jsonMode } });
       const text = choice?.message?.content;
       if (typeof text !== 'string' || !text.trim()) throw new AppError(502, 'AI_PROVIDER_INVALID_RESPONSE', 'Groq returned an empty AI response.', { retryable: true });
-      return { provider, model, text };
+      return { provider, model, text, usage: { inputTokens: payload?.usage?.prompt_tokens, outputTokens: payload?.usage?.completion_tokens, totalTokens: payload?.usage?.total_tokens }, attempts, latencyMs: Date.now() - providerStarted };
     }
 
     const apiKey = optionalEnv('GEMINI_API_KEY');
@@ -239,15 +243,17 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
       signal: controller.signal,
     };
     let response = await fetch(requestUrl, requestInit);
+    attempts = 1;
     // Google can return transient 503 capacity errors. Retry once only when the
     // request still has enough budget; never switch providers or retry 429 quotas.
     if (response.status === 503 && deadlineAt - Date.now() > 1800) {
       await new Promise<void>((resolve) => setTimeout(resolve, 250));
       if (!controller.signal.aborted && deadlineAt - Date.now() > 1200) {
         response = await fetch(requestUrl, requestInit);
+        attempts += 1;
       }
     }
-    const payload = await response.json().catch(() => null) as { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>; error?: { message?: string } } | null;
+    const payload = await response.json().catch(() => null) as { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number }; error?: { message?: string } } | null;
     if (!response.ok) {
       const providerMessage = typeof payload?.error?.message === 'string'
         ? payload.error.message.slice(0, 240).replace(/[\\r\\n]+/g, ' ')
@@ -270,7 +276,7 @@ async function callProvider(provider: Provider, prompt: string, jsonMode: boolea
     if (candidate?.finishReason === 'MAX_TOKENS') throw new AppError(502, 'AI_OUTPUT_TRUNCATED', 'The AI provider reached the response token limit; the answer was not complete.', { retryable: true, details: { provider: 'gemini', finishReason: 'MAX_TOKENS', jsonMode } });
     const text = candidate?.content?.parts?.map((part) => part.text ?? '').join('').trim();
     if (!text) throw new AppError(502, 'AI_PROVIDER_INVALID_RESPONSE', 'Gemini returned an empty AI response.', { retryable: true });
-    return { provider, model, text };
+    return { provider, model, text, usage: { inputTokens: payload?.usageMetadata?.promptTokenCount, outputTokens: payload?.usageMetadata?.candidatesTokenCount, totalTokens: payload?.usageMetadata?.totalTokenCount }, attempts, latencyMs: Date.now() - providerStarted };
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (controller.signal.aborted) throw new AppError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider took too long to respond.', { retryable: true });
@@ -300,6 +306,18 @@ async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, r
   }
   if (lastError instanceof AppError) throw lastError;
   throw new AppError(503, 'AI_PROVIDER_UNAVAILABLE', 'No configured AI provider could complete the request.', { retryable: true });
+}
+
+function estimateProviderCost(provider: Provider, model: string, usage: ProviderResult['usage']): number | null {
+  if (!usage || usage.inputTokens === undefined || usage.outputTokens === undefined) return null;
+  const prefix = provider === 'gemini' ? 'GEMINI' : 'GROQ';
+  const inputRate = optionalEnv(prefix + '_INPUT_USD_PER_MILLION_TOKENS');
+  const outputRate = optionalEnv(prefix + '_OUTPUT_USD_PER_MILLION_TOKENS');
+  if (!inputRate || !outputRate) return null;
+  const input = Number(inputRate); const output = Number(outputRate);
+  if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0) return null;
+  void model;
+  return Number(((usage.inputTokens * input + usage.outputTokens * output) / 1_000_000).toFixed(8));
 }
 
 function clamp(value: unknown, min: number, max: number, fallback: number): number {
@@ -623,6 +641,7 @@ export async function analyzeFeedbackWithAI(item: NormalizedFeedback, deadlineAt
   const result = await generate(prompt, true, deadlineAt, true, { model: selectedModel, maxCompletionTokens: analysisTokenBudget }, organizationId);
   const analysis = normalizeAnalysis(parseJson(result.text), result.provider + '/' + result.model, Date.now() - started, safe, outputLanguage);
   analysis.routing = { complexity: triage.complexity, confidence: triage.confidence, reason: triage.reason };
+  analysis.telemetry = { provider: result.provider, model: result.model, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, totalTokens: result.usage?.totalTokens ?? null, latencyMs: result.latencyMs, attempts: result.attempts, estimatedCostUsd: estimateProviderCost(result.provider, result.model, result.usage) };
   return analysis;
 }
 
