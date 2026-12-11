@@ -590,7 +590,7 @@ function FeedbackDetailModal({
                     <ul className="fd-steps">{analysis.details.sentimentEvidence.map((evidence, index) => <li key={`${index}-${evidence}`}>{evidence}</li>)}</ul>
                   </div>
                 )}
-                {analysis.details?.sentimentAspects?.length ? (
+                {Array.isArray(analysis.details?.sentimentAspects) && analysis.details.sentimentAspects.length > 0 ? (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Aspectos do sentimento' : 'Sentiment aspects'}</h4>
                     {analysis.details.sentimentAspects.map((aspect, aspectIndex) => (
@@ -608,7 +608,7 @@ function FeedbackDetailModal({
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
                     <p>{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</p>
-                    {analysis.details.intent.evidence?.length ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e) => <li key={e}>{e}</li>)}</ul> : null}
+                    {Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e, index) => <li key={`${index}-${e}`}>{e}</li>)}</ul> : null}
                   </div>
                 )}
                 {analysis.details?.emotionalIntensity !== undefined && (
@@ -622,8 +622,8 @@ function FeedbackDetailModal({
                     <h4>{t.language === 'PT' ? 'Causa provável' : 'Likely cause'}</h4>
                     <p>{analysis.details.rootCause.hypothesis}</p>
                     {analysis.details.rootCause.needsInvestigation && <small>{t.language === 'PT' ? 'Hipótese a investigar — não é uma causa confirmada.' : 'Hypothesis to investigate — not a confirmed cause.'}</small>}
-                    {analysis.details.rootCause.contributingFactors?.length ? <ul className="fd-steps">{analysis.details.rootCause.contributingFactors.map((x) => <li key={x}>{x}</li>)}</ul> : null}
-                    {analysis.details.rootCause.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Evidências: ' : 'Evidence: ') + analysis.details.rootCause.evidence.join(' · ')}</p> : null}
+                    {Array.isArray(analysis.details.rootCause.contributingFactors) && analysis.details.rootCause.contributingFactors.length > 0 ? <ul className="fd-steps">{analysis.details.rootCause.contributingFactors.map((x, index) => <li key={`${index}-${x}`}>{x}</li>)}</ul> : null}
+                    {Array.isArray(analysis.details.rootCause.evidence) && analysis.details.rootCause.evidence.length > 0 ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Evidências: ' : 'Evidence: ') + analysis.details.rootCause.evidence.join(' · ')}</p> : null}
                   </div>
                 )}
                 {analysis.reasons.length > 0 && (
@@ -632,16 +632,16 @@ function FeedbackDetailModal({
                     <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
                   </div>
                 )}
-                {analysis.details?.impact && (['experience', 'retention', 'reputation', 'operations'].some((key) => Boolean(analysis.details?.impact?.[key as 'experience' | 'retention' | 'reputation' | 'operations'])) || Boolean(analysis.details.impact.evidence?.length)) && (
+                {analysis.details?.impact && (['experience', 'retention', 'reputation', 'operations'].some((key) => Boolean(analysis.details?.impact?.[key as 'experience' | 'retention' | 'reputation' | 'operations'])) || (Array.isArray(analysis.details.impact.evidence) && analysis.details.impact.evidence.length > 0)) && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Impacto potencial' : 'Potential impact'}</h4>
                     {(['experience', 'retention', 'reputation', 'operations'] as const).map((key) => analysis.details?.impact?.[key] ? (
                       <p key={key}><strong>{({ experience: t.language === 'PT' ? 'Experiência' : 'Experience', retention: t.language === 'PT' ? 'Retenção' : 'Retention', reputation: t.language === 'PT' ? 'Reputação' : 'Reputation', operations: t.language === 'PT' ? 'Operação' : 'Operations' })[key]}:</strong> {analysis.details.impact?.[key]}</p>
                     ) : null)}
-                    {analysis.details.impact.evidence?.length ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Base: ' : 'Basis: ') + analysis.details.impact.evidence.join(' · ')}</p> : null}
+                    {Array.isArray(analysis.details.impact.evidence) && analysis.details.impact.evidence.length > 0 ? <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Base: ' : 'Basis: ') + analysis.details.impact.evidence.join(' · ')}</p> : null}
                   </div>
                 )}
-                {analysis.details?.recommendations?.length ? (
+                {Array.isArray(analysis.details?.recommendations) && analysis.details.recommendations.length > 0 ? (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Próximas ações sugeridas' : 'Suggested next actions'}</h4>
                     {analysis.details.recommendations.map((recommendation, recommendationIndex) => (
@@ -670,7 +670,7 @@ function FeedbackDetailModal({
                 <div className="fd-analysis-confidence">
                   <strong>{t.language === 'PT' ? 'Confiabilidade e limites' : 'Confidence and limitations'}</strong>
                   <span>{t.language === 'PT' ? 'Confiança do classificador atual' : 'Current classifier confidence'}: {analysis.confidence}%</span>
-                  {analysis.details?.confidenceNotes?.map((note, noteIndex) => <small key={noteIndex}>{note}</small>)}
+                  {(Array.isArray(analysis.details?.confidenceNotes) ? analysis.details.confidenceNotes : []).map((note, noteIndex) => <small key={noteIndex}>{note}</small>)}
                   {(!analysis.details || !analysis.details.semanticContext || !analysis.details.intent || !analysis.details.impact || !analysis.details.rootCause) && (
                     <small>{t.language === 'PT' ? 'Os blocos detalhados aparecem somente quando há evidências suficientes. A ausência de um bloco não significa, por si só, falha na análise.' : 'Detailed sections appear only when sufficient evidence is available. A missing section does not, by itself, indicate an analysis failure.'}</small>
                   )}
