@@ -133,3 +133,19 @@ O teste em duas chamadas concorrentes ao RPC foi executado através de duas invo
 - Nenhuma migration adicional foi aplicada; banco principal não foi alterado; nenhuma função serverless adicional foi criada; nenhuma resposta automática foi habilitada.
 
 **Decisão:** o defeito que bloqueava CI foi corrigido e os gates CI/Preview deste commit estão aprovados. Isso não fecha automaticamente as lacunas técnicas já registradas acima: disputa simultânea real de workers, edição humana concorrente na janela leitura/gravação e teste worker multi-tenant ponta a ponta ainda precisam de cobertura específica antes de declarar a Fase 1A integralmente concluída. A Fase 2 permanece bloqueada até fechar essas lacunas ou aprovar formalmente sua aceitação como riscos conhecidos.
+
+
+## Fechamento adicional de concorrência e sincronização — 11/12/2026
+
+- Commits de implementação na branch `test/vercel-multitenant`: migração de sincronização `dcca8b4`, ajuste de serialização `9dbc9e9`, migração complementar com advisory lock `ae9ef9c`, índice único parcial para sugestões pendentes `edf7252`, recuperação de conflito no worker `74a8d17`, teste simultâneo dos workers `02efec3`.
+- No Supabase TEST foram aplicadas as migrações `20261211233000_inbox_ai_draft_suggestion_consistency.sql`, `20261211234500_inbox_ai_draft_suggestion_advisory_lock.sql` e `20261211235500_inbox_ai_pending_reply_suggestion_idempotency.sql`. O banco principal não foi tocado.
+- As sugestões de resposta pendentes agora são sincronizadas com o rascunho AI autoritativo em inserção/atualização e quando um rascunho editado é salvo. O advisory lock é compartilhado pelas duas rotas, por organização + feedback.
+- O índice único parcial `inbox_ai_suggestions_one_pending_reply_per_feedback_uidx` impede duplicatas pendentes; o worker relê a sugestão vencedora após conflito de inserção e a atualiza com o rascunho autoritativo.
+- Teste transacional no TEST: inserir sugestão com conteúdo obsoleto resultou no texto/modelo do rascunho; editar o rascunho sincronizou a sugestão; uma segunda organização permaneceu inalterada. Teste concorrente de duas chamadas independentes para inserir sugestão pendente resultou em uma inserção aceita e uma rejeitada pela restrição única; contagem final = 1. Dados sintéticos removidos e verificação final = zero.
+- Teste de worker concorrente `serializes concurrent workers and reuses one authoritative draft and pending suggestion`: aprovado no CI.
+- CI run `48871344682`: **success**; API 344/344, zero falhas; typechecks, lint, build, testes de senha/recuperação, RLS e benchmarks Knowledge concluídos. A suíte RLS teve 4 aprovados, 0 falhas e 21 ignorados.
+- Preview run `48871344734`: no momento desta anotação ainda estava verificando deployment READY e HTTP multi-tenant; não declarar Preview aprovado até o resultado final.
+- Limite: a corrida concorrente de sugestões foi exercitada com duas invocações SQL independentes; a corrida de workers é simulada no teste de integração com barreiras determinísticas, não duas requisições HTTP independentes executadas contra um Supabase real. Não alegar benchmark de carga.
+- Nenhuma função serverless nova, serviço pago, alteração de billing ou auto-send. Nenhum registro legítimo foi modificado.
+
+**Estado:** correção de edição humana, idempotência de sugestão, concorrência simulada do worker e isolamento de tenant validados no TEST/CI. Fase 1A aguarda o gate final do Preview e a revisão final do conjunto; Fase 2 continua bloqueada até aprovação explícita de todos os gates.
