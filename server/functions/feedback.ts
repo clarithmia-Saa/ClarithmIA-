@@ -13,7 +13,7 @@ type FeedbackRow = {
   category: string; topics: string[]; urgency_score: number;
   urgency_level: 'low' | 'medium' | 'high' | 'critical';
   urgency_reasons: string[]; confidence: number; summary: string;
-  analysis_model: string; analysis_schema_version: string | null; analysis_details: Record<string, unknown> | null;
+  analysis_model: string; analysis_schema_version: string | null; analysis_details: Record<string, unknown> | null; reply_status: 'not_required' | 'not_eligible' | 'pending' | 'processing' | 'draft_available' | 'retryable_failed' | 'terminal_failed';
 };
 
 const PAGE_SIZE = 50;
@@ -21,7 +21,7 @@ const SELECT = [
   'id','source','channel','external_id','author_name','author_handle','subject','text','url','metadata',
   'created_at','received_at','sentiment_label','sentiment_score','category','topics',
   'urgency_score','urgency_level','urgency_reasons','confidence','summary',
-  'analysis_model','analysis_schema_version','analysis_details',
+  'analysis_model','analysis_schema_version','analysis_details','reply_status',
 ].join(',');
 
 export default createHandler({
@@ -154,6 +154,7 @@ export default createHandler({
           analysisModel: row.analysis_model,
           analysisSchemaVersion: row.analysis_schema_version ?? undefined,
           analysisDetails: row.analysis_details ?? undefined,
+          replyStatus: row.reply_status,
         })),
         pagination: { limit: rawLimit, offset: rawOffset, nextOffset: hasMore ? rawOffset + rows.length : null, hasMore },
         persistedTo: 'supabase',
