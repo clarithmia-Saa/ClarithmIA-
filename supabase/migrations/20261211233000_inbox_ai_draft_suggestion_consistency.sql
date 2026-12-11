@@ -14,6 +14,8 @@ begin
     return new;
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(new.organization_id || ':' || new.feedback_id::text, 0));
+
   select r.body, nullif(r.context_snapshot ->> 'model', '')
     into authoritative_body, authoritative_model
   from public.inbox_replies r
@@ -48,6 +50,8 @@ begin
      and new.status = 'draft'
      and (old.body is distinct from new.body
        or old.context_snapshot is distinct from new.context_snapshot) then
+    perform pg_advisory_xact_lock(hashtextextended(new.organization_id || ':' || new.feedback_id::text, 0));
+
     update public.inbox_ai_suggestions s
     set payload = jsonb_set(coalesce(s.payload, '{}'::jsonb), '{reply}', to_jsonb(new.body), true),
         model_name = coalesce(nullif(new.context_snapshot ->> 'model', ''), s.model_name)
