@@ -70,24 +70,26 @@ Implementado posteriormente na mesma Fase 1A:
 - Nenhum segredo, cron ou banco principal foi alterado.
 - Nenhuma resposta é enviada automaticamente.
 
-## Validação atual — atualização 11/12/2026
+## Validação atual — atualização final 11/12/2026
 
-- HEAD da branch no momento desta atualização: `34fc268cf74ecb007ba6275b9c7ead55352f44be`.
-- Novo teste de integração do worker: `tests/api/inbox-worker.integration.test.ts`, executando o handler real com Supabase REST e Gemini simulados. Cobre retry da geração de resposta reutilizando análise persistida, preservação de rascunho editado, modo `analysis_only` e falha de análise.
-- GitHub Actions CI do commit `34fc268`: **success** (run `48861562645`). Passaram lint, typecheck frontend/API/testes, suíte API (incluindo o novo teste do worker), testes de senha e recuperação, RLS integration tests, build e benchmark de paridade Knowledge TEST/PRIMARY.
-- O teste de integração usa respostas HTTP simuladas; não chama Gemini real e não grava dados de feedback no Supabase.
-- Vercel Preview do commit `34fc268`: **READY**, URL `https://clarithm-qcmsiir8j-clarithm-ia.vercel.app`. Build concluiu; permanece aviso de chunk frontend acima de 500 kB e aviso de dependência ESLint deprecated durante instalação.
-- GitHub Actions Preview multi-tenant HTTP run `48861562746`: ainda em execução na última consulta; a etapa de validação da implantação passou, mas os testes HTTP autenticados ainda não tinham conclusão.
-- Nenhuma migration foi aplicada nesta continuação; banco TEST e principal não foram alterados. O workflow fez benchmark somente de leitura e confirmou paridade de Knowledge.
-- Nenhuma função serverless adicional foi criada; não houve alteração no limite de 12 funções.
-- Nenhuma resposta é enviada automaticamente.
+- HEAD de código da branch antes deste commit documental: `954b359ab88cdb70507beb1a59f6e78d1b5f7393`.
+- Teste de integração do worker: `tests/api/inbox-worker.integration.test.ts`, executa o handler real com Supabase REST e Gemini simulados. Cobre retry da geração de resposta reutilizando análise persistida, preservação de rascunho editado, modo `analysis_only` e falha de análise.
+- CI GitHub Actions do commit `954b359`: **success** (run `48862032152`). Passaram lint, typecheck frontend/API/testes, suíte API (incluindo o worker), testes de senha e recuperação, integração RLS, build e benchmark de paridade Knowledge entre TEST e PRIMARY.
+- Preview Vercel do commit `954b359`: **READY**, URL `https://clarithm-kp0vji76f-clarithm-ia.vercel.app`.
+- Preview multi-tenant HTTP do commit `954b359`: **success** (run `48862032378`), 19 aprovados, 2 ignorados, 0 falhas. Os dois ignorados dependem de feedbacks Gemini persistidos nas organizações isoladas; os demais testes autenticados de tenant, Sources, Integrations, Reports, AI artifacts e Gemini com entrada sintética passaram.
+- Corrigida uma asserção do teste de Chat: o modelo já dizia que o texto “não pôde ser verificado”, mas a regex não aceitava essa formulação. O teste agora aceita equivalentes explícitos, sem remover a exigência de disclosure.
+- Teste transacional adicional no Supabase TEST: criou feedback/job sintéticos, confirmou claim inicial, que um job com lease ativo não é reivindicado novamente, expiração do lease recuperável, retries e terminalização na quinta tentativa. A rotina `fail_inbox_ai_job` voltou a job para pending e limpou os campos de lock. O teste foi executado no projeto TEST e os dois registros sintéticos foram removidos; consulta posterior confirmou zero registros remanescentes.
+- Esse teste SQL confirma a recuperação sequencial de lease e o limite de tentativas; **não é um teste de duas sessões concorrentes simultâneas**, nem prova concorrência de escrita no rascunho.
+- Nenhuma migration foi aplicada nesta continuação. Nenhum feedback legítimo foi alterado. O banco principal não foi modificado.
+- Nenhuma função serverless adicional foi criada. Nenhuma resposta foi enviada automaticamente. Os testes do worker usam mocks e não chamam Gemini pago; os testes HTTP existentes incluem chamadas Gemini com texto sintético e passaram.
+- Avisos não bloqueantes: chunk frontend acima de 500 kB; instalação reporta versão ESLint deprecated. Não foi alterado neste escopo.
 
 ## Pendências para declarar Fase 1A concluída
 
-- Testar recuperação real de lease expirado e reaquisição de job, incluindo tentativa máxima/estado terminal.
-- Testar concorrência/duplicidade de claim com dois workers e garantir que um job não seja processado simultaneamente.
-- Testar corrida entre leitura do rascunho e edição humana concorrente antes da persistência; a proteção atual cobre rascunhos já existentes na leitura, mas não prova essa janela concorrente.
-- Completar o teste autenticado multi-tenant de Preview (workflow `48861562746`).
-- Não há ainda teste ponta a ponta com dados de tenant persistidos para todos esses cenários; o novo teste usa mocks determinísticos.
+- Teste concorrente de duas sessões/workers para provar o comportamento de `FOR UPDATE SKIP LOCKED` sob disputa real.
+- Teste da corrida entre leitura do rascunho e edição humana concorrente antes da persistência. A proteção atual preserva rascunho existente no momento da leitura, mas não prova essa janela.
+- Teste de falha exatamente após análise do provedor e antes de persistir a análise, para quantificar/fechar a janela de chamada duplicada.
+- Teste multi-tenant ponta a ponta específico do worker Inbox, com jobs/feedbacks persistidos em tenants distintos. A suíte Preview existente comprova outros recursos multi-tenant, mas não exercita esse worker.
+- Nenhuma dessas lacunas deve ser disfarçada como coberta pelos testes unitários ou pelo teste SQL sequencial.
 
-**Decisão:** os testes unitários e de worker já passam no CI e a implantação Preview está pronta. A Fase 1A está significativamente validada, mas **não deve ser marcada como concluída nem liberar a Fase 2** até fechar os cenários de lease/concorrência/edição simultânea e confirmar o workflow HTTP Preview. Nenhum teste pago/real de Gemini é necessário para fechar estes pontos.
+**Decisão:** o worker, as transições de estado, retries, reutilização de análise, preservação de rascunho existente, recuperação sequencial de lease e validações gerais CI/Preview passaram. Ainda assim, **Fase 1A não está formalmente concluída e Fase 2 não está liberada** até fechar concorrência de claim, corrida de edição humana e persistência após chamada do provedor. O próximo trabalho deve ser somente esses cenários, com testes determinísticos, sem chamadas pagas desnecessárias.
