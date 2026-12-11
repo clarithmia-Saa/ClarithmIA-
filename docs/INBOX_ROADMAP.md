@@ -211,3 +211,17 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [ ] Confirmar espaçamento, hierarquia e conteúdo dos blocos de análise IA em mobile/desktop.
 - [ ] Concluir testes controlados de retenção 30/90 dias e verificar a deduplicação/frequência das notificações de retenção.
 - [ ] Preparar o worker de IA no banco principal somente após Vault, endpoint e segredos independentes; não reutilizar credenciais do teste.
+
+
+## Correções da análise e detalhes do feedback — 10/12/2026
+
+- [x] Contrato visual alinhado ao payload real do analisador: semanticContext agora é exibido com domínio, interpretação, termos contextualizados e confiança.
+- [x] Evidências gerais do sentimento passam a ser exibidas quando fornecidas.
+- [x] Proteção de renderização: evidências de aspectos do sentimento são opcionais e verificadas com Array.isArray antes de acessar tamanho/conteúdo, evitando quebra do modal em registros legados ou JSON incompleto.
+- [x] Removida da interface a seção relatedPatterns: o prompt atual proíbe inferências entre registros e o normalizador não produz esse campo. Não apresentar um bloco sem fonte legítima.
+- [x] Texto de confiabilidade atualizado para explicar que blocos detalhados dependem de evidência suficiente, sem afirmar incorretamente que o analisador não fornece intenção/impacto/causa.
+- [x] Contrato compartilhado do backend deixa de declarar relatedPatterns, alinhando o tipo ao comportamento real do analisador.
+- [ ] Executar CI (TypeScript, testes e build) e validar modal com payload atual e registro legado sem evidence.
+- [ ] Validar a hierarquia visual em desktop/mobile no Preview autenticado.
+
+Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serão fabricados para preencher a tela. A ausência de causa-raiz é aceitável quando a evidência de um feedback isolado não sustenta uma hipótese específica; padrões recorrentes exigem análise agregada própria, não o analisador isolado.
