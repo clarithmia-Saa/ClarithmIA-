@@ -142,7 +142,7 @@ export default createHandler({
           category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
           urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
           confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
-          analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}) },
+          analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}), ...(analysis.telemetry ? { processingTelemetry: analysis.telemetry } : {}) },
           synced_at: new Date().toISOString(),
         },
         deadlineAt, log,
