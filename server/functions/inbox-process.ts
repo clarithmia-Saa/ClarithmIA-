@@ -181,9 +181,22 @@ export default createHandler({
             method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
         } else {
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions',
-            method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { organization_id: job.organization_id, feedback_id: row.id, suggestion_type: 'reply', status: 'pending', payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
+          try {
+            await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions',
+              method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+              body: { organization_id: job.organization_id, feedback_id: row.id, suggestion_type: 'reply', status: 'pending', payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
+          } catch (insertError) {
+            // A concurrent worker may have persisted the unique pending suggestion first.
+            const winner = await fetchJson<Array<{ id: string }>>({
+              upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions?' + suggestionQuery.toString(), headers, deadlineAt, log,
+            });
+            const winningSuggestion = winner.data?.[0];
+            if (!winningSuggestion?.id) throw insertError;
+            await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_suggestions?id=eq.' + winningSuggestion.id,
+              method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+              body: { payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
+            log.info('inbox.ai.reply_suggestion_race_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id });
+          }
         }
         await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
           method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
