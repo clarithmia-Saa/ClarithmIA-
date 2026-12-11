@@ -92,7 +92,7 @@ export default createHandler({
         if (!persistedAnalysis) {
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
             method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { analysis_status: 'processing', reply_status: job.job_mode === 'full' ? 'pending' : 'not_required' }, deadlineAt, log });
+            body: job.job_mode === 'full' ? { analysis_status: 'processing', reply_status: 'pending' } : { analysis_status: 'processing' }, deadlineAt, log });
         }
         const analysis = persistedAnalysis ?? await analyzeFeedbackWithAI(item, deadlineAt, job.organization_id, outputLanguage);
         if (persistedAnalysis) {
@@ -119,9 +119,6 @@ export default createHandler({
           analysisComplete = true;
         }
         if (job.job_mode === 'analysis_only') {
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
-            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { reply_status: 'not_required' }, deadlineAt, log });
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
