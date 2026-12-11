@@ -51,6 +51,17 @@ export default createHandler({
       limit: String(rawLimit + 1),
       offset: String(rawOffset),
     });
+    const search = url.searchParams.get('q')?.trim();
+    if (search) {
+      if (search.length > 120) throw badRequest('INVALID_SEARCH', 'Search query must be 120 characters or fewer.');
+      // Strip PostgREST filter grammar and wildcard characters so user input is treated as literal text.
+      const term = search.replace(/[\\,()%*_'\"]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (term) {
+        const pattern = '*'.concat(term, '*');
+        query.set('or', '(text.ilike.' + pattern + ',author_name.ilike.' + pattern + ',author_handle.ilike.' + pattern + ',subject.ilike.' + pattern + ',source.ilike.' + pattern + ',channel.ilike.' + pattern + ',category.ilike.' + pattern + ')');
+      }
+    }
+
     const source = url.searchParams.get('source')?.trim();
     if (source && /^[a-z0-9_-]{1,40}$/i.test(source)) query.set('source', 'eq.' + source);
     const sentiment = url.searchParams.get('sentiment');
