@@ -310,13 +310,12 @@ async function generate(prompt: string, jsonMode: boolean, deadlineAt: number, r
 
 function estimateProviderCost(provider: Provider, model: string, usage: ProviderResult['usage']): number | null {
   if (!usage || usage.inputTokens === undefined || usage.outputTokens === undefined) return null;
-  const prefix = provider === 'gemini' ? 'GEMINI' : 'GROQ';
+  const prefix = (provider === 'gemini' ? 'GEMINI' : 'GROQ') + '_' + model.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
   const inputRate = optionalEnv(prefix + '_INPUT_USD_PER_MILLION_TOKENS');
   const outputRate = optionalEnv(prefix + '_OUTPUT_USD_PER_MILLION_TOKENS');
   if (!inputRate || !outputRate) return null;
   const input = Number(inputRate); const output = Number(outputRate);
   if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0) return null;
-  void model;
   return Number(((usage.inputTokens * input + usage.outputTokens * output) / 1_000_000).toFixed(8));
 }
 
