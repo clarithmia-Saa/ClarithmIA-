@@ -74,6 +74,7 @@ export interface AiAnalysisDetails {
 export interface AiAnalysis {
   model: string;
   routing?: { complexity: 'simple' | 'standard' | 'complex'; confidence: number; reason: string };
+  telemetry?: { provider: 'gemini' | 'groq'; model: string; inputTokens: number | null; outputTokens: number | null; totalTokens: number | null; latencyMs: number; attempts: number; estimatedCostUsd: number | null };
   schemaVersion?: string;
   details?: AiAnalysisDetails;
   sentiment: { label: Sentiment; score: number };
