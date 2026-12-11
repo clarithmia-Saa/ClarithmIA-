@@ -40,7 +40,7 @@ O banco e o catálogo atual usam `free`, `pro` e `ultra`; a constraint de `billi
 - Elogio/outro sem recomendação explícita não gera resposta.
 
 ## Estado de validação
-Implementação registrada; GitHub Actions CI em execução no commit mais recente da etapa. A fase só deve ser marcada como concluída depois de CI aprovada e da revisão dos resultados. Preview/Vercel não é gate operacional do projeto.
+Primeira execução do GitHub Actions (run `48885958968`) confirmou lint e os três typechecks aprovados, mas falhou em 5 cenários do teste de integração do worker: os mocks antigos não simulavam a nova leitura de assinatura/plano. Os testes unitários da matriz passaram. Os mocks foram atualizados para responder com assinatura Pro ativa e plano habilitado; aguarda-se nova execução do CI para validar a correção. Preview/Vercel não é gate operacional do projeto.
 
 ## Próxima decisão necessária
 Confirmar se o plano técnico `ultra` será o plano comercial Business ou se Business será um quarto plano. Não alterar catálogo, billing, preços, constraints ou assinaturas sem essa decisão.
