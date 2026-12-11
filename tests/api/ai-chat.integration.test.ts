@@ -257,3 +257,138 @@ describe('Chat IA API integration (deterministic provider)', () => {
   });
 
 });
+
+
+const ANALYSIS_FEEDBACK_ID = 901;
+const ANALYSIS_VALID_RESPONSE = {
+  sentiment: { label: 'negative', score: -0.6 }, category: 'Performance', topics: ['loading time'],
+  urgency: { score: 58, level: 'medium', reasons: ['The report loads slowly.'] }, confidence: 0.91,
+  summary: 'The user reports slow report loading.',
+  sentimentAspects: [{ aspect: 'Loading time', sentiment: 'negative', evidence: ['takes too long'] }],
+  details: { intent: { label: 'complaint', confidence: 0.9, evidence: ['takes too long'] }, confidenceNotes: [] },
+};
+function analyzeRequest(extra: Record<string, unknown> = {}) {
+  return new Request('https://clarithmia.test/api/ai', {
+    method: 'POST', headers: { authorization: 'Bearer ' + INTERNAL_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'analyze', feedbackId: ANALYSIS_FEEDBACK_ID, ...extra }),
+  });
+}
+function analysisFeedbackRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: ANALYSIS_FEEDBACK_ID, organization_id: ORG_ID, source: 'support', channel: 'email',
+    external_id: 'synthetic-analysis-901', author_name: 'Synthetic user', author_handle: null,
+    subject: 'Relatórios lentos', text: 'O relatório demora muito para carregar.', rating: 2,
+    url: null, language: 'pt', metadata: {}, created_at: '2026-12-01T10:00:00.000Z',
+    received_at: '2026-12-01T10:01:00.000Z', synced_at: null, topics: null,
+    sentiment_label: null, sentiment_score: null, category: null, urgency_level: null, summary: null,
+    urgency_score: null, urgency_reasons: null, confidence: null, analysis_details: null,
+    analysis_model: null, analysis_schema_version: null, ...overrides,
+  };
+}
+describe('Feedback analysis persistent cache integration', () => {
+  function setupAnalysis() {
+    restoreEnv = setEnv({
+      ...BASE_ENV, SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key', SUPABASE_ANON_KEY: 'test-anon-key',
+      AI_PROVIDER_ORDER: 'gemini', GEMINI_API_KEY: 'synthetic-gemini-test-key', GEMINI_MODEL: 'test-gemini-model',
+    });
+  }
+  it('persists a cache after analysis and serves a cache hit without a second provider call', async () => {
+    setupAnalysis();
+    let row = analysisFeedbackRow();
+    let providerCalls = 0;
+    let patchCalls = 0;
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        assert.equal(url.searchParams.get('id'), 'eq.' + ANALYSIS_FEEDBACK_ID);
+        return jsonResponse([row]);
+      }
+      if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        patchCalls += 1;
+        row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
+        return jsonResponse(null, 204);
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        providerCalls += 1;
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] } }], usageMetadata: { promptTokenCount: 500, candidatesTokenCount: 120, totalTokenCount: 620 } });
+      }
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+    const first = await aiHandler(analyzeRequest());
+    const firstPayload = await first.json() as Record<string, any>;
+    assert.equal(first.status, 200);
+    assert.equal(firstPayload.persisted, true);
+    assert.equal(firstPayload.cache.hit, false);
+    assert.equal(providerCalls, 1);
+    assert.equal(patchCalls, 1);
+    assert.equal(typeof (row.analysis_details as Record<string, any>).processingCache.fingerprint, 'string');
+    const second = await aiHandler(analyzeRequest());
+    const secondPayload = await second.json() as Record<string, any>;
+    assert.equal(second.status, 200);
+    assert.equal(secondPayload.cache.hit, true);
+    assert.equal(secondPayload.analysis.summary, firstPayload.analysis.summary);
+    assert.equal(secondPayload.analysis.telemetry.totalTokens, 620);
+    assert.equal(providerCalls, 1);
+    assert.equal(patchCalls, 2);
+  });
+  it('invalidates cache after feedback content changes and honors forced reanalysis', async () => {
+    setupAnalysis();
+    let row = analysisFeedbackRow();
+    let providerCalls = 0;
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') return jsonResponse([row]);
+      if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
+        row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
+        return jsonResponse(null, 204);
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        providerCalls += 1;
+        return jsonResponse({ candidates: [{ content: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+      }
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+    const initial = await aiHandler(analyzeRequest());
+    assert.equal(initial.status, 200);
+    assert.equal(providerCalls, 1);
+    row = { ...row, text: 'O relatório agora demora ainda mais para carregar.' };
+    const changed = await aiHandler(analyzeRequest());
+    assert.equal(changed.status, 200);
+    assert.equal(providerCalls, 2);
+    const forced = await aiHandler(analyzeRequest({ forceReanalysis: true }));
+    assert.equal(forced.status, 200);
+    assert.equal(providerCalls, 3);
+  });
+  it('ignores expired cache entries and keeps the workspace filter on every read/write', async () => {
+    setupAnalysis();
+    let row = analysisFeedbackRow();
+    let providerCalls = 0;
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        return jsonResponse([row]);
+      }
+      if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.' + ORG_ID);
+        row = { ...row, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
+        return jsonResponse(null, 204);
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        providerCalls += 1;
+        return jsonResponse({ candidates: [{ content: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] }] });
+      }
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+    const first = await aiHandler(analyzeRequest());
+    assert.equal(first.status, 200);
+    const details = row.analysis_details as Record<string, any>;
+    row = { ...row, analysis_details: { ...details, processingCache: { ...details.processingCache, cachedAt: '2020-01-01T00:00:00.000Z' } } };
+    const expired = await aiHandler(analyzeRequest());
+    assert.equal(expired.status, 200);
+    assert.equal(providerCalls, 2);
+  });
+});
