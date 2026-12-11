@@ -5,7 +5,7 @@ import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, generateInboxReply } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
-type Job = { id: string; organization_id: string; feedback_id: number; attempt_count: number };
+type Job = { id: string; organization_id: string; feedback_id: number; attempt_count: number; job_mode: 'full' | 'analysis_only' };
 type FeedbackRow = {
   id: number; organization_id: string; source: string; channel: string; external_id: string;
   author_name: string; author_handle: string | null; subject: string | null; text: string;
@@ -89,6 +89,13 @@ export default createHandler({
             synced_at: new Date().toISOString(),
           }, deadlineAt, log,
         });
+        if (job.job_mode === 'analysis_only') {
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
+            headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
+          completed += 1;
+          continue;
+        }
         const draft = await generateInboxReply(item, analysis, deadlineAt, job.organization_id);
         const draftQuery = new URLSearchParams({
           organization_id: 'eq.' + job.organization_id, feedback_id: 'eq.' + row.id,
