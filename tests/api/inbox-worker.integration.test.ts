@@ -265,6 +265,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') return response(null, 201);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') return response(null, 201);
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
       if (url.hostname === 'generativelanguage.googleapis.com') {
         const body = JSON.parse(String(init?.body ?? '{}')) as JsonRecord;
         const contents = JSON.stringify(body);
