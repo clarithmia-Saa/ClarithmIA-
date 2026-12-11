@@ -357,6 +357,10 @@ function InboxView({
           </button>
         </div>
         <div className="inbox-filter-row">
+          <InboxFilterDropdown label={t.inbox.filterChannel} value={channelFilter} onChange={setChannelFilter}
+            options={channelOptions.map((option) => ({ id: option.id, label: option.label,
+              icon: option.id === 'all' ? undefined : <IntegrationMark provider={option.id} size={15} />,
+            }))} />
           <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
             { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
             { id: '7', label: t.language === 'PT' ? 'Últimos 7 dias' : 'Last 7 days' },
@@ -377,10 +381,6 @@ function InboxView({
             { id: 'assigned', label: t.language === 'PT' ? 'Atribuídos a uma equipe' : 'Assigned to a team' },
             { id: 'roadmap', label: t.language === 'PT' ? 'No roadmap' : 'On roadmap' },
           ]} />
-          <InboxFilterDropdown label={t.inbox.filterChannel} value={channelFilter} onChange={setChannelFilter}
-            options={channelOptions.map((option) => ({ id: option.id, label: option.label,
-              icon: option.id === 'all' ? undefined : <IntegrationMark provider={option.id} size={15} />,
-            }))} />
         </div>
         <label className="inbox-search">
           <Icon name="sliders" size={15} />
