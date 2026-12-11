@@ -36,6 +36,7 @@ export type FeedbackItem = {
   source?: string;
   url?: string;
   id?: string;
+  replyStatus?: 'not_required' | 'not_eligible' | 'pending' | 'processing' | 'draft_available' | 'retryable_failed' | 'terminal_failed';
   analysis?: {
     urgency: number;
     sentiment: number;
@@ -224,12 +225,13 @@ function FeedbackDetailModal({
   useEffect(() => {
     let active = true;
     setAiDraft(null);
-    if (!organizationId || !item.id || !/^\d+$/.test(item.id)) return () => { active = false; };
+    if (!organizationId || !item.id || !/^\d+$/.test(item.id) || item.replyStatus !== 'draft_available') { setLoadingAiDraft(false); return () => { active = false; }; }
     setLoadingAiDraft(true);
     void supabase.from('inbox_replies')
       .select('body')
       .eq('organization_id', organizationId)
       .eq('feedback_id', Number(item.id))
+      .eq('reply_type', 'ai_recommended')
       .eq('status', 'draft')
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -242,7 +244,7 @@ function FeedbackDetailModal({
         if (active) setLoadingAiDraft(false);
       });
     return () => { active = false; };
-  }, [organizationId, item.id]);
+  }, [organizationId, item.id, item.replyStatus]);
 
   const ticketEligible = item.sentiment === 'negative' || item.sentiment === 'mixed' || item.sentiment === 'neutral';
   const [creatingTicket, setCreatingTicket] = useState(false);
@@ -488,6 +490,7 @@ function FeedbackDetailModal({
             </section>
           )}
           {loadingAiDraft && <div className="fd-section"><small>{t.language === 'PT' ? 'Carregando sugestão de resposta…' : 'Loading reply suggestion…'}</small></div>}
+          {item.replyStatus === 'not_eligible' && <div className="fd-section"><small>{d.replyNotEligible}</small></div>}
           <section className="fd-section fd-urgency">
             <div className="fd-section-head">
               <h3>{d.urgencyScore}</h3>
