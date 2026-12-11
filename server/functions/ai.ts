@@ -3,15 +3,16 @@ import { optionalEnv } from '../lib/env.ts';
 import { AppError, badRequest, configError } from '../lib/errors.ts';
 import { createHandler, readRequestBody } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
-import type { NormalizedFeedback } from '../lib/types.ts';
+import { analyzeFeedbackWithAI, getFeedbackAnalysisCacheIdentity, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isDirectTextBatch, isWorkspaceFeedbackIntent } from '../lib/ai-engine.ts';
+import type { AiAnalysis, AiAnalysisDetails, NormalizedFeedback } from '../lib/types.ts';
 import { retrieveKnowledgeEvidence } from '../lib/knowledge.ts';
 
 type FeedbackRow = {
   id: number; organization_id: string; source: string; channel: string; external_id: string;
   author_name: string; author_handle: string | null; subject: string | null; text: string;
   rating: number | null; url: string | null; language: string | null; metadata: Record<string, unknown> | null;
-  created_at: string; received_at: string;
+  created_at: string; received_at: string; synced_at?: string;
+  topics?: string[] | null;
   sentiment_label?: string | null; sentiment_score?: number | null; category?: string | null;
   urgency_level?: string | null; summary?: string | null; urgency_score?: number | null; urgency_reasons?: unknown;
   confidence?: number | null; analysis_details?: unknown; analysis_model?: string | null;
@@ -27,7 +28,7 @@ function backendConfig() {
 }
 
 function feedbackSelect() {
-  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','sentiment_label','sentiment_score','category','urgency_level','summary','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
+  return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','synced_at','topics','sentiment_label','sentiment_score','category','urgency_level','summary','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
 }
 
 function requestedFeedbackId(message: string): number | null {
@@ -131,7 +132,50 @@ export default createHandler({
       const id = typeof input.feedbackId === 'string' ? Number(input.feedbackId) : input.feedbackId;
       if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw badRequest('INVALID_FEEDBACK_ID', 'A valid feedbackId is required.');
       const row = await loadFeedback(identity.orgId, Number(id), deadlineAt, log);
-      const analysis = await analyzeFeedbackWithAI(normalize(row), deadlineAt, identity.orgId);
+      const normalized = normalize(row);
+      const cacheIdentity = getFeedbackAnalysisCacheIdentity(normalized, identity.orgId);
+      const detailsRecord = row.analysis_details && typeof row.analysis_details === 'object' && !Array.isArray(row.analysis_details)
+        ? row.analysis_details as Record<string, unknown> : {};
+      const cacheRecord = detailsRecord.processingCache && typeof detailsRecord.processingCache === 'object'
+        ? detailsRecord.processingCache as Record<string, unknown> : null;
+      const cacheAgeMs = cacheRecord && typeof cacheRecord.cachedAt === 'string'
+        ? Date.now() - Date.parse(cacheRecord.cachedAt) : Number.POSITIVE_INFINITY;
+      const cacheValid = Boolean(
+        cacheRecord && cacheRecord.fingerprint === cacheIdentity.fingerprint &&
+        cacheRecord.model === cacheIdentity.model && cacheRecord.schemaVersion === cacheIdentity.schemaVersion &&
+        cacheRecord.promptVersion === cacheIdentity.promptVersion && Number.isFinite(cacheAgeMs) &&
+        cacheAgeMs >= 0 && cacheAgeMs <= 7 * 24 * 60 * 60 * 1000 &&
+        row.analysis_schema_version === cacheIdentity.schemaVersion &&
+        row.analysis_model?.endsWith('/' + cacheIdentity.model) &&
+        row.sentiment_label && row.category && row.urgency_level && row.summary &&
+        typeof row.urgency_score === 'number' && typeof row.confidence === 'number'
+      );
+      let analysis: AiAnalysis;
+      if (cacheValid) {
+        const { processingRouting, processingTelemetry, processingCache, ...analysisDetails } = detailsRecord;
+        analysis = {
+          model: row.analysis_model!,
+          schemaVersion: row.analysis_schema_version!,
+          sentiment: { label: row.sentiment_label as AiAnalysis['sentiment']['label'], score: Number(row.sentiment_score ?? 0) },
+          category: row.category!,
+          topics: Array.isArray(row.topics) ? row.topics : [],
+          urgency: {
+            score: Number(row.urgency_score),
+            level: row.urgency_level as AiAnalysis['urgency']['level'],
+            inboxLevel: row.urgency_level === 'critical' || row.urgency_level === 'high' ? 'high' : row.urgency_level === 'medium' ? 'medium' : 'low',
+            reasons: Array.isArray(row.urgency_reasons) ? row.urgency_reasons.filter((v): v is string => typeof v === 'string') : [],
+          },
+          confidence: Number(row.confidence),
+          summary: row.summary!,
+          processedAt: typeof cacheRecord?.cachedAt === 'string' ? cacheRecord.cachedAt : new Date().toISOString(),
+          processingMs: 0,
+          ...(Object.keys(analysisDetails).length ? { details: analysisDetails as AiAnalysisDetails } : {}),
+          ...(detailsRecord.processingRouting && typeof detailsRecord.processingRouting === 'object' ? { routing: detailsRecord.processingRouting as AiAnalysis['routing'] } : {}),
+          ...(detailsRecord.processingTelemetry && typeof detailsRecord.processingTelemetry === 'object' ? { telemetry: detailsRecord.processingTelemetry as AiAnalysis['telemetry'] } : {}),
+        };
+      } else {
+        analysis = await analyzeFeedbackWithAI(normalized, deadlineAt, identity.orgId);
+      }
       const { url, key } = backendConfig();
       const query = new URLSearchParams({ id: 'eq.' + row.id, organization_id: 'eq.' + identity.orgId });
       await fetchJson({
@@ -142,12 +186,12 @@ export default createHandler({
           category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
           urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
           confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
-          analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}), ...(analysis.telemetry ? { processingTelemetry: analysis.telemetry } : {}) },
+          analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}), ...(analysis.telemetry ? { processingTelemetry: analysis.telemetry } : {}), processingCache: { fingerprint: cacheIdentity.fingerprint, model: cacheIdentity.model, schemaVersion: cacheIdentity.schemaVersion, promptVersion: cacheIdentity.promptVersion, cachedAt: cacheValid && typeof cacheRecord?.cachedAt === 'string' ? cacheRecord.cachedAt : new Date().toISOString(), ttlSeconds: 604800 } },
           synced_at: new Date().toISOString(),
         },
         deadlineAt, log,
       });
-      return { body: { analysis, feedbackId: String(row.id), persisted: true } };
+      return { body: { analysis, feedbackId: String(row.id), persisted: true, cache: { hit: cacheValid } } };
     }
 
     if (action === 'chat') {
