@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react';
 import type { Translation } from '@/i18n';
 
-export type PlanId = 'free' | 'pro' | 'ultra';
+export type PlanId = 'free' | 'pro' | 'business';
 export type Cycle = 'monthly' | 'annual';
 export type BlIconName = 'check' | 'card' | 'x';
 export type PlanAction = 'upgrade' | 'downgrade' | 'manage' | 'subscribe' | 'free' | 'current';
 
-export const BL_PLANS: PlanId[] = ['free', 'pro', 'ultra'];
+export const BL_PLANS: PlanId[] = ['free', 'pro', 'business'];
 export const BL_RECOMMENDED: PlanId = 'pro';
-export const BL_RANK: Record<PlanId, number> = { free: 0, pro: 1, ultra: 2 };
+export const BL_RANK: Record<PlanId, number> = { free: 0, pro: 1, business: 2 };
 export const BL_PRICE: Record<PlanId, Record<Cycle, number>> = {
   free: { monthly: 0, annual: 0 },
   pro: { monthly: 49, annual: 39 },
-  ultra: { monthly: 149, annual: 119 },
+  business: { monthly: 149, annual: 119 },
 };
-export const BL_SEATS: Record<PlanId, number | null> = { free: 3, pro: 15, ultra: null };
-export const BL_FEEDBACK: Record<PlanId, number | null> = { free: 1000, pro: 25000, ultra: null };
+export const BL_SEATS: Record<PlanId, number | null> = { free: 3, pro: 15, business: null };
+export const BL_FEEDBACK: Record<PlanId, number | null> = { free: 1000, pro: 25000, business: null };
 
 export const BL_ICONS: Record<BlIconName, ReactNode> = {
   check: <path d="M20 6 9 17l-5-5" />,
