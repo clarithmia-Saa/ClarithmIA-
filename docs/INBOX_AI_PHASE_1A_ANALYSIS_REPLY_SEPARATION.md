@@ -53,7 +53,7 @@ Implementado posteriormente na mesma Fase 1A:
 ## Limites ainda pendentes
 
 - Ainda não há testes automatizados de integração do worker cobrindo timeout real, duplicidade/concorrência, edição humana concorrente e isolamento multi-tenant ponta a ponta.
-- Os testes unitários novos precisam passar por CI/build antes de considerar o checkpoint validado.
+- Os testes focados de regras passaram, mas não substituem a suíte integral nem os testes de integração do worker.
 - A janela entre a conclusão do provedor e a persistência da análise permanece: se a gravação falhar, a análise pode ser chamada novamente.
 - Elegibilidade Free/Pro/Business, limiter Gemini, cache e triagem continuam fora deste checkpoint.
 
@@ -70,14 +70,16 @@ Implementado posteriormente na mesma Fase 1A:
 
 - O CI anterior do commit `0507aa8b7551fec52d411975f9566e435bef4e41` passou nas verificações gerais descritas no checkpoint da conversa.
 - As alterações novas estão nos commits `23a3e8352135757321357264b45a2b7dc53269f9`, `04c0e4ccbff3404f596bf079c13327720d4ff63f` e `5f8093ac76e50df686ed11abb405c429c845338f`.
-- O Preview para o commit mais recente foi criado e estava `BUILDING` durante esta atualização; ainda não declarar build/deploy aprovado.
+- O Preview do commit `2592a039195e0fe399af190c9f9c2eeb6f7520f3` concluiu em `READY` (`https://clarithm-f0ij0djaa-clarithm-ia.vercel.app`). O build executou com sucesso `npm run typecheck`, `npm run typecheck:api` e `vite build`.
+- Os dois arquivos de teste focados (`inbox-analysis.test.ts` e `inbox-stage-state.test.ts`) foram executados em Node 22.16 com type stripping: **10 testes passaram, 0 falharam, 0 ignorados**. Para esta execução isolada, os arquivos de teste e helpers foram obtidos do HEAD do GitHub e executados numa pasta temporária; não equivale à execução integral de `npm run test:api`.
+- `npm run typecheck:tests` e a suíte completa `npm run test:api` não foram executados neste ambiente. O clone local não foi possível por indisponibilidade de resolução de `github.com`; não afirmar que essas verificações passaram.
 - A migration permanece aplicada somente no banco TEST; nenhuma alteração foi feita no principal.
 - A execução dos novos testes unitários e `typecheck:tests` ainda depende da conclusão da validação automatizada; não declarar testes aprovados.
 - Testes de integração do worker com feedback real ainda não foram executados.
 
 ## Próximas ações
 
-1. Confirmar build/Preview do commit `5f8093a` e executar `npm run test:api` e `npm run typecheck:tests` via CI.
+1. Executar `npm run test:api` e `npm run typecheck:tests` em ambiente com dependências e acesso ao repositório.
 2. Criar testes de integração do worker para retries independentes, timeout, rascunho existente/editado e isolamento multi-tenant.
 3. Validar comportamento controlado no banco TEST, sem tocar no banco principal nem consumir provedor pago sem autorização específica.
 4. Só então declarar a Fase 1A concluída e avançar para triagem/limiter conforme roadmap.
