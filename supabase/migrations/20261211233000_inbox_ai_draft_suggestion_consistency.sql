@@ -22,8 +22,7 @@ begin
     and r.reply_type = 'ai_recommended'
     and r.status = 'draft'
   order by r.updated_at desc, r.created_at desc
-  limit 1
-  for share;
+  limit 1;
 
   if found then
     new.payload := jsonb_set(coalesce(new.payload, '{}'::jsonb), '{reply}', to_jsonb(authoritative_body), true);
