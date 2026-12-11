@@ -618,3 +618,19 @@ Esta atualização substitui os estados pendentes de acionamento automático reg
 **Escopo:** somente banco de teste e Preview da branch. O banco principal não foi alterado nem recebeu cron de IA; a produção permanece deliberadamente desativada até provisionar e validar separadamente `pg_net`, Vault e credenciais Production.
 
 **Estado:** acionamento automático no ambiente de teste validado e ativo. Retenção recorrente também está agendada; a execução efetiva da rotina de retenção ainda precisa de validação de resultado. O Bloco A completo permanece aberto até validar retenção real, retry/idempotência sob falha e teste de carga/backpressure.
+
+
+## 2026-12-10 — Inbox: Etapa 1, busca e consulta global
+
+- [x] Busca saiu do filtro exclusivamente local dos 50 registros carregados e passou a consultar o endpoint existente `GET /api/feedback` com o parâmetro `q`.
+- [x] A API aplica busca textual no banco, limitada à organização autenticada, cobrindo conteúdo, autor, handle, assunto, origem, canal, categoria e resumo da análise.
+- [x] Paginação preserva o termo pesquisado ao carregar mais resultados; a troca de consulta invalida respostas antigas para evitar que resultados atrasados sobrescrevam a pesquisa atual.
+- [x] Campo de busca usa debounce para reduzir requisições durante digitação.
+- [x] Implementação reutiliza a função/API existente; nenhuma nova função serverless ou alteração de banco foi necessária.
+- [ ] CI, typecheck, testes API e Preview HTTP devem concluir no commit final desta etapa.
+- [ ] Validar manualmente no Preview pesquisas por conteúdo, autor e resumo, incluindo correspondência em páginas posteriores, filtros combinados e troca rápida de termos.
+- [ ] Confirmar que o usuário de uma organização não encontra feedbacks de outra organização.
+
+**Limitação informada:** a busca global cobre os campos textuais consultados pelo endpoint, mas os filtros de sentimento, canal e arquivamento ainda operam sobre os resultados carregados no cliente. A cobertura server-side desses filtros pertence às próximas etapas da Fase 1.
+
+**Estado:** implementação de código registrada na branch de teste; validação automatizada e manual pendentes. Sem alterações nos bancos Supabase ou em Production.
