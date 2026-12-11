@@ -302,7 +302,7 @@ function FeedbackDetailModal({
   }
 
   async function undoTicket() {
-    if (!actions.ticket || !organizationId || !item.id || !/^\\d+$/.test(item.id)) return;
+    if (!actions.ticket || !organizationId || !item.id || !/^\d+$/.test(item.id)) return;
     if (!window.confirm(t.language === 'PT' ? 'Desfazer a ação de ticket? O ticket será fechado e mantido no histórico.' : 'Undo ticket action? The ticket will be closed and retained in history.')) return;
     const { error } = await supabase.from('inbox_tickets').update({ status: 'closed', closed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('organization_id', organizationId).eq('feedback_id', Number(item.id));
     if (error) { notify(t.language === 'PT' ? 'Não foi possível fechar o ticket.' : 'Could not close the ticket.'); return; }
@@ -545,6 +545,7 @@ function FeedbackDetailModal({
                     </button>
                   ))}
                 </div>
+                {actions.team && <button type="button" className="fd-team" onClick={clearAssignment}>{t.language === 'PT' ? 'Remover atribuição' : 'Remove assignment'}</button>}
               </div>
             )}
 
@@ -620,7 +621,7 @@ function FeedbackDetailModal({
                 {analysis.details?.intent && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
-                    <p>{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</p>
+                    <div className="fd-analysis-highlight"><strong>{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</strong></div>
                     {Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e, index) => <li key={`${index}-${e}`}>{e}</li>)}</ul> : null}
                   </div>
                 )}
