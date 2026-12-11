@@ -29,3 +29,33 @@ export function shouldGenerateInboxReplyDraft(
 ): boolean {
   return !existingDraft?.id;
 }
+
+export type InboxReplyUrgency = 'low' | 'medium' | 'high' | 'critical';
+export type InboxReplyIntent = 'complaint' | 'question' | 'praise' | 'feature_request' | 'cancellation' | 'other' | null | undefined;
+export type InboxReplyEligibilityReason = 'eligible' | 'not_required' | 'subscription_inactive' | 'unknown_plan' | 'plan_mapping_pending' | 'urgency_not_covered';
+export interface InboxReplyEligibility { eligible: boolean; reason: InboxReplyEligibilityReason; }
+
+/** Server-side plan/urgency gate. Legacy Ultra stays blocked until its Business mapping is approved. */
+export function evaluateInboxReplyEligibility(input: {
+  planCode: string | null | undefined;
+  subscriptionStatus: string | null | undefined;
+  planActive: boolean;
+  urgency: InboxReplyUrgency;
+  intent: InboxReplyIntent;
+  explicitDraftReplyRecommendation?: boolean;
+}): InboxReplyEligibility {
+  const needsReply = input.explicitDraftReplyRecommendation === true ||
+    input.intent === 'complaint' || input.intent === 'question' ||
+    input.intent === 'feature_request' || input.intent === 'cancellation';
+  if (!needsReply) return { eligible: false, reason: 'not_required' };
+  if (input.subscriptionStatus !== 'active' && input.subscriptionStatus !== 'trialing') return { eligible: false, reason: 'subscription_inactive' };
+  if (!input.planCode || !input.planActive) return { eligible: false, reason: 'unknown_plan' };
+  if (input.planCode === 'ultra') return { eligible: false, reason: 'plan_mapping_pending' };
+  const allowed: Record<string, InboxReplyUrgency[]> = {
+    free: ['low', 'medium'], pro: ['low', 'medium', 'high'], business: ['low', 'medium', 'high', 'critical'],
+  };
+  const levels = allowed[input.planCode];
+  if (!levels) return { eligible: false, reason: 'unknown_plan' };
+  if (!levels.includes(input.urgency)) return { eligible: false, reason: 'urgency_not_covered' };
+  return { eligible: true, reason: 'eligible' };
+}
