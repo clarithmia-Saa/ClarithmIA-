@@ -221,8 +221,9 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [x] Removida da interface a seção relatedPatterns: o prompt atual proíbe inferências entre registros e o normalizador não produz esse campo. Não apresentar um bloco sem fonte legítima.
 - [x] Texto de confiabilidade atualizado para explicar que blocos detalhados dependem de evidência suficiente, sem afirmar incorretamente que o analisador não fornece intenção/impacto/causa.
 - [x] Contrato compartilhado do backend deixa de declarar relatedPatterns, alinhando o tipo ao comportamento real do analisador.
-- [ ] Executar CI (TypeScript, testes e build) e validar modal com payload atual e registro legado sem evidence.
-- [ ] Validar a hierarquia visual em desktop/mobile no Preview autenticado.
+- [x] Executar CI completo: lint, typecheck frontend/API/testes, testes API, políticas de senha, recuperação, Supabase RLS, build e benchmarks Knowledge nos dois bancos — todos aprovados no commit `b2d8246`.
+- [x] Validar o Preview autenticado: deployment Vercel `READY` e testes HTTP multi-tenant aprovados no mesmo commit.
+- [ ] Validar visualmente a hierarquia do modal em desktop/mobile com sessão autenticada e dados reais; a validação HTTP não substitui essa inspeção visual.
 
 Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serão fabricados para preencher a tela. A ausência de causa-raiz é aceitável quando a evidência de um feedback isolado não sustenta uma hipótese específica; padrões recorrentes exigem análise agregada própria, não o analisador isolado.
 
@@ -232,3 +233,11 @@ Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serã
 - O tipo `AiAnalysisDetails` voltou a aceitar `relatedPatterns` apenas para compatibilidade de payload legado e teste; isso não altera o comportamento do analisador, que continua descartando a propriedade e proibindo inferências entre feedbacks.
 - A interface não renderiza `relatedPatterns` sem dados legítimos.
 - Próxima validação: executar CI completo no HEAD atualizado e revisar o resultado do teste HTTP de Preview.
+
+
+### Validação CI e Preview — 11/12/2026
+
+- CI `48681124642` (run 2490): sucesso em todas as etapas, incluindo testes de API, RLS, build e benchmarks dos bancos TEST/PRIMARY.
+- Preview HTTP multi-tenant `48681124722` (run 1755): sucesso; deployment `dpl_3GQNC6RvMRVK1KLTDX9jki282T53` está `READY` e vinculado ao commit `b2d8246de7d25deefea2f3b4c45ae5861aa85d64`.
+- Não houve deploy em Production nem alteração de dados Supabase nesta etapa.
+- A inspeção estática confirmou que `semanticContext` é normalizado pelo backend com domínio/interpretação e confiança limitada entre 0 e 1; o modal agora o apresenta. As evidências de sentimento e aspectos são renderizadas apenas quando arrays válidos estão disponíveis.
