@@ -273,7 +273,7 @@ function analyzeRequest(extra: Record<string, unknown> = {}) {
     body: JSON.stringify({ action: 'analyze', feedbackId: ANALYSIS_FEEDBACK_ID, ...extra }),
   });
 }
-function analysisFeedbackRow(overrides: Record<string, unknown> = {}) {
+function analysisFeedbackRow(overrides: Record<string, unknown> = {}): Record<string, any> {
   return {
     id: ANALYSIS_FEEDBACK_ID, organization_id: ORG_ID, source: 'support', channel: 'email',
     external_id: 'synthetic-analysis-901', author_name: 'Synthetic user', author_handle: null,
