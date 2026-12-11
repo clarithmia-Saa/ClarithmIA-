@@ -221,6 +221,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       }
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') { suggestionPosts.push(parseBody(init)); return response(null, 201); }
+      if (url.hostname === 'generativelanguage.googleapis.com') return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Generated candidate draft.' }) }] } }] });
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') return response(null, 204);
       if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
       throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
@@ -248,7 +249,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       const method = init?.method ?? 'GET';
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) { claimCount += 1; return response([job(claimCount)]); }
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') {
-        return response([{ ...feedback, ...(persisted ? analysis : { analysis_schema_version: null, analysis_model: null, summary: null }) }]);
+        return response([{ ...feedback, ...(persisted ? analysis : { analysis_schema_version: null, analysis_model: null, summary: null, analysis_status: 'pending' }) }]);
       }
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') {
