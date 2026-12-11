@@ -21,14 +21,17 @@ Reduzir o custo de análise sem degradar a qualidade, mantendo decisões de risc
 ## Limitações e salvaguardas
 - A triagem é heurística, não um modelo semântico; falsos negativos e falsos positivos são possíveis. Casos não reconhecidos permanecem na rota standard.
 - O classificador não substitui a classificação final de urgência da análise.
-- Não há preços/tokens/latência por chamada instrumentados nesta etapa. Não declarar economia percentual nem custo real até a instrumentação e a tabela de preços versionada por provedor/modelo.
+- A resposta da API registra tokens de entrada/saída/total quando o provedor os fornece, latência, tentativas, provedor e modelo efetivos.
+- Custo estimado é calculado somente quando existem tarifas de entrada e saída configuradas para o identificador exato do modelo (`<PROVIDER>_<MODEL>_INPUT_USD_PER_MILLION_TOKENS` e `_OUTPUT_USD_PER_MILLION_TOKENS`). Sem ambos, o custo permanece `null`; não se usa tarifa genérica de provedor.
+- O benchmark offline cobre PT/EN/ES com casos simples, ambíguos, negativos e críticos. Ele mede a triagem determinística, não substitui uma comparação de qualidade entre LLMs.
+- Não há medição real de custo nem comparação ao vivo de modelos sem credenciais, modelos alternativos autorizados e preços configurados. Não declarar economia percentual nem custo real antes disso.
 - Não configurar um modelo alternativo sem confirmar disponibilidade, limites, termos de tratamento de dados e custo vigente.
 - Nenhum dado sintético deve ser copiado para o banco principal.
 
 ## Próximas entregas da Fase 2
 1. Instrumentar tokens de entrada/saída, latência, tentativas e modelo efetivamente usado; custo estimado deve ficar nulo quando não houver preço configurado.
 2. Adicionar benchmark comparativo sintético em PT/EN/ES, incluindo casos críticos, ambíguos e mensagens curtas.
-3. Comparar qualidade entre modelos antes de ativar a rota econômica em produção.
+3. Comparar qualidade entre modelos com chamadas controladas e corpus sintético, após confirmar acesso e limites dos modelos alternativos; manter essa avaliação desligada no CI padrão para não gerar consumo externo.
 4. Documentar preço, qualidade, limites e política de dados de cada modelo habilitado.
 5. Validar GitHub Actions; somente após aprovação sincronizar qualquer alteração de schema/funcionalidade de banco do projeto TEST `gzxvyfhaxeyurdkqdvwm` para Production `tawvmtfqvcniaoqovpzq`, preservando dados reais e sem copiar fixtures.
 
