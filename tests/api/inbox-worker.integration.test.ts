@@ -199,4 +199,123 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       fetchMock.mock.restore();
     }
   });
+
+  it('recovers the authoritative human-edited draft after a concurrent insert wins', async () => {
+    const winningDraft = 'Human edited concurrent winner; do not overwrite.';
+    let draftReads = 0;
+    let draftInserts = 0;
+    const suggestionPosts: JsonRecord[] = [];
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') {
+        draftReads += 1;
+        return response(draftReads === 1 ? [] : [{ id: 'draft-winner', body: winningDraft, context_snapshot: { model: 'human-reviewed' } }]);
+      }
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') {
+        draftInserts += 1;
+        return response({ code: '23505', message: 'unique constraint' }, 409);
+      }
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') { suggestionPosts.push(parseBody(init)); return response(null, 201); }
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') return response(null, 204);
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const result = await inboxProcess(request());
+      assert.equal(result.status, 200);
+      assert.equal(draftInserts, 1);
+      assert.equal(draftReads, 2);
+      assert.equal(suggestionPosts.length, 1);
+      assert.equal((suggestionPosts[0].payload as JsonRecord).reply, winningDraft);
+      assert.equal(suggestionPosts[0].model_name, 'human-reviewed');
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('recovers after an ambiguous analysis persistence failure without discarding a persisted result', async () => {
+    let claimCount = 0;
+    let analysisProviderCalls = 0;
+    let replyProviderCalls = 0;
+    let persisted = false;
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) { claimCount += 1; return response([job(claimCount)]); }
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') {
+        return response([{ ...feedback, ...(persisted ? analysis : { analysis_schema_version: null, analysis_model: null, summary: null }) }]);
+      }
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') {
+        const patch = parseBody(init);
+        if (patch.analysis_schema_version === 'clarithmia.feedback.v1') {
+          persisted = true;
+          if (claimCount === 1) return response({ message: 'ambiguous persistence response' }, 503);
+        }
+        return response(null, 204);
+      }
+      if (url.pathname === '/rest/v1/rpc/fail_inbox_ai_job') return response(null, 204);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') return response(null, 201);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') return response(null, 201);
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as JsonRecord;
+        const contents = JSON.stringify(body);
+        if (contents.includes('sentiment') || contents.includes('urgency')) {
+          analysisProviderCalls += 1;
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+            sentiment: { label: 'negative', score: -0.7 }, category: 'Support delay', topics: ['response time'],
+            urgency: { score: 72, level: 'high', reasons: ['The deadline is today'] }, confidence: 0.91,
+            summary: 'The customer reports an unresolved delay.', details: { intent: { label: 'complaint' } },
+          }) }] } }] });
+        }
+        replyProviderCalls += 1;
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'We will review this.' }) }] } }] });
+      }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const first = await inboxProcess(request());
+      assert.equal(first.status, 200);
+      assert.equal((await first.json()).failed, 1);
+      assert.equal(persisted, true);
+      const second = await inboxProcess(request());
+      assert.equal(second.status, 200);
+      assert.equal((await second.json()).completed, 1);
+      assert.equal(analysisProviderCalls, 1, 'the completed analysis must be reused after ambiguous persistence response');
+      assert.equal(replyProviderCalls, 1);
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('scopes feedback reads to the claimed tenant and does not process a cross-tenant row', async () => {
+    let feedbackReads = 0;
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') {
+        feedbackReads += 1;
+        assert.equal(url.searchParams.get('organization_id'), 'eq.org-test-a');
+        return response([]);
+      }
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const result = await inboxProcess(request());
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).completed, 1);
+      assert.equal(feedbackReads, 1);
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
 });
