@@ -254,9 +254,17 @@ function FeedbackDetailModal({
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
       if (!organizationId) throw new Error(t.language === 'PT' ? 'Não foi possível identificar o Workspace.' : 'Could not identify the Workspace.');
-      const { data: existing, error: existingError } = await supabase.from('inbox_tickets').select('id,ticket_number').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).maybeSingle();
+      const { data: existing, error: existingError } = await supabase.from('inbox_tickets').select('id,ticket_number,status').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).maybeSingle();
       if (existingError) throw existingError;
       let ticket = existing;
+      if (ticket && ticket.status === 'closed') {
+        const { data: reopened, error: reopenError } = await supabase.from('inbox_tickets')
+          .update({ status: 'open', closed_at: null, updated_at: new Date().toISOString(), updated_by: auth.user.id })
+          .eq('organization_id', organizationId).eq('feedback_id', Number(item.id))
+          .select('id,ticket_number,status').single();
+        if (reopenError) throw reopenError;
+        ticket = reopened;
+      }
       if (!ticket) {
         const categoryText = (item.category || '').toLowerCase();
         const category = /question|doubt|dúvida|pergunta/.test(categoryText) ? 'question'
@@ -329,6 +337,7 @@ function FeedbackDetailModal({
     if (error) { notify(t.language === 'PT' ? 'Não foi possível salvar o rascunho.' : 'Could not save the draft.'); return; }
     setReplyOpen(false);
     setReplyText('');
+    onChange({ replied: true });
     notify(t.language === 'PT' ? 'Rascunho salvo. Nenhuma mensagem foi enviada.' : 'Draft saved. No message was sent.');
   }
 
