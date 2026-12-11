@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, classifyFeedbackComplexity, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, classifyFeedbackComplexity, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, getFeedbackAnalysisCacheIdentity, inferChatArtifactFormat, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -23,6 +23,30 @@ const validAnalysis = {
   sentimentAspects: [{ aspect: 'Response time', sentiment: 'negative', evidence: ['I was dissatisfied with the three-day wait'] }],
   details: { intent: { label: 'complaint', confidence: 0.95, evidence: ['three-day wait'] }, confidenceNotes: [] },
 };
+
+describe('Feedback analysis cache identity', () => {
+  it('is stable for the same feedback and isolated by organization', () => {
+    restoreEnv = setEnv({ GEMINI_MODEL: 'cache-model-v1' });
+    const first = getFeedbackAnalysisCacheIdentity(feedback, 'org-one');
+    const repeated = getFeedbackAnalysisCacheIdentity({ ...feedback }, 'org-one');
+    const otherTenant = getFeedbackAnalysisCacheIdentity(feedback, 'org-two');
+    assert.equal(first.fingerprint, repeated.fingerprint);
+    assert.notEqual(first.fingerprint, otherTenant.fingerprint);
+    assert.equal(first.model, 'cache-model-v1');
+    assert.equal(first.schemaVersion, 'clarithmia.feedback.v1');
+  });
+
+  it('invalidates the fingerprint when analysis-relevant feedback or model configuration changes', () => {
+    restoreEnv = setEnv({ GEMINI_MODEL: 'cache-model-v1' });
+    const baseline = getFeedbackAnalysisCacheIdentity(feedback, 'org-one').fingerprint;
+    assert.notEqual(getFeedbackAnalysisCacheIdentity({ ...feedback, text: feedback.text + ' Updated.' }, 'org-one').fingerprint, baseline);
+    assert.notEqual(getFeedbackAnalysisCacheIdentity({ ...feedback, rating: 5 }, 'org-one').fingerprint, baseline);
+    assert.notEqual(getFeedbackAnalysisCacheIdentity({ ...feedback, language: 'pt' }, 'org-one').fingerprint, baseline);
+    restoreEnv();
+    restoreEnv = setEnv({ GEMINI_MODEL: 'cache-model-v2' });
+    assert.notEqual(getFeedbackAnalysisCacheIdentity(feedback, 'org-one').fingerprint, baseline);
+  });
+});
 
 describe('Chat IA artifact intent detection', () => {
   it('defaults reports and generic files to PDF while choosing PPTX for presentations', () => {
