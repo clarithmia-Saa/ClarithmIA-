@@ -362,7 +362,7 @@ function InboxView({
         </label>
       </div>
 
-      {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks()}>Tentar novamente</button></div>}
+      {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks(0, false, debouncedSearchQuery)}>Tentar novamente</button></div>}
       {loading ? <div className="inbox-empty" role="status"><p>Carregando feedbacks reais…</p></div> : filtered.length === 0 && !loadError ? (
         <div className="inbox-empty"><Icon name="inbox" size={32} /><p>{t.inbox.noResults}</p></div>
       ) : (
@@ -413,7 +413,7 @@ function InboxView({
         </div>
       )}
 
-      {nextOffset !== null && !loading && <div className="inbox-load-more"><button className="button button-secondary" disabled={loadingMore} onClick={() => void loadFeedbacks(nextOffset, true)}>{loadingMore ? 'Carregando…' : 'Carregar mais'}</button></div>}
+      {nextOffset !== null && !loading && <div className="inbox-load-more"><button className="button button-secondary" disabled={loadingMore} onClick={() => void loadFeedbacks(nextOffset, true, debouncedSearchQuery)}>{loadingMore ? 'Carregando…' : 'Carregar mais'}</button></div>}
       {selectedItem && selected !== null && selectedPos >= 0 && (
         <FeedbackDetailModal
           key={selected}
