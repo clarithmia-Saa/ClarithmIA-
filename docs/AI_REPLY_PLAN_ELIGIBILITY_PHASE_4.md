@@ -36,11 +36,17 @@ A resposta só é gerada quando a análise também identifica necessidade útil 
 - Free: baixa/média permitidas; alta/crítica bloqueadas.
 - Pro: baixa/média/alta permitidas; crítica bloqueada.
 - Business: todos os níveis permitidos.
-- Ultra pendente, plano desconhecido/desativado e assinatura inativa falham fechado.
+- Código legado `ultra`, plano desconhecido/desativado e assinatura inativa falham fechado.
 - Elogio/outro sem recomendação explícita não gera resposta.
 
 ## Estado de validação
 A execução de GitHub Actions `48886339703` foi aprovada integralmente, incluindo lint, typechecks, testes API, RLS, build e benchmarks de paridade dos bancos. O rename Ultra → Business é uma etapa posterior e exige nova execução do CI após o commit. Preview/Vercel não é gate operacional do projeto.
 
-## Próxima decisão necessária
-Confirmar se o plano técnico `ultra` será o plano comercial Business ou se Business será um quarto plano. Não alterar catálogo, billing, preços, constraints ou assinaturas sem essa decisão.
+## Resultado da decisão e sincronização
+- Decisão confirmada: `business` é o nome e código canônico do antigo Ultra; nenhum quarto plano foi criado.
+- Migração aplicada e conferida primeiro no TEST e depois no Production.
+- Ambos os catálogos agora contêm somente `free`, `pro`, `business`, com preços/limites equivalentes nos dois projetos.
+- Nenhuma assinatura estava no plano `ultra` nos dois ambientes; portanto, nenhuma assinatura precisou ser convertida.
+- Constraint `billing_plans_code_check` e RPC `simulate_billing_action` aceitam `business` e não aceitam `ultra`.
+- Eventos históricos não foram alterados.
+- A nova execução de GitHub Actions após a renomeação ainda é necessária antes de declarar a etapa validada.
