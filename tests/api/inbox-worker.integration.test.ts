@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, it, mock } from 'node:test';
+import inboxProcess from '../../server/functions/inbox-process.ts';
+
+const baseUrl = 'https://test-project.supabase.co';
+const envKeys = ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','INBOX_WORKER_SECRET','GEMINI_API_KEY','REQUEST_DEADLINE_MS'];
+const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+before(() => {
+  process.env.SUPABASE_URL = baseUrl;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
+  process.env.INBOX_WORKER_SECRET = 'worker-test-secret';
+  process.env.GEMINI_API_KEY = 'fake-gemini-key';
+  process.env.REQUEST_DEADLINE_MS = '30000';
+});
+after(() => {
+  for (const key of envKeys) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key]!;
+  }
+});
+
+const analysis = {
+  sentiment_label: 'negative', sentiment_score: -0.7, category: 'Support delay',
+  topics: ['response time'], urgency_score: 72, urgency_level: 'high',
+  urgency_reasons: ['The deadline is today'], confidence: 0.91,
+  summary: 'The customer reports an unresolved delay.',
+  analysis_model: 'gemini/gemini-test-model',
+  analysis_schema_version: 'clarithmia.feedback.v1',
+  analysis_details: { intent: { label: 'complaint' } },
+  synced_at: '2026-12-11T12:00:00.000Z',
+};
+const feedback = {
+  id: 101, organization_id: 'org-test-a', source: 'manual', channel: 'web',
+  external_id: 'external-101', author_name: 'Test customer', author_handle: null,
+  subject: 'Support delay', text: 'I am unhappy with the delay.',
+  rating: null, url: null, language: 'en', metadata: {},
+  created_at: '2026-12-11T11:00:00.000Z', received_at: '2026-12-11T11:00:00.000Z',
+  ...analysis, analysis_status: 'completed', reply_status: 'pending',
+};
+const job = (attempt_count = 1, job_mode = 'full') => ({
+  id: 'job-test-101', organization_id: 'org-test-a', feedback_id: 101, attempt_count, job_mode,
+});
+const response = (body, status = 200) => new Response(body === null ? null : JSON.stringify(body), {
+  status, headers: { 'content-type': 'application/json' },
+});
+const request = () => new Request('https://local.test/api/inbox-ai-process', {
+  method: 'POST', headers: { authorization: 'Bearer worker-test-secret' },
+});
+const parseBody = (init) => init?.body ? JSON.parse(String(init.body)) : null;
+
+describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurrency: false }, () => {
+  it('retries reply generation using persisted analysis without calling Gemini for analysis again', async () => {
+    let claimCount = 0;
+    let geminiCalls = 0;
+    const feedbackPatches = [];
+    const replyInserts = [];
+    const suggestionInserts = [];
+    const jobPatches = [];
+    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) {
+        claimCount += 1;
+        return response([job(claimCount, 'full')]);
+      }
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') {
+        feedbackPatches.push(parseBody(init)); return response(null, 204);
+      }
+      if (url.pathname === '/rest/v1/rpc/fail_inbox_ai_job') return response(null, 204);
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') {
+        jobPatches.push(parseBody(init)); return response(null, 204);
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        geminiCalls += 1;
+        if (geminiCalls === 1) return response({ error: { message: 'simulated quota limit' } }, 429);
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Thank you for explaining the delay. Our team will review this feedback.' }) }] } }] });
+      }
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') {
+        replyInserts.push(parseBody(init)); return response(null, 201);
+      }
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') {
+        suggestionInserts.push(parseBody(init)); return response(null, 201);
+      }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const first = await inboxProcess(request());
+      assert.equal(first.status, 200);
+      assert.deepEqual(await first.json().then((x) => ({ completed: x.completed, failed: x.failed })), { completed: 0, failed: 1 });
+      const failurePatch = feedbackPatches.find((patch) => patch.reply_status === 'retryable_failed');
+      assert.deepEqual(failurePatch, { analysis_status: 'completed', reply_status: 'retryable_failed' });
+      assert.equal(geminiCalls, 1);
+      assert.equal(jobPatches.length, 0);
+
+      const second = await inboxProcess(request());
+      assert.equal(second.status, 200);
+      assert.deepEqual(await second.json().then((x) => ({ completed: x.completed, failed: x.failed })), { completed: 1, failed: 0 });
+      assert.equal(geminiCalls, 2, 'only the reply stage should call Gemini on each attempt');
+      assert.equal(replyInserts.length, 1);
+      assert.equal(suggestionInserts.length, 1);
+      assert.equal(replyInserts[0].body, 'Thank you for explaining the delay. Our team will review this feedback.');
+      assert.ok(feedbackPatches.some((patch) => patch.reply_status === 'draft_available'));
+      assert.equal(jobPatches.length, 1);
+      assert.equal(jobPatches[0].status, 'completed');
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('preserves an existing human-edited draft and reuses it in the suggestion', async () => {
+    const humanDraft = 'Human edited: please contact the customer with the verified update.';
+    let geminiCalls = 0;
+    const replyPosts = [];
+    const suggestionPatches = [];
+    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') return response([{ id: 'draft-1', body: humanDraft, context_snapshot: { model: 'human-reviewed' } }]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([{ id: 'suggestion-1' }]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'PATCH') {
+        suggestionPatches.push(parseBody(init)); return response(null, 204);
+      }
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') return response(null, 204);
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
+      if (url.hostname === 'generativelanguage.googleapis.com') { geminiCalls += 1; return response({}); }
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') { replyPosts.push(parseBody(init)); return response(null, 201); }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const result = await inboxProcess(request());
+      assert.equal(result.status, 200);
+      assert.equal(geminiCalls, 0);
+      assert.equal(replyPosts.length, 0);
+      assert.equal(suggestionPatches.length, 1);
+      assert.equal(suggestionPatches[0].payload.reply, humanDraft);
+      assert.equal(suggestionPatches[0].model_name, 'human-reviewed');
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('completes analysis_only jobs without generating or mutating reply state', async () => {
+    const feedbackPatches = [];
+    let geminiCalls = 0;
+    let replyReads = 0;
+    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job(1, 'analysis_only')]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') { feedbackPatches.push(parseBody(init)); return response(null, 204); }
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
+      if (url.hostname === 'generativelanguage.googleapis.com') { geminiCalls += 1; return response({}); }
+      if (url.pathname === '/rest/v1/inbox_replies') { replyReads += 1; return response([]); }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const result = await inboxProcess(request());
+      assert.equal(result.status, 200);
+      assert.equal(geminiCalls, 0);
+      assert.equal(replyReads, 0);
+      assert.ok(feedbackPatches.every((patch) => !('reply_status' in patch)));
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
+  it('marks analysis and reply failed independently when analysis provider call fails', async () => {
+    const feedbackPatches = [];
+    let geminiCalls = 0;
+    const incompleteFeedback = { ...feedback, analysis_schema_version: null, analysis_model: null, summary: null };
+    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([incompleteFeedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') { feedbackPatches.push(parseBody(init)); return response(null, 204); }
+      if (url.pathname === '/rest/v1/rpc/fail_inbox_ai_job') return response(null, 204);
+      if (url.hostname === 'generativelanguage.googleapis.com') { geminiCalls += 1; return response({ error: { message: 'simulated quota limit' } }, 429); }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const result = await inboxProcess(request());
+      assert.equal(result.status, 200);
+      assert.equal(geminiCalls, 1);
+      assert.ok(feedbackPatches.some((patch) => patch.analysis_status === 'processing' && patch.reply_status === 'pending'));
+      assert.ok(feedbackPatches.some((patch) => patch.analysis_status === 'retryable_failed' && patch.reply_status === 'retryable_failed'));
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+});
