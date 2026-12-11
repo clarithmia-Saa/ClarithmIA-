@@ -66,8 +66,8 @@ describe('Inbox reply plan and urgency eligibility', () => {
   it('allows Business for every urgency level', () => {
     for (const urgency of ['low', 'medium', 'high', 'critical'] as const) assert.equal(evaluate('business', urgency).eligible, true);
   });
-  it('fails closed for legacy Ultra pending its Business mapping', () => {
-    assert.equal(evaluate('ultra', 'critical').reason, 'plan_mapping_pending');
+  it('fails closed for the retired Ultra plan code', () => {
+    assert.equal(evaluate('ultra', 'critical').reason, 'unknown_plan');
   });
   it('fails closed for unknown or inactive subscriptions', () => {
     assert.equal(evaluate('enterprise', 'low').reason, 'unknown_plan');
