@@ -138,6 +138,7 @@ function InboxView({
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('all');
+  const [knownChannels, setKnownChannels] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const requestSequence = useRef(0);
@@ -162,6 +163,9 @@ function InboxView({
       if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
       const params = new URLSearchParams({ limit: '50', offset: String(offset) });
       if (query.trim()) params.set('q', query.trim());
+      if (sentimentFilter !== 'all') params.set('sentiment', sentimentFilter);
+      if (channelFilter !== 'all') params.set('source', channelFilter);
+      if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
       const response = await fetch('/api/feedback?' + params.toString(), {
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
@@ -182,6 +186,7 @@ function InboxView({
       } as FeedbackItem));
       if (requestId !== requestSequence.current) return;
       setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
+      setKnownChannels((previous) => Array.from(new Set([...previous, ...rows.map((row) => String(row.source || row.channel || 'support'))])));
       setNextOffset(payload.pagination?.nextOffset ?? null);
     } catch (error) {
       if (requestId !== requestSequence.current) return;
@@ -190,7 +195,7 @@ function InboxView({
     } finally {
       if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [t.language]);
+  }, [t.language, sentimentFilter, channelFilter, periodFilter]);
 
   useEffect(() => {
     let active = true;
@@ -237,18 +242,13 @@ function InboxView({
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
+  // Search, period, sentiment and integration filters are applied by the API before pagination.
+  // Only the archived/active view remains local because its state lives in inbox_feedback_state.
   const filtered = useMemo(
-    () =>
-      feedbacks
-        .map((fb, originalIndex) => ({ fb, originalIndex }))
-        .filter(
-          ({ fb }) =>
-            (showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))) &&
-            (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.source === channelFilter) &&
-            (periodFilter === 'all' || (fb.receivedAt ? Date.now() - new Date(fb.receivedAt).getTime() <= Number(periodFilter) * 86400000 : true)),
-        ),
-    [feedbacks, sentimentFilter, channelFilter, periodFilter, archivedIds, showArchived],
+    () => feedbacks
+      .map((fb, originalIndex) => ({ fb, originalIndex }))
+      .filter(({ fb }) => showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))),
+    [feedbacks, archivedIds, showArchived],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
@@ -268,7 +268,7 @@ function InboxView({
     instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn',
     playstore: 'Google Play', webhook: 'Webhook',
   };
-  const discoveredChannels = Array.from(new Set(feedbacks.map((fb) => String(fb.source || fb.channel || 'support'))));
+  const discoveredChannels = knownChannels;
   const channelOptions: { id: string; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
     ...discoveredChannels.map((id) => ({
