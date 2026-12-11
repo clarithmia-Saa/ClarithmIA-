@@ -115,9 +115,9 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
   it('preserves an existing human-edited draft and reuses it in the suggestion', async () => {
     const humanDraft = 'Human edited: please contact the customer with the verified update.';
     let geminiCalls = 0;
-    const replyPosts = [];
+    const replyPosts: JsonRecord[] = [];
     const suggestionPatches: JsonRecord[] = [];
-    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
@@ -148,10 +148,10 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
   });
 
   it('completes analysis_only jobs without generating or mutating reply state', async () => {
-    const feedbackPatches = [];
+    const feedbackPatches: JsonRecord[] = [];
     let geminiCalls = 0;
     let replyReads = 0;
-    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job(1, 'analysis_only')]);
@@ -178,7 +178,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
     const feedbackPatches = [];
     let geminiCalls = 0;
     const incompleteFeedback = { ...feedback, analysis_schema_version: null, analysis_model: null, summary: null };
-    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
