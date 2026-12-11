@@ -66,6 +66,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       }
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') return response([]);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') {
@@ -123,6 +125,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') return response([{ id: 'draft-1', body: humanDraft, context_snapshot: { model: 'human-reviewed' } }]);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([{ id: 'suggestion-1' }]);
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'PATCH') {
@@ -157,6 +161,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job(1, 'analysis_only')]);
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') { feedbackPatches.push(parseBody(init)); return response(null, 204); }
       if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
       if (url.hostname === 'generativelanguage.googleapis.com') { geminiCalls += 1; return response({}); }
@@ -184,6 +190,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([incompleteFeedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') { feedbackPatches.push(parseBody(init)); return response(null, 204); }
       if (url.pathname === '/rest/v1/rpc/fail_inbox_ai_job') return response(null, 204);
       if (url.hostname === 'generativelanguage.googleapis.com') { geminiCalls += 1; return response({ error: { message: 'simulated quota limit' } }, 429); }
@@ -211,6 +219,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') {
         draftReads += 1;
         return response(draftReads === 1 ? [] : [{ id: 'draft-winner', body: winningDraft, context_snapshot: { model: 'human-reviewed' } }]);
@@ -257,6 +267,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
       if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') {
         draftReads += 1;
         if (draftReads === 2) releaseDraftReads();
@@ -332,6 +344,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
         return response([{ ...feedback, ...(persisted ? analysis : { analysis_schema_version: null, analysis_model: null, summary: null, analysis_status: 'pending' }) }]);
       }
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/organization_subscriptions') return response([{ plan_code: 'pro', status: 'active' }]);
+      if (url.pathname === '/rest/v1/billing_plans') return response([{ is_active: true }]);
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') {
         const patch = parseBody(init);
         if (patch.analysis_schema_version === 'clarithmia.feedback.v1') {
