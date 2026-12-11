@@ -40,23 +40,24 @@ const feedback = {
 const job = (attempt_count = 1, job_mode = 'full') => ({
   id: 'job-test-101', organization_id: 'org-test-a', feedback_id: 101, attempt_count, job_mode,
 });
-const response = (body, status = 200) => new Response(body === null ? null : JSON.stringify(body), {
+type JsonRecord = Record<string, unknown>;
+const response = (body: unknown, status = 200) => new Response(body === null ? null : JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json' },
 });
 const request = () => new Request('https://local.test/api/inbox-ai-process', {
   method: 'POST', headers: { authorization: 'Bearer worker-test-secret' },
 });
-const parseBody = (init) => init?.body ? JSON.parse(String(init.body)) : null;
+const parseBody = (init: RequestInit | undefined): unknown => init?.body ? JSON.parse(String(init.body)) : null;
 
 describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurrency: false }, () => {
   it('retries reply generation using persisted analysis without calling Gemini for analysis again', async () => {
     let claimCount = 0;
     let geminiCalls = 0;
-    const feedbackPatches = [];
-    const replyInserts = [];
-    const suggestionInserts = [];
-    const jobPatches = [];
-    const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
+    const feedbackPatches: JsonRecord[] = [];
+    const replyInserts: JsonRecord[] = [];
+    const suggestionInserts: JsonRecord[] = [];
+    const jobPatches: JsonRecord[] = [];
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
       if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) {
@@ -115,7 +116,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
     const humanDraft = 'Human edited: please contact the customer with the verified update.';
     let geminiCalls = 0;
     const replyPosts = [];
-    const suggestionPatches = [];
+    const suggestionPatches: JsonRecord[] = [];
     const fetchMock = mock.method(globalThis, 'fetch', async (input, init) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
