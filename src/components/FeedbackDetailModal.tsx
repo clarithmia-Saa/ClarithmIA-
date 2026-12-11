@@ -230,7 +230,6 @@ function FeedbackDetailModal({
       .select('body')
       .eq('organization_id', organizationId)
       .eq('feedback_id', Number(item.id))
-      .eq('reply_type', 'ai_recommended')
       .eq('status', 'draft')
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -296,16 +295,29 @@ function FeedbackDetailModal({
     notify(d.toast.assigned.replace('{team}', d.teams[team]));
   }
 
+  function clearAssignment() {
+    onChange({ team: undefined });
+    setAssignOpen(false);
+    notify(t.language === 'PT' ? 'Atribuição removida.' : 'Assignment removed.');
+  }
+
+  async function undoTicket() {
+    if (!actions.ticket || !organizationId || !item.id || !/^\\d+$/.test(item.id)) return;
+    if (!window.confirm(t.language === 'PT' ? 'Desfazer a ação de ticket? O ticket será fechado e mantido no histórico.' : 'Undo ticket action? The ticket will be closed and retained in history.')) return;
+    const { error } = await supabase.from('inbox_tickets').update({ status: 'closed', closed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('organization_id', organizationId).eq('feedback_id', Number(item.id));
+    if (error) { notify(t.language === 'PT' ? 'Não foi possível fechar o ticket.' : 'Could not close the ticket.'); return; }
+    onChange({ ticket: undefined });
+    notify(t.language === 'PT' ? 'Ticket fechado; registro preservado.' : 'Ticket closed; record preserved.');
+  }
+
   function escalate() {
-    if (actions.escalated) return;
-    onChange({ escalated: true });
-    notify(d.toast.escalated);
+    onChange({ escalated: !actions.escalated });
+    notify(actions.escalated ? (t.language === 'PT' ? 'Escalonamento removido.' : 'Escalation removed.') : d.toast.escalated);
   }
 
   function addToRoadmap() {
-    if (actions.roadmap) return;
-    onChange({ roadmap: true });
-    notify(d.toast.roadmap);
+    onChange({ roadmap: !actions.roadmap });
+    notify(actions.roadmap ? (t.language === 'PT' ? 'Removido do roadmap.' : 'Removed from roadmap.') : d.toast.roadmap);
   }
 
   async function sendReply() {
@@ -491,19 +503,19 @@ function FeedbackDetailModal({
           <section className="fd-section">
             <h3>{d.quickActions}</h3>
             <div className="fd-actions">
-              <button type="button" className={`fd-action primary ${actions.ticket ? 'done' : ''}`} onClick={createTicket} disabled={Boolean(actions.ticket) || !ticketEligible || creatingTicket}>
+              <button type="button" className={`fd-action primary ${actions.ticket ? 'done' : ''}`} onClick={actions.ticket ? undoTicket : createTicket} disabled={!actions.ticket && (!ticketEligible || creatingTicket)}>
                 <Icon name={actions.ticket ? 'check' : 'ticket'} size={16} />
-                {actions.ticket ? d.status.ticket.replace('{id}', actions.ticket) : creatingTicket ? (t.language === 'PT' ? 'Criando…' : 'Creating…') : d.actions.ticket}
+                {actions.ticket ? (t.language === 'PT' ? 'Desfazer ticket ' + actions.ticket : 'Undo ticket ' + actions.ticket) : creatingTicket ? (t.language === 'PT' ? 'Criando…' : 'Creating…') : d.actions.ticket}
               </button>
               <button type="button" className={`fd-action ${actions.team ? 'done' : ''}`} aria-expanded={assignOpen} onClick={() => { setAssignOpen((v) => !v); setReplyOpen(false); }}>
                 <Icon name="userPlus" size={16} />
                 {actions.team ? d.status.assigned.replace('{team}', d.teams[actions.team]) : d.actions.assign}
               </button>
-              <button type="button" className={`fd-action ${actions.escalated ? 'done' : ''}`} onClick={escalate} disabled={Boolean(actions.escalated)}>
+              <button type="button" className={`fd-action ${actions.escalated ? 'done' : ''}`} onClick={escalate}>
                 <Icon name={actions.escalated ? 'check' : 'alert'} size={16} />
                 {actions.escalated ? d.status.escalated : d.actions.escalate}
               </button>
-              <button type="button" className={`fd-action ${actions.roadmap ? 'done' : ''}`} onClick={addToRoadmap} disabled={Boolean(actions.roadmap)}>
+              <button type="button" className={`fd-action ${actions.roadmap ? 'done' : ''}`} onClick={addToRoadmap}>
                 <Icon name={actions.roadmap ? 'check' : 'flag'} size={16} />
                 {actions.roadmap ? d.status.roadmap : d.actions.roadmap}
               </button>
@@ -511,6 +523,7 @@ function FeedbackDetailModal({
                 <Icon name="reply" size={16} />
                 {actions.replied ? d.status.replied : d.actions.reply}
               </button>
+              {item.id && <div className="fd-feedback-id"><span>{t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}</span><code>{item.id}</code></div>}
               <button type="button" className={`fd-action ${actions.resolved ? 'resolved' : ''}`} onClick={toggleResolved}>
                 <Icon name={actions.resolved ? 'rotate' : 'checkCircle'} size={16} />
                 {actions.resolved ? d.actions.reopen : d.actions.resolve}
@@ -629,7 +642,8 @@ function FeedbackDetailModal({
                 {analysis.reasons.length > 0 && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Sinais que influenciaram a classificação de urgência' : 'Signals influencing urgency classification'}</h4>
-                    <ul className="fd-steps">{analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+                    <p className="fd-analysis-helper">{t.language === 'PT' ? 'Fatores identificados no conteúdo que contribuíram para a avaliação.' : 'Factors found in the content that contributed to the assessment.'}</p>
+                    <ul className="fd-steps fd-signal-list">{analysis.reasons.map((reason, index) => <li key={index}><span className="fd-signal-index">{index + 1}</span><span>{reason}</span></li>)}</ul>
                   </div>
                 )}
                 {analysis.details?.impact && (['experience', 'retention', 'reputation', 'operations'].some((key) => Boolean(analysis.details?.impact?.[key as 'experience' | 'retention' | 'reputation' | 'operations'])) || (Array.isArray(analysis.details.impact.evidence) && analysis.details.impact.evidence.length > 0)) && (
