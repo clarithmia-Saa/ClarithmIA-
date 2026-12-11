@@ -74,10 +74,7 @@ export default createHandler({
         });
         const row = loaded.data?.[0];
         if (!row) {
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
-          method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-          body: { reply_status: 'draft_available' }, deadlineAt, log });
-        await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null }, deadlineAt, log });
           completed += 1;
@@ -175,6 +172,9 @@ export default createHandler({
             method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { organization_id: job.organization_id, feedback_id: row.id, suggestion_type: 'reply', status: 'pending', payload: suggestionPayload, model_name: draftModel }, deadlineAt, log });
         }
+        await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+          method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+          body: { reply_status: 'draft_available' }, deadlineAt, log });
         await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
           headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
           body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
