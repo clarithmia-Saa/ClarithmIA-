@@ -6,7 +6,7 @@ import { analyzeBatch } from '../lib/ai.ts';
 import { normalizeYouTubeComment, type YouTubeCommentThread } from '../lib/normalize.ts';
 import { boolParam, intParam, readParams, strParam } from '../lib/params.ts';
 import { persistFeedback } from '../lib/sink.ts';
-import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, setIntegrationStatus, type IntegrationSyncRunInput } from '../lib/integrations.ts';
+import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, setIntegrationStatus, updateIntegration, type IntegrationSyncRunInput } from '../lib/integrations.ts';
 import { startSync } from '../lib/sync.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 
@@ -41,7 +41,17 @@ export default createHandler({
 
     const params = await readParams(req, url);
     const limit = intParam(params, 'limit', 100, 1, 100);
-    const pageToken = strParam(params, 'pageToken', PAGE_TOKEN, 500);
+    const requestedPageToken = strParam(params, 'pageToken', PAGE_TOKEN, 500);
+    const restartHistory = boolParam(params, 'restartHistory');
+    const savedCursor = config.youtube_sync_cursor && typeof config.youtube_sync_cursor === 'object'
+      ? config.youtube_sync_cursor as Record<string, unknown>
+      : {};
+    const savedPageToken = typeof savedCursor.pageToken === 'string' && PAGE_TOKEN.test(savedCursor.pageToken)
+      ? savedCursor.pageToken
+      : undefined;
+    // Resume the last historical page by default. Explicit pageToken wins;
+    // restartHistory deliberately starts again from the newest page.
+    const pageToken = requestedPageToken ?? (restartHistory ? undefined : savedPageToken);
     const dryRun = boolParam(params, 'dryRun');
     const tracker = startSync('youtube', log, { channelId, limit, dryRun, mode: pageToken ? 'page' : 'latest' });
     const syncRun: IntegrationSyncRunInput = {
@@ -167,6 +177,15 @@ export default createHandler({
         hasMore: Boolean(nextPageToken),
         cursor: { pageToken: nextPageToken },
       });
+      if (!dryRun) {
+        const nextConfig: Record<string, unknown> = { ...config };
+        if (nextPageToken) {
+          nextConfig.youtube_sync_cursor = { pageToken: nextPageToken, updatedAt: report.finishedAt };
+        } else {
+          delete nextConfig.youtube_sync_cursor;
+        }
+        await updateIntegration(identity.orgId, integrationId, { config: nextConfig });
+      }
       if (!dryRun && durableRunCreated) {
         await finishIntegrationSyncRun(syncRun, {
           status: report.status,
