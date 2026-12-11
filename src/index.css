@@ -4499,11 +4499,14 @@ select.clarithmia-select option {
 .fd-archive-error { background:rgba(194,82,82,.09); border:1px solid rgba(214,112,112,.25); border-radius:9px; color:#e4aaa7; font-size:11px; line-height:1.5; padding:9px 11px; }
 
 /* Inbox detail refinements */
-.fd-feedback-id { align-items:center; border:1px solid rgba(148,163,184,.18); border-radius:9px; color:#94a3b8; display:flex; flex-wrap:wrap; font-size:11px; gap:8px; grid-column:1 / -1; justify-content:flex-start; padding:9px 11px; }
-.fd-feedback-id code { color:#d7e0e8; font-size:11px; overflow-wrap:anywhere; }
-.fd-analysis-highlight { align-items:center; background:rgba(148,163,184,.07); border:1px solid rgba(148,163,184,.15); border-radius:9px; display:flex; flex-wrap:wrap; gap:8px 14px; justify-content:space-between; padding:12px 14px; }
-.fd-analysis-highlight strong { color:#e2e8f0; font-size:15px; }
 .fd-analysis-helper { color:#94a3b8; font-size:12px; }
 .fd-signal-list { display:grid; gap:10px; list-style:none; padding:0; }
 .fd-signal-list li { align-items:flex-start; display:flex; gap:10px; }
 .fd-signal-index { align-items:center; background:rgba(148,163,184,.12); border-radius:50%; color:#cbd5e1; display:inline-flex; flex:0 0 22px; font-size:11px; height:22px; justify-content:center; margin-top:1px; }
+
+/* Compact, non-interactive feedback identifier aligned with quick actions */
+.fd-feedback-id { align-items:center; align-self:center; background:rgba(2,6,12,.6); border:1px solid rgba(148,163,184,.28); border-radius:12px; color:#94a3b8; display:inline-flex; font-size:13px; font-weight:600; gap:8px; justify-self:start; max-width:100%; min-height:46px; padding:8px 12px; width:max-content; }
+.fd-feedback-id code { color:#d7e0e8; font-family:inherit; font-size:13px; overflow-wrap:anywhere; }
+.fd-intent-label { color:#e2e8f0; display:block; font-size:15px; font-weight:700; line-height:1.5; text-align:left; }
+.fd-intent-evidence { color:#cbd5e1; font-size:14px; line-height:1.55; list-style:none; margin:6px 0 0; padding:0; text-align:left; }
+.fd-intent-evidence li { margin:0; padding:0; text-align:left; }
