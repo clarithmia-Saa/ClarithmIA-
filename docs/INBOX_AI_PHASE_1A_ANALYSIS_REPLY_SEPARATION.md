@@ -43,10 +43,17 @@ Implementado posteriormente na mesma Fase 1A:
 - A etapa de resposta grava `draft_available` após persistir o rascunho e a sugestão. Isso não significa envio: nenhuma resposta é enviada automaticamente.
 - Isolamento continua filtrando feedback por `id` + `organization_id` e rascunhos/sugestões por `organization_id` + `feedback_id`.
 
+## Testes adicionais criados nesta continuação
+
+- Novo `server/lib/inbox-stage-state.ts` centraliza as transições de falha entre análise e resposta e a decisão de reutilizar rascunho existente.
+- `server/functions/inbox-process.ts` passou a consumir essas regras testáveis, sem alterar o contrato HTTP nem criar função serverless.
+- Novo `tests/api/inbox-stage-state.test.ts` cobre falha retryable/terminal da análise e resposta, preservação de análise concluída, isolamento de `analysis_only` e reutilização de rascunho existente.
+- Esses testes são unitários das regras de decisão; não substituem testes de integração que executem o worker completo.
+
 ## Limites ainda pendentes
 
-- Não há testes automatizados de integração do worker cobrindo retry após falha, timeout, duplicidade, edição humana concorrente e isolamento multi-tenant.
-- Os testes unitários existentes do helper ainda precisam ser executados em ambiente de teste.
+- Ainda não há testes automatizados de integração do worker cobrindo timeout real, duplicidade/concorrência, edição humana concorrente e isolamento multi-tenant ponta a ponta.
+- Os testes unitários novos precisam passar por CI/build antes de considerar o checkpoint validado.
 - A janela entre a conclusão do provedor e a persistência da análise permanece: se a gravação falhar, a análise pode ser chamada novamente.
 - Elegibilidade Free/Pro/Business, limiter Gemini, cache e triagem continuam fora deste checkpoint.
 
@@ -61,16 +68,16 @@ Implementado posteriormente na mesma Fase 1A:
 
 ## Validação atual
 
-- Commit final observado: `464ec565b94caa322c29d78613513565745b1214`.
-- Vercel Preview para esse commit: `READY`.
-- Log do build confirma `tsc -p tsconfig.server.json` e build Vite concluídos; há apenas aviso de chunk frontend acima de 500 kB.
-- Migration aplicada no banco TEST e colunas verificadas após aplicação.
-- `npm run test:api` e `npm run typecheck:tests` ainda não foram executados nesta validação; não declarar testes unitários aprovados.
+- O CI anterior do commit `0507aa8b7551fec52d411975f9566e435bef4e41` passou nas verificações gerais descritas no checkpoint da conversa.
+- As alterações novas estão nos commits `23a3e8352135757321357264b45a2b7dc53269f9`, `04c0e4ccbff3404f596bf079c13327720d4ff63f` e `5f8093ac76e50df686ed11abb405c429c845338f`.
+- O Preview para o commit mais recente foi criado e estava `BUILDING` durante esta atualização; ainda não declarar build/deploy aprovado.
+- A migration permanece aplicada somente no banco TEST; nenhuma alteração foi feita no principal.
+- A execução dos novos testes unitários e `typecheck:tests` ainda depende da conclusão da validação automatizada; não declarar testes aprovados.
 - Testes de integração do worker com feedback real ainda não foram executados.
 
 ## Próximas ações
 
-1. Executar `npm run test:api` e `npm run typecheck:tests`.
+1. Confirmar build/Preview do commit `5f8093a` e executar `npm run test:api` e `npm run typecheck:tests` via CI.
 2. Criar testes de integração do worker para retries independentes, timeout, rascunho existente/editado e isolamento multi-tenant.
-3. Validar comportamento com feedback real no banco TEST, sem tocar no banco principal.
+3. Validar comportamento controlado no banco TEST, sem tocar no banco principal nem consumir provedor pago sem autorização específica.
 4. Só então declarar a Fase 1A concluída e avançar para triagem/limiter conforme roadmap.
