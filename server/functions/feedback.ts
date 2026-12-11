@@ -63,14 +63,21 @@ export default createHandler({
     }
 
     const source = url.searchParams.get('source')?.trim();
-    if (source && /^[a-z0-9_-]{1,40}$/i.test(source)) query.set('source', 'eq.' + source);
+    if (source) {
+      if (!/^[a-z0-9_-]{1,40}$/i.test(source)) throw badRequest('INVALID_SOURCE', 'The source parameter is invalid.');
+      query.set('source', 'eq.' + source);
+    }
     const sentiment = url.searchParams.get('sentiment');
-    if (sentiment && ['positive','neutral','negative','mixed'].includes(sentiment)) query.set('sentiment_label', 'eq.' + sentiment);
+    if (sentiment) {
+      if (!['positive','neutral','negative','mixed'].includes(sentiment)) throw badRequest('INVALID_SENTIMENT', 'The sentiment parameter is invalid.');
+      query.set('sentiment_label', 'eq.' + sentiment);
+    }
     const since = url.searchParams.get('since');
     if (since) {
       const timestamp = Date.parse(since);
       if (!Number.isFinite(timestamp)) throw badRequest('INVALID_DATE', 'The since parameter must be a valid ISO date.');
-      query.set('created_at', 'gte.' + new Date(timestamp).toISOString());
+      // Inbox period is based on received_at, not the later analysis/creation timestamp.
+      query.set('received_at', 'gte.' + new Date(timestamp).toISOString());
     }
 
     const endpoint = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + query.toString();
