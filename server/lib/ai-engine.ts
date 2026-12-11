@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { intEnv, optionalEnv } from './env.ts';
 import { AppError } from './errors.ts';
 import type { AiAnalysis, AiAnalysisDetails, NormalizedFeedback } from './types.ts';
@@ -58,6 +58,7 @@ async function releaseGroqLease(lease: GroqLease): Promise<void> {
 }
 const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const SCHEMA_VERSION = 'clarithmia.feedback.v1';
+const ANALYSIS_PROMPT_VERSION = 'clarithmia.feedback.prompt.2026-12-11.1';
 const MAX_FEEDBACK_TEXT = 4000;
 const STRICT_SENTIMENT_SEPARATION_RULE = 'Strict separation of evaluation from operational facts: capability, workaround, completion or impact are NOT positive sentiment by themselves (for example: “consegui”, “consigo”, “foi possível”, “encontrei uma alternativa”). Blockage, outage, delay, failure, lost time, growing queue, deadlines or business impact are NOT negative sentiment by themselves. These facts may support intent, impact and urgency, but sentiment stays neutral unless the author explicitly evaluates the experience or expresses an emotion. “Consegui baixar por CSV manual” is not praise; “consigo encontrar tudo” does not cancel “não gostei”; “toda a equipe está impedida” and “a fila continua crescendo” do not prove dissatisfaction. A contrast word (“mas”, “porém”, “entretanto”) never creates a sentiment polarity. Classify only the evaluation actually expressed by the author, not whether the event seems good or bad to an observer.';
 const STRICT_URGENCY_CALIBRATION_RULE = 'Calibrate urgency from the remaining operational impact after considering any workaround. A reported failure with a working workaround that restores the user’s core task, and with no explicit deadline, broad blockage or continuing material impact, is Baixa—not Média merely because a failure occurred. A complete/system-wide outage explicitly affecting all users, combined with stopped service/operations and a growing support/request queue, is Crítica even when no contractual deadline is stated; cite the exact scope and continuing impact. A broad team-wide blockage with a same-day contractual deadline is also Crítica. An application crash affecting one reported feature since yesterday is Alta unless broader scope or deadline is stated. Do not raise urgency just because an issue is important or undesirable; use Média, Alta or Crítica only when the text supports meaningful unresolved impact, scope or time sensitivity.';
@@ -120,6 +121,24 @@ export function classifyFeedbackComplexity(item: Pick<NormalizedFeedback, 'text'
   if (item.rating !== undefined && item.rating <= 2) return { complexity: 'standard', confidence: 0.86, reason: 'low_rating_requires_standard_review' };
   return { complexity: 'standard', confidence: 0.8, reason: 'default_conservative_route' };
 }
+export function getFeedbackAnalysisCacheIdentity(item: NormalizedFeedback, organizationId: string): { fingerprint: string; model: string; schemaVersion: string; promptVersion: string } {
+  const triage = classifyFeedbackComplexity(item);
+  const model = feedbackModelForTriage(triage);
+  const payload = JSON.stringify({
+    organizationId,
+    feedback: safeFeedbackInput(item),
+    model,
+    schemaVersion: SCHEMA_VERSION,
+    promptVersion: ANALYSIS_PROMPT_VERSION,
+  });
+  return {
+    fingerprint: createHash('sha256').update(payload).digest('hex'),
+    model,
+    schemaVersion: SCHEMA_VERSION,
+    promptVersion: ANALYSIS_PROMPT_VERSION,
+  };
+}
+
 function feedbackModelForTriage(triage: FeedbackTriage): string {
   const configured = optionalEnv('GEMINI_MODEL') ?? GEMINI_DEFAULT_MODEL;
   if (triage.complexity === 'simple') return optionalEnv('GEMINI_ECONOMY_MODEL') ?? configured;
