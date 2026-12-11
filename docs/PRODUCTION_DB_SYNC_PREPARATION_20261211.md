@@ -101,3 +101,50 @@ Consequência: **não usar replay integral do histórico TEST, não forçar sinc
 - Nenhum feedback, organização, membro, integração, segredo, ticket ou comentário foi copiado ou apagado.
 
 **Resultado:** sincronização funcional da Fase 1A do Inbox aplicada em Production e verificada contra TEST. Não significa que todos os schemas do produto estejam globalmente idênticos; permanecem divergências históricas/estruturais fora deste pacote, que devem ser reconciliadas por escopo sem replay indiscriminado.
+
+
+## Auditoria comparativa adicional — TEST x Production (11/12/2026)
+
+### Método e escopo
+
+Comparação direta dos catálogos PostgreSQL em `public` e `private`, sem copiar dados:
+- tabelas, colunas (tipo, nulabilidade e default), constraints, índices, triggers, políticas RLS, views e funções;
+- extensões instaladas;
+- tarefas `pg_cron`;
+- privilégios do schema privado `private_ai`;
+- definição e configuração das funções com hashes divergentes.
+
+### Resultado estrutural
+
+| Objeto | TEST | Production | Diferenças |
+|---|---:|---:|---:|
+| Tabelas | 32 | 32 | 0 |
+| Colunas | 359 | 359 | 0 |
+| Constraints | 206 | 206 | 0 |
+| Índices | 106 | 106 | 0 |
+| Triggers | 17 | 17 | 0 |
+| Políticas RLS | 55 | 55 | 0 |
+| Views | 0 | 0 | 0 |
+| Funções | 45 | 45 | 0 nomes ausentes |
+
+As 20 diferenças inicialmente detectadas em hashes de funções foram inspecionadas. Sete eram formatação/whitespace ou formas equivalentes de expressar a mesma regra. A oitava, `public.reports_analytics(...)`, era divergência funcional real: TEST já retornava distribuições adicionais, cobertura de dados, resolução do Inbox e métricas de tickets; Production ainda executava a versão anterior e não suportava sentimento misto. A definição oficial da migration `20261209140000_reports_analytics_expansion.sql` foi aplicada em Production. Hash final coincidente nos dois bancos: `d483773dcc2f660c39a4b292ac7f5f97`. SECURITY INVOKER e configuração UTC preservadas.
+
+### Agendamentos
+
+- Extensões instaladas coincidem: pg_cron, pg_net, pg_stat_statements, pgcrypto, plpgsql, supabase_vault e uuid-ossp.
+- Ambos mantêm `clarithmia-inbox-retention` e `clarithmia-sentiment-digests` ativos.
+- TEST possuía um agendamento adicional `clarithmia-inbox-ai-worker` que chamava URL com header de bypass de proteção Vercel; Production não possuía esse job.
+- O job de TEST foi removido, alinhando os agendamentos dos dois bancos e eliminando essa dependência operacional Vercel. Não foi criado job substituto; não há workflow GitHub Actions identificado que execute o worker de Inbox automaticamente. O worker não deve ser considerado operacionalmente agendado até existir um mecanismo aprovado e validado.
+- Nenhum job de retenção ou digest foi alterado.
+
+### Segurança — observação pendente
+
+A ferramenta de inventário reporta RLS desabilitado em `private_ai.provider_leases` nos dois projetos. Verificação direta confirmou que `anon` e `authenticated` não possuem USAGE no schema `private_ai` nem privilégios de leitura/escrita nessa tabela. Portanto, não foi demonstrada exposição pela Data API; ainda assim, RLS desabilitado é uma lacuna de defesa em profundidade. Não foi alterado automaticamente porque habilitar RLS sem políticas pode interromper o worker. Remediação exige definir primeiro o modelo de acesso de `service_role`/backend e validar no TEST.
+
+### GitHub Actions
+
+O workflow `.github/workflows/ci.yml` concluiu com sucesso no commit `69a3d9a1d6b8b5b86edbeb7fd99c3190ffacec93`. O workflow Preview HTTP não foi usado como gate, conforme a decisão de retirar Vercel da validação operacional.
+
+### Conclusão
+
+A única divergência funcional concreta encontrada neste escopo foi a implementação de Reports Analytics, agora sincronizada. O agendamento extra do worker de TEST foi removido para igualar Production e retirar a dependência de Vercel. Estrutura SQL de aplicação e extensões instaladas estão equivalentes nos catálogos comparados. Históricos de migrations, dados, usuários, storage e configurações operacionais externas não foram forçados a coincidir.
