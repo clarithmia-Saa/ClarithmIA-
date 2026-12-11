@@ -149,3 +149,13 @@ O teste em duas chamadas concorrentes ao RPC foi executado através de duas invo
 - Nenhuma função serverless nova, serviço pago, alteração de billing ou auto-send. Nenhum registro legítimo foi modificado.
 
 **Estado:** correção de edição humana, idempotência de sugestão, concorrência simulada do worker e isolamento de tenant validados no TEST/CI. Fase 1A aguarda o gate final do Preview e a revisão final do conjunto; Fase 2 continua bloqueada até aprovação explícita de todos os gates.
+
+
+## Retificação do gate Preview — 11/12/2026
+
+- CI do commit de código `02efec32fdae8739382a2f9d7f5892f86b49ff92` (run `48871344682`): **success**, API 344/344.
+- A execução Preview `48871344734` permaneceu em `in_progress`, parada na etapa de resolução do deployment READY; as etapas de credenciais e testes HTTP multi-tenant não começaram.
+- Consulta direta ao Vercel para o commit exato `02efec32fdae8739382a2f9d7f5892f86b49ff92` retornou que não há projeto Vercel vinculado ao repositório/commit. Portanto, **não existe evidência de Preview aprovado para este checkpoint**. O Preview aprovado no commit anterior `52626fd` não valida este novo código.
+- O commit posterior `bcba669f01fbbd7485b0143d9d7aaeaf5870e4e0` registra apenas documentação; não altera o código nem resolve o vínculo Vercel.
+
+**Decisão atualizada:** CI aprovado; Preview não verificável por ausência de projeto Vercel vinculado. Não declarar a Fase 1A concluída nem avançar para a Fase 2 até restaurar/verificar o vínculo e executar os testes HTTP no deployment exato.
