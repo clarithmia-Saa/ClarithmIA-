@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
@@ -86,6 +86,40 @@ function IntegrationMark({ provider, size = 14 }: { provider: string; size?: num
     : <Icon name="plug" size={size} />;
 }
 
+type InboxFilterOption = { id: string; label: string; icon?: ReactNode; tone?: string };
+
+function InboxFilterDropdown({ label, value, options, onChange }: {
+  label: string; value: string; options: InboxFilterOption[]; onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const selectedOption = options.find((option) => option.id === value) ?? options[0];
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  return (
+    <div className="inbox-filter-select" ref={root}>
+      <button type="button" className="inbox-filter-trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen((current) => !current)}>
+        <span className="inbox-filter-trigger-copy"><small>{label}</small><strong>{selectedOption?.label}</strong></span>
+        <span className={'dash-filter-chevron' + (open ? ' open' : '')} aria-hidden="true" />
+      </button>
+      {open && <div className="inbox-filter-menu" role="listbox" aria-label={label}>
+        {options.map((option) => <button type="button" role="option" aria-selected={option.id === value} key={option.id}
+          className={'inbox-filter-option' + (option.id === value ? ' selected' : '') + (option.tone ? ' tone-' + option.tone : '')}
+          onClick={() => { onChange(option.id); setOpen(false); }}>
+          <span className="inbox-filter-option-copy">{option.icon}{option.label}</span>
+          <span className="dash-filter-check" aria-hidden="true">{option.id === value ? '✓' : ''}</span>
+        </button>)}
+      </div>}
+    </div>
+  );
+}
+
 function initials(name: string): string {
   return name.split(' ').slice(0, 2).map((part) => part[0]).join('');
 }
@@ -103,6 +137,7 @@ function InboxView({
 }) {
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
+  const [periodFilter, setPeriodFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const requestSequence = useRef(0);
@@ -210,9 +245,10 @@ function InboxView({
           ({ fb }) =>
             (showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))) &&
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.source === channelFilter),
+            (channelFilter === 'all' || fb.source === channelFilter) &&
+            (periodFilter === 'all' || (fb.receivedAt ? Date.now() - new Date(fb.receivedAt).getTime() <= Number(periodFilter) * 86400000 : true)),
         ),
-    [feedbacks, sentimentFilter, channelFilter, archivedIds, showArchived],
+    [feedbacks, sentimentFilter, channelFilter, periodFilter, archivedIds, showArchived],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
@@ -318,35 +354,22 @@ function InboxView({
             <Icon name="inbox" size={13} /> {showArchived ? (t.language === 'PT' ? 'Voltar ao Inbox' : 'Back to Inbox') : (t.language === 'PT' ? 'Arquivados' : 'Archived')}
           </button>
         </div>
-        <div className="filter-group">
-          <span className="filter-label"><Icon name="sliders" size={12} /> {t.inbox.filterSentiment}</span>
-          <div className="filter-pills">
-            {sentimentOptions.map((opt) => (
-              <button
-                key={opt.id}
-                className={`filter-pill ${sentimentFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
-                onClick={() => setSentimentFilter(opt.id)}
-              >
-                {opt.id !== 'all' && <Icon name={SENTIMENT_ICONS[opt.id]} size={11} />}
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="filter-group">
-          <span className="filter-label"><Icon name="sliders" size={12} /> {t.inbox.filterChannel}</span>
-          <div className="filter-pills">
-            {channelOptions.map((opt) => (
-              <button
-                key={opt.id}
-                className={`filter-pill ${channelFilter === opt.id ? 'active' : ''} ${opt.id !== 'all' ? opt.id : ''}`}
-                onClick={() => setChannelFilter(opt.id)}
-              >
-                {opt.id !== 'all' && <IntegrationMark provider={opt.id} size={12} />}
-                {opt.label}
-              </button>
-            ))}
-          </div>
+        <div className="inbox-filter-row">
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
+            { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
+            { id: '7', label: t.language === 'PT' ? 'Últimos 7 dias' : 'Last 7 days' },
+            { id: '30', label: t.language === 'PT' ? 'Últimos 30 dias' : 'Last 30 days' },
+            { id: '90', label: t.language === 'PT' ? 'Últimos 90 dias' : 'Last 90 days' },
+          ]} />
+          <InboxFilterDropdown label={t.inbox.filterSentiment} value={sentimentFilter} onChange={(value) => setSentimentFilter(value as FeedbackSentiment | 'all')}
+            options={sentimentOptions.map((option) => ({ id: option.id, label: option.label,
+              icon: option.id === 'all' ? undefined : <Icon name={SENTIMENT_ICONS[option.id]} size={13} />,
+              tone: option.id === 'negative' ? 'negative' : option.id === 'mixed' ? 'mixed' : option.id,
+            }))} />
+          <InboxFilterDropdown label={t.inbox.filterChannel} value={channelFilter} onChange={setChannelFilter}
+            options={channelOptions.map((option) => ({ id: option.id, label: option.label,
+              icon: option.id === 'all' ? undefined : <IntegrationMark provider={option.id} size={15} />,
+            }))} />
         </div>
         <label className="inbox-search">
           <Icon name="sliders" size={15} />
