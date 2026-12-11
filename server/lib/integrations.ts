@@ -115,6 +115,18 @@ export function sanitizeIntegrationConfig(value: unknown): Record<string, unknow
       result.oauth = safe;
       continue;
     }
+    if (key === 'youtube_sync_cursor' && item && typeof item === 'object' && !Array.isArray(item)) {
+      const cursor = item as Record<string, unknown>;
+      if (typeof cursor.pageToken === 'string' && /^[A-Za-z0-9_-]{1,500}$/.test(cursor.pageToken)) {
+        result.youtube_sync_cursor = {
+          pageToken: cursor.pageToken,
+          ...(typeof cursor.updatedAt === 'string' && Number.isFinite(Date.parse(cursor.updatedAt))
+            ? { updatedAt: cursor.updatedAt }
+            : {}),
+        };
+      }
+      continue;
+    }
     if (key === 'x_sync_cursor' && item && typeof item === 'object' && !Array.isArray(item)) {
       const cursors = item as Record<string, unknown>;
       const safeCursors: Record<string, unknown> = {};
