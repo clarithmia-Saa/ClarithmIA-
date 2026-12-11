@@ -210,8 +210,7 @@ function InboxView({
           ({ fb }) =>
             (showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))) &&
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
-            (channelFilter === 'all' || fb.source === channelFilter) &&
-
+            (channelFilter === 'all' || fb.source === channelFilter),
         ),
     [feedbacks, sentimentFilter, channelFilter, archivedIds, showArchived],
   );
