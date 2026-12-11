@@ -494,6 +494,7 @@ const en = {
     assignTitle: 'Assign to',
     replyTitle: 'Suggested reply',
     replyHint: 'Drafted by AI from the context of this feedback. Edit before sending.',
+    replyNotEligible: 'An AI reply was not generated for this plan and urgency level. The feedback analysis and urgency remain available.',
     sendReply: 'Send reply',
     status: {
       ticket: 'Ticket {id}',
