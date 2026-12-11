@@ -184,8 +184,12 @@ export default createHandler({
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + job.feedback_id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
             method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: analysisComplete
-              ? { analysis_status: 'completed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
-              : { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed' },
+              ? (job.job_mode === 'full'
+                ? { analysis_status: 'completed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
+                : { analysis_status: 'completed' })
+              : (job.job_mode === 'full'
+                ? { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
+                : { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed' }),
             deadlineAt: Date.now() + 5000, log });
         } catch (stageError) {
           log.error('inbox.ai.stage_failure_persist_failed', { jobId: job.id, error: stageError instanceof Error ? stageError.message : 'unknown' });
