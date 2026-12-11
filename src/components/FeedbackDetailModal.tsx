@@ -533,7 +533,7 @@ function FeedbackDetailModal({
                 <Icon name="reply" size={16} />
                 {actions.replied ? d.status.replied : d.actions.reply}
               </button>
-              {item.id && <div className="fd-feedback-id"><span>{t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}</span><code>{item.id}</code></div>}
+              {item.id && <div className="fd-feedback-id" role="note" aria-label={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}><span>{t.language === 'PT' ? 'ID' : 'ID'}</span><code>{item.id}</code></div>}
               <button type="button" className={`fd-action ${actions.resolved ? 'resolved' : ''}`} onClick={toggleResolved}>
                 <Icon name={actions.resolved ? 'rotate' : 'checkCircle'} size={16} />
                 {actions.resolved ? d.actions.reopen : d.actions.resolve}
@@ -631,8 +631,8 @@ function FeedbackDetailModal({
                 {analysis.details?.intent && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
-                    <div className="fd-analysis-highlight"><strong>{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</strong></div>
-                    {Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? <ul className="fd-steps">{analysis.details.intent.evidence.map((e, index) => <li key={`${index}-${e}`}>{e}</li>)}</ul> : null}
+                    <strong className="fd-intent-label">{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</strong>
+                    {Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? <ul className="fd-intent-evidence">{analysis.details.intent.evidence.map((e, index) => <li key={`${index}-${e}`}>{e}</li>)}</ul> : null}
                   </div>
                 )}
                 {analysis.details?.emotionalIntensity !== undefined && (
