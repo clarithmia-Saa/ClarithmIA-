@@ -391,4 +391,30 @@ describe('Feedback analysis persistent cache integration', () => {
     assert.equal(expired.status, 200);
     assert.equal(providerCalls, 2);
   });
+  it('does not overwrite a feedback edited while the model is processing', async () => {
+    setupAnalysis();
+    const row = analysisFeedbackRow();
+    let providerCalls = 0;
+    let patchQuery = '';
+    const mock = mockFetch((url, init) => {
+      if (url.pathname === '/rest/v1/feedback' && (init.method ?? 'GET') === 'GET') return jsonResponse([row]);
+      if (url.pathname === '/rest/v1/feedback' && init.method === 'PATCH') {
+        patchQuery = url.search;
+        return jsonResponse([]);
+      }
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        providerCalls += 1;
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(ANALYSIS_VALID_RESPONSE) }] } }] });
+      }
+      throw new Error('Unexpected outbound request: ' + url.href);
+    });
+    restoreFetch = mock.restore;
+    const response = await aiHandler(analyzeRequest());
+    const payload = await response.json() as Record<string, any>;
+    assert.equal(response.status, 409);
+    assert.equal(payload.error.code, 'FEEDBACK_CHANGED_DURING_ANALYSIS');
+    assert.equal(providerCalls, 1);
+    assert.match(patchQuery, /text=eq%2E%22/);
+  });
+
 });
