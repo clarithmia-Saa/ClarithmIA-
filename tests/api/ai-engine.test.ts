@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { analyzeFeedbackWithAI, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
+import { analyzeFeedbackWithAI, classifyFeedbackComplexity, answerWorkspaceQuestion, answerWorkspaceQuestionWithArtifact, getAIProviderStatus, inferChatArtifactFormat, isWorkspaceFeedbackIntent } from '../../server/lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../../server/lib/types.ts';
 import { mockFetch, setEnv } from './helpers.ts';
 
@@ -78,6 +78,31 @@ describe('Chat IA workspace intent detection', () => {
       'Explain the rules of virtual motorsport.',
     ];
     for (const prompt of prompts) assert.equal(isWorkspaceFeedbackIntent(prompt), false, prompt);
+  });
+});
+
+describe('economic feedback triage', () => {
+  it('routes short, clear feedback to the simple tier', () => {
+    const result = classifyFeedbackComplexity({ text: 'Adorei o atendimento, obrigado!', rating: 5 });
+    assert.equal(result.complexity, 'simple');
+    assert.equal(result.reason, 'short_and_unambiguous');
+  });
+  it('keeps critical and ambiguous feedback out of the cheapest tier', () => {
+    assert.equal(classifyFeedbackComplexity({ text: 'Dados expostos de todos os usuários.' }).complexity, 'complex');
+    assert.equal(classifyFeedbackComplexity({ text: 'Gostei, mas talvez o problema continue.' }).complexity, 'standard');
+    assert.equal(classifyFeedbackComplexity({ text: 'x'.repeat(1500) }).complexity, 'complex');
+  });
+  it('selects the configured economy model for simple feedback', async () => {
+    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-standard-test', GEMINI_ECONOMY_MODEL: 'gemini-economy-test' });
+    const mock = mockFetch((url) => {
+      assert.match(url.pathname, /models\/gemini-economy-test:generateContent$/);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
+    });
+    restoreFetch = mock.restore;
+    const result = await analyzeFeedbackWithAI({ ...feedback, text: 'Adorei o atendimento, obrigado!', rating: 5 }, Date.now() + 7000);
+    assert.equal(result.model, 'gemini/gemini-economy-test');
+    assert.equal(result.routing?.complexity, 'simple');
+    assert.equal(mock.calls.length, 1);
   });
 });
 
