@@ -92,8 +92,16 @@ describe('economic feedback triage', () => {
     assert.equal(classifyFeedbackComplexity({ text: 'Gostei, mas talvez o problema continue.' }).complexity, 'standard');
     assert.equal(classifyFeedbackComplexity({ text: 'x'.repeat(1500) }).complexity, 'complex');
   });
+  it('classifies clear praise in English and Spanish as simple', () => {
+    assert.equal(classifyFeedbackComplexity({ text: 'Excellent service, thank you!', rating: 5 }).complexity, 'simple');
+    assert.equal(classifyFeedbackComplexity({ text: 'Excelente servicio, muchas gracias!', rating: 5 }).complexity, 'simple');
+  });
+  it('routes multilingual security and service outage signals conservatively', () => {
+    assert.equal(classifyFeedbackComplexity({ text: 'Customer data breach exposed private records.' }).complexity, 'complex');
+    assert.equal(classifyFeedbackComplexity({ text: 'El servicio está caído para todos los usuarios.' }).complexity, 'complex');
+  });
   it('selects the configured economy model for simple feedback', async () => {
-    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-standard-test', GEMINI_ECONOMY_MODEL: 'gemini-economy-test', GEMINI_INPUT_USD_PER_MILLION_TOKENS: '0.1', GEMINI_OUTPUT_USD_PER_MILLION_TOKENS: '0.2' });
+    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-standard-test', GEMINI_ECONOMY_MODEL: 'gemini-economy-test', GEMINI_GEMINI_ECONOMY_TEST_INPUT_USD_PER_MILLION_TOKENS: '0.1', GEMINI_GEMINI_ECONOMY_TEST_OUTPUT_USD_PER_MILLION_TOKENS: '0.2' });
     const mock = mockFetch((url) => {
       assert.match(url.pathname, /models\/gemini-economy-test:generateContent$/);
       return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, totalTokenCount: 150 } }), { status: 200 });
