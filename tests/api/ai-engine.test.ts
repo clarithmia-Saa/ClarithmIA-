@@ -93,15 +93,16 @@ describe('economic feedback triage', () => {
     assert.equal(classifyFeedbackComplexity({ text: 'x'.repeat(1500) }).complexity, 'complex');
   });
   it('selects the configured economy model for simple feedback', async () => {
-    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-standard-test', GEMINI_ECONOMY_MODEL: 'gemini-economy-test' });
+    restoreEnv = setEnv({ GEMINI_API_KEY: 'gemini-test-key', GEMINI_MODEL: 'gemini-standard-test', GEMINI_ECONOMY_MODEL: 'gemini-economy-test', GEMINI_INPUT_USD_PER_MILLION_TOKENS: '0.1', GEMINI_OUTPUT_USD_PER_MILLION_TOKENS: '0.2' });
     const mock = mockFetch((url) => {
       assert.match(url.pathname, /models\/gemini-economy-test:generateContent$/);
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }] }), { status: 200 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(validAnalysis) }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, totalTokenCount: 150 } }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await analyzeFeedbackWithAI({ ...feedback, text: 'Adorei o atendimento, obrigado!', rating: 5 }, Date.now() + 7000);
     assert.equal(result.model, 'gemini/gemini-economy-test');
     assert.equal(result.routing?.complexity, 'simple');
+    assert.deepEqual(result.telemetry, { provider: 'gemini', model: 'gemini-economy-test', inputTokens: 100, outputTokens: 50, totalTokens: 150, latencyMs: result.telemetry?.latencyMs, attempts: 1, estimatedCostUsd: 0.00002 });
     assert.equal(mock.calls.length, 1);
   });
 });
