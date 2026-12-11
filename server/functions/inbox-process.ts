@@ -139,8 +139,8 @@ export default createHandler({
         if (existingDraftRow && !shouldGenerateInboxReplyDraft(existingDraftRow)) {
           // Preserve any existing AI draft: it may already have been reviewed or edited.
           draftBody = existingDraftRow.body;
-          draftModel = typeof existingDraftRow.context_snapshot.model === 'string'
-            ? existingDraft.data[0].context_snapshot.model : 'previously-generated';
+          const existingModel = existingDraftRow.context_snapshot?.model;
+          draftModel = typeof existingModel === 'string' ? existingModel : 'previously-generated';
           log.info('inbox.ai.reply_draft_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id });
         } else {
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
