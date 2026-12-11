@@ -351,7 +351,7 @@ function InboxView({
         <label className="inbox-search">
           <Icon name="sliders" size={15} />
           <input
-            type="search"
+            type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={t.language === 'PT' ? 'Pesquisar feedback, autor ou integração…' : 'Search feedback, author or integration…'}
