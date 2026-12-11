@@ -634,3 +634,18 @@ Esta atualização substitui os estados pendentes de acionamento automático reg
 **Limitação informada:** a busca global cobre os campos textuais consultados pelo endpoint, mas os filtros de sentimento, canal e arquivamento ainda operam sobre os resultados carregados no cliente. A cobertura server-side desses filtros pertence às próximas etapas da Fase 1.
 
 **Estado:** implementação de código registrada na branch de teste; validação automatizada e manual pendentes. Sem alterações nos bancos Supabase ou em Production.
+
+
+### Atualização de implementação — Fase 1, Etapa 2: filtros globais (11/12/2026)
+
+- A API existente `GET /api/feedback` agora recebe e aplica `source`, `sentiment` e `since` no PostgREST antes de limitar/paginar os resultados.
+- O filtro temporal usa `received_at`, que representa o recebimento do feedback, em vez de `created_at` (que pode refletir outra etapa do ciclo de processamento).
+- Valores inválidos de fonte/sentimento agora retornam erro 400 explícito em vez de serem silenciosamente ignorados.
+- A interface envia busca, período, sentimento e integração juntos na mesma consulta; alterações reiniciam a paginação e descartam respostas antigas.
+- A lista de integrações conhecidas é acumulada a partir das páginas recebidas para manter opções já descobertas durante a navegação.
+- Isolamento continua baseado em `identity.orgId` resolvido pela autenticação; o cliente não pode escolher livremente o tenant. Nenhuma função serverless ou migration foi adicionada.
+- O filtro de arquivados permanece local nesta etapa: seu estado reside em `inbox_feedback_state` e será tratado separadamente para evitar uma consulta/junção inadequada nesta API.
+- Adicionado teste de API para combinação de tenant + busca + fonte + sentimento + período + paginação, e validação de parâmetros inválidos.
+- Validação de Preview ainda não concluída nesta etapa. A execução anterior de HTTP falhou somente no teste independente de Chat IA por timeout 504 do provedor Gemini; 20 dos 21 testes passaram, incluindo autenticação e isolamento dos tenants. Esse incidente não foi tratado como falha dos filtros nem corrigido dentro deste escopo.
+
+**Estado:** implementação enviada à branch de teste; CI e Preview da nova revisão pendentes. Nenhum banco Supabase ou ambiente Production foi alterado.
