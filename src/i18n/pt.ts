@@ -496,6 +496,7 @@ const pt: Translation = {
     assignTitle: 'Atribuir a',
     replyTitle: 'Resposta sugerida',
     replyHint: 'Rascunho da IA com base no contexto deste feedback. Edite antes de enviar.',
+    replyNotEligible: 'A resposta por IA não foi gerada para este plano e nível de urgência. A análise e a urgência continuam disponíveis.',
     sendReply: 'Enviar resposta',
     status: {
       ticket: 'Ticket {id}',
