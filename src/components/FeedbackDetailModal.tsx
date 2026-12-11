@@ -631,8 +631,7 @@ function FeedbackDetailModal({
                 {analysis.details?.intent && (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Intenção identificada' : 'Detected intent'}</h4>
-                    <strong className="fd-intent-label">{(t.language === 'PT' ? ({ complaint: 'Reclamação', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Complaint', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}</strong>
-                    {Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? <ul className="fd-intent-evidence">{analysis.details.intent.evidence.map((e, index) => <li key={`${index}-${e}`}>{e}</li>)}</ul> : null}
+                    <p className="fd-intent-line"><strong>{(t.language === 'PT' ? ({ complaint: 'Crítica', question: 'Pergunta', praise: 'Elogio', feature_request: 'Solicitação de funcionalidade', cancellation: 'Cancelamento', other: 'Outro' } as Record<string, string>)[analysis.details.intent.label] : ({ complaint: 'Criticism', question: 'Question', praise: 'Praise', feature_request: 'Feature request', cancellation: 'Cancellation', other: 'Other' } as Record<string, string>)[analysis.details.intent.label]) || analysis.details.intent.label.replace(/_/g, ' ')}:</strong>{' '}{Array.isArray(analysis.details.intent.evidence) && analysis.details.intent.evidence.length > 0 ? analysis.details.intent.evidence.join(' · ') : ''}</p>
                   </div>
                 )}
                 {analysis.details?.emotionalIntensity !== undefined && (
@@ -695,7 +694,6 @@ function FeedbackDetailModal({
                 <div className="fd-analysis-confidence">
                   <strong>{t.language === 'PT' ? 'Confiabilidade e limites' : 'Confidence and limitations'}</strong>
                   <span>{t.language === 'PT' ? 'Confiança do classificador atual' : 'Current classifier confidence'}: {analysis.confidence}%</span>
-                  {(Array.isArray(analysis.details?.confidenceNotes) ? analysis.details.confidenceNotes : []).map((note, noteIndex) => <small key={noteIndex}>{note}</small>)}
                   {(!analysis.details || !analysis.details.semanticContext || !analysis.details.intent || !analysis.details.impact || !analysis.details.rootCause) && (
                     <small>{t.language === 'PT' ? 'Os blocos detalhados aparecem somente quando há evidências suficientes. A ausência de um bloco não significa, por si só, falha na análise.' : 'Detailed sections appear only when sufficient evidence is available. A missing section does not, by itself, indicate an analysis failure.'}</small>
                   )}
