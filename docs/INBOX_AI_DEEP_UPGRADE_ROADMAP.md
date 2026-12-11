@@ -282,3 +282,13 @@ Antes de criar migration:
 O usuário aprovou o escopo de robustez do worker, proteção de capacidade Gemini, retries, processamento controlado, separação análise/resposta, triagem local, cache por tenant, prevenção de chamadas redundantes e matriz de elegibilidade de respostas Free/Pro/Business em 11/12/2026.
 
 Este documento registra o escopo e a ordem proposta. **Não representa implementação, migration aplicada, teste executado ou deploy concluído.**
+
+
+## Checkpoint de robustez concorrente — 11/12/2026
+
+- Implementada sincronização transacional entre rascunho AI editado e sugestão pendente; bloqueio consultivo compartilhado por tenant/feedback.
+- Índice único parcial garante no máximo uma sugestão de resposta pendente por feedback/organização. Worker recupera conflito relendo e atualizando a sugestão vencedora.
+- TEST: prova com dados sintéticos confirmou sincronização de conteúdo/modelo, isolamento entre duas organizações e rejeição de inserção concorrente duplicada. Todos os dados de prova foram removidos.
+- CI run `48871344682`: success; 344 testes API aprovados, 0 falhas; lint, typechecks, build, testes auxiliares, RLS e benchmark Knowledge concluídos.
+- Preview run `48871344734`: pendente no momento deste checkpoint; deployment READY e testes HTTP multi-tenant ainda não confirmados.
+- Não há alteração no banco principal, novas funções serverless ou auto-send.
