@@ -268,7 +268,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.hostname === 'generativelanguage.googleapis.com') {
         const body = JSON.parse(String(init?.body ?? '{}')) as JsonRecord;
         const contents = JSON.stringify(body);
-        if (contents.includes('sentiment') || contents.includes('urgency')) {
+        if (!contents.includes('Write one concise, empathetic customer-support reply draft')) {
           analysisProviderCalls += 1;
           return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({
             sentiment: { label: 'negative', score: -0.7 }, category: 'Support delay', topics: ['response time'],
