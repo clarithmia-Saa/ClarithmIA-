@@ -205,8 +205,8 @@ const pt: Translation = {
           'Suporte prioritário por e-mail',
         ],
       },
-      ultra: {
-        name: 'Ultra',
+      business: {
+        name: 'Business',
         tagline: 'Para organizações que precisam de escala, controle e segurança.',
         features: [
           'Tudo do Pro',
