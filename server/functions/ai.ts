@@ -141,7 +141,7 @@ export default createHandler({
       const cacheAgeMs = cacheRecord && typeof cacheRecord.cachedAt === 'string'
         ? Date.now() - Date.parse(cacheRecord.cachedAt) : Number.POSITIVE_INFINITY;
       const cacheValid = Boolean(
-        cacheRecord && cacheRecord.fingerprint === cacheIdentity.fingerprint &&
+        input.forceReanalysis !== true && cacheRecord && cacheRecord.fingerprint === cacheIdentity.fingerprint &&
         cacheRecord.model === cacheIdentity.model && cacheRecord.schemaVersion === cacheIdentity.schemaVersion &&
         cacheRecord.promptVersion === cacheIdentity.promptVersion && Number.isFinite(cacheAgeMs) &&
         cacheAgeMs >= 0 && cacheAgeMs <= 7 * 24 * 60 * 60 * 1000 &&
@@ -191,7 +191,7 @@ export default createHandler({
         },
         deadlineAt, log,
       });
-      return { body: { analysis, feedbackId: String(row.id), persisted: true, cache: { hit: cacheValid } } };
+      return { body: { analysis, feedbackId: String(row.id), persisted: true, cache: { hit: cacheValid, ttlSeconds: 604800 } } };
     }
 
     if (action === 'chat') {
