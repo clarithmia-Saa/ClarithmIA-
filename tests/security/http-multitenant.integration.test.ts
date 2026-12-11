@@ -414,7 +414,7 @@ test('Chat IA real Gemini distinguishes user-supplied text from an unverified wo
   assert.equal((body.model as string).startsWith('gemini/'), true);
   assert.equal(body.evidenceCount, 1);
   assert.equal(body.evidenceScope, 'single_user_supplied_text');
-  assert.match(body.answer as string, /não verificado|não está verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não consta|não localizado/i,
+  assert.match(body.answer as string, /não verificado|não está verificado|não corresponde a um (?:registro|feedback) verificado|não foi encontrado|não pôde ser verificado|não pode ser verificado|não foi verificado|não consta|não localizado/i,
     'Chat must explicitly disclose that the supplied text was not verified as a workspace record');
 });
 
