@@ -5,7 +5,7 @@ import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
 
 type SimulationAction = 'change_plan' | 'cancel' | 'resume';
-const PLAN_CODES = new Set(['free', 'pro', 'ultra']);
+const PLAN_CODES = new Set(['free', 'pro', 'business']);
 const CYCLES = new Set(['monthly', 'annual']);
 
 export default createHandler({
