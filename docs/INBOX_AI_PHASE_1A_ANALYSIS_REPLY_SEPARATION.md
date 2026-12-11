@@ -53,7 +53,11 @@ Implementado posteriormente na mesma Fase 1A:
 ## Limites ainda pendentes
 
 - Ainda não há testes automatizados de integração do worker cobrindo timeout real, duplicidade/concorrência, edição humana concorrente e isolamento multi-tenant ponta a ponta.
-- Os testes focados de regras passaram, mas não substituem a suíte integral nem os testes de integração do worker.
+- A suíte integral `npm run test:api` foi executada pelo GitHub Actions no commit `ca06755`: **336 passaram, 0 falharam, 0 ignorados**. Os testes `restorePersistedAnalysis`, `Inbox AI stage failure transitions` e `Inbox AI draft reuse` aparecem aprovados no log.
+- `npm run typecheck:tests` passou no mesmo workflow.
+- Testes de senha: 21 passaram; testes de recuperação: 29 passaram.
+- A suíte `tests/security/*.test.ts` concluiu com 4 aprovados, 0 falhas e 21 ignorados. Portanto, essa etapa não comprova todos os cenários de segurança/RLS.
+- Lint concluiu com 0 erros e 21 warnings preexistentes/fora deste escopo.
 - A janela entre a conclusão do provedor e a persistência da análise permanece: se a gravação falhar, a análise pode ser chamada novamente.
 - Elegibilidade Free/Pro/Business, limiter Gemini, cache e triagem continuam fora deste checkpoint.
 
@@ -68,18 +72,17 @@ Implementado posteriormente na mesma Fase 1A:
 
 ## Validação atual
 
-- O CI anterior do commit `0507aa8b7551fec52d411975f9566e435bef4e41` passou nas verificações gerais descritas no checkpoint da conversa.
-- As alterações novas estão nos commits `23a3e8352135757321357264b45a2b7dc53269f9`, `04c0e4ccbff3404f596bf079c13327720d4ff63f` e `5f8093ac76e50df686ed11abb405c429c845338f`.
-- O Preview do commit `2592a039195e0fe399af190c9f9c2eeb6f7520f3` concluiu em `READY` (`https://clarithm-f0ij0djaa-clarithm-ia.vercel.app`). O build executou com sucesso `npm run typecheck`, `npm run typecheck:api` e `vite build`.
-- Os dois arquivos de teste focados (`inbox-analysis.test.ts` e `inbox-stage-state.test.ts`) foram executados em Node 22.16 com type stripping: **10 testes passaram, 0 falharam, 0 ignorados**. Para esta execução isolada, os arquivos de teste e helpers foram obtidos do HEAD do GitHub e executados numa pasta temporária; não equivale à execução integral de `npm run test:api`.
-- `npm run typecheck:tests` e a suíte completa `npm run test:api` não foram executados neste ambiente. O clone local não foi possível por indisponibilidade de resolução de `github.com`; não afirmar que essas verificações passaram.
-- A migration permanece aplicada somente no banco TEST; nenhuma alteração foi feita no principal.
-- A execução dos novos testes unitários e `typecheck:tests` ainda depende da conclusão da validação automatizada; não declarar testes aprovados.
-- Testes de integração do worker com feedback real ainda não foram executados.
+- HEAD atual da branch `test/vercel-multitenant`: `ca06755abc340d57b461fd1766d038ac5854ec31`.
+- GitHub Actions CI do commit `ca06755`: **success** (run `48859850313`). `npm run typecheck:tests`, `npm run test:api` e build concluíram com sucesso.
+- Suíte API: **336/336**; senha: **21/21**; recuperação: **29/29**. Suíte security/RLS: **4 aprovados, 21 ignorados, 0 falhas**; não interpretar como cobertura integral de RLS.
+- Preview Vercel do HEAD `ca06755`: `READY`, URL `https://clarithm-843bkd06v-clarithm-ia.vercel.app`.
+- GitHub Actions Preview multi-tenant HTTP tests: **success** (run `48859850226`), com **19 aprovados, 2 ignorados e 0 falhas**. Os ignorados exigem registros Gemini persistidos nas organizações isoladas; os demais testes autenticados de isolamento tenant, Reports, Sources, Integrations e AI artifacts passaram.
+- Build Vite concluiu com aviso de chunk frontend acima de 500 kB; lint com 0 erros e 21 warnings.
+- Migration da Fase 1A permanece aplicada somente no banco TEST; banco principal não foi alterado.
+- Não foi executado teste ponta a ponta do worker Inbox com falhas reais do provedor, timeout, lease/duplicidade, edição concorrente de rascunho e retry. Os testes novos cobrem as regras unitárias de transição, não o worker inteiro.
 
 ## Próximas ações
 
-1. Executar `npm run test:api` e `npm run typecheck:tests` em ambiente com dependências e acesso ao repositório.
-2. Criar testes de integração do worker para retries independentes, timeout, rascunho existente/editado e isolamento multi-tenant.
-3. Validar comportamento controlado no banco TEST, sem tocar no banco principal nem consumir provedor pago sem autorização específica.
-4. Só então declarar a Fase 1A concluída e avançar para triagem/limiter conforme roadmap.
+1. Criar testes determinísticos de integração do worker para retry de resposta sem repetir análise, falha de persistência, timeout/lease, duplicidade e preservação concorrente de rascunho.
+2. Executar os cenários no banco TEST com tenants dedicados e mocks do provedor; não tocar no banco principal nem consumir provedor pago sem autorização específica.
+3. Só então declarar a Fase 1A formalmente concluída e avançar para triagem/limiter conforme roadmap.
