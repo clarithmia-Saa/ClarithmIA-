@@ -239,14 +239,18 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
     }
   });
 
-  it('serializes two workers racing to create the same draft and reuses the authoritative winner', async () => {
+  it('serializes concurrent workers and reuses one authoritative draft and pending suggestion', async () => {
     let draftReads = 0;
     let draftInserts = 0;
-    let suggestionPosts = 0;
+    let suggestionReads = 0;
+    let suggestionInserts = 0;
+    let suggestionPatches = 0;
     let authoritativeDraft: { id: string; body: string; context_snapshot: JsonRecord } | undefined;
-    let releaseReads!: () => void;
-    const bothRead = new Promise<void>((resolve) => { releaseReads = resolve; });
-    const suggestionBodies: string[] = [];
+    let authoritativeSuggestion: { id: string; payload: JsonRecord; model_name: string } | undefined;
+    let releaseDraftReads!: () => void;
+    let releaseSuggestionReads!: () => void;
+    const bothDraftReads = new Promise<void>((resolve) => { releaseDraftReads = resolve; });
+    const bothSuggestionReads = new Promise<void>((resolve) => { releaseSuggestionReads = resolve; });
     const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       const method = init?.method ?? 'GET';
@@ -255,8 +259,8 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') {
         draftReads += 1;
-        if (draftReads === 2) releaseReads();
-        await bothRead;
+        if (draftReads === 2) releaseDraftReads();
+        await bothDraftReads;
         return response(authoritativeDraft ? [authoritativeDraft] : []);
       }
       if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') {
@@ -265,16 +269,31 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
           authoritativeDraft = { id: 'draft-winner', body: 'Authoritative winning draft', context_snapshot: { model: 'worker-winner' } };
           return response(null, 201);
         }
-        return response({ code: '23505', message: 'unique constraint' }, 409);
+        return response({ code: '23505', message: 'unique draft constraint' }, 409);
       }
-      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') {
+        suggestionReads += 1;
+        if (suggestionReads <= 2) {
+          if (suggestionReads === 2) releaseSuggestionReads();
+          await bothSuggestionReads;
+          return response([]);
+        }
+        return response(authoritativeSuggestion ? [{ id: authoritativeSuggestion.id }] : []);
+      }
       if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') {
-        suggestionPosts += 1;
-        const payload = parseBody(init).payload as JsonRecord;
-        // Model the database BEFORE trigger: the persisted pending suggestion
-        // must always take its reply from the authoritative draft row.
-        suggestionBodies.push(authoritativeDraft?.body ?? String(payload.reply));
-        return response(null, 201);
+        suggestionInserts += 1;
+        if (!authoritativeSuggestion) {
+          authoritativeSuggestion = { id: 'suggestion-winner', payload: parseBody(init).payload as JsonRecord, model_name: String(parseBody(init).model_name) };
+          return response(null, 201);
+        }
+        return response({ code: '23505', message: 'unique pending suggestion constraint' }, 409);
+      }
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'PATCH') {
+        suggestionPatches += 1;
+        assert.ok(authoritativeSuggestion);
+        authoritativeSuggestion.payload = parseBody(init).payload as JsonRecord;
+        authoritativeSuggestion.model_name = String(parseBody(init).model_name);
+        return response(null, 204);
       }
       if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') return response(null, 204);
       if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
@@ -289,9 +308,12 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       assert.equal(second.status, 200);
       assert.equal(draftReads, 3, 'both workers read once and the losing insert rereads the winner');
       assert.equal(draftInserts, 2);
-      assert.equal(suggestionPosts, 2);
-      assert.ok(suggestionBodies.every((body) => body === 'Authoritative winning draft'));
+      assert.equal(suggestionReads, 3, 'both workers initially miss, then the losing insert rereads the winner');
+      assert.equal(suggestionInserts, 2);
+      assert.equal(suggestionPatches, 1);
       assert.equal(authoritativeDraft?.body, 'Authoritative winning draft');
+      assert.equal(authoritativeSuggestion?.payload.reply, 'Authoritative winning draft');
+      assert.equal(authoritativeSuggestion?.model_name, 'worker-winner');
     } finally {
       fetchMock.mock.restore();
     }
