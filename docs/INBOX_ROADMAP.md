@@ -278,3 +278,35 @@ Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serã
 - [ ] Sincronizar banco principal apenas após testes aprovados no banco de teste.
 
 **Nenhuma linha foi alterada, nenhum job foi reaberto, nenhum sync foi executado e nenhum feedback foi apagado nesta etapa de diagnóstico.**
+
+
+## Reconciliação e integridade YouTube — sequência 11/12/2026
+
+### Limpeza aprovada e executada
+- [x] Removidos 17 feedbacks YouTube com análise simulada `clarithmia-sim-1`.
+- [x] Removidos 5 registros explicitamente QA/fixture (incluindo o fixture Support).
+- [x] Exclusão em cascata removeu jobs, sugestões, rascunhos e atividades dependentes.
+- [x] Verificação pós-limpeza: banco de teste contém 49 feedbacks YouTube Gemini; banco principal continua sem feedbacks.
+- [x] Nenhum dos 49 feedbacks Gemini foi removido.
+
+### Persistência e paginação
+- [x] Conector YouTube deixou de chamar o analisador determinístico/simulado durante sync; novos feedbacks são persistidos como pendentes e entram na fila real via trigger de INSERT.
+- [x] Adicionada persistência de cursor `youtube_sync_cursor` em `organization_integrations.config`, com retomada automática na próxima execução e opção explícita de reiniciar histórico.
+- [x] Sanitização da configuração permite apenas cursor validado, sem aceitar campos secretos arbitrários.
+- [x] Gatilho `preserve_feedback_analysis_on_sync` atualizado para preservar análises reais quando um upsert do conector enviar marcador `pending` ou análise simulada.
+- [x] Migration `20261211020000_preserve_pending_analysis_on_sync.sql` aplicada nos bancos de teste e principal.
+- [x] Migration `20261211030000_inbox_ai_analysis_only_jobs.sql` aplicada nos bancos de teste e principal; adiciona `job_mode` (`full` / `analysis_only`).
+- [x] Worker Inbox agora conclui jobs `analysis_only` sem gerar/alterar rascunhos ou sugestões.
+- [ ] Validar CI completo e Preview no commit mais recente antes de ativar reprocessamento seletivo.
+- [ ] Reprocessar apenas os 21 registros Gemini com tópicos/detalhes ausentes, em modo `analysis_only`, lotes pequenos; preservar os 28 registros já completos.
+- [ ] Reconectar a integração YouTube do workspace de teste; token atual expirado/desconectado e não há segredo de acesso disponível.
+- [ ] Retomar paginação histórica depois da reconexão; confirmar `hasMore=false`, cursor removido e histórico finalizado.
+- [ ] Paginar replies individualmente com `comments.list` quando a resposta de uma thread estiver truncada; ainda não implementado.
+- [ ] Após teste de integração e CI aprovados, sincronizar mudanças de dados/funcionalidade no banco principal sem ativar worker nem cron de IA no principal.
+
+### Observações de segurança
+- A paginação adicionada persiste um cursor por integração e avança uma página por chamada. Não executa loop longo dentro de uma única Function.
+- A sincronização atual não deve ser executada enquanto a integração estiver desconectada.
+- O modo `analysis_only` não altera respostas nem sugestões; jobs `full` existentes mantêm comportamento anterior.
+- A migration Supabase Preview pode sinalizar divergência de histórico de migrations já existente; conferir o erro específico antes de tratá-lo como falha de schema.
+- Nenhum deploy Production foi solicitado ou realizado nesta sequência.
