@@ -179,21 +179,32 @@ export default createHandler({
       } else {
         analysis = await analyzeFeedbackWithAI(normalized, deadlineAt, identity.orgId);
       }
-      const { url, key } = backendConfig();
-      const query = new URLSearchParams({ id: 'eq.' + row.id, organization_id: 'eq.' + identity.orgId });
-      await fetchJson({
-        upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(), method: 'PATCH',
-        headers: { apikey: key, authorization: 'Bearer ' + key, prefer: 'return=minimal' },
-        body: {
-          sentiment_label: analysis.sentiment.label, sentiment_score: analysis.sentiment.score,
-          category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
-          urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
-          confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
-          analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}), ...(analysis.telemetry ? { processingTelemetry: analysis.telemetry } : {}), processingCache: { fingerprint: cacheIdentity.fingerprint, model: cacheIdentity.model, schemaVersion: cacheIdentity.schemaVersion, promptVersion: cacheIdentity.promptVersion, cachedAt: cacheValid && typeof cacheRecord?.cachedAt === 'string' ? cacheRecord.cachedAt : new Date().toISOString(), ttlSeconds: 604800 } },
-          synced_at: new Date().toISOString(),
-        },
-        deadlineAt, log,
-      });
+      if (!cacheValid) {
+        const { url, key } = backendConfig();
+        const query = new URLSearchParams({ id: 'eq.' + row.id, organization_id: 'eq.' + identity.orgId });
+        // Compare every field used to construct the analysis prompt. If feedback changed
+        // while the provider was running, do not persist a stale result over the edit.
+        for (const [field, value] of Object.entries({
+          source: row.source, channel: row.channel, subject: row.subject, text: row.text,
+          rating: row.rating, language: row.language,
+        })) query.set(field, value === null || value === undefined ? 'is.null' : 'eq.' + String(value));
+        const persisted = await fetchJson<FeedbackRow[]>({
+          upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(), method: 'PATCH',
+          headers: { apikey: key, authorization: 'Bearer ' + key, prefer: 'return=representation' },
+          body: {
+            sentiment_label: analysis.sentiment.label, sentiment_score: analysis.sentiment.score,
+            category: analysis.category, topics: analysis.topics, urgency_score: analysis.urgency.score,
+            urgency_level: analysis.urgency.level, urgency_reasons: analysis.urgency.reasons,
+            confidence: analysis.confidence, summary: analysis.summary, analysis_model: analysis.model,
+            analysis_schema_version: analysis.schemaVersion, analysis_details: { ...(analysis.details ?? {}), ...(analysis.routing ? { processingRouting: analysis.routing } : {}), ...(analysis.telemetry ? { processingTelemetry: analysis.telemetry } : {}), processingCache: { fingerprint: cacheIdentity.fingerprint, model: cacheIdentity.model, schemaVersion: cacheIdentity.schemaVersion, promptVersion: cacheIdentity.promptVersion, cachedAt: new Date().toISOString(), ttlSeconds: 604800 } },
+            synced_at: new Date().toISOString(),
+          },
+          deadlineAt, log,
+        });
+        if (!Array.isArray(persisted.data) || persisted.data.length !== 1) {
+          throw new AppError(409, 'FEEDBACK_CHANGED_DURING_ANALYSIS', 'This feedback changed while its analysis was running. Please run the analysis again.', { retryable: true });
+        }
+      }
       return { body: { analysis, feedbackId: String(row.id), persisted: true, cache: { hit: cacheValid, ttlSeconds: 604800 } } };
     }
 
