@@ -175,7 +175,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
   });
 
   it('marks analysis and reply failed independently when analysis provider call fails', async () => {
-    const feedbackPatches = [];
+    const feedbackPatches: JsonRecord[] = [];
     let geminiCalls = 0;
     const incompleteFeedback = { ...feedback, analysis_schema_version: null, analysis_model: null, summary: null };
     const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
