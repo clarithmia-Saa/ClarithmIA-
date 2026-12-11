@@ -152,7 +152,10 @@ export default createHandler({
       );
       let analysis: AiAnalysis;
       if (cacheValid) {
-        const { processingRouting, processingTelemetry, processingCache, ...analysisDetails } = detailsRecord;
+        const analysisDetails = { ...detailsRecord };
+        delete analysisDetails.processingRouting;
+        delete analysisDetails.processingTelemetry;
+        delete analysisDetails.processingCache;
         analysis = {
           model: row.analysis_model!,
           schemaVersion: row.analysis_schema_version!,
