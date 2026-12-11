@@ -329,7 +329,7 @@ function InboxView({
   async function patchActions(feedbackId: string, patch: Partial<FeedbackActionState>) {
     const current = actions[feedbackId] ?? {};
     const next = { ...current, ...patch };
-    if (!organizationId || !/^\\d+$/.test(feedbackId)) return;
+    if (!organizationId || !/^\d+$/.test(feedbackId)) return;
     const { data: auth } = await supabase.auth.getUser();
     const { error } = await supabase.from('inbox_feedback_state').upsert({ organization_id: organizationId, feedback_id: Number(feedbackId), assigned_team: next.team ?? null, ticket_reference: next.ticket ?? null, is_escalated: next.escalated === true, is_roadmap: next.roadmap === true, is_resolved: next.resolved === true, resolved_at: next.resolved ? new Date().toISOString() : null, created_by: auth.user?.id ?? null, updated_by: auth.user?.id ?? null, updated_at: new Date().toISOString() }, { onConflict: 'organization_id,feedback_id' });
     if (error) { console.error('[ClarithmIA Inbox] Could not persist feedback state:', error.message); setLoadError(t.language === 'PT' ? 'Não foi possível salvar a ação do Inbox. Tente novamente.' : 'Could not save the Inbox action. Please try again.'); return; }
