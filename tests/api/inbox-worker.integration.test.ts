@@ -47,7 +47,7 @@ const response = (body: unknown, status = 200) => new Response(body === null ? n
 const request = () => new Request('https://local.test/api/inbox-ai-process', {
   method: 'POST', headers: { authorization: 'Bearer worker-test-secret' },
 });
-const parseBody = (init: RequestInit | undefined): unknown => init?.body ? JSON.parse(String(init.body)) : null;
+const parseBody = (init: RequestInit | undefined): JsonRecord => init?.body ? JSON.parse(String(init.body)) as JsonRecord : {};
 
 describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurrency: false }, () => {
   it('retries reply generation using persisted analysis without calling Gemini for analysis again', async () => {
