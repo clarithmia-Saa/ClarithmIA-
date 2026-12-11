@@ -5,7 +5,7 @@ import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, generateInboxReply } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 import { restorePersistedAnalysis } from '../lib/inbox-analysis.ts';
-import { buildInboxStageFailurePatch, shouldGenerateInboxReplyDraft } from '../lib/inbox-stage-state.ts';
+import { buildInboxStageFailurePatch, evaluateInboxReplyEligibility, shouldGenerateInboxReplyDraft } from '../lib/inbox-stage-state.ts';
 
 type Job = { id: string; organization_id: string; feedback_id: number; attempt_count: number; job_mode: 'full' | 'analysis_only' };
 type FeedbackRow = {
@@ -123,6 +123,46 @@ export default createHandler({
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
             headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
             body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
+          completed += 1;
+          continue;
+        }
+        // Resolve subscription from the job tenant on the server; never trust browser plan state.
+        const subscriptionQuery = new URLSearchParams({
+          organization_id: 'eq.' + job.organization_id, select: 'plan_code,status', limit: '1',
+        });
+        const subscriptionResult = await fetchJson<Array<{ plan_code: string; status: string }>>({
+          upstream: 'Supabase', url: url + '/rest/v1/organization_subscriptions?' + subscriptionQuery.toString(),
+          headers, deadlineAt, log,
+        });
+        const subscription = subscriptionResult.data?.[0] ?? null;
+        let planActive = false;
+        if (subscription?.plan_code) {
+          const planQuery = new URLSearchParams({ code: 'eq.' + subscription.plan_code, select: 'is_active', limit: '1' });
+          const planResult = await fetchJson<Array<{ is_active: boolean }>>({
+            upstream: 'Supabase', url: url + '/rest/v1/billing_plans?' + planQuery.toString(), headers, deadlineAt, log,
+          });
+          planActive = planResult.data?.[0]?.is_active === true;
+        }
+        const intent = analysis.details?.intent?.label ?? null;
+        const explicitDraftReplyRecommendation = analysis.details?.recommendations?.some((recommendation) => recommendation.action === 'draft_reply') === true;
+        const eligibility = evaluateInboxReplyEligibility({
+          planCode: subscription?.plan_code, subscriptionStatus: subscription?.status, planActive,
+          urgency: analysis.urgency.level, intent, explicitDraftReplyRecommendation,
+        });
+        if (!eligibility.eligible) {
+          const replyStatus = eligibility.reason === 'not_required' ? 'not_required' : 'not_eligible';
+          await fetchJson({
+            upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + row.id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
+            method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { reply_status: replyStatus }, deadlineAt, log,
+          });
+          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_ai_jobs?id=eq.' + job.id, method: 'PATCH',
+            headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+            body: { status: 'completed', completed_at: new Date().toISOString(), locked_at: null, lease_expires_at: null, last_error: null }, deadlineAt, log });
+          log.info('inbox.ai.reply_skipped', {
+            jobId: job.id, organizationId: job.organization_id, feedbackId: row.id,
+            planCode: subscription?.plan_code ?? 'missing', urgency: analysis.urgency.level, reason: eligibility.reason,
+          });
           completed += 1;
           continue;
         }
