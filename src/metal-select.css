@@ -40,3 +40,38 @@
 .inbox-view .inbox-filter-trigger:focus-visible,.inbox-view .inbox-filter-option:focus-visible{outline:2px solid #eef3f6;outline-offset:2px}
 @media(max-width:760px){.inbox-view .inbox-filter-row{gap:7px}.inbox-view .inbox-filter-trigger{min-width:0;max-width:100%;padding:5px 8px}.inbox-view .inbox-filter-select{flex:1 1 30%}}
 @media(prefers-reduced-motion:reduce){.inbox-view .inbox-filter-trigger,.inbox-view .inbox-filter-option{transition:none}.inbox-view .inbox-filter-menu{animation:none}}
+
+
+/* Inbox filter options: allow translated labels to wrap without clipping. */
+.inbox-view .inbox-filter-menu{
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(340px,calc(100vw - 32px));
+}
+.inbox-view .inbox-filter-option{
+  align-items:flex-start;
+  box-sizing:border-box;
+  height:auto;
+  min-height:35px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+}
+.inbox-view .inbox-filter-option-copy{
+  align-items:flex-start;
+  flex:1 1 auto;
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  line-height:1.35;
+}
+.inbox-view .inbox-filter-option .dash-filter-check{
+  flex:0 0 auto;
+  margin-top:1px;
+}
+@media(max-width:760px){
+  .inbox-view .inbox-filter-menu{
+    max-width:min(320px,calc(100vw - 24px));
+  }
+}
