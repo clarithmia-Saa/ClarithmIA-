@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Translation } from '@/i18n';
 import { Icon, type IconName } from '@/components/icons';
 import { PLATFORM_ICONS, type PlatformId } from '@/components/platforms';
@@ -104,6 +104,8 @@ function InboxView({
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const requestSequence = useRef(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,13 +118,16 @@ function InboxView({
   const [archivePending, setArchivePending] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
-  const loadFeedbacks = useCallback(async (offset = 0, append = false) => {
+  const loadFeedbacks = useCallback(async (offset = 0, append = false, query = '') => {
+    const requestId = ++requestSequence.current;
     if (offset === 0) setLoading(true); else setLoadingMore(true);
     setLoadError(null);
     try {
       const token = await getAuthToken();
       if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
-      const response = await fetch('/api/feedback?limit=50&offset=' + offset, {
+      const params = new URLSearchParams({ limit: '50', offset: String(offset) });
+      if (query.trim()) params.set('q', query.trim());
+      const response = await fetch('/api/feedback?' + params.toString(), {
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
       const payload = await response.json() as {
@@ -140,12 +145,16 @@ function InboxView({
         text: item.text, subject: item.subject, source: item.source, url: item.url, metadata: item.metadata ?? {}, id: item.id,
         analysis: { urgency: item.urgencyScore, sentiment: item.sentimentScore, confidence: Math.round(item.confidence * 100), topics: item.topics, summary: item.summary, reasons: item.urgencyReasons, model: item.analysisModel, schemaVersion: item.analysisSchemaVersion, details: item.analysisDetails },
       } as FeedbackItem));
+      if (requestId !== requestSequence.current) return;
       setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
       setNextOffset(payload.pagination?.nextOffset ?? null);
     } catch (error) {
+      if (requestId !== requestSequence.current) return;
       setLoadError(error instanceof Error ? error.message : 'Falha ao carregar feedbacks.');
       if (!append) setFeedbacks([]);
-    } finally { setLoading(false); setLoadingMore(false); }
+    } finally {
+      if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
+    }
   }, [t.language]);
 
   useEffect(() => {
@@ -181,7 +190,17 @@ function InboxView({
     return () => { active = false; };
   }, [organizationId, onActionsChange, t.language]);
 
-  useEffect(() => { void loadFeedbacks(); }, [loadFeedbacks]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadFeedbacks(0, false, debouncedSearchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadFeedbacks, debouncedSearchQuery]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearchQuery(searchQuery.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const filtered = useMemo(
     () =>
@@ -192,10 +211,9 @@ function InboxView({
             (showArchived ? archivedIds.has(String(fb.id)) : !archivedIds.has(String(fb.id))) &&
             (sentimentFilter === 'all' || fb.sentiment === sentimentFilter) &&
             (channelFilter === 'all' || fb.source === channelFilter) &&
-            (!searchQuery.trim() || [fb.author, fb.handle, fb.text, fb.category, fb.source, fb.channel, fb.analysis?.summary, ...(fb.analysis?.topics ?? [])]
-              .some((value) => String(value ?? '').toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()))),
+
         ),
-    [feedbacks, sentimentFilter, channelFilter, searchQuery, archivedIds, showArchived],
+    [feedbacks, sentimentFilter, channelFilter, archivedIds, showArchived],
   );
 
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
