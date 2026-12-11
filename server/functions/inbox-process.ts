@@ -135,10 +135,11 @@ export default createHandler({
         });
         let draftBody: string;
         let draftModel: string;
-        if (!shouldGenerateInboxReplyDraft(existingDraft.data?.[0])) {
+        const existingDraftRow = existingDraft.data?.[0];
+        if (existingDraftRow && !shouldGenerateInboxReplyDraft(existingDraftRow)) {
           // Preserve any existing AI draft: it may already have been reviewed or edited.
-          draftBody = existingDraft.data[0].body;
-          draftModel = typeof existingDraft.data[0].context_snapshot.model === 'string'
+          draftBody = existingDraftRow.body;
+          draftModel = typeof existingDraftRow.context_snapshot.model === 'string'
             ? existingDraft.data[0].context_snapshot.model : 'previously-generated';
           log.info('inbox.ai.reply_draft_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id });
         } else {
