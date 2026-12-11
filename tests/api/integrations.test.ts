@@ -45,6 +45,18 @@ describe('Integration status contract', () => {
 
 
 describe('Integration config sanitization', () => {
+  it('preserves a validated YouTube historical page cursor without retaining arbitrary fields', () => {
+    const safe = sanitizeIntegrationConfig({
+      youtube_sync_cursor: { pageToken: 'next_page_2', updatedAt: '2026-12-10T12:00:00.000Z', access_token: 'nope' },
+      oauth: { access_token: 'must-not-survive' },
+    });
+    assert.deepEqual(safe.youtube_sync_cursor, {
+      pageToken: 'next_page_2',
+      updatedAt: '2026-12-10T12:00:00.000Z',
+    });
+    assert.equal('access_token' in (safe.youtube_sync_cursor as Record<string, unknown>), false);
+    assert.equal('oauth' in safe, true);
+  });
   it('preserves allow-listed OAuth metadata and independent X cursors without retaining secrets', () => {
     const safe = sanitizeIntegrationConfig({
       oauth: { token_type: 'bearer', expires_at: '2027-01-01T00:00:00.000Z', scope: 'users.read tweet.read offline.access', refreshed_at: null, access_token: 'must-not-survive' },
