@@ -120,3 +120,16 @@ O teste em duas chamadas concorrentes ao RPC foi executado através de duas invo
 - O banco principal/Production não foi alterado. Nenhuma nova função serverless foi criada. Nenhuma resposta é enviada automaticamente.
 
 **Decisão provisória:** as correções estruturais e o teste concorrente de claim estão implementados, mas a Fase 1A só pode ser declarada concluída depois de CI e Preview do commit `11b180d` aprovarem. Mesmo após isso, chamadas externas Gemini continuam com semântica at-least-once no intervalo não persistido, limitação documentada e não ocultada.
+
+
+## Verificação final do reparo de persistência ambígua — 11/12/2026
+
+- Commit validado: `52626fd3a82891a697ac46b2f5a3e153d660b40d`.
+- Causa da falha anterior: o mock do teste de recuperação não tratava o PATCH final de conclusão em `inbox_ai_jobs`; a exceção do mock era convertida em erro de rede, embora a análise persistida tivesse sido corretamente reutilizada.
+- Correção: adicionar resposta explícita `204` ao PATCH de `/rest/v1/inbox_ai_jobs` no cenário de recuperação. Nenhuma asserção foi removida ou relaxada.
+- GitHub Actions CI run `48868138833`: **success**. Suíte API: 343 testes, 343 aprovados, 0 falhas. Lint, typechecks, testes de senha/recuperação, RLS, build e benchmarks de Knowledge também concluíram com sucesso.
+- Vercel Preview run `48868138941`: **success**. Deployment READY verificado para o commit exato; testes HTTP multi-tenant autenticados passaram.
+- Limites dos testes de segurança: a suíte RLS reportou 4 aprovados, 0 falhas e 21 ignorados; os ignorados não devem ser tratados como cobertura aprovada.
+- Nenhuma migration adicional foi aplicada; banco principal não foi alterado; nenhuma função serverless adicional foi criada; nenhuma resposta automática foi habilitada.
+
+**Decisão:** o defeito que bloqueava CI foi corrigido e os gates CI/Preview deste commit estão aprovados. Isso não fecha automaticamente as lacunas técnicas já registradas acima: disputa simultânea real de workers, edição humana concorrente na janela leitura/gravação e teste worker multi-tenant ponta a ponta ainda precisam de cobertura específica antes de declarar a Fase 1A integralmente concluída. A Fase 2 permanece bloqueada até fechar essas lacunas ou aprovar formalmente sua aceitação como riscos conhecidos.
