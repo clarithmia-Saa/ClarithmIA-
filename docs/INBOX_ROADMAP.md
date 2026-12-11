@@ -225,3 +225,10 @@ Esta seção prevalece sobre itens antigos contraditórios acima.
 - [ ] Validar a hierarquia visual em desktop/mobile no Preview autenticado.
 
 Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serão fabricados para preencher a tela. A ausência de causa-raiz é aceitável quando a evidência de um feedback isolado não sustenta uma hipótese específica; padrões recorrentes exigem análise agregada própria, não o analisador isolado.
+
+### Compatibilidade de tipos após CI — 11/12/2026
+
+- O primeiro CI após a correção apontou um único erro de TypeScript em `tests/api/ai-engine.test.ts`: o teste verifica que `relatedPatterns` seja removido pelo normalizador, mas o tipo havia sido removido integralmente.
+- O tipo `AiAnalysisDetails` voltou a aceitar `relatedPatterns` apenas para compatibilidade de payload legado e teste; isso não altera o comportamento do analisador, que continua descartando a propriedade e proibindo inferências entre feedbacks.
+- A interface não renderiza `relatedPatterns` sem dados legítimos.
+- Próxima validação: executar CI completo no HEAD atualizado e revisar o resultado do teste HTTP de Preview.
