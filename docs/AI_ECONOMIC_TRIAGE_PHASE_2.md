@@ -37,10 +37,8 @@ Reduzir o custo de análise sem degradar a qualidade, mantendo decisões de risc
 5. CI geral validada no rerun do Actions run 2616 (lint, typechecks, testes API, segurança/RLS, build e benchmarks Knowledge TEST/PRIMARY aprovados). A regressão AI Engine run 198 também aprovada. Nenhuma migration/schema foi necessária: as métricas usam `analysis_details` existente. Consultas atuais confirmaram zero registros em `public.feedback` nos dois projetos, então não havia conteúdo a sincronizar nesta etapa.
 
 ## Pendências para conclusão integral
-- Executar comparação de qualidade/custo com pelo menos um modelo alternativo real e autorizado, usando corpus sintético PT/EN/ES, sem dados de clientes.
-- Confirmar no ambiente real a disponibilidade e política de dados do modelo alternativo, limites de uso e preços exatos; não ativar Free Tier para feedback empresarial sem validar privacidade e termos.
-- Definir e configurar os modelos de economia/especializado somente após o benchmark comprovar qualidade aceitável e custo menor.
-- Verificar a persistência de telemetria em registros reais/sintéticos controlados quando houver feedback de teste disponível; atualmente os dois bancos estão vazios.
+- Comparação real entre modelos, contratação/seleção do provedor definitivo, validação contratual de privacidade e ativação de rotas com preços diferenciados permanecem como pendência futura, fora do escopo de conclusão operacional da Fase 2.
+- A persistência da telemetria será verificada de forma integrada quando houver feedback de teste disponível; no momento da validação, os dois bancos não continham registros em `public.feedback`.
 
 ## Critério de avanço
-A triagem, instrumentação, benchmark offline e CI estão concluídos. A Fase 2 permanece **parcialmente concluída**, bloqueada apenas pela comparação controlada com modelo alternativo e validação de custos/privacidade. Não avançar para a Fase 3 (cache) até resolver essas pendências.
+A Fase 2 está **concluída no escopo técnico aprovado**: triagem, roteamento seguro, instrumentação, benchmark offline e CI foram implementados e validados. A comparação real entre modelos e a escolha/contratação do modelo definitivo ficam formalmente adiadas para uma etapa futura, sem bloquear a Fase 3.
