@@ -533,11 +533,11 @@ function FeedbackDetailModal({
                 <Icon name="reply" size={16} />
                 {actions.replied ? d.status.replied : d.actions.reply}
               </button>
-              {item.id && <div className="fd-feedback-id" role="note" aria-label={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}><span>{t.language === 'PT' ? 'ID' : 'ID'}</span><code>{item.id}</code></div>}
               <button type="button" className={`fd-action ${actions.resolved ? 'resolved' : ''}`} onClick={toggleResolved}>
                 <Icon name={actions.resolved ? 'rotate' : 'checkCircle'} size={16} />
                 {actions.resolved ? d.actions.reopen : d.actions.resolve}
               </button>
+              {item.id && <div className="fd-feedback-id" role="note" aria-label={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}><span>ID</span><code>{item.id}</code></div>}
             </div>
 
             {assignOpen && (
