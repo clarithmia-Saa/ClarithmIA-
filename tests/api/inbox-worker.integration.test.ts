@@ -239,6 +239,64 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
     }
   });
 
+  it('serializes two workers racing to create the same draft and reuses the authoritative winner', async () => {
+    let draftReads = 0;
+    let draftInserts = 0;
+    let suggestionPosts = 0;
+    let authoritativeDraft: { id: string; body: string; context_snapshot: JsonRecord } | undefined;
+    let releaseReads!: () => void;
+    const bothRead = new Promise<void>((resolve) => { releaseReads = resolve; });
+    const suggestionBodies: string[] = [];
+    const fetchMock = mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const method = init?.method ?? 'GET';
+      if (url.pathname.endsWith('/rpc/claim_inbox_ai_jobs')) return response([job()]);
+      if (url.pathname === '/rest/v1/feedback' && method === 'GET') return response([feedback]);
+      if (url.pathname === '/rest/v1/organization_settings') return response([{ language: 'en' }]);
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'GET') {
+        draftReads += 1;
+        if (draftReads === 2) releaseReads();
+        await bothRead;
+        return response(authoritativeDraft ? [authoritativeDraft] : []);
+      }
+      if (url.pathname === '/rest/v1/inbox_replies' && method === 'POST') {
+        draftInserts += 1;
+        if (!authoritativeDraft) {
+          authoritativeDraft = { id: 'draft-winner', body: 'Authoritative winning draft', context_snapshot: { model: 'worker-winner' } };
+          return response(null, 201);
+        }
+        return response({ code: '23505', message: 'unique constraint' }, 409);
+      }
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'GET') return response([]);
+      if (url.pathname === '/rest/v1/inbox_ai_suggestions' && method === 'POST') {
+        suggestionPosts += 1;
+        const payload = parseBody(init).payload as JsonRecord;
+        // Model the database BEFORE trigger: the persisted pending suggestion
+        // must always take its reply from the authoritative draft row.
+        suggestionBodies.push(authoritativeDraft?.body ?? String(payload.reply));
+        return response(null, 201);
+      }
+      if (url.pathname === '/rest/v1/feedback' && method === 'PATCH') return response(null, 204);
+      if (url.pathname === '/rest/v1/inbox_ai_jobs' && method === 'PATCH') return response(null, 204);
+      if (url.hostname === 'generativelanguage.googleapis.com') {
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Generated losing candidate.' }) }] } }] });
+      }
+      throw new Error('Unexpected mocked request: ' + method + ' ' + url.pathname);
+    });
+    try {
+      const [first, second] = await Promise.all([inboxProcess(request()), inboxProcess(request())]);
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      assert.equal(draftReads, 3, 'both workers read once and the losing insert rereads the winner');
+      assert.equal(draftInserts, 2);
+      assert.equal(suggestionPosts, 2);
+      assert.ok(suggestionBodies.every((body) => body === 'Authoritative winning draft'));
+      assert.equal(authoritativeDraft?.body, 'Authoritative winning draft');
+    } finally {
+      fetchMock.mock.restore();
+    }
+  });
+
   it('recovers after an ambiguous analysis persistence failure without discarding a persisted result', async () => {
     let claimCount = 0;
     let analysisProviderCalls = 0;
