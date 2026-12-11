@@ -691,12 +691,12 @@ function FeedbackDetailModal({
                     </div>
                   </div>
                 )}
-                <div className="fd-analysis-confidence">
+                <div className="fd-analysis-confidence" lang={t.language === 'PT' ? 'pt' : 'en'}>
                   <strong>{t.language === 'PT' ? 'Confiabilidade e limites' : 'Confidence and limitations'}</strong>
                   <span>{t.language === 'PT' ? 'Confiança do classificador atual' : 'Current classifier confidence'}: {analysis.confidence}%</span>
-                  {(!analysis.details || !analysis.details.semanticContext || !analysis.details.intent || !analysis.details.impact || !analysis.details.rootCause) && (
-                    <small>{t.language === 'PT' ? 'Os blocos detalhados aparecem somente quando há evidências suficientes. A ausência de um bloco não significa, por si só, falha na análise.' : 'Detailed sections appear only when sufficient evidence is available. A missing section does not, by itself, indicate an analysis failure.'}</small>
-                  )}
+                  <small>{t.language === 'PT'
+                    ? 'A confiança representa a estimativa do classificador. Os detalhes só são apresentados quando existem evidências suficientes; a ausência de um detalhe não significa, por si só, falha na análise.'
+                    : 'Confidence is the classifier’s estimate. Details are shown only when sufficient evidence is available; a missing detail does not, by itself, indicate an analysis failure.'}</small>
                 </div>
               </div>
             </section>
