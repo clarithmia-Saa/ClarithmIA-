@@ -414,7 +414,7 @@ describe('Feedback analysis persistent cache integration', () => {
     assert.equal(response.status, 409);
     assert.equal(payload.error.code, 'FEEDBACK_CHANGED_DURING_ANALYSIS');
     assert.equal(providerCalls, 1);
-    assert.equal(new URLSearchParams(patchQuery).get('text'), 'eq.\"O relatório demora muito para carregar.\"');
+    assert.equal(new URLSearchParams(patchQuery).get('text'), 'eq."O relatório demora muito para carregar."');
   });
 
 });
