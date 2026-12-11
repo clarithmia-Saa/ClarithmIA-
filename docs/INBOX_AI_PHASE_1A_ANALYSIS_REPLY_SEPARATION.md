@@ -70,19 +70,24 @@ Implementado posteriormente na mesma Fase 1A:
 - Nenhum segredo, cron ou banco principal foi alterado.
 - Nenhuma resposta é enviada automaticamente.
 
-## Validação atual
+## Validação atual — atualização 11/12/2026
 
-- HEAD atual da branch `test/vercel-multitenant`: `ca06755abc340d57b461fd1766d038ac5854ec31`.
-- GitHub Actions CI do commit `ca06755`: **success** (run `48859850313`). `npm run typecheck:tests`, `npm run test:api` e build concluíram com sucesso.
-- Suíte API: **336/336**; senha: **21/21**; recuperação: **29/29**. Suíte security/RLS: **4 aprovados, 21 ignorados, 0 falhas**; não interpretar como cobertura integral de RLS.
-- Preview Vercel do HEAD `ca06755`: `READY`, URL `https://clarithm-843bkd06v-clarithm-ia.vercel.app`.
-- GitHub Actions Preview multi-tenant HTTP tests: **success** (run `48859850226`), com **19 aprovados, 2 ignorados e 0 falhas**. Os ignorados exigem registros Gemini persistidos nas organizações isoladas; os demais testes autenticados de isolamento tenant, Reports, Sources, Integrations e AI artifacts passaram.
-- Build Vite concluiu com aviso de chunk frontend acima de 500 kB; lint com 0 erros e 21 warnings.
-- Migration da Fase 1A permanece aplicada somente no banco TEST; banco principal não foi alterado.
-- Não foi executado teste ponta a ponta do worker Inbox com falhas reais do provedor, timeout, lease/duplicidade, edição concorrente de rascunho e retry. Os testes novos cobrem as regras unitárias de transição, não o worker inteiro.
+- HEAD da branch no momento desta atualização: `34fc268cf74ecb007ba6275b9c7ead55352f44be`.
+- Novo teste de integração do worker: `tests/api/inbox-worker.integration.test.ts`, executando o handler real com Supabase REST e Gemini simulados. Cobre retry da geração de resposta reutilizando análise persistida, preservação de rascunho editado, modo `analysis_only` e falha de análise.
+- GitHub Actions CI do commit `34fc268`: **success** (run `48861562645`). Passaram lint, typecheck frontend/API/testes, suíte API (incluindo o novo teste do worker), testes de senha e recuperação, RLS integration tests, build e benchmark de paridade Knowledge TEST/PRIMARY.
+- O teste de integração usa respostas HTTP simuladas; não chama Gemini real e não grava dados de feedback no Supabase.
+- Vercel Preview do commit `34fc268`: **READY**, URL `https://clarithm-qcmsiir8j-clarithm-ia.vercel.app`. Build concluiu; permanece aviso de chunk frontend acima de 500 kB e aviso de dependência ESLint deprecated durante instalação.
+- GitHub Actions Preview multi-tenant HTTP run `48861562746`: ainda em execução na última consulta; a etapa de validação da implantação passou, mas os testes HTTP autenticados ainda não tinham conclusão.
+- Nenhuma migration foi aplicada nesta continuação; banco TEST e principal não foram alterados. O workflow fez benchmark somente de leitura e confirmou paridade de Knowledge.
+- Nenhuma função serverless adicional foi criada; não houve alteração no limite de 12 funções.
+- Nenhuma resposta é enviada automaticamente.
 
-## Próximas ações
+## Pendências para declarar Fase 1A concluída
 
-1. Criar testes determinísticos de integração do worker para retry de resposta sem repetir análise, falha de persistência, timeout/lease, duplicidade e preservação concorrente de rascunho.
-2. Executar os cenários no banco TEST com tenants dedicados e mocks do provedor; não tocar no banco principal nem consumir provedor pago sem autorização específica.
-3. Só então declarar a Fase 1A formalmente concluída e avançar para triagem/limiter conforme roadmap.
+- Testar recuperação real de lease expirado e reaquisição de job, incluindo tentativa máxima/estado terminal.
+- Testar concorrência/duplicidade de claim com dois workers e garantir que um job não seja processado simultaneamente.
+- Testar corrida entre leitura do rascunho e edição humana concorrente antes da persistência; a proteção atual cobre rascunhos já existentes na leitura, mas não prova essa janela concorrente.
+- Completar o teste autenticado multi-tenant de Preview (workflow `48861562746`).
+- Não há ainda teste ponta a ponta com dados de tenant persistidos para todos esses cenários; o novo teste usa mocks determinísticos.
+
+**Decisão:** os testes unitários e de worker já passam no CI e a implantação Preview está pronta. A Fase 1A está significativamente validada, mas **não deve ser marcada como concluída nem liberar a Fase 2** até fechar os cenários de lease/concorrência/edição simultânea e confirmar o workflow HTTP Preview. Nenhum teste pago/real de Gemini é necessário para fechar estes pontos.
