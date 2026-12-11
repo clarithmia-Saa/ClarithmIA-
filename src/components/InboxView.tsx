@@ -138,6 +138,7 @@ function InboxView({
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('all');
+  const [actionFilter, setActionFilter] = useState<string>('all');
   const [knownChannels, setKnownChannels] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -166,6 +167,7 @@ function InboxView({
       if (sentimentFilter !== 'all') params.set('sentiment', sentimentFilter);
       if (channelFilter !== 'all') params.set('source', channelFilter);
       if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
+      if (actionFilter !== 'all') params.set('action', actionFilter);
       const response = await fetch('/api/feedback?' + params.toString(), {
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
@@ -195,7 +197,7 @@ function InboxView({
     } finally {
       if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [t.language, sentimentFilter, channelFilter, periodFilter]);
+  }, [t.language, sentimentFilter, channelFilter, periodFilter, actionFilter]);
 
   useEffect(() => {
     let active = true;
@@ -366,6 +368,15 @@ function InboxView({
               icon: option.id === 'all' ? undefined : <Icon name={SENTIMENT_ICONS[option.id]} size={13} />,
               tone: option.id === 'negative' ? 'negative' : option.id === 'mixed' ? 'mixed' : option.id,
             }))} />
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Ações' : 'Actions'} value={actionFilter} onChange={setActionFilter} options={[
+            { id: 'all', label: t.language === 'PT' ? 'Todas as ações' : 'All actions' },
+            { id: 'ticket', label: t.language === 'PT' ? 'Com ticket' : 'Ticket created' },
+            { id: 'reply_saved', label: t.language === 'PT' ? 'Resposta salva' : 'Reply saved' },
+            { id: 'resolved', label: t.language === 'PT' ? 'Resolvidos' : 'Resolved' },
+            { id: 'escalated', label: t.language === 'PT' ? 'Escalados' : 'Escalated' },
+            { id: 'assigned', label: t.language === 'PT' ? 'Atribuídos a uma equipe' : 'Assigned to a team' },
+            { id: 'roadmap', label: t.language === 'PT' ? 'No roadmap' : 'On roadmap' },
+          ]} />
           <InboxFilterDropdown label={t.inbox.filterChannel} value={channelFilter} onChange={setChannelFilter}
             options={channelOptions.map((option) => ({ id: option.id, label: option.label,
               icon: option.id === 'all' ? undefined : <IntegrationMark provider={option.id} size={15} />,
@@ -410,7 +421,7 @@ function InboxView({
                   <div className="feedback-body">
                     <div className="feedback-meta">
                       <strong>{fb.author}</strong>
-                      {fb.id && <span className="feedback-id" title={t.language === 'PT' ? 'ID do feedback' : 'Feedback ID'}>ID {fb.id}</span>}
+
                       <span className="feedback-handle">{fb.handle}</span>
                       <span className={`feedback-channel ${fb.source}`}><IntegrationMark provider={fb.source || fb.channel} size={12} /> {(fb.source ? channelLabels[fb.source] : undefined) ?? channelLabels[fb.channel] ?? fb.source}</span>
                       <span className="feedback-time">{fb.time}</span>
