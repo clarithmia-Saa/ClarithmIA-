@@ -2,10 +2,9 @@ import { requireSourcesAuth } from '../lib/auth.ts';
 import { AppError, badRequest, toAppError, upstreamBadResponse } from '../lib/errors.ts';
 import { createHandler } from '../lib/http.ts';
 import { fetchJson } from '../lib/http-client.ts';
-import { analyzeBatch } from '../lib/ai.ts';
 import { normalizeYouTubeComment, type YouTubeCommentThread } from '../lib/normalize.ts';
 import { boolParam, intParam, readParams, strParam } from '../lib/params.ts';
-import { persistFeedback } from '../lib/sink.ts';
+import { persistRawFeedback } from '../lib/sink.ts';
 import { createIntegrationSyncRun, finishIntegrationSyncRun, getIntegration, getIntegrationSecret, isIntegrationId, setIntegrationStatus, updateIntegration, type IntegrationSyncRunInput } from '../lib/integrations.ts';
 import { startSync } from '../lib/sync.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
@@ -154,13 +153,13 @@ export default createHandler({
         }
       }
       tracker.counts.normalized = normalized.length;
-      const processed = await analyzeBatch(normalized);
-      tracker.counts.analyzed = processed.length;
+      // Do not store simulated AI output. INSERT enqueues the real Inbox AI worker.
+      const processed = normalized;
 
       let persistTarget: 'supabase' | 'none' = 'none';
       if (!dryRun) {
         try {
-          const persisted = await persistFeedback(processed, { log, deadlineAt, organizationId: identity.orgId });
+          const persisted = await persistRawFeedback(processed, { log, deadlineAt, organizationId: identity.orgId });
           tracker.counts.persisted = persisted.persisted;
           persistTarget = persisted.target;
         } catch (error) {
