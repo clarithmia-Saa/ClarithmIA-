@@ -283,10 +283,11 @@ function FeedbackDetailModal({
           assigned_team: actions.team ?? null,
           created_by: auth.user.id,
           updated_by: auth.user.id,
-        }).select('id,ticket_number').single();
+        }).select('id,ticket_number,status').single();
         if (createError) throw createError;
         ticket = created;
       }
+      if (!ticket) throw new Error(t.language === 'PT' ? 'Não foi possível confirmar o ticket criado.' : 'Could not confirm the created ticket.');
       const reference = 'CL-' + String(ticket.ticket_number).padStart(6, '0');
       onChange({ ticket: reference });
       setToast(d.toast.ticket.replace('{id}', reference));
