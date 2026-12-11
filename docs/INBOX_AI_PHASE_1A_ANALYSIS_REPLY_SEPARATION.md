@@ -93,3 +93,30 @@ Implementado posteriormente na mesma Fase 1A:
 - Nenhuma dessas lacunas deve ser disfarçada como coberta pelos testes unitários ou pelo teste SQL sequencial.
 
 **Decisão:** o worker, as transições de estado, retries, reutilização de análise, preservação de rascunho existente, recuperação sequencial de lease e validações gerais CI/Preview passaram. Ainda assim, **Fase 1A não está formalmente concluída e Fase 2 não está liberada** até fechar concorrência de claim, corrida de edição humana e persistência após chamada do provedor. O próximo trabalho deve ser somente esses cenários, com testes determinísticos, sem chamadas pagas desnecessárias.
+
+## Atualização — concorrência e idempotência de rascunhos (11/12/2026)
+
+- Migration `20261211200500_inbox_ai_reply_draft_idempotency.sql` adiciona no TEST o índice único parcial `inbox_replies_one_ai_draft_per_feedback_uidx`, garantindo no banco no máximo um rascunho `ai_recommended/draft` por organização + feedback. Antes da migration foi verificado que não havia duplicatas existentes.
+- O worker agora trata conflito de inserção: relê o rascunho vencedor e o reutiliza na sugestão, sem sobrescrever texto humano. A restrição do banco é a autoridade final em disputas entre workers.
+- Teste real no Supabase TEST criou um feedback/job sintético e chamou duas reivindicações em paralelo. Apenas uma chamada retornou o job; a segunda retornou vazio, confirmando a proteção `FOR UPDATE SKIP LOCKED`. O feedback/job sintético foi apagado e a consulta posterior confirmou zero registros residuais.
+- Foram adicionados testes de integração com Supabase/Gemini simulados para: corrida de inserção de rascunho e reutilização do vencedor humano; falha ambígua após persistência da análise seguida de retry; e escopo da leitura do feedback pelo tenant do job.
+- Esses novos testes estão no commit `11b180d5fbc410075d0f201fcc10f306e925e26d`. A execução de CI desse commit ainda não estava disponível no momento desta atualização; o Preview Vercel correspondente estava em BUILDING. Não considerar o conjunto validado até CI e Preview finalizarem.
+
+### Semântica de falha entre provedor e persistência
+
+A persistência de análise usa o próprio registro do feedback e é recuperada em retry quando a gravação foi confirmada no banco, mesmo que a resposta HTTP tenha falhado de forma ambígua. Entretanto, se o provedor concluir a geração e a análise não chegar a ser persistida, o worker não tem como provar que a chamada externa foi concluída. Sem chave de idempotência suportada pelo provedor ou armazenamento intermediário durável antes da chamada, a semântica externa permanece **at-least-once**: uma chamada de análise pode se repetir nesse intervalo. Não declarar exactly-once para chamadas Gemini. O teste cobre o caso em que o banco persistiu a análise, mas a resposta de persistência falhou.
+
+### Limites da concorrência comprovada
+
+O teste em duas chamadas concorrentes ao RPC foi executado através de duas invocações independentes do SQL tool e confirmou que o mesmo job não foi reivindicado duas vezes. É uma validação real no banco TEST, mas não é um benchmark de carga nem uma disputa de centenas de workers. A garantia primária permanece o bloqueio transacional `FOR UPDATE SKIP LOCKED` da função de claim.
+
+### Estado dos gates
+
+- Claim concorrente do mesmo job: validado no banco TEST.
+- Duplicidade de rascunho: protegida por índice único parcial; teste de conflito no worker adicionado.
+- Corrida de edição humana: rascunho já existente é preservado; se uma inserção concorrente vencer, seu conteúdo é relido e reutilizado. O teste usa conflito simulado, não dois processos HTTP completos disputando simultaneamente.
+- Persistência de análise com resposta HTTP ambígua: teste adicionado; depende do CI para aprovação.
+- Isolamento do worker: consulta filtra `feedback.id` e `organization_id`; teste específico adicionado.
+- O banco principal/Production não foi alterado. Nenhuma nova função serverless foi criada. Nenhuma resposta é enviada automaticamente.
+
+**Decisão provisória:** as correções estruturais e o teste concorrente de claim estão implementados, mas a Fase 1A só pode ser declarada concluída depois de CI e Preview do commit `11b180d` aprovarem. Mesmo após isso, chamadas externas Gemini continuam com semântica at-least-once no intervalo não persistido, limitação documentada e não ocultada.
