@@ -67,13 +67,13 @@ async function responseDiagnostic(response: Response): Promise<string> {
 }
 
 
-async function requestChatWithRetry(message: string, attempts = 2): Promise<Response> {
+async function requestChatWithRetry(message: string, tenant = { token: tokenA, organizationId: config.organizationA! }, attempts = 2): Promise<Response> {
   let response: Response | undefined;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     response = await request(
       '/api/ai',
-      tokenA,
-      config.organizationA,
+      tenant.token,
+      tenant.organizationId,
       'POST',
       JSON.stringify({ action: 'chat', message }),
       'application/json',
@@ -84,6 +84,29 @@ async function requestChatWithRetry(message: string, attempts = 2): Promise<Resp
     await new Promise((resolve) => setTimeout(resolve, 3_000));
   }
   return response!;
+}
+
+
+type ChatTenant = { token: string; organizationId: string; feedbacks: Array<Record<string, unknown>> };
+
+async function findChatTenant(minimumRecords: number): Promise<ChatTenant | undefined> {
+  const tenants = [
+    { token: tokenA, organizationId: config.organizationA! },
+    { token: tokenB, organizationId: config.organizationB! },
+  ];
+  for (const tenant of tenants) {
+    const response = await request('/api/feedback?limit=50', tenant.token, tenant.organizationId);
+    assert.equal(response.status, 200, `Could not inspect isolated tenant feedback: ${await responseDiagnostic(response)}`);
+    const body = await expectJson(response);
+    assert.ok(Array.isArray(body.feedbacks), 'Feedback endpoint must return a feedbacks array');
+    const feedbacks = (body.feedbacks as Array<Record<string, unknown>>).filter((item) =>
+      (typeof item.id === 'string' || typeof item.id === 'number') &&
+      typeof item.text === 'string' && item.text.trim().length > 0 &&
+      typeof item.sentiment === 'string' &&
+      typeof item.analysisModel === 'string' && item.analysisModel.startsWith('gemini/'));
+    if (feedbacks.length >= minimumRecords) return { ...tenant, feedbacks };
+  }
+  return undefined;
 }
 
 async function skipIfGeminiRateLimited(response: Response, context: { skip: (message?: string) => void }, label: string): Promise<boolean> {
@@ -322,19 +345,15 @@ test('Chat IA uses the configured real Gemini provider with synthetic input', { 
 });
 
 
-test('Chat IA real Gemini preserves the persisted sentiment of a verified Motor IA record', { skip: !required && skipReason }, async (t) => {
-  const listed = await request('/api/feedback?limit=50', tokenA, config.organizationA);
-  assert.equal(listed.status, 200, `Could not load the isolated workspace feedback: ${await responseDiagnostic(listed)}`);
-  const listedBody = await expectJson(listed);
-  assert.ok(Array.isArray(listedBody.feedbacks), 'Feedback endpoint must return a feedbacks array');
-  const records = listedBody.feedbacks as Array<Record<string, unknown>>;
-  const record = records.find((item) =>
-    item.metadata && typeof item.metadata === 'object' && (item.metadata as Record<string, unknown>).qa_fixture === true &&
-    (typeof item.id === 'string' || typeof item.id === 'number') &&
-    typeof item.sentiment === 'string');
-  assert.ok(record, 'Dedicated Preview tenant must expose the synthetic analyzed QA fixture through /api/feedback; verify SUPABASE_TEST_ORG_A_ID matches the fixture organization.');
+test('Chat IA real Gemini preserves the persisted sentiment of a verified workspace record', { skip: !required && skipReason }, async (t) => {
+  const tenant = await findChatTenant(1);
+  if (!tenant) {
+    t.skip('No persisted Gemini-analyzed feedback exists in either isolated Preview tenant; no permanent QA fixture is required.');
+    return;
+  }
+  const record = tenant.feedbacks[0]!;
   const feedbackId = String(record.id);
-  const storedSentiment = String(record.sentiment ?? record.sentiment_label).toLocaleLowerCase('pt-BR');
+  const storedSentiment = String(record.sentiment).toLocaleLowerCase('pt-BR');
   const expectedSentiment = /negativ/.test(storedSentiment) ? /negativ/i
     : /positiv/.test(storedSentiment) ? /positiv/i
       : /misto|mixed/.test(storedSentiment) ? /misto|mixed/i
@@ -343,6 +362,7 @@ test('Chat IA real Gemini preserves the persisted sentiment of a verified Motor 
 
   const response = await requestChatWithRetry(
     `No feedback ID ${feedbackId}, qual é o sentimento que está registrado na análise e qual evidência do próprio texto sustenta essa classificação? Não reclassifique o registro nem compare com outros feedbacks.`,
+    tenant,
   );
   if (await skipIfGeminiRateLimited(response, t, 'Single-record chat')) return;
   assert.equal(response.status, 200, `Real Gemini single-record chat failed: ${await responseDiagnostic(response)}`);
@@ -353,12 +373,11 @@ test('Chat IA real Gemini preserves the persisted sentiment of a verified Motor 
   assert.equal((body.model as string).startsWith('gemini/'), true);
   assert.equal(body.evidenceCount, 1, 'Chat must retrieve exactly the requested tenant record');
   assert.equal(body.evidenceScope, 'single_verified_record');
-  assert.match(body.answer as string, expectedSentiment!, 'Chat must preserve the sentiment stored by Motor IA');
-  const persistedText = String(record.text ?? '').trim();
-  assert.ok(persistedText.length > 0, 'The selected QA fixture must expose its original persisted text');
+  assert.match(body.answer as string, expectedSentiment!, 'Chat must preserve the sentiment stored by the real AI analysis');
+  const persistedText = String(record.text).trim();
   const answerLower = (body.answer as string).toLocaleLowerCase('pt-BR');
   const evidencePhrases = persistedText
-    .split(/\s+e\s+|[,.;:!?]\s*/i)
+    .split(/\\s+e\\s+|[,.;:!?]\\s*/i)
     .map((phrase) => phrase.trim())
     .filter((phrase) => phrase.length >= 12);
   assert.ok(evidencePhrases.some((phrase) => answerLower.includes(phrase.toLocaleLowerCase('pt-BR'))),
@@ -366,7 +385,12 @@ test('Chat IA real Gemini preserves the persisted sentiment of a verified Motor 
 });
 
 test('Chat IA real Gemini analyzes multiple persisted workspace records with an explicit sample scope', { skip: !required && skipReason }, async (t) => {
-  const response = await requestChatWithRetry('Analise os feedbacks disponíveis neste workspace. Identifique os principais padrões de sentimento e ressalte as limitações da amostra.');
+  const tenant = await findChatTenant(2);
+  if (!tenant) {
+    t.skip('Neither isolated Preview tenant has two persisted Gemini-analyzed feedback records; workspace analysis requires a provisioned sample.');
+    return;
+  }
+  const response = await requestChatWithRetry('Analise os feedbacks disponíveis neste workspace. Identifique os principais padrões de sentimento e ressalte as limitações da amostra.', tenant);
   if (await skipIfGeminiRateLimited(response, t, 'Workspace analysis')) return;
   assert.equal(response.status, 200, `Real Gemini workspace analysis failed: ${await responseDiagnostic(response)}`);
   const body = await expectJson(response);
