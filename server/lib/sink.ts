@@ -105,7 +105,7 @@ export async function persistRawFeedback(
   const organizationId = ctx.organizationId?.trim() || optionalEnv('DEFAULT_ORGANIZATION_ID');
   if (!organizationId || organizationId === 'default') throw configError('DEFAULT_ORGANIZATION_ID (must be a real organization ID)');
   const table = optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback';
-  const endpoint = `${url.replace(/\\/+$/, '')}/rest/v1/${encodeURIComponent(table)}?on_conflict=organization_id,dedupe_key`;
+  const endpoint = `${url.replace(/\/+$/, '')}/rest/v1/${encodeURIComponent(table)}?on_conflict=organization_id,dedupe_key`;
   let persisted = 0;
   for (let i = 0; i < items.length; i += 100) {
     const chunk = items.slice(i, i + 100);
