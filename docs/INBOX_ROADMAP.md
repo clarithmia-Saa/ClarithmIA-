@@ -310,3 +310,8 @@ Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serã
 - O modo `analysis_only` não altera respostas nem sugestões; jobs `full` existentes mantêm comportamento anterior.
 - A migration Supabase Preview pode sinalizar divergência de histórico de migrations já existente; conferir o erro específico antes de tratá-lo como falha de schema.
 - Nenhum deploy Production foi solicitado ou realizado nesta sequência.
+
+
+## Atualização profunda do Inbox e IA — 11/12/2026
+
+O escopo aprovado de triagem local, cache por organização, robustez do worker/Gemini, separação de análise e resposta, elegibilidade por plano/urgência, IA especializada Business, economia mensurável e validação controlada foi consolidado em [`INBOX_AI_DEEP_UPGRADE_ROADMAP.md`](./INBOX_AI_DEEP_UPGRADE_ROADMAP.md). O documento contém requisitos, testes, dependências, decisões pendentes e fases de execução. Seu registro não significa que a implementação já ocorreu.
