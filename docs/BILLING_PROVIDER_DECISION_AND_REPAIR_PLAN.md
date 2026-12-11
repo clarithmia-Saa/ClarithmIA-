@@ -160,3 +160,17 @@ Autorizada em 23/11/2026 e implementada inicialmente na branch `test/vercel-mult
 - O medidor de assentos continua contando os membros atuais da organização, conforme o limite de seats.
 - A proteção de limites no banco permanece como autoridade; o medidor é informativo e não substitui o bloqueio server-side.
 - Nenhuma alteração de schema ou nova função Serverless foi necessária.
+
+### Renomeação comercial — Ultra para Business (11/12/2026)
+
+- Decisão aprovada: o antigo plano Ultra passa a se chamar Business; não existe um quarto plano.
+- Código canônico no catálogo, interface e backend: `business`. O código legado `ultra` não é mais aceito.
+- Preços preservados: US$ 149/mês e equivalente anual de US$ 119/mês.
+- Limites preservados: membros e volume de feedback ilimitados.
+- Migration versionada: `supabase/migrations/20261211220000_rename_ultra_plan_to_business.sql`.
+- Migration aplicada no TEST (`20261211221755`) e depois no Production (`20261211221837`).
+- Verificação pós-migração nos dois bancos: catálogo contém somente Free, Pro e Business; preços/limites idênticos; zero plano e zero assinatura com código Ultra.
+- Nenhuma assinatura existente estava no plano Ultra em qualquer banco; não foi necessário converter assinaturas. Os registros históricos de eventos de cobrança foram preservados.
+- RPC `simulate_billing_action` e constraint `billing_plans_code_check` atualizadas para aceitar Business e rejeitar Ultra.
+- CI GitHub Actions após a renomeação: run `48887995964`, concluído com sucesso em lint, typechecks, testes API, testes de senha, RLS, build e benchmarks/paridade TEST/Production.
+- Nenhuma nova função serverless foi criada; Vercel permanece fora do gate operacional.
