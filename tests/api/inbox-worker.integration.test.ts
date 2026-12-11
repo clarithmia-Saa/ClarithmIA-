@@ -140,7 +140,7 @@ describe('Inbox worker integration (mocked Supabase REST and Gemini)', { concurr
       assert.equal(geminiCalls, 0);
       assert.equal(replyPosts.length, 0);
       assert.equal(suggestionPatches.length, 1);
-      assert.equal(suggestionPatches[0].payload.reply, humanDraft);
+      assert.equal((suggestionPatches[0].payload as JsonRecord).reply, humanDraft);
       assert.equal(suggestionPatches[0].model_name, 'human-reviewed');
     } finally {
       fetchMock.mock.restore();
