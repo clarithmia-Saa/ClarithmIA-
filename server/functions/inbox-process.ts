@@ -150,9 +150,23 @@ export default createHandler({
           draftBody = draft.body;
           draftModel = draft.model;
           const contextSnapshot = { model: draft.model, analysis_model: analysis.model, generated_at: new Date().toISOString() };
-          await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_replies',
-            method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: { organization_id: job.organization_id, feedback_id: row.id, reply_type: 'ai_recommended', status: 'draft', body: draftBody, context_snapshot: contextSnapshot }, deadlineAt, log });
+          try {
+            await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/inbox_replies',
+              method: 'POST', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
+              body: { organization_id: job.organization_id, feedback_id: row.id, reply_type: 'ai_recommended', status: 'draft', body: draftBody, context_snapshot: contextSnapshot }, deadlineAt, log });
+          } catch (insertError) {
+            // A concurrent worker may have inserted the authoritative draft first.
+            // The unique partial index rejects our duplicate; read and reuse the winner.
+            const winner = await fetchJson<Array<{ id: string; body: string; context_snapshot: Record<string, unknown> }>>({
+              upstream: 'Supabase', url: url + '/rest/v1/inbox_replies?' + draftQuery.toString(), headers, deadlineAt, log,
+            });
+            const winningDraft = winner.data?.[0];
+            if (!winningDraft) throw insertError;
+            draftBody = winningDraft.body;
+            const winningModel = winningDraft.context_snapshot?.model;
+            draftModel = typeof winningModel === 'string' ? winningModel : 'previously-generated';
+            log.info('inbox.ai.reply_draft_race_reused', { jobId: job.id, organizationId: job.organization_id, feedbackId: row.id });
+          }
         }
         const suggestionQuery = new URLSearchParams({
           organization_id: 'eq.' + job.organization_id, feedback_id: 'eq.' + row.id,
