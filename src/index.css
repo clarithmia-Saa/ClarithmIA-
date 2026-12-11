@@ -4620,3 +4620,35 @@ select.clarithmia-select option {
 .fd-intent-line strong { color:#e2e8f0; font-weight:700; }
 .fd-analysis-confidence { text-align:left; }
 .fd-analysis-confidence small { line-height:1.5; }
+
+
+/* Keep the expanded integration menu above the compact filter row. */
+.inbox-filters,
+.inbox-filter-layout,
+.inbox-filter-channel {
+  overflow:visible !important;
+}
+.inbox-filter-channel {
+  position:relative;
+  z-index:30;
+}
+.inbox-filter-channel:has(.inbox-filter-menu),
+.inbox-filter-channel .inbox-filter-select:has(.inbox-filter-menu) {
+  position:relative;
+  z-index:1000;
+}
+.inbox-filter-channel .inbox-filter-menu {
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  z-index:1001;
+  width:100%;
+  max-height:min(320px,45vh);
+  overflow-y:auto;
+  box-shadow:0 16px 36px rgba(0,0,0,.48);
+}
+.inbox-filter-secondary-row {
+  position:relative;
+  z-index:1;
+}
