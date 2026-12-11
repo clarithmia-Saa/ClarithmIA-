@@ -25,12 +25,12 @@ A resposta só é gerada quando a análise também identifica necessidade útil 
 - Nenhuma resposta é enviada automaticamente.
 - Nenhum dado de feedback, sugestão ou resposta foi alterado manualmente nesta fase.
 
-## Decisão comercial pendente — Ultra versus Business
-O banco e o catálogo atual usam `free`, `pro` e `ultra`; a constraint de `billing_plans.code` não aceita `business`. O roadmap registra que a correspondência entre Ultra e Business ainda depende de decisão comercial. Portanto:
-- Não renomear nem mapear `ultra` para `business` por suposição.
-- `ultra` recebe `plan_mapping_pending` e não gera novas respostas recomendadas até decisão explícita.
-- A regra Business está implementada e testada como contrato, mas não há ainda plano Business provisionável no catálogo atual.
-- Não houve migration: manter TEST e Production sincronizados sem alteração, evitando mudança estrutural antes da decisão.
+## Decisão comercial confirmada — Ultra foi renomeado para Business
+- O código canônico passa a ser `business`; `ultra` deixa de ser aceito pelo catálogo e pelo backend.
+- Preços e limites existentes são preservados integralmente: US$149/mês ou US$119/mês no equivalente anual, assentos e volume ilimitados.
+- Assinaturas existentes que eventualmente usem `ultra` serão migradas para `business`, sem alterar ciclo, status, período ou provedor.
+- A migration é aplicada primeiro no Supabase TEST e, após verificação, imediatamente no Production.
+- Eventos históricos de billing não são reescritos; permanecem como registro do código utilizado no momento do evento.
 
 ## Testes adicionados
 - Free: baixa/média permitidas; alta/crítica bloqueadas.
@@ -40,7 +40,7 @@ O banco e o catálogo atual usam `free`, `pro` e `ultra`; a constraint de `billi
 - Elogio/outro sem recomendação explícita não gera resposta.
 
 ## Estado de validação
-Primeira execução do GitHub Actions (run `48885958968`) confirmou lint e os três typechecks aprovados, mas falhou em 5 cenários do teste de integração do worker: os mocks antigos não simulavam a nova leitura de assinatura/plano. Os testes unitários da matriz passaram. Os mocks foram atualizados para responder com assinatura Pro ativa e plano habilitado; aguarda-se nova execução do CI para validar a correção. Preview/Vercel não é gate operacional do projeto.
+A execução de GitHub Actions `48886339703` foi aprovada integralmente, incluindo lint, typechecks, testes API, RLS, build e benchmarks de paridade dos bancos. O rename Ultra → Business é uma etapa posterior e exige nova execução do CI após o commit. Preview/Vercel não é gate operacional do projeto.
 
 ## Próxima decisão necessária
 Confirmar se o plano técnico `ultra` será o plano comercial Business ou se Business será um quarto plano. Não alterar catálogo, billing, preços, constraints ou assinaturas sem essa decisão.
