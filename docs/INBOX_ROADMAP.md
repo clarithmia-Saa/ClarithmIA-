@@ -241,3 +241,40 @@ Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serã
 - Preview HTTP multi-tenant `48681124722` (run 1755): sucesso; deployment `dpl_3GQNC6RvMRVK1KLTDX9jki282T53` está `READY` e vinculado ao commit `b2d8246de7d25deefea2f3b4c45ae5861aa85d64`.
 - Não houve deploy em Production nem alteração de dados Supabase nesta etapa.
 - A inspeção estática confirmou que `semanticContext` é normalizado pelo backend com domínio/interpretação e confiança limitada entre 0 e 1; o modal agora o apresenta. As evidências de sentimento e aspectos são renderizadas apenas quando arrays válidos estão disponíveis.
+
+
+## Reconciliação Inteligente de Feedbacks — início da execução (10/12/2026)
+
+### Diagnóstico confirmado no banco de teste `gzxvyfhaxeyurdkqdvwm`
+- Banco está `ACTIVE_HEALTHY`; projeto principal também está ativo.
+- Amostra: 71 feedbacks, sendo 66 YouTube, 1 Support e 4 fixtures QA. Não misturar fixtures QA/Support na operação de reconstrução YouTube.
+- YouTube: 49 registros com schema `clarithmia.feedback.v1` e modelo Gemini; 17 registros com modelo legado `clarithmia-sim-1` e schema nulo.
+- 66/66 jobs da fila estão `completed`; 66 sugestões de resposta estão `pending`; 68 respostas estão em `draft`. Não reabrir a fila genérica para reanálise: o worker também gera/atualiza rascunhos e sugestões, mesmo quando a intenção é apenas corrigir análise.
+- Resumo está presente em 66/66 feedbacks YouTube.
+- 37/66 YouTube sem tópicos; 35/66 sem `analysis_details`; 17/66 sem versão de schema.
+- Nos 49 registros Gemini: 30 têm `semanticContext`, 30 têm `intent`, 30 têm `impact`, 15 têm `recommendations`; nenhum tem `rootCause` ou `sentimentAspects`. Ausência de causa-raiz/aspectos não deve ser tratada automaticamente como erro.
+- A análise determinística atual (`server/lib/ai.ts`) tem vocabulário de categorias de produto/SaaS. Aplicá-la aos comentários de automobilismo/YouTube poderia inventar ou deixar tópicos genéricos. Não preencher tópicos vazios sem taxonomia compatível com a fonte e evidência textual.
+- Consulta exploratória de termos recorrentes no conjunto atual mostrou comentários sobre corridas, servidores/participação e carros, mas a amostra é pequena e concentrada em um único canal; não apresentar isso como tendência geral de usuários ou produto.
+
+### Risco do conector YouTube
+- `server/functions/connectors-youtube.ts` aceita um único `pageToken` por chamada, busca uma página (máximo 100 threads), retorna `nextPageToken` e `hasMore`. Não há loop de paginação no handler.
+- A coleta usa `order=time`; não há parâmetro explícito de modo histórico/cronologia completa nem cursor persistido para retomada automática.
+- O handler inclui as respostas presentes em `thread.replies.comments`, mas comenta que a coleção pode vir truncada. Não há paginação própria de replies via `comments.list`.
+- `persistFeedback()` faz upsert com `resolution=merge-duplicates` e inclui campos de análise no payload; reexecutar sync pode substituir análise anterior. Corrigir essa preservação antes de sincronização histórica.
+- Estado no banco de teste: duas integrações YouTube; uma está `disconnected` com `last_sync_at` antigo e outra está `pending` sem conta externa. A tabela `integration_secrets` não tem registros. Portanto, o sync não está pronto para execução sem reconectar/autorização.
+- `public.sources` está vazia; estado de conexão deve ser obtido de `organization_integrations`, não de uma linha fictícia em `sources`.
+
+### Proteções e decisões para a reconciliação
+- [x] Confirmado que a fila atual não é adequada para reanálise seletiva, pois o worker processa Gemini e também produz rascunho/sugestão de resposta.
+- [x] Confirmado que a reexecução do conector pode sobrescrever colunas de análise via upsert.
+- [x] Separados os registros YouTube dos 5 registros não-YouTube (Support/QA).
+- [ ] Criar rotina determinística dedicada, sem chamar Gemini e sem gerar/alterar respostas ou sugestões; atualizar somente campos comprovadamente ausentes.
+- [ ] Definir hash de conteúdo e versão da rotina para idempotência e evitar reprocessamento quando texto não mudou.
+- [ ] Implementar reconciliação seletiva de IA apenas para registros Gemini incompletos, preservando análises válidas e isolando rascunhos/sugestões.
+- [ ] Corrigir persistência do sync para preservar campos de análise existentes em conflito, salvo quando uma nova análise válida com hash/versão de conteúdo for deliberadamente gravada.
+- [ ] Adicionar paginação histórica segura: persistir cursor, retomar até `nextPageToken=null`, lidar com rate limits e replies paginadas; não assumir que uma única página recupera o histórico completo.
+- [ ] Revalidar reconciliação em lotes pequenos no banco teste e comparar contagens/relacionamentos antes/depois.
+- [ ] Reconectar YouTube no ambiente de teste e só então testar sync histórico; manter Production intocada.
+- [ ] Sincronizar banco principal apenas após testes aprovados no banco de teste.
+
+**Nenhuma linha foi alterada, nenhum job foi reaberto, nenhum sync foi executado e nenhum feedback foi apagado nesta etapa de diagnóstico.**
