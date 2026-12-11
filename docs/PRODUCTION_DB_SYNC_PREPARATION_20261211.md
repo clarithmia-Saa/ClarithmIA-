@@ -67,3 +67,37 @@ Consequência: **não usar replay integral do histórico TEST, não forçar sinc
 - A sincronização futura deve alinhar schema e comportamento, preservando os dados próprios de cada ambiente.
 
 **Resultado:** inventário inicial concluído; divergência da Fase 1A identificada; pacote SQL ainda bloqueado pela necessidade de recuperar e revisar as migrations-fonte e suas dependências. Production permaneceu intocado.
+
+
+## Execução incremental — Inbox AI Fase 1A (11/12/2026)
+
+**Autorização:** usuário autorizou a sincronização e determinou que divergências de versões/timestamps do histórico não sejam tratadas como bloqueio. Também solicitou que TEST e Production permaneçam sincronizados a cada etapa.
+
+### Estratégia aplicada
+
+- TEST permaneceu como referência e não foi reaplicado o backfill de estados, pois a migration já estava presente. Reexecutar o backfill poderia redefinir estados operacionais atuais.
+- Antes de criar índices únicos em Production, foram consultadas duplicatas: zero drafts AI duplicados e zero sugestões pendentes duplicadas.
+- Não foram copiados dados entre ambientes.
+- As migrations foram recuperadas da pasta real `supabase/migrations` da branch. O caminho correto e os nomes encontrados diferem dos caminhos tentados anteriormente.
+
+### Alterações aplicadas em Production
+
+1. Estados independentes `feedback.analysis_status` e `feedback.reply_status`, constraints e backfill compatível.
+2. Índice único parcial `inbox_replies_one_ai_draft_per_feedback_uidx`.
+3. Funções e triggers de sincronização entre draft e sugestão pendente.
+4. Índice único parcial `inbox_ai_suggestions_one_pending_reply_per_feedback_uidx`.
+5. Reaplicada a definição-fonte da migration advisory lock para que as definições de função coincidam exatamente com TEST.
+
+### Pós-checagem
+
+- Os dois estados estão presentes como NOT NULL em ambos os bancos.
+- Os dois índices únicos parciais estão presentes em ambos, com definições idênticas.
+- As duas funções existem em ambos e seus hashes de `pg_get_functiondef` coincidem:
+  - `sync_pending_reply_suggestion_from_draft`: `39c162d1dd402e6e9656e2f79fe195dc`
+  - `sync_pending_reply_suggestions_after_draft_edit`: `ceb34bab16229504f92f9c63887337b2`
+- Os dois triggers estão presentes em ambos com as mesmas definições.
+- RLS já estava habilitado nas tabelas públicas inventariadas; nenhuma policy foi alterada nesta etapa.
+- Os históricos de migrations continuam com timestamps/nomenclaturas diferentes por projeto, conforme autorizado; isso não foi forçado nem reescrito.
+- Nenhum feedback, organização, membro, integração, segredo, ticket ou comentário foi copiado ou apagado.
+
+**Resultado:** sincronização funcional da Fase 1A do Inbox aplicada em Production e verificada contra TEST. Não significa que todos os schemas do produto estejam globalmente idênticos; permanecem divergências históricas/estruturais fora deste pacote, que devem ser reconciliadas por escopo sem replay indiscriminado.
