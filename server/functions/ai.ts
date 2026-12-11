@@ -27,6 +27,12 @@ function backendConfig() {
   return { url, key };
 }
 
+function postgrestExactFilter(value: string): string {
+  // PostgREST reserves commas, parentheses, quotes and backslashes in filter grammar.
+  // Quote the value and escape embedded quotes/backslashes before URLSearchParams encodes it.
+  return 'eq."' + value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}
+
 function feedbackSelect() {
   return ['id','organization_id','source','channel','external_id','author_name','author_handle','subject','text','rating','url','language','metadata','created_at','received_at','synced_at','topics','sentiment_label','sentiment_score','category','urgency_level','summary','urgency_score','urgency_reasons','confidence','analysis_details','analysis_model','analysis_schema_version'].join(',');
 }
@@ -187,7 +193,7 @@ export default createHandler({
         for (const [field, value] of Object.entries({
           source: row.source, channel: row.channel, subject: row.subject, text: row.text,
           rating: row.rating, language: row.language,
-        })) query.set(field, value === null || value === undefined ? 'is.null' : 'eq.' + String(value));
+        })) query.set(field, value === null || value === undefined ? 'is.null' : postgrestExactFilter(String(value)));
         const persisted = await fetchJson<FeedbackRow[]>({
           upstream: 'Supabase', url: url + '/rest/v1/feedback?' + query.toString(), method: 'PATCH',
           headers: { apikey: key, authorization: 'Bearer ' + key, prefer: 'return=representation' },
