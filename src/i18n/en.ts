@@ -203,8 +203,8 @@ const en = {
           'Priority email support',
         ],
       },
-      ultra: {
-        name: 'Ultra',
+      business: {
+        name: 'Business',
         tagline: 'For organizations that need scale, control and security.',
         features: [
           'Everything in Pro',
