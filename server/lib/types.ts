@@ -66,6 +66,8 @@ export interface AiAnalysisDetails {
     rationale: string;
     evidence?: string[];
   }>;
+  /** Legacy-compatible input shape; the single-record analyzer always strips this field. */
+  relatedPatterns?: { matchCount?: number; summary?: string; feedbackIds?: string[] };
   confidenceNotes?: string[];
 }
 
