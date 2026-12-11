@@ -58,7 +58,7 @@ export default createHandler({
       const term = search.replace(/[\\,()%*_'\"]/g, ' ').replace(/\s+/g, ' ').trim();
       if (term) {
         const pattern = '*'.concat(term, '*');
-        query.set('or', '(text.ilike.' + pattern + ',author_name.ilike.' + pattern + ',author_handle.ilike.' + pattern + ',subject.ilike.' + pattern + ',source.ilike.' + pattern + ',channel.ilike.' + pattern + ',category.ilike.' + pattern + ')');
+        query.set('or', '(text.ilike.' + pattern + ',author_name.ilike.' + pattern + ',author_handle.ilike.' + pattern + ',subject.ilike.' + pattern + ',source.ilike.' + pattern + ',channel.ilike.' + pattern + ',category.ilike.' + pattern + ',summary.ilike.' + pattern + ')');
       }
     }
 
