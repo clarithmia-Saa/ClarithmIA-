@@ -9,14 +9,14 @@ export type FeedbackSentiment = 'positive' | 'neutral' | 'negative' | 'mixed';
 export type TeamId = 'product' | 'engineering' | 'support' | 'design';
 
 export type FeedbackAnalysisDetails = {
+  semanticContext?: { domain: string; interpretation: string; ambiguousTerms?: string[]; confidence?: number };
   sentimentEvidence?: string[];
-  sentimentAspects?: Array<{ aspect: string; sentiment: 'positive' | 'negative' | 'neutral'; evidence: string[] }>;
+  sentimentAspects?: Array<{ aspect: string; sentiment: 'positive' | 'negative' | 'neutral'; evidence?: string[] }>;
   intent?: { label: string; confidence?: number; evidence?: string[] };
   emotionalIntensity?: number;
   rootCause?: { hypothesis: string; contributingFactors?: string[]; evidence?: string[]; needsInvestigation?: boolean };
   impact?: { experience?: string; retention?: string; reputation?: string; operations?: string; confidence?: number; evidence?: string[] };
   recommendations?: Array<{ action: string; title: string; rationale: string; evidence?: string[] }>;
-  relatedPatterns?: { matchCount?: number; summary?: string; feedbackIds?: string[] };
   confidenceNotes?: string[];
 };
 
@@ -571,6 +571,25 @@ function FeedbackDetailModal({
                     <p>{analysis.summary}</p>
                   </div>
                 )}
+                {analysis.details?.semanticContext && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Contexto e interpretação' : 'Context and interpretation'}</h4>
+                    <p><strong>{t.language === 'PT' ? 'Domínio:' : 'Domain:'}</strong> {analysis.details.semanticContext.domain}</p>
+                    <p>{analysis.details.semanticContext.interpretation}</p>
+                    {analysis.details.semanticContext.ambiguousTerms?.length ? (
+                      <p className="fd-analysis-evidence">{(t.language === 'PT' ? 'Termos contextualizados: ' : 'Contextualized terms: ') + analysis.details.semanticContext.ambiguousTerms.join(' · ')}</p>
+                    ) : null}
+                    {typeof analysis.details.semanticContext.confidence === 'number' ? (
+                      <small>{(t.language === 'PT' ? 'Confiança do contexto: ' : 'Context confidence: ') + Math.round(Math.max(0, Math.min(1, analysis.details.semanticContext.confidence)) * 100) + '%'}</small>
+                    ) : null}
+                  </div>
+                )}
+                {Array.isArray(analysis.details?.sentimentEvidence) && analysis.details.sentimentEvidence.length > 0 && (
+                  <div className="fd-analysis-card">
+                    <h4>{t.language === 'PT' ? 'Evidências do sentimento' : 'Sentiment evidence'}</h4>
+                    <ul className="fd-steps">{analysis.details.sentimentEvidence.map((evidence, index) => <li key={`${index}-${evidence}`}>{evidence}</li>)}</ul>
+                  </div>
+                )}
                 {analysis.details?.sentimentAspects?.length ? (
                   <div className="fd-analysis-card">
                     <h4>{t.language === 'PT' ? 'Aspectos do sentimento' : 'Sentiment aspects'}</h4>
@@ -579,7 +598,7 @@ function FeedbackDetailModal({
                         <div>
                           <strong>{aspect.aspect}</strong>
                           <p>{aspect.sentiment === 'positive' ? t.inbox.sentimentPositive : aspect.sentiment === 'negative' ? t.inbox.sentimentNegative : t.inbox.sentimentNeutral}</p>
-                          {aspect.evidence.length ? <p className="fd-analysis-evidence">{aspect.evidence.join(' · ')}</p> : null}
+                          {Array.isArray(aspect.evidence) && aspect.evidence.length > 0 ? <p className="fd-analysis-evidence">{aspect.evidence.join(' · ')}</p> : null}
                         </div>
                       </div>
                     ))}
@@ -640,13 +659,6 @@ function FeedbackDetailModal({
                     ))}
                   </div>
                 ) : null}
-                {analysis.details?.relatedPatterns && (
-                  <div className="fd-analysis-card">
-                    <h4>{t.language === 'PT' ? 'Padrões relacionados' : 'Related patterns'}</h4>
-                    {analysis.details.relatedPatterns.matchCount !== undefined && <p>{analysis.details.relatedPatterns.matchCount} {t.language === 'PT' ? 'feedback(s) relacionado(s)' : 'related feedback item(s)'}</p>}
-                    {analysis.details.relatedPatterns.summary && <p>{analysis.details.relatedPatterns.summary}</p>}
-                  </div>
-                )}
                 {analysis.topics.length > 0 && (
                   <div>
                     <h4>{d.topics}</h4>
@@ -659,8 +671,8 @@ function FeedbackDetailModal({
                   <strong>{t.language === 'PT' ? 'Confiabilidade e limites' : 'Confidence and limitations'}</strong>
                   <span>{t.language === 'PT' ? 'Confiança do classificador atual' : 'Current classifier confidence'}: {analysis.confidence}%</span>
                   {analysis.details?.confidenceNotes?.map((note, noteIndex) => <small key={noteIndex}>{note}</small>)}
-                  {(!analysis.details || !analysis.details.intent || !analysis.details.rootCause || !analysis.details.impact) && (
-                    <small>{t.language === 'PT' ? 'Intenção, impacto e causa detalhada ainda não são fornecidos pelo analisador atual.' : 'Intent, impact and detailed root cause are not yet provided by the current analyzer.'}</small>
+                  {(!analysis.details || !analysis.details.semanticContext || !analysis.details.intent || !analysis.details.impact || !analysis.details.rootCause) && (
+                    <small>{t.language === 'PT' ? 'Os blocos detalhados aparecem somente quando há evidências suficientes. A ausência de um bloco não significa, por si só, falha na análise.' : 'Detailed sections appear only when sufficient evidence is available. A missing section does not, by itself, indicate an analysis failure.'}</small>
                   )}
                 </div>
               </div>
