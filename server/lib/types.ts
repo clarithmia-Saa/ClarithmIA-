@@ -66,11 +66,6 @@ export interface AiAnalysisDetails {
     rationale: string;
     evidence?: string[];
   }>;
-  relatedPatterns?: {
-    matchCount?: number;
-    summary?: string;
-    feedbackIds?: string[];
-  };
   confidenceNotes?: string[];
 }
 
