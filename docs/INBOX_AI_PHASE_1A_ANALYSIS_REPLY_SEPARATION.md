@@ -159,3 +159,14 @@ O teste em duas chamadas concorrentes ao RPC foi executado através de duas invo
 - O commit posterior `bcba669f01fbbd7485b0143d9d7aaeaf5870e4e0` registra apenas documentação; não altera o código nem resolve o vínculo Vercel.
 
 **Decisão atualizada:** CI aprovado; Preview não verificável por ausência de projeto Vercel vinculado. Não declarar a Fase 1A concluída nem avançar para a Fase 2 até restaurar/verificar o vínculo e executar os testes HTTP no deployment exato.
+
+
+## Verificação de sincronização com Production — 11/12/2026
+
+- Rechecado o commit de código `02efec32fdae8739382a2f9d7f5892f86b49ff92`: GitHub Actions CI `48871344682` = **success**; API 344/344.
+- O Preview `48871344734` segue `in_progress`, sem conclusão. O status combinado do commit informa Vercel = **failure**, com destino `https://vercel.com/clarithm-ia?upgradeToPro=build-rate-limit`. Isso indica bloqueio de build rate limit/plano na Vercel; não promover plano pago nem considerar Preview aprovado.
+- Supabase TEST `gzxvyfhaxeyurdkqdvwm` está ACTIVE_HEALTHY e lista as três migrations Inbox de concorrência aplicadas: `20261211203239`, `20261211203635`, `20261211203957`.
+- O projeto Production identificado é `tawvmtfqvcniaoqovpzq`; **não foi consultado nem alterado** nesta verificação. A lista de migrations de Production permanece deliberadamente não verificada.
+- Documentos de roadmap e fase foram relidos; não há evidência nova que libere promoção.
+
+**Decisão:** não sincronizar com Production agora. Critérios obrigatórios antes da sincronização: (1) Vercel Preview/implantação de validação executável sem comprar plano, para o commit exato, com deployment READY e HTTP multi-tenant aprovado; (2) CI verde no mesmo SHA de código; (3) revisão da sequência e conteúdo das migrations, checagem de compatibilidade e plano de rollback; (4) autorização específica para aplicar as migrations no projeto Production. A migração deve ser feita em janela controlada, em ordem, e verificada após cada aplicação. Até lá, manter TEST como único banco alterado.
