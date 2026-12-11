@@ -5,6 +5,7 @@ import { fetchJson } from '../lib/http-client.ts';
 import { analyzeFeedbackWithAI, generateInboxReply } from '../lib/ai-engine.ts';
 import type { NormalizedFeedback } from '../lib/types.ts';
 import { restorePersistedAnalysis } from '../lib/inbox-analysis.ts';
+import { buildInboxStageFailurePatch, shouldGenerateInboxReplyDraft } from '../lib/inbox-stage-state.ts';
 
 type Job = { id: string; organization_id: string; feedback_id: number; attempt_count: number; job_mode: 'full' | 'analysis_only' };
 type FeedbackRow = {
@@ -134,7 +135,7 @@ export default createHandler({
         });
         let draftBody: string;
         let draftModel: string;
-        if (existingDraft.data?.[0]?.id) {
+        if (!shouldGenerateInboxReplyDraft(existingDraft.data?.[0])) {
           // Preserve any existing AI draft: it may already have been reviewed or edited.
           draftBody = existingDraft.data[0].body;
           draftModel = typeof existingDraft.data[0].context_snapshot.model === 'string'
@@ -183,13 +184,7 @@ export default createHandler({
           const terminal = job.attempt_count >= 5;
           await fetchJson({ upstream: 'Supabase', url: url + '/rest/v1/feedback?id=eq.' + job.feedback_id + '&organization_id=eq.' + encodeURIComponent(job.organization_id),
             method: 'PATCH', headers: { ...headers, 'content-type': 'application/json', prefer: 'return=minimal' },
-            body: analysisComplete
-              ? (job.job_mode === 'full'
-                ? { analysis_status: 'completed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
-                : { analysis_status: 'completed' })
-              : (job.job_mode === 'full'
-                ? { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed', reply_status: terminal ? 'terminal_failed' : 'retryable_failed' }
-                : { analysis_status: terminal ? 'terminal_failed' : 'retryable_failed' }),
+            body: buildInboxStageFailurePatch(job.job_mode, analysisComplete, terminal),
             deadlineAt: Date.now() + 5000, log });
         } catch (stageError) {
           log.error('inbox.ai.stage_failure_persist_failed', { jobId: job.id, error: stageError instanceof Error ? stageError.message : 'unknown' });
