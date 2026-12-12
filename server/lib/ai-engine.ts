@@ -856,23 +856,15 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
     : '|' + headerCells.map(() => ' --- ').join('|') + '|';
   const expectedByNumber = new Map(items.map((item) => [item.number, normalizedEvidenceText(item.text)]));
   const rows = new Map<number, { line: string; complete: boolean }>();
-  const prose: string[] = [];
-  let tableStarted = false;
 
   for (let index = headerIndex + 1; index < lines.length; index++) {
     const line = lines[index]!;
-    if (!isDirectBatchTableRow(line)) {
-      if (line.trim() && !tableStarted) prose.push(line);
-      else if (line.trim() && tableStarted && !/^\s*\|/.test(line)) prose.push(line);
-      continue;
-    }
+    if (!isDirectBatchTableRow(line)) continue;
     const rawCells = directBatchTableCells(line);
     const number = Number(rawCells[0]);
     if (!Number.isSafeInteger(number) || number < 1) {
-      if (separatorIndex !== index && line.trim()) prose.push(line);
       continue;
     }
-    tableStarted = true;
     const expected = expectedByNumber.get(number);
     const cells = expected ? directBatchCellsForSource(rawCells, expected) : rawCells;
     const sourceCell = normalizedEvidenceText(cells[1] ?? '');
@@ -884,7 +876,6 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
 
   // Direct batches must not retain unrelated greetings or workspace boilerplate from model output.
   const merged = [header, separator, ...[...rows.values()].map((row) => row.line)];
-  if (prose.length) merged.push('', ...prose);
   return merged.join('\n');
 }
 
