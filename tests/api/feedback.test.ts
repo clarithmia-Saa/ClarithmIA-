@@ -56,6 +56,36 @@ describe('GET /api/feedback — server-side filters', () => {
     assert.deepEqual(body.feedbacks, []);
   });
 
+  it('intersects team and resolved status within the authenticated organization', async () => {
+    const mock = mockFetch((url) => {
+      if (url.hostname !== 'db.test') return new Response('unexpected host', { status: 500 });
+      if (url.pathname === '/rest/v1/inbox_tickets') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.org_test_default');
+        return jsonResponse([
+          { feedback_id: 11, status: 'resolved', assigned_team: 'product' },
+          { feedback_id: 12, status: 'open', assigned_team: 'product' },
+          { feedback_id: 13, status: 'closed', assigned_team: 'engineering' },
+        ]);
+      }
+      if (url.pathname === '/rest/v1/feedback' && url.searchParams.get('select') === 'category') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.org_test_default');
+        return jsonResponse([{ category: 'Billing' }]);
+      }
+      if (url.pathname === '/rest/v1/feedback') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.org_test_default');
+        assert.equal(url.searchParams.get('id'), 'in.(11)');
+        return jsonResponse([]);
+      }
+      return new Response('unexpected request', { status: 500 });
+    });
+    restoreFetch = mock.restore;
+    const response = await feedback(new Request('https://app.test/api/feedback?status=resolved&team=product', {
+      headers: { 'x-api-key': INTERNAL_KEY },
+    }));
+    assert.equal(response.status, 200);
+    assert.equal(mock.calls.filter(call => call.url.includes('/rest/v1/inbox_tickets')).length, 1);
+  });
+
   it('rejects invalid source and sentiment instead of silently ignoring filters', async () => {
     const invalidSource = await feedback(new Request(
       'https://app.test/api/feedback?source=bad%2Cfilter',
