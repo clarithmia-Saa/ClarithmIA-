@@ -315,3 +315,29 @@ Nota de integridade analítica: causa-raiz e padrões entre feedbacks não serã
 ## Atualização profunda do Inbox e IA — 11/12/2026
 
 O escopo aprovado de triagem local, cache por organização, robustez do worker/Gemini, separação de análise e resposta, elegibilidade por plano/urgência, IA especializada Business, economia mensurável e validação controlada foi consolidado em [`INBOX_AI_DEEP_UPGRADE_ROADMAP.md`](./INBOX_AI_DEEP_UPGRADE_ROADMAP.md). O documento contém requisitos, testes, dependências, decisões pendentes e fases de execução. Seu registro não significa que a implementação já ocorreu.
+
+
+## Checkpoint de refinamento completo — 12/12/2026
+
+### Validação automatizada do Inbox
+- [x] Commit `31269eb174373f37ed3d583a7a5b5a383eb30c6e`: CI principal aprovado.
+- [x] Regressão do motor de IA aprovada.
+- [x] Preview HTTP multi-tenant aprovado no mesmo commit.
+- [x] Catálogo de categorias consultado separadamente da página atual e com escopo por organização.
+- [x] Filtros server-side de pesquisa, fonte, sentimento, urgência, categoria, intenção, período, status, equipe e ações presentes no endpoint.
+- [x] Teste de interseção status/equipe por organização adicionado.
+
+### Lacunas funcionais identificadas na revisão de Fase 6
+- [ ] Notas internas por feedback: o banco já possui `inbox_internal_comments` e trigger de atividade, mas `FeedbackDetailModal.tsx` ainda não oferece leitura/criação dessas notas.
+- [ ] Timeline/histórico unificado no detalhe: eventos são registrados em `inbox_activity` e `inbox_ticket_activity`, mas o detalhe não carrega nem apresenta essa trilha.
+- [ ] Ações em lote: a lista não possui seleção múltipla nem operação em lote.
+- [ ] Atalhos de produtividade: não há conjunto de atalhos de teclado do Inbox; atualmente há somente navegação/fechamento por teclado do modal e menus.
+- [ ] Paginação combinada com filtros e contagem: revisar e testar a UX de carregar mais, especialmente quando o usuário muda filtros durante requisições concorrentes.
+- [ ] Verificação visual autenticada em larguras mobile e desktop permanece necessária; testes de build/HTTP não substituem inspeção visual.
+
+### Limite operacional das respostas
+- O fluxo atual permite revisar e salvar rascunhos manuais ou usar sugestão de IA, mas não envia mensagens para a fonte externa. A interface informa que salvar rascunho não envia mensagem. Não apresentar essa capacidade como envio/aprovação integrada.
+
+### Decisão deste checkpoint
+- A aprovação do CI e do Preview confirma a integridade do commit acima, mas **não conclui a Fase 6**. As lacunas listadas precisam ser implementadas e testadas antes da liberação.
+- Nenhuma migration, alteração de banco, sincronização Production ou mudança na Vercel operacional foi realizada neste checkpoint.
