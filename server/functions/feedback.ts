@@ -83,6 +83,12 @@ export default createHandler({
       query.set('category', 'eq.' + category);
     }
 
+    const intent = url.searchParams.get('intent');
+    if (intent) {
+      if (!['complaint', 'question', 'praise', 'feature_request', 'cancellation', 'other'].includes(intent)) throw badRequest('INVALID_INTENT', 'The intent parameter is invalid.');
+      query.set('analysis_details->intent->>label', 'eq.' + intent);
+    }
+
     const since = url.searchParams.get('since');
     if (since) {
       const timestamp = Date.parse(since);
