@@ -98,7 +98,7 @@ function InboxMultiFilter({ label, options, selected, onToggle }: {
     <section className="inbox-multi-filter">
       <button type="button" className="inbox-multi-filter-heading" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
         <span><strong>{label}</strong><small>{count ? (count + ' ' + (count === 1 ? 'selecionado' : 'selecionados')) : 'Todos'}</small></span>
-        <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={17} />
+        <Icon name="chevronDown" size={17} />
       </button>
       {expanded && <div className="inbox-multi-filter-options">
         {options.map((option) => <label key={option.id} className="inbox-multi-filter-option">
@@ -155,24 +155,7 @@ function InboxView({
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
 
-  useEffect(() => {
-    function handleInboxShortcut(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
-      if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) { event.preventDefault(); searchInputRef.current?.focus(); return; }
-      if (typing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() === 'j' || event.key.toLowerCase() === 'k') {
-        if (!filtered.length) return;
-        event.preventDefault();
-        const current = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
-        const next = event.key.toLowerCase() === 'j' ? Math.min(filtered.length - 1, current + 1) : Math.max(0, current < 0 ? 0 : current - 1);
-        setSelected(filtered[next].originalIndex);
-      }
-      if (event.key === 'Escape' && selected !== null) setSelected(null);
-    }
-    window.addEventListener('keydown', handleInboxShortcut);
-    return () => window.removeEventListener('keydown', handleInboxShortcut);
-  }, [filtered, selected]);
+
   const loadFeedbacks = useCallback(async (offset = 0, append = false, query = '') => {
     const requestId = ++requestSequence.current;
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -289,6 +272,24 @@ function InboxView({
     [feedbacks, archivedIds, showArchived],
   );
 
+  useEffect(() => {
+    function handleInboxShortcut(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+      if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) { event.preventDefault(); searchInputRef.current?.focus(); return; }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() === 'j' || event.key.toLowerCase() === 'k') {
+        if (!filtered.length) return;
+        event.preventDefault();
+        const current = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
+        const next = event.key.toLowerCase() === 'j' ? Math.min(filtered.length - 1, current + 1) : Math.max(0, current < 0 ? 0 : current - 1);
+        setSelected(filtered[next].originalIndex);
+      }
+      if (event.key === 'Escape' && selected !== null) setSelected(null);
+    }
+    window.addEventListener('keydown', handleInboxShortcut);
+    return () => window.removeEventListener('keydown', handleInboxShortcut);
+  }, [filtered, selected]);
   const sentimentOptions: { id: FeedbackSentiment | 'all'; label: string }[] = [
     { id: 'all', label: t.inbox.filterAll },
     { id: 'positive', label: t.inbox.sentimentPositive },
@@ -409,7 +410,7 @@ function InboxView({
       {showFilterPage ? (
         <section className="inbox-filter-page" aria-label={t.language === 'PT' ? 'Filtros de feedbacks' : 'Feedback filters'}>
           <header className="inbox-filter-page-header">
-            <button type="button" className="button button-secondary" onClick={() => setShowFilterPage(false)}><Icon name="arrowLeft" size={15}/> {t.language === 'PT' ? 'Voltar à caixa de entrada' : 'Back to inbox'}</button>
+            <button type="button" className="button button-secondary" onClick={() => setShowFilterPage(false)}><Icon name="chevronLeft" size={15}/> {t.language === 'PT' ? 'Voltar à caixa de entrada' : 'Back to inbox'}</button>
             <h2>{t.language === 'PT' ? 'Filtros de feedbacks' : 'Feedback filters'}</h2>
             <p>{t.language === 'PT' ? 'Escolha uma ou várias opções em cada grupo. As opções do mesmo grupo são combinadas; grupos diferentes refinam juntos a pesquisa.' : 'Choose one or more options in each group. Options within a group are combined; different groups narrow the results together.'}</p>
           </header>
