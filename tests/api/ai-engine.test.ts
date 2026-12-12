@@ -502,7 +502,7 @@ describe('central AI provider engine', () => {
       call++;
       if (call === 1) {
         assert.match(prompt, /Texto original completo 12/);
-        assert.match(prompt, /"scope":"none"/);
+        assert.match(prompt, /"scope":"recent_sample"/);
         const rows = Array.from({ length: 7 }, (_, index) => '| ' + (index + 1) + ' | "Texto original completo ' + (index + 1) + '." | Análise |');
         return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
       }
