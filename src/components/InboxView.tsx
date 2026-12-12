@@ -218,10 +218,21 @@ function InboxView({
         .eq('organization_id', organizationId);
       if (stateError) throw stateError;
       if (!active) return;
+      const { data: manualDrafts, error: draftsError } = await supabase.from('inbox_replies')
+        .select('feedback_id')
+        .eq('organization_id', organizationId)
+        .eq('reply_type', 'manual')
+        .eq('status', 'draft');
+      if (draftsError) throw draftsError;
+      if (!active) return;
       const restored: ActionsMap = {};
       setArchivedIds(new Set((rows ?? []).filter((row) => row.is_archived === true).map((row) => String(row.feedback_id))));
       setArchiveExpiries(Object.fromEntries((rows ?? []).filter((row) => row.archive_expires_at).map((row) => [String(row.feedback_id), String(row.archive_expires_at)])));
       for (const row of rows ?? []) restored[String(row.feedback_id)] = { ...(row.assigned_team ? { team: row.assigned_team as FeedbackActionState['team'] } : {}), ...(row.ticket_reference ? { ticket: row.ticket_reference } : {}), escalated: row.is_escalated, roadmap: row.is_roadmap, resolved: row.is_resolved };
+      for (const draft of manualDrafts ?? []) {
+        const feedbackId = String(draft.feedback_id);
+        restored[feedbackId] = { ...restored[feedbackId], replied: true };
+      }
       onActionsChange(() => restored);
       setLoadError(null);
     })().catch((error: unknown) => {
