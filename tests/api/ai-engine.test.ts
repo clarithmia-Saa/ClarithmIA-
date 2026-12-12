@@ -518,7 +518,8 @@ describe('central AI provider engine', () => {
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Analise todas as mensagens:\n' + inputItems, { scope: 'recent_sample', feedbacks: [{ id: 999, text: 'must not be used' }] }, Date.now() + 7000);
-    for (let index = 1; index <= 12; index++) assert.match(result.answer, new RegExp('Texto original completo ' + index));
+    for (let index = 1; index <= 11; index++) assert.match(result.answer, new RegExp('Texto original completo ' + index));
+    assert.match(result.answer, /Toda a equipe está impedida de enviar propostas\. O prazo contratual termina hoje às 17h\./);
     assert.match(result.answer, /todos os 12 itens recebidos/);
     assert.match(result.answer, /urgência Crítica/i);
     assert.equal(call, 2);
