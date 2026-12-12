@@ -120,6 +120,27 @@ function InboxFilterDropdown({ label, value, options, onChange }: {
   );
 }
 
+function InboxMultiFilter({ label, options, selected, onToggle }: {
+  label: string; options: InboxFilterOption[]; selected: string[]; onToggle: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const count = selected.length;
+  return (
+    <section className="inbox-multi-filter">
+      <button type="button" className="inbox-multi-filter-heading" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+        <span><strong>{label}</strong><small>{count ? (count + ' ' + (count === 1 ? 'selecionado' : 'selecionados')) : 'Todos'}</small></span>
+        <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={17} />
+      </button>
+      {expanded && <div className="inbox-multi-filter-options">
+        {options.map((option) => <label key={option.id} className="inbox-multi-filter-option">
+          <input type="checkbox" checked={selected.includes(option.id)} onChange={() => onToggle(option.id)} />
+          <span>{option.icon}{option.label}</span>
+        </label>)}
+      </div>}
+    </section>
+  );
+}
+
 function initials(name: string): string {
   return name.split(' ').slice(0, 2).map((part) => part[0]).join('');
 }
@@ -135,15 +156,15 @@ function InboxView({
   actions: ActionsMap;
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
-  const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
-  const [urgencyFilter, setUrgencyFilter] = useState<string>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [intentFilter, setIntentFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [teamFilter, setTeamFilter] = useState<string>('all');
-  const [channelFilter, setChannelFilter] = useState<string>('all');
-  const [periodFilter, setPeriodFilter] = useState<string>('all');
-  const [actionFilter, setActionFilter] = useState<string>('all');
+  const [sentimentFilter, setSentimentFilter] = useState<string[]>([]);
+  const [urgencyFilter, setUrgencyFilter] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [intentFilter, setIntentFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [teamFilter, setTeamFilter] = useState<string[]>([]);
+  const [channelFilter, setChannelFilter] = useState<string[]>([]);
+  const [periodFilter, setPeriodFilter] = useState<string[]>([]);
+  const [actionFilter, setActionFilter] = useState<string[]>([]);
   const [knownChannels, setKnownChannels] = useState<string[]>([]);
   const [knownCategories, setKnownCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -161,6 +182,7 @@ function InboxView({
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [archivePending, setArchivePending] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [showFilterPage, setShowFilterPage] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
 
@@ -191,15 +213,15 @@ function InboxView({
       if (!token) throw new Error('Sua sessão expirou. Entre novamente.');
       const params = new URLSearchParams({ limit: '50', offset: String(offset) });
       if (query.trim()) params.set('q', query.trim());
-      if (sentimentFilter !== 'all') params.set('sentiment', sentimentFilter);
-      if (urgencyFilter !== 'all') params.set('urgency', urgencyFilter);
-      if (categoryFilter !== 'all') params.set('category', categoryFilter);
-      if (intentFilter !== 'all') params.set('intent', intentFilter);
-      if (statusFilter !== 'all') params.set('status', statusFilter);
-      if (teamFilter !== 'all') params.set('team', teamFilter);
-      if (channelFilter !== 'all') params.set('source', channelFilter);
-      if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
-      if (actionFilter !== 'all') params.set('action', actionFilter);
+      if (sentimentFilter.length) params.set('sentiment', sentimentFilter.join(','));
+      if (urgencyFilter.length) params.set('urgency', urgencyFilter.join(','));
+      if (categoryFilter.length) params.set('category', categoryFilter.join(','));
+      if (intentFilter.length) params.set('intent', intentFilter.join(','));
+      if (statusFilter.length) params.set('status', statusFilter.join(','));
+      if (teamFilter.length) params.set('team', teamFilter.join(','));
+      if (channelFilter.length) params.set('source', channelFilter.join(','));
+      if (periodFilter.length) params.set('since', new Date(Date.now() - Math.max(...periodFilter.map(Number)) * 86400000).toISOString());
+      if (actionFilter.length) params.set('action', actionFilter.join(','));
       const response = await fetch('/api/feedback?' + params.toString(), {
         headers: { authorization: 'Bearer ' + token }, cache: 'no-store',
       });
@@ -316,13 +338,12 @@ function InboxView({
     playstore: 'Google Play', webhook: 'Webhook',
   };
   const discoveredChannels = knownChannels;
-  const channelOptions: { id: string; label: string }[] = [
-    { id: 'all', label: t.inbox.filterAll },
-    ...discoveredChannels.map((id) => ({
-      id,
-      label: channelLabels[id.toLowerCase()] ?? id.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
-    })),
-  ];
+  const channelOptions: InboxFilterOption[] = discoveredChannels.map((id) => ({
+    id, label: channelLabels[id.toLowerCase()] ?? id.replace(/[-_]/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    icon: <IntegrationMark provider={id} size={15} />,
+  }));
+  const toggleFilter = (setter: (updater: (previous: string[]) => string[]) => void, id: string) =>
+    setter((previous) => previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id]);
 
   const closeDetail = useCallback(() => setSelected(null), []);
 
@@ -416,87 +437,49 @@ function InboxView({
         <button type="button" className="button button-secondary" disabled={bulkSelected.size === 0 || bulkBusy || showArchived} onClick={() => void archiveSelected()}>{bulkBusy ? (t.language === 'PT' ? 'Arquivando…' : 'Archiving…') : (t.language === 'PT' ? 'Arquivar selecionados' : 'Archive selected')}</button>
         <button type="button" className="button button-secondary" disabled={bulkSelected.size === 0 || bulkBusy} onClick={() => setBulkSelected(new Set())}>{t.language === 'PT' ? 'Limpar seleção' : 'Clear selection'}</button>
       </div>
-      <div className="inbox-filters">
-        <div className="filter-group inbox-archive-filter">
-          <span className="filter-label"><Icon name="inbox" size={12} /> {t.language === 'PT' ? 'Visualização' : 'View'}</span>
-          <button type="button" className={`inbox-archive-toggle ${showArchived ? 'active' : ''}`} aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
-            <Icon name="inbox" size={13} /> {showArchived ? (t.language === 'PT' ? 'Voltar ao Inbox' : 'Back to Inbox') : (t.language === 'PT' ? 'Arquivados' : 'Archived')}
+      {showFilterPage ? (
+        <section className="inbox-filter-page" aria-label={t.language === 'PT' ? 'Filtros de feedbacks' : 'Feedback filters'}>
+          <header className="inbox-filter-page-header">
+            <button type="button" className="button button-secondary" onClick={() => setShowFilterPage(false)}><Icon name="arrowLeft" size={15}/> {t.language === 'PT' ? 'Voltar à caixa de entrada' : 'Back to inbox'}</button>
+            <h2>{t.language === 'PT' ? 'Filtros de feedbacks' : 'Feedback filters'}</h2>
+            <p>{t.language === 'PT' ? 'Escolha uma ou várias opções em cada grupo. As opções do mesmo grupo são combinadas; grupos diferentes refinam juntos a pesquisa.' : 'Choose one or more options in each group. Options within a group are combined; different groups narrow the results together.'}</p>
+          </header>
+          <div className="inbox-multi-filter-grid">
+            <InboxMultiFilter label={t.inbox.filterChannel} options={channelOptions} selected={channelFilter} onToggle={(id) => toggleFilter(setChannelFilter,id)} />
+            <InboxMultiFilter label={t.inbox.filterUrgency} options={[{id:'high',label:t.inbox.urgencyHigh},{id:'medium',label:t.inbox.urgencyMedium},{id:'low',label:t.inbox.urgencyLow}]} selected={urgencyFilter} onToggle={(id) => toggleFilter(setUrgencyFilter,id)} />
+            <InboxMultiFilter label={t.inbox.filterCategory} options={knownCategories.map((id) => ({id,label:id}))} selected={categoryFilter} onToggle={(id) => toggleFilter(setCategoryFilter,id)} />
+            <InboxMultiFilter label={t.language === 'PT' ? 'Intenção' : 'Intent'} options={[{id:'complaint',label:t.language === 'PT'?'Crítica':'Complaint'},{id:'question',label:t.language === 'PT'?'Pergunta':'Question'},{id:'praise',label:t.language === 'PT'?'Elogio':'Praise'},{id:'feature_request',label:t.language === 'PT'?'Solicitação de funcionalidade':'Feature request'},{id:'cancellation',label:t.language === 'PT'?'Cancelamento':'Cancellation'},{id:'other',label:t.language === 'PT'?'Outro':'Other'}]} selected={intentFilter} onToggle={(id) => toggleFilter(setIntentFilter,id)} />
+            <InboxMultiFilter label={t.language === 'PT'?'Status':'Status'} options={[{id:'open',label:t.language === 'PT'?'Aberto':'Open'},{id:'resolved',label:t.language === 'PT'?'Resolvido':'Resolved'}]} selected={statusFilter} onToggle={(id) => toggleFilter(setStatusFilter,id)} />
+            <InboxMultiFilter label={t.language === 'PT'?'Equipe':'Team'} options={[{id:'product',label:t.language === 'PT'?'Produto':'Product'},{id:'engineering',label:t.language === 'PT'?'Engenharia':'Engineering'},{id:'support',label:t.language === 'PT'?'Suporte':'Support'},{id:'design',label:'Design'}]} selected={teamFilter} onToggle={(id) => toggleFilter(setTeamFilter,id)} />
+            <InboxMultiFilter label={t.language === 'PT'?'Período':'Period'} options={[{id:'7',label:t.language === 'PT'?'Últimos 7 dias':'Last 7 days'},{id:'30',label:t.language === 'PT'?'Últimos 30 dias':'Last 30 days'},{id:'90',label:t.language === 'PT'?'Últimos 90 dias':'Last 90 days'}]} selected={periodFilter} onToggle={(id) => toggleFilter(setPeriodFilter,id)} />
+            <InboxMultiFilter label={t.inbox.filterSentiment} options={sentimentOptions.filter((option) => option.id !== 'all').map((option) => ({id:option.id,label:option.label,icon:<Icon name={SENTIMENT_ICONS[option.id as FeedbackSentiment]} size={13}/>}))} selected={sentimentFilter} onToggle={(id) => toggleFilter(setSentimentFilter,id)} />
+            <InboxMultiFilter label={t.language === 'PT'?'Ações':'Actions'} options={[{id:'ticket',label:t.language === 'PT'?'Com ticket':'Ticket created'},{id:'reply_saved',label:t.language === 'PT'?'Resposta salva':'Reply saved'},{id:'resolved',label:t.language === 'PT'?'Resolvidos':'Resolved'},{id:'escalated',label:t.language === 'PT'?'Escalados':'Escalated'},{id:'assigned',label:t.language === 'PT'?'Atribuídos a uma equipe':'Assigned to a team'},{id:'roadmap',label:t.language === 'PT'?'No roadmap':'On roadmap'}]} selected={actionFilter} onToggle={(id) => toggleFilter(setActionFilter,id)} />
+          </div>
+          <div className="inbox-filter-page-actions">
+            <button type="button" className="button button-secondary" onClick={() => { setSentimentFilter([]); setUrgencyFilter([]); setCategoryFilter([]); setIntentFilter([]); setStatusFilter([]); setTeamFilter([]); setChannelFilter([]); setPeriodFilter([]); setActionFilter([]); }}>{t.language === 'PT'?'Limpar filtros':'Clear filters'}</button>
+            <button type="button" className="button button-primary" onClick={() => setShowFilterPage(false)}>{t.language === 'PT'?'Aplicar filtros':'Apply filters'}</button>
+          </div>
+        </section>
+      ) : (
+        <div className="inbox-filters">
+          <div className="filter-group inbox-archive-filter">
+            <span className="filter-label"><Icon name="inbox" size={12} /> {t.language === 'PT' ? 'Visualização' : 'View'}</span>
+            <button type="button" className={`inbox-archive-toggle ${showArchived ? 'active' : ''}`} aria-pressed={showArchived} onClick={() => setShowArchived((value) => !value)}>
+              <Icon name="inbox" size={13} /> {showArchived ? (t.language === 'PT' ? 'Voltar ao Inbox' : 'Back to Inbox') : (t.language === 'PT' ? 'Arquivados' : 'Archived')}
+            </button>
+          </div>
+          <button type="button" className="inbox-open-filter-page" onClick={() => setShowFilterPage(true)}>
+            <Icon name="sliders" size={18}/><span>{t.language === 'PT'?'Filtros de feedbacks':'Feedback filters'}</span>
+            <small>{[sentimentFilter,urgencyFilter,categoryFilter,intentFilter,statusFilter,teamFilter,channelFilter,periodFilter,actionFilter].reduce((sum,values)=>sum+values.length,0)} {t.language === 'PT'?'seleções':'selected'}</small>
+            <Icon name="chevronRight" size={17}/>
           </button>
+          <label className="inbox-search">
+            <Icon name="search" size={15} />
+            <input ref={searchInputRef} type="text" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t.language === 'PT' ? 'Pesquisar feedback, autor ou integração…' : 'Search feedback, author or integration…'} aria-label={t.language === 'PT' ? 'Pesquisar feedbacks' : 'Search feedback'} />
+            {searchQuery && <button type="button" onClick={() => setSearchQuery('')} aria-label={t.language === 'PT' ? 'Limpar pesquisa' : 'Clear search'}><Icon name="x" size={13} /></button>}
+          </label>
         </div>
-        <div className="inbox-filter-layout">
-          <div className="inbox-filter-channel">
-<InboxFilterDropdown label={t.inbox.filterChannel} value={channelFilter} onChange={setChannelFilter}
-            options={channelOptions.map((option) => ({ id: option.id, label: option.label,
-              icon: option.id === 'all' ? undefined : <IntegrationMark provider={option.id} size={15} />,
-            }))} />
-          </div>
-          <div className="inbox-filter-secondary-row">
-<InboxFilterDropdown label={t.inbox.filterUrgency} value={urgencyFilter} onChange={setUrgencyFilter} options={[
-            { id: 'all', label: t.inbox.filterAll },
-            { id: 'high', label: t.inbox.urgencyHigh },
-            { id: 'medium', label: t.inbox.urgencyMedium },
-            { id: 'low', label: t.inbox.urgencyLow },
-          ]} />
-          <InboxFilterDropdown label={t.inbox.filterCategory} value={categoryFilter} onChange={setCategoryFilter} options={[
-            { id: 'all', label: t.inbox.filterAll },
-            ...knownCategories.map((category) => ({ id: category, label: category })),
-          ]} />
-          <InboxFilterDropdown label={t.language === 'PT' ? 'Intenção' : 'Intent'} value={intentFilter} onChange={setIntentFilter} options={[
-            { id: 'all', label: t.inbox.filterAll },
-            { id: 'complaint', label: t.language === 'PT' ? 'Crítica' : 'Complaint' },
-            { id: 'question', label: t.language === 'PT' ? 'Pergunta' : 'Question' },
-            { id: 'praise', label: t.language === 'PT' ? 'Elogio' : 'Praise' },
-            { id: 'feature_request', label: t.language === 'PT' ? 'Solicitação de funcionalidade' : 'Feature request' },
-            { id: 'cancellation', label: t.language === 'PT' ? 'Cancelamento' : 'Cancellation' },
-            { id: 'other', label: t.language === 'PT' ? 'Outro' : 'Other' },
-          ]} />
-          <InboxFilterDropdown label={t.language === 'PT' ? 'Status' : 'Status'} value={statusFilter} onChange={setStatusFilter} options={[
-            { id: 'all', label: t.inbox.filterAll },
-            { id: 'open', label: t.language === 'PT' ? 'Aberto' : 'Open' },
-            { id: 'resolved', label: t.language === 'PT' ? 'Resolvido' : 'Resolved' },
-          ]} />
-          <InboxFilterDropdown label={t.language === 'PT' ? 'Equipe' : 'Team'} value={teamFilter} onChange={setTeamFilter} options={[
-            { id: 'all', label: t.inbox.filterAll },
-            { id: 'product', label: t.language === 'PT' ? 'Produto' : 'Product' },
-            { id: 'engineering', label: t.language === 'PT' ? 'Engenharia' : 'Engineering' },
-            { id: 'support', label: t.language === 'PT' ? 'Suporte' : 'Support' },
-            { id: 'design', label: t.language === 'PT' ? 'Design' : 'Design' },
-          ]} />
-          <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
-            { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
-            { id: '7', label: t.language === 'PT' ? 'Últimos 7 dias' : 'Last 7 days' },
-            { id: '30', label: t.language === 'PT' ? 'Últimos 30 dias' : 'Last 30 days' },
-            { id: '90', label: t.language === 'PT' ? 'Últimos 90 dias' : 'Last 90 days' },
-          ]} />
-          <InboxFilterDropdown label={t.inbox.filterSentiment} value={sentimentFilter} onChange={(value) => setSentimentFilter(value as FeedbackSentiment | 'all')}
-            options={sentimentOptions.map((option) => ({ id: option.id, label: option.label,
-              icon: option.id === 'all' ? undefined : <Icon name={SENTIMENT_ICONS[option.id]} size={13} />,
-              tone: option.id === 'negative' ? 'negative' : option.id === 'mixed' ? 'mixed' : option.id,
-            }))} />
-          <InboxFilterDropdown label={t.language === 'PT' ? 'Ações' : 'Actions'} value={actionFilter} onChange={setActionFilter} options={[
-            { id: 'all', label: t.language === 'PT' ? 'Todas as ações' : 'All actions' },
-            { id: 'ticket', label: t.language === 'PT' ? 'Com ticket' : 'Ticket created' },
-            { id: 'reply_saved', label: t.language === 'PT' ? 'Resposta salva' : 'Reply saved' },
-            { id: 'resolved', label: t.language === 'PT' ? 'Resolvidos' : 'Resolved' },
-            { id: 'escalated', label: t.language === 'PT' ? 'Escalados' : 'Escalated' },
-            { id: 'assigned', label: t.language === 'PT' ? 'Atribuídos a uma equipe' : 'Assigned to a team' },
-            { id: 'roadmap', label: t.language === 'PT' ? 'No roadmap' : 'On roadmap' },
-          ]} />
-          </div>
-        </div>
-        <label className="inbox-search">
-          <Icon name="sliders" size={15} />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder={t.language === 'PT' ? 'Pesquisar feedback, autor ou integração…' : 'Search feedback, author or integration…'}
-            aria-label={t.language === 'PT' ? 'Pesquisar feedbacks' : 'Search feedback'}
-          />
-          {searchQuery && <button type="button" onClick={() => setSearchQuery('')} aria-label={t.language === 'PT' ? 'Limpar pesquisa' : 'Clear search'}><Icon name="x" size={13} /></button>}
-        </label>
-      </div>
+      )}
 
       {loadError && <div className="inbox-empty" role="alert"><p>{loadError}</p><button className="button button-secondary" onClick={() => void loadFeedbacks(0, false, debouncedSearchQuery)}>Tentar novamente</button></div>}
       {loading ? <div className="inbox-empty" role="status"><p>Carregando feedbacks reais…</p></div> : filtered.length === 0 && !loadError ? (
