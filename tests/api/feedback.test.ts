@@ -106,7 +106,7 @@ describe('GET /api/feedback — server-side filters', () => {
   });
   it('rejects invalid source and sentiment instead of silently ignoring filters', async () => {
     const invalidSource = await feedback(new Request(
-      'https://app.test/api/feedback?source=bad%2Cfilter',
+      'https://app.test/api/feedback?source=bad%21filter',
       { headers: { 'x-api-key': INTERNAL_KEY } },
     ));
     assert.equal(invalidSource.status, 400);
