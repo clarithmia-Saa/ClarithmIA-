@@ -313,3 +313,14 @@ Este documento registra o escopo e a ordem proposta. **Não representa implement
 - A inicialização agora consulta, no mesmo workspace, somente respostas `manual` em estado `draft` e recompõe `actions.replied` por feedback. Não consulta nem altera rascunhos de IA, não mistura organizações e não envia mensagens.
 - Alteração somente no frontend; nenhuma migration, escrita ou sincronização de banco foi necessária.
 - Validação GitHub Actions deste checkpoint ainda pendente.
+
+
+## Checkpoint de calibração de urgência em lotes diretos — 12/12/2026
+
+- A execução HTTP `48914517553` revelou que o lote de texto direto foi corretamente processado com `evidenceScope=none`, mas o Gemini classificou como Alta um bloqueio de toda a equipe com prazo contratual no mesmo dia; a regra aprovada exige Crítica.
+- O problema não era consulta ao workspace: o endpoint corretamente não carregou feedbacks para esse pedido. A resposta do modelo também acrescentou saudação e texto genérico sobre ausência de registros, apesar do lote ser independente do workspace.
+- Adicionada normalização determinística pós-modelo para o caso estrito de bloqueio amplo + prazo contratual no mesmo dia, corrigindo a urgência para Crítica somente quando ambos os sinais constam no texto original do item. A normalização não infere urgência de casos sem esses sinais.
+- A tabela de lote direto agora descarta prosa externa à tabela, mantendo as linhas validadas e o texto original. Adicionado teste unitário que injeta deliberadamente a classificação errada e prosa de workspace, verificando a correção e a saída limpa.
+- Commits de código/teste: `d5af1f6`, `7576220`, `535a537`. Aguardar Actions no HEAD mais recente antes de considerar a correção validada.
+- Nenhuma migration, alteração de banco, chamada a Production ou mudança de função serverless foi realizada.
+- Pendência operacional identificada: `.github/workflows/preview-http-tests.yml` ainda depende de deployment/segredos Vercel. Deve ser separado do gate obrigatório; a validação operacional deve permanecer baseada em GitHub Actions e testes sem depender do Preview.
