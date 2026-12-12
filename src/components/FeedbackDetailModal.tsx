@@ -238,7 +238,7 @@ function FeedbackDetailModal({
       .maybeSingle()
       .then(({ data, error }) => {
         if (!active) return;
-        if (!error && typeof data?.body === 'string') setAiDraft(data.body);
+        if (!error && typeof data?.body === 'string' && data.body.trim()) setAiDraft(data.body);
         setLoadingAiDraft(false);
       }, () => {
         if (active) setLoadingAiDraft(false);
@@ -353,6 +353,18 @@ function FeedbackDetailModal({
       notify(d.toast.resolved);
     }
   }
+
+  const replyStatusMessage = item.replyStatus === 'pending' ? d.replyStatus.pending
+    : item.replyStatus === 'processing' ? d.replyStatus.processing
+      : item.replyStatus === 'not_required' ? d.replyStatus.notRequired
+        : item.replyStatus === 'not_eligible' ? d.replyNotEligible
+          : item.replyStatus === 'retryable_failed' ? d.replyStatus.retryableFailed
+            : item.replyStatus === 'terminal_failed' ? d.replyStatus.terminalFailed
+              : item.replyStatus === 'draft_available' && !aiDraft && !loadingAiDraft ? d.replyStatus.draftUnavailable
+                : null;
+  const replyStatusTone = item.replyStatus === 'retryable_failed' || item.replyStatus === 'terminal_failed' || (item.replyStatus === 'draft_available' && !aiDraft && !loadingAiDraft)
+    ? 'error'
+    : item.replyStatus === 'not_eligible' ? 'warning' : 'neutral';
 
   const score = analysis ? analysis.urgency : item.urgency === 'high' ? 85 : item.urgency === 'medium' ? 50 : 15;
   const tone = fdTone(score);
@@ -490,7 +502,12 @@ function FeedbackDetailModal({
             </section>
           )}
           {loadingAiDraft && <div className="fd-section"><small>{t.language === 'PT' ? 'Carregando sugestão de resposta…' : 'Loading reply suggestion…'}</small></div>}
-          {item.replyStatus === 'not_eligible' && <div className="fd-section"><small>{d.replyNotEligible}</small></div>}
+          {replyStatusMessage && (
+            <div className={`fd-reply-status ${replyStatusTone}`} role={replyStatusTone === 'error' ? 'alert' : 'status'} aria-live="polite">
+              <Icon name={replyStatusTone === 'error' ? 'alert' : 'info'} size={15} />
+              <span>{replyStatusMessage}</span>
+            </div>
+          )}
           <section className="fd-section fd-urgency">
             <div className="fd-section-head">
               <h3>{d.urgencyScore}</h3>
