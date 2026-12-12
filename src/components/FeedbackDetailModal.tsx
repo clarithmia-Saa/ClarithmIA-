@@ -486,6 +486,19 @@ function FeedbackDetailModal({
             </div>
           </section>
 
+          <section className="fd-section" aria-labelledby="fd-notes-title">
+            <h3 id="fd-notes-title">{t.language === 'PT' ? 'Notas internas' : 'Internal notes'}</h3>
+            <p>{t.language === 'PT' ? 'Visíveis somente para membros autorizados deste Workspace. Nunca são enviadas à origem.' : 'Visible only to authorized Workspace members. Never sent to the source.'}</p>
+            {notesLoading ? <p role="status">{t.language === 'PT' ? 'Carregando notas…' : 'Loading notes…'}</p> : internalNotes.length === 0 ? <p>{t.language === 'PT' ? 'Nenhuma nota interna ainda.' : 'No internal notes yet.'}</p> : internalNotes.map((note) => <article key={note.id} className="fd-internal-note"><p>{note.body}</p><small>{new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(note.created_at))}</small></article>)}
+            <label htmlFor="fd-internal-note">{t.language === 'PT' ? 'Adicionar nota privada' : 'Add private note'}</label>
+            <textarea id="fd-internal-note" rows={3} maxLength={10000} value={noteDraft} onChange={(event) => setNoteDraft(event.target.value)} />
+            <button type="button" className="fd-action primary" onClick={() => void saveInternalNote()} disabled={!noteDraft.trim() || noteSaving}>{noteSaving ? (t.language === 'PT' ? 'Salvando…' : 'Saving…') : (t.language === 'PT' ? 'Adicionar nota' : 'Add note')}</button>
+          </section>
+
+          <section className="fd-section" aria-labelledby="fd-activity-title">
+            <h3 id="fd-activity-title">{t.language === 'PT' ? 'Histórico de atividades' : 'Activity history'}</h3>
+            {activityEvents.length === 0 ? <p>{t.language === 'PT' ? 'Nenhuma atividade registrada.' : 'No activity recorded.'}</p> : <ol className="fd-activity-list">{activityEvents.map((event) => <li key={event.id}><strong>{activityLabel(event)}</strong><time dateTime={event.created_at}>{new Intl.DateTimeFormat(t.language === 'PT' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(event.created_at))}</time></li>)}</ol>}
+          </section>
           <section className="fd-section">
             <h3>{d.original}</h3>
             <blockquote className="fd-quote">{item.text}</blockquote>
