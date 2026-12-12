@@ -95,6 +95,11 @@
 - Persistir status, resolução, atribuição, ticket e escalonamento no backend, com autorização por organização e histórico de auditoria.
 - Não tratar ações locais ou exemplos de interface como alterações reais.
 
+### P1 — Filtros de urgência e categoria
+- Implementados filtros de urgência (baixa, média e alta, incluindo críticas na faixa alta) e categoria na API e na Inbox.
+- A filtragem ocorre no servidor antes da paginação; categorias são descobertas a partir dos feedbacks retornados.
+- Permanecem para etapas seguintes os filtros de intenção, status e equipe.
+
 ### P2 — Busca e filtros combinados
 - Busca textual por conteúdo/autor e filtros por período, canal, sentimento, urgência, categoria e status.
 - Permitir combinar filtros, salvar visualizações e compartilhar apenas dentro das permissões da organização.
