@@ -492,7 +492,9 @@ describe('central AI provider engine', () => {
       AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
-    const inputItems = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."').join('\n');
+    const inputRows = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."');
+    inputRows[11] = '12. "Toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h."';
+    const inputItems = inputRows.join('\n');
     let call = 0;
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens?: number };
@@ -507,13 +509,18 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /Missing source items/);
       assert.match(prompt, /Texto original completo 12/);
       assert.ok((request.max_completion_tokens ?? 2200) < 2200, 'repair token cap should scale with the missing rows instead of reserving the full maximum');
-      const rows = Array.from({ length: 5 }, (_, index) => '| ' + (index + 8) + ' | "Texto original completo ' + (index + 8) + '." | Análise complementar |');
+      const rows = Array.from({ length: 5 }, (_, index) => {
+        const number = index + 8;
+        const original = number === 12 ? 'Toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.' : 'Texto original completo ' + number + '.';
+        return '| ' + number + ' | "' + original + '" | ' + (number === 12 ? 'Neutro; urgência Alta.' : 'Análise complementar') + ' |';
+      });
       return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto original completo | Análise |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion('Analise todas as mensagens:\n' + inputItems, { scope: 'recent_sample', feedbacks: [{ id: 999, text: 'must not be used' }] }, Date.now() + 7000);
     for (let index = 1; index <= 12; index++) assert.match(result.answer, new RegExp('Texto original completo ' + index));
     assert.match(result.answer, /todos os 12 itens recebidos/);
+    assert.match(result.answer, /urgência Crítica/i);
     assert.equal(call, 2);
   });
 
