@@ -1270,13 +1270,15 @@ describe('central AI provider engine', () => {
       assert.match(prompt, /classify sentiment as Negativo/i);
       assert.doesNotMatch(prompt, /'\\s*\\+\\s*STRICT_URGENCY_CALIBRATION_RULE/);
       return new Response(JSON.stringify({
-        choices: [{ message: { content: firstTable + '\n\n' + duplicate }, finish_reason: 'stop' }],
+        choices: [{ message: { content: 'Olá! Nenhum registro do workspace foi carregado.\n\n' + firstTable + '\n\n' + duplicate }, finish_reason: 'stop' }],
       }), { status: 200 });
     });
     restoreFetch = mock.restore;
     const result = await answerWorkspaceQuestion(source, { scope: 'none', feedbacks: [] }, Date.now() + 7000);
     assert.equal((result.answer.match(/^\s*\|\s*1\s*\|/gm) ?? []).length, 1);
     assert.equal((result.answer.match(/^\s*\|\s*2\s*\|/gm) ?? []).length, 1);
+    assert.match(result.answer, /urgência Crítica/i);
+    assert.doesNotMatch(result.answer, /Nenhum registro do workspace foi carregado|Olá!/i);
     assert.match(result.answer, /todos os 2 itens recebidos foram encontrados/i);
     assert.doesNotMatch(result.answer, /análise incompleta/i);
     assert.equal(mock.calls.length, 1);
