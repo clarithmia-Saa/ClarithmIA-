@@ -62,11 +62,11 @@ export default createHandler({
       }
     }
 
-    const source = url.searchParams.get('source')?.trim();
-    if (source) {
-      if (!/^[a-z0-9_-]{1,40}$/i.test(source)) throw badRequest('INVALID_SOURCE', 'The source parameter is invalid.');
-      query.set('source', 'eq.' + source);
-    }
+    const sourceValues = url.searchParams.get('source')?.split(',').map(value => value.trim()).filter(Boolean) ?? [];
+    const uniqueSources = [...new Set(sourceValues)];
+    if (uniqueSources.length > 20 || uniqueSources.some(value => !/^[a-z0-9_-]{1,40}$/i.test(value))) throw badRequest('INVALID_SOURCE', 'The source parameter is invalid.');
+    if (uniqueSources.length === 1) query.set('source', 'eq.' + uniqueSources[0]);
+    else if (uniqueSources.length > 1) query.set('source', 'in.(' + uniqueSources.join(',') + ')');
     const parseMulti = (key: string, allowed: string[], max = 20) => {
       const raw = url.searchParams.get(key);
       if (!raw) return [];
@@ -123,9 +123,14 @@ export default createHandler({
         const ticketResult = await fetchJson<Array<{ feedback_id: number; status: string; assigned_team: string | null }>>({ upstream: 'Supabase', url: ticketUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log });
         const tickets = ticketResult.data ?? [];
         if (teamValues.length) intersect(tickets.filter(row => teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
-        if (statusValues.length) {
-          const statusIds = union(...statusValues.map(status => status === 'resolved' ? tickets.filter(row => ['resolved','closed'].includes(row.status)).map(row => Number(row.feedback_id)) : tickets.filter(row => ['open','in_progress','waiting'].includes(row.status)).map(row => Number(row.feedback_id))));
-          intersect(statusIds);
+        if (statusValues.length === 1 && statusValues[0] === 'resolved') {
+          intersect(tickets.filter(row => ['resolved','closed'].includes(row.status) && (!teamValues.length || teamValues.includes(row.assigned_team ?? ''))).map(row => Number(row.feedback_id)));
+        } else if (statusValues.length === 1 && statusValues[0] === 'open') {
+          const resolvedIds = tickets.filter(row => ['resolved','closed'].includes(row.status)).map(row => Number(row.feedback_id));
+          if (teamValues.length) intersect(tickets.filter(row => ['open','in_progress','waiting'].includes(row.status) && teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
+          else if (resolvedIds.length) query.set('id', 'not.in.(' + [...new Set(resolvedIds)].join(',') + ')');
+        } else if (statusValues.length > 1 && teamValues.length) {
+          intersect(tickets.filter(row => teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
         }
       }
       if (matching.value !== null) {
