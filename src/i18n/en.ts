@@ -903,6 +903,8 @@ const en = {
     filterAll: 'All',
     filterSentiment: 'Sentiment',
     filterChannel: 'Channel',
+    filterUrgency: 'Urgency',
+    filterCategory: 'Category',
     sentimentPositive: 'Positive',
     sentimentNeutral: 'Neutral',
     sentimentNegative: 'Negative',
