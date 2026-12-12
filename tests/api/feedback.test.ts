@@ -86,6 +86,24 @@ describe('GET /api/feedback — server-side filters', () => {
     assert.equal(mock.calls.filter(call => call.url.includes('/rest/v1/inbox_tickets')).length, 1);
   });
 
+  it('supports OR within multi-select filters and AND across filter groups', async () => {
+    const mock = mockFetch((url) => {
+      if (url.hostname !== 'db.test' || url.pathname !== '/rest/v1/feedback') return new Response('unexpected request', { status: 500 });
+      if (url.searchParams.get('select') === 'category') return jsonResponse([{ category: 'Billing' }, { category: 'Product' }]);
+      return jsonResponse([]);
+    });
+    restoreFetch = mock.restore;
+    const response = await feedback(new Request('https://app.test/api/feedback?source=instagram,youtube&sentiment=negative,mixed&urgency=high,medium&category=Billing,Product&intent=complaint,question', { headers: { 'x-api-key': INTERNAL_KEY } }));
+    assert.equal(response.status, 200);
+    const request = mock.calls.find((call) => call.url.includes('/rest/v1/feedback') && !call.url.includes('select=category'));
+    assert.ok(request);
+    const query = new URL(request!.url).searchParams;
+    assert.equal(query.get('source'), 'in.(instagram,youtube)');
+    assert.equal(query.get('sentiment_label'), 'in.(negative,mixed)');
+    assert.equal(query.get('urgency_level'), 'in.(high,critical,medium)');
+    assert.equal(query.get('category'), 'in.(Billing,Product)');
+    assert.equal(query.get('analysis_details->intent->>label'), 'in.(complaint,question)');
+  });
   it('rejects invalid source and sentiment instead of silently ignoring filters', async () => {
     const invalidSource = await feedback(new Request(
       'https://app.test/api/feedback?source=bad%2Cfilter',
