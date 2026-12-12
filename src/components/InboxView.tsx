@@ -139,6 +139,8 @@ function InboxView({
   const [urgencyFilter, setUrgencyFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [intentFilter, setIntentFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [teamFilter, setTeamFilter] = useState<string>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('all');
   const [actionFilter, setActionFilter] = useState<string>('all');
@@ -172,6 +174,8 @@ function InboxView({
       if (urgencyFilter !== 'all') params.set('urgency', urgencyFilter);
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (intentFilter !== 'all') params.set('intent', intentFilter);
+      if (statusFilter !== 'all') params.set('status', statusFilter);
+      if (teamFilter !== 'all') params.set('team', teamFilter);
       if (channelFilter !== 'all') params.set('source', channelFilter);
       if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
       if (actionFilter !== 'all') params.set('action', actionFilter);
@@ -205,7 +209,7 @@ function InboxView({
     } finally {
       if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [t.language, sentimentFilter, urgencyFilter, categoryFilter, intentFilter, channelFilter, periodFilter, actionFilter]);
+  }, [t.language, sentimentFilter, urgencyFilter, categoryFilter, intentFilter, statusFilter, teamFilter, channelFilter, periodFilter, actionFilter]);
 
   useEffect(() => {
     let active = true;
@@ -401,6 +405,18 @@ function InboxView({
             { id: 'feature_request', label: t.language === 'PT' ? 'Solicitação de funcionalidade' : 'Feature request' },
             { id: 'cancellation', label: t.language === 'PT' ? 'Cancelamento' : 'Cancellation' },
             { id: 'other', label: t.language === 'PT' ? 'Outro' : 'Other' },
+          ]} />
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Status' : 'Status'} value={statusFilter} onChange={setStatusFilter} options={[
+            { id: 'all', label: t.inbox.filterAll },
+            { id: 'open', label: t.language === 'PT' ? 'Aberto' : 'Open' },
+            { id: 'resolved', label: t.language === 'PT' ? 'Resolvido' : 'Resolved' },
+          ]} />
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Equipe' : 'Team'} value={teamFilter} onChange={setTeamFilter} options={[
+            { id: 'all', label: t.inbox.filterAll },
+            { id: 'product', label: t.language === 'PT' ? 'Produto' : 'Product' },
+            { id: 'engineering', label: t.language === 'PT' ? 'Engenharia' : 'Engineering' },
+            { id: 'support', label: t.language === 'PT' ? 'Suporte' : 'Support' },
+            { id: 'design', label: t.language === 'PT' ? 'Design' : 'Design' },
           ]} />
           <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
             { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
