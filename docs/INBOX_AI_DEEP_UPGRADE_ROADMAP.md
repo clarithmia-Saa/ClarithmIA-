@@ -304,3 +304,12 @@ Este documento registra o escopo e a ordem proposta. **Não representa implement
 - Mensagens adicionadas em Português e Inglês; avisos usam regiões acessíveis `role=status`/`role=alert` e CSS responsivo com quebra de texto.
 - Nenhuma migration ou escrita de banco foi necessária nesta subetapa; TEST e Production não sofreram alterações.
 - Aguardando GitHub Actions após o commit para confirmar lint, typechecks, testes e build.
+
+
+## Checkpoint adicional de Fase 6 — restauração de rascunhos manuais (11/12/2026)
+
+- Corrigida a restauração do estado visual de resposta manual após recarregar o Inbox.
+- Antes, o salvamento criava corretamente uma linha em `inbox_replies` e marcava o item na sessão atual, mas a inicialização restaurava apenas `inbox_feedback_state`, tabela que não armazena o indicador de rascunho manual. Assim, a tag/ação “Resposta salva” podia desaparecer após reload.
+- A inicialização agora consulta, no mesmo workspace, somente respostas `manual` em estado `draft` e recompõe `actions.replied` por feedback. Não consulta nem altera rascunhos de IA, não mistura organizações e não envia mensagens.
+- Alteração somente no frontend; nenhuma migration, escrita ou sincronização de banco foi necessária.
+- Validação GitHub Actions deste checkpoint ainda pendente.
