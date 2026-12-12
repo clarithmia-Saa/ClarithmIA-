@@ -123,16 +123,16 @@ export default createHandler({
         } else {
           const stateUrl = supabaseUrl + '/rest/v1/inbox_feedback_state?' + new URLSearchParams({
             organization_id: 'eq.' + identity.orgId,
-            select: 'feedback_id,ticket_reference,assigned_team,is_escalated,is_roadmap,is_resolved',
+            select: 'feedback_id,ticket_reference,assigned_team,assigned_user_id,is_escalated,is_roadmap,is_resolved',
           }).toString();
-          const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({
+          const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; assigned_user_id: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({
             upstream: 'Supabase', url: stateUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
           });
           intersect((stateResult.data ?? []).filter(row =>
             action === 'ticket' ? Boolean(row.ticket_reference) :
             action === 'resolved' ? row.is_resolved === true :
             action === 'escalated' ? row.is_escalated === true :
-            action === 'assigned' ? Boolean(row.assigned_team) :
+            action === 'assigned' ? Boolean(row.assigned_team || row.assigned_user_id) :
             action === 'roadmap' ? row.is_roadmap === true : false
           ).map(row => Number(row.feedback_id)));
         }
