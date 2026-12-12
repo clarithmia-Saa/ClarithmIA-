@@ -839,6 +839,11 @@ em { color: #7fede0; font-style: normal; }
 .fd-status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -8px; }
 .fd-status-chip { align-items: center; background: rgba(226,232,240,.1); border: 1px solid rgba(226,232,240,.3); border-radius: 100px; color: #f1f5f9; display: inline-flex; font-size: 12px; font-weight: 600; gap: 6px; padding: 5px 11px; }
 .fd-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fd-reply-status { align-items: flex-start; background: rgba(148,163,184,.07); border: 1px solid rgba(148,163,184,.2); border-radius: 10px; color: #cbd5e1; display: flex; font-size: 12px; gap: 9px; line-height: 1.55; min-width: 0; padding: 11px 12px; }
+.fd-reply-status > svg { flex: 0 0 auto; margin-top: 1px; }
+.fd-reply-status > span { min-width: 0; overflow-wrap: anywhere; }
+.fd-reply-status.warning { background: rgba(217,164,85,.08); border-color: rgba(217,164,85,.28); color: #e8c98f; }
+.fd-reply-status.error { background: rgba(248,113,113,.07); border-color: rgba(248,113,113,.28); color: #fecaca; }
 .fd-section > h3 { align-items: center; color: #94a3b8; display: flex; font-size: 11px; font-weight: 700; gap: 7px; letter-spacing: .12em; margin: 0; text-transform: uppercase; }
 .fd-quote { background: rgba(203,213,225,.05); border: 1px solid rgba(148,163,184,.16); border-left: 3px solid #e2e8f0; border-radius: 4px 14px 14px 4px; color: #e2e8f0; font-size: 15px; line-height: 1.6; margin: 0; overflow-wrap: anywhere; padding: 14px 16px; }
 .fd-urgency-grid { align-items: center; display: grid; gap: 18px; grid-template-columns: 132px minmax(0, 1fr); }
