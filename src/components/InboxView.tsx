@@ -160,6 +160,8 @@ function InboxView({
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [archivePending, setArchivePending] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const loadFeedbacks = useCallback(async (offset = 0, append = false, query = '') => {
     const requestId = ++requestSequence.current;
@@ -345,6 +347,23 @@ function InboxView({
     setArchivePending(false);
   }
 
+  function toggleBulkSelection(id: string) {
+    setBulkSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+
+  async function archiveSelected() {
+    if (!organizationId || bulkBusy || bulkSelected.size === 0) return;
+    setBulkBusy(true);
+    const succeeded: string[] = [];
+    for (const id of bulkSelected) {
+      if (!/^\\d+$/.test(id)) continue;
+      const { error } = await supabase.rpc('archive_inbox_feedback', { p_organization_id: organizationId, p_feedback_id: Number(id) });
+      if (!error) succeeded.push(id);
+    }
+    if (succeeded.length) { setArchivedIds((previous) => new Set([...previous, ...succeeded])); setBulkSelected((previous) => { const next = new Set(previous); succeeded.forEach((id) => next.delete(id)); return next; }); }
+    if (succeeded.length !== bulkSelected.size) setLoadError(t.language === 'PT' ? 'Alguns feedbacks não puderam ser arquivados. Verifique permissões e tente novamente.' : 'Some feedbacks could not be archived. Check permissions and retry.');
+    setBulkBusy(false);
+  }
   const selectedPos = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
   const prevEntry = selectedPos > 0 ? filtered[selectedPos - 1] : null;
   const nextEntry = selectedPos >= 0 && selectedPos < filtered.length - 1 ? filtered[selectedPos + 1] : null;
@@ -373,6 +392,11 @@ function InboxView({
         </div>
       </div>
 
+      <div className="inbox-bulk-toolbar" role="region" aria-label={t.language === 'PT' ? 'Ações em lote' : 'Bulk actions'}>
+        <span>{t.language === 'PT' ? `${bulkSelected.size} selecionados` : `${bulkSelected.size} selected`}</span>
+        <button type="button" className="button button-secondary" disabled={bulkSelected.size === 0 || bulkBusy || showArchived} onClick={() => void archiveSelected()}>{bulkBusy ? (t.language === 'PT' ? 'Arquivando…' : 'Archiving…') : (t.language === 'PT' ? 'Arquivar selecionados' : 'Archive selected')}</button>
+        <button type="button" className="button button-secondary" disabled={bulkSelected.size === 0 || bulkBusy} onClick={() => setBulkSelected(new Set())}>{t.language === 'PT' ? 'Limpar seleção' : 'Clear selection'}</button>
+      </div>
       <div className="inbox-filters">
         <div className="filter-group inbox-archive-filter">
           <span className="filter-label"><Icon name="inbox" size={12} /> {t.language === 'PT' ? 'Visualização' : 'View'}</span>
@@ -475,6 +499,9 @@ function InboxView({
                   }
                 }}
               >
+                <label className="inbox-bulk-select" onClick={(event) => event.stopPropagation()}>
+                  <input type="checkbox" checked={bulkSelected.has(String(fb.id))} onChange={() => toggleBulkSelection(String(fb.id))} aria-label={t.language === 'PT' ? `Selecionar feedback de ${fb.author}` : `Select feedback from ${fb.author}`} />
+                </label>
                 <div className="feedback-main">
                   <div className="feedback-avatar">{initials(fb.author)}</div>
                   <div className="feedback-body">
