@@ -72,6 +72,17 @@ export default createHandler({
       if (!['positive','neutral','negative','mixed'].includes(sentiment)) throw badRequest('INVALID_SENTIMENT', 'The sentiment parameter is invalid.');
       query.set('sentiment_label', 'eq.' + sentiment);
     }
+    const urgency = url.searchParams.get('urgency');
+    if (urgency) {
+      if (!['low', 'medium', 'high'].includes(urgency)) throw badRequest('INVALID_URGENCY', 'The urgency parameter is invalid.');
+      query.set('urgency_level', urgency === 'high' ? 'in.(high,critical)' : 'eq.' + urgency);
+    }
+    const category = url.searchParams.get('category')?.trim();
+    if (category) {
+      if (category.length > 80 || /[\\,().:*%*_'"]/g.test(category)) throw badRequest('INVALID_CATEGORY', 'The category parameter is invalid.');
+      query.set('category', 'eq.' + category);
+    }
+
     const since = url.searchParams.get('since');
     if (since) {
       const timestamp = Date.parse(since);
