@@ -177,7 +177,22 @@ export default createHandler({
     }
     const hasMore = result.data.length > rawLimit;
     const rows = result.data.slice(0, rawLimit);
-    log.info('feedback.list.success', { organizationId: identity.orgId, count: rows.length, offset: rawOffset, hasMore });
+    // Fetch the organization-wide category catalog separately from the paginated result.
+    const categoryUrl = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + new URLSearchParams({
+      organization_id: 'eq.' + identity.orgId,
+      select: 'category',
+      category: 'not.is.null',
+      order: 'category.asc',
+      limit: '1000',
+    }).toString();
+    const categoryResult = await fetchJson<Array<{ category: string | null }>>({
+      upstream: 'Supabase', url: categoryUrl,
+      headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
+    });
+    const categories = [...new Set((categoryResult.data ?? [])
+      .map((row) => row.category?.trim())
+      .filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
+    log.info('feedback.list.success', { organizationId: identity.orgId, count: rows.length, categoryCount: categories.length, offset: rawOffset, hasMore });
     return {
       body: {
         feedbacks: rows.map((row) => ({
@@ -206,6 +221,7 @@ export default createHandler({
           analysisDetails: row.analysis_details ?? undefined,
           replyStatus: row.reply_status,
         })),
+        categories,
         pagination: { limit: rawLimit, offset: rawOffset, nextOffset: hasMore ? rawOffset + rows.length : null, hasMore },
         persistedTo: 'supabase',
       },
