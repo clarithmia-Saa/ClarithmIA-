@@ -155,6 +155,11 @@ function FeedbackDetailModal({
   const [aiDraft, setAiDraft] = useState<string | null>(null);
   const [loadingAiDraft, setLoadingAiDraft] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [internalNotes, setInternalNotes] = useState<Array<{ id: string; body: string; created_at: string; author_id: string | null }>>([]);
+  const [activityEvents, setActivityEvents] = useState<Array<{ id: number; event_type: string; details: Record<string, unknown>; created_at: string; actor_id: string | null }>>([]);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [noteSaving, setNoteSaving] = useState(false);
   const toastTimer = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -246,6 +251,31 @@ function FeedbackDetailModal({
     return () => { active = false; };
   }, [organizationId, item.id, item.replyStatus]);
 
+  useEffect(() => {
+    let active = true; setInternalNotes([]); setActivityEvents([]);
+    if (!organizationId || !item.id || !/^\\d+$/.test(item.id)) return () => { active = false; };
+    setNotesLoading(true);
+    void Promise.all([
+      supabase.from('inbox_internal_comments').select('id,body,created_at,author_id').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).order('created_at', { ascending: true }).limit(100),
+      supabase.from('inbox_activity').select('id,event_type,details,created_at,actor_id').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).order('created_at', { ascending: false }).limit(100),
+    ]).then(([notes, events]) => { if (!active) return; if (!notes.error) setInternalNotes((notes.data ?? []) as typeof internalNotes); if (!events.error) setActivityEvents((events.data ?? []) as typeof activityEvents); }).finally(() => { if (active) setNotesLoading(false); });
+    return () => { active = false; };
+  }, [organizationId, item.id]);
+
+  async function saveInternalNote() {
+    const body = noteDraft.trim(); if (!body || body.length > 10000 || noteSaving || !organizationId || !item.id || !/^\\d+$/.test(item.id)) return;
+    setNoteSaving(true);
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error(t.language === 'PT' ? 'Sua sessão expirou. Entre novamente.' : 'Your session expired. Please sign in again.');
+      const { data, error } = await supabase.from('inbox_internal_comments').insert({ organization_id: organizationId, feedback_id: Number(item.id), author_id: auth.user.id, body }).select('id,body,created_at,author_id').single();
+      if (error) throw error; setInternalNotes((previous) => [...previous, data as typeof internalNotes[number]]); setNoteDraft('');
+      const { data: events } = await supabase.from('inbox_activity').select('id,event_type,details,created_at,actor_id').eq('organization_id', organizationId).eq('feedback_id', Number(item.id)).order('created_at', { ascending: false }).limit(100);
+      if (events) setActivityEvents(events as typeof activityEvents); notify(t.language === 'PT' ? 'Nota interna adicionada.' : 'Internal note added.');
+    } catch (error) { notify(error instanceof Error ? error.message : (t.language === 'PT' ? 'Não foi possível salvar a nota.' : 'Could not save the note.')); } finally { setNoteSaving(false); }
+  }
+
+  const activityLabel = (event: typeof activityEvents[number]) => ({ state_updated: t.language === 'PT' ? 'Estado do feedback atualizado' : 'Feedback state updated', comment_added: t.language === 'PT' ? 'Nota/comentário adicionado' : 'Note/comment added', reply_drafted: t.language === 'PT' ? 'Rascunho de resposta salvo' : 'Reply draft saved', reply_sent: t.language === 'PT' ? 'Resposta enviada' : 'Reply sent', reply_failed: t.language === 'PT' ? 'Falha no envio da resposta' : 'Reply delivery failed', reply_cancelled: t.language === 'PT' ? 'Resposta cancelada' : 'Reply cancelled', archived: t.language === 'PT' ? 'Feedback arquivado' : 'Feedback archived', restored: t.language === 'PT' ? 'Feedback restaurado' : 'Feedback restored' }[event.event_type] ?? event.event_type.replaceAll('_', ' '));
   const ticketEligible = item.sentiment === 'negative' || item.sentiment === 'mixed' || item.sentiment === 'neutral';
   const [creatingTicket, setCreatingTicket] = useState(false);
 
