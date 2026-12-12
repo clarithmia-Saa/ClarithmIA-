@@ -88,37 +88,6 @@ function IntegrationMark({ provider, size = 14 }: { provider: string; size?: num
 
 type InboxFilterOption = { id: string; label: string; icon?: ReactNode; tone?: string };
 
-function InboxFilterDropdown({ label, value, options, onChange }: {
-  label: string; value: string; options: InboxFilterOption[]; onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const selectedOption = options.find((option) => option.id === value) ?? options[0];
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
-  }, [open]);
-  return (
-    <div className={`inbox-filter-select${open ? " is-open" : ""}`} ref={root}>
-      <button type="button" className="inbox-filter-trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen((current) => !current)}>
-        <span className="inbox-filter-trigger-copy"><small>{label}</small><strong>{selectedOption?.label}</strong></span>
-        <span className={'dash-filter-chevron' + (open ? ' open' : '')} aria-hidden="true" />
-      </button>
-      {open && <div className="inbox-filter-menu" role="listbox" aria-label={label}>
-        {options.map((option) => <button type="button" role="option" aria-selected={option.id === value} key={option.id}
-          className={'inbox-filter-option' + (option.id === value ? ' selected' : '') + (option.tone ? ' tone-' + option.tone : '')}
-          onClick={() => { onChange(option.id); setOpen(false); }}>
-          <span className="inbox-filter-option-copy">{option.icon}{option.label}</span>
-          <span className="dash-filter-check" aria-hidden="true">{option.id === value ? '✓' : ''}</span>
-        </button>)}
-      </div>}
-    </div>
-  );
-}
 
 function InboxMultiFilter({ label, options, selected, onToggle }: {
   label: string; options: InboxFilterOption[]; selected: string[]; onToggle: (id: string) => void;
