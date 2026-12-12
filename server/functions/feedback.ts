@@ -123,14 +123,11 @@ export default createHandler({
         const ticketResult = await fetchJson<Array<{ feedback_id: number; status: string; assigned_team: string | null }>>({ upstream: 'Supabase', url: ticketUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log });
         const tickets = ticketResult.data ?? [];
         if (teamValues.length) intersect(tickets.filter(row => teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
-        if (statusValues.length === 1 && statusValues[0] === 'resolved') {
-          intersect(tickets.filter(row => ['resolved','closed'].includes(row.status) && (!teamValues.length || teamValues.includes(row.assigned_team ?? ''))).map(row => Number(row.feedback_id)));
-        } else if (statusValues.length === 1 && statusValues[0] === 'open') {
-          const resolvedIds = tickets.filter(row => ['resolved','closed'].includes(row.status)).map(row => Number(row.feedback_id));
-          if (teamValues.length) intersect(tickets.filter(row => ['open','in_progress','waiting'].includes(row.status) && teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
-          else if (resolvedIds.length) query.set('id', 'not.in.(' + [...new Set(resolvedIds)].join(',') + ')');
-        } else if (statusValues.length > 1 && teamValues.length) {
-          intersect(tickets.filter(row => teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
+        if (statusValues.length) {
+          const statusIds = union(...statusValues.map(status => status === 'resolved'
+            ? tickets.filter(row => ['resolved','closed'].includes(row.status)).map(row => Number(row.feedback_id))
+            : tickets.filter(row => ['open','in_progress','waiting'].includes(row.status)).map(row => Number(row.feedback_id))));
+          intersect(statusIds);
         }
       }
       if (matching.value !== null) {
