@@ -292,3 +292,15 @@ Este documento registra o escopo e a ordem proposta. **Não representa implement
 - CI run `48871344682`: success; 344 testes API aprovados, 0 falhas; lint, typechecks, build, testes auxiliares, RLS e benchmark Knowledge concluídos.
 - Preview run `48871344734`: pendente no momento deste checkpoint; deployment READY e testes HTTP multi-tenant ainda não confirmados.
 - Não há alteração no banco principal, novas funções serverless ou auto-send.
+
+
+## Checkpoint de Fase 6 — estados de resposta no Inbox (11/12/2026)
+
+- A IA especializada Business (Fase 5) permanece deliberadamente em espera até contratação/decisão de modelo definitivo. Nenhum fornecedor, modelo ou gasto foi ativado.
+- O detalhe do feedback agora diferencia os estados `pending`, `processing`, `not_required`, `not_eligible`, `retryable_failed`, `terminal_failed` e `draft_available` sem confundir inelegibilidade ou falha de rascunho com falha da análise.
+- Se um rascunho estiver marcado como disponível mas não puder ser carregado, a interface apresenta aviso explícito em vez de ocultar o estado.
+- A resposta manual passou a ser descrita como texto escrito/editado pela equipe; o hint anterior dizia incorretamente que todo rascunho manual era criado pela IA.
+- O estado visual antes chamado “Respondido” foi corrigido para “Rascunho salvo”, porque o fluxo atual apenas persiste rascunho e não envia mensagem. Toast igualmente esclarece que nenhuma mensagem foi enviada.
+- Mensagens adicionadas em Português e Inglês; avisos usam regiões acessíveis `role=status`/`role=alert` e CSS responsivo com quebra de texto.
+- Nenhuma migration ou escrita de banco foi necessária nesta subetapa; TEST e Production não sofreram alterações.
+- Aguardando GitHub Actions após o commit para confirmar lint, typechecks, testes e build.
