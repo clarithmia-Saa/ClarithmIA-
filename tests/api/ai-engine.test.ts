@@ -491,24 +491,24 @@ describe('central AI provider engine', () => {
     restoreEnv = setEnv({
       AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
+      AI_GROQ_SHARED_LIMITER_ENABLED: 'false',
     });
     const inputRows = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."');
     inputRows[11] = '12. "Toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h."';
     const inputItems = inputRows.join('\n');
     let call = 0;
+    const capturedPrompts: string[] = [];
+    const repairTokenBudgets: number[] = [];
     const mock = mockFetch((_url, init) => {
       const request = JSON.parse(String(init.body)) as { messages: Array<{ role: string; content: string }>; max_completion_tokens?: number };
       const prompt = request.messages.find((message) => message.role === 'user')?.content ?? '';
+      capturedPrompts.push(prompt);
       call++;
       if (call === 1) {
-        assert.match(prompt, /Texto original completo 12/);
-        assert.match(prompt, /"scope":"recent_sample"/);
         const rows = Array.from({ length: 7 }, (_, index) => '| ' + (index + 1) + ' | "Texto original completo ' + (index + 1) + '." | Análise |');
         return new Response(JSON.stringify({ choices: [{ message: { content: '| Nº | Texto | Resultado |\n|---|---|---|\n' + rows.join('\n') }, finish_reason: 'stop' }] }), { status: 200 });
       }
-      assert.match(prompt, /Missing source items/);
-      assert.match(prompt, /Texto original completo 12/);
-      assert.ok((request.max_completion_tokens ?? 2200) < 2200, 'repair token cap should scale with the missing rows instead of reserving the full maximum');
+      repairTokenBudgets.push(request.max_completion_tokens ?? 2200);
       const rows = Array.from({ length: 5 }, (_, index) => {
         const number = index + 8;
         const original = number === 12 ? 'Toda a equipe está impedida de enviar propostas. O prazo contratual termina hoje às 17h.' : 'Texto original completo ' + number + '.';
@@ -522,6 +522,11 @@ describe('central AI provider engine', () => {
     assert.match(result.answer, /todos os 12 itens recebidos/);
     assert.match(result.answer, /urgência Crítica/i);
     assert.equal(call, 2);
+    assert.match(capturedPrompts[0] ?? '', /Texto original completo 12/);
+    assert.match(capturedPrompts[0] ?? '', /"scope":"recent_sample"/);
+    assert.match(capturedPrompts[1] ?? '', /Missing source items/);
+    assert.match(capturedPrompts[1] ?? '', /Texto original completo 12/);
+    assert.ok((repairTokenBudgets[0] ?? 2200) < 2200, 'repair token cap should scale with the missing rows instead of reserving the full maximum');
   });
 
   it('normalizes malformed nested analysis fields before returning them to the UI', async () => {
