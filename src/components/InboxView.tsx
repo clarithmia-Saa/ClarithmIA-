@@ -148,6 +148,7 @@ function InboxView({
   const [knownCategories, setKnownCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const requestSequence = useRef(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
@@ -163,6 +164,24 @@ function InboxView({
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
 
+  useEffect(() => {
+    function handleInboxShortcut(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+      if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) { event.preventDefault(); searchInputRef.current?.focus(); return; }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() === 'j' || event.key.toLowerCase() === 'k') {
+        if (!filtered.length) return;
+        event.preventDefault();
+        const current = selected === null ? -1 : filtered.findIndex((entry) => entry.originalIndex === selected);
+        const next = event.key.toLowerCase() === 'j' ? Math.min(filtered.length - 1, current + 1) : Math.max(0, current < 0 ? 0 : current - 1);
+        setSelected(filtered[next].originalIndex);
+      }
+      if (event.key === 'Escape' && selected !== null) setSelected(null);
+    }
+    window.addEventListener('keydown', handleInboxShortcut);
+    return () => window.removeEventListener('keydown', handleInboxShortcut);
+  }, [filtered, selected]);
   const loadFeedbacks = useCallback(async (offset = 0, append = false, query = '') => {
     const requestId = ++requestSequence.current;
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -468,6 +487,7 @@ function InboxView({
         <label className="inbox-search">
           <Icon name="sliders" size={15} />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
