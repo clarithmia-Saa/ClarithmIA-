@@ -905,6 +905,8 @@ const pt: Translation = {
     filterAll: 'Todos',
     filterSentiment: 'Sentimento',
     filterChannel: 'Canal',
+    filterUrgency: 'Urgência',
+    filterCategory: 'Categoria',
     sentimentPositive: 'Positivo',
     sentimentNeutral: 'Neutro',
     sentimentNegative: 'Negativo',
