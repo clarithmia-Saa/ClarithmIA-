@@ -184,7 +184,7 @@ function InboxView({
       });
       const payload = await response.json() as {
         feedbacks?: Array<{ id: string; source: string; channel: string; author: { name: string; handle?: string }; subject?: string; text: string; url?: string; metadata?: Record<string, unknown>; createdAt: string; receivedAt?: string; sentiment: 'positive' | 'neutral' | 'negative' | 'mixed' | 'critical'; category: string; urgency: string; urgencyScore: number; sentimentScore: number; confidence: number; topics: string[]; summary: string; urgencyReasons: string[]; analysisModel?: string; analysisSchemaVersion?: string; analysisDetails?: FeedbackAnalysisDetails; replyStatus?: 'not_required' | 'not_eligible' | 'pending' | 'processing' | 'draft_available' | 'retryable_failed' | 'terminal_failed' }>;
-        pagination?: { nextOffset: number | null }; error?: { message?: string };
+        categories?: string[]; pagination?: { nextOffset: number | null }; error?: { message?: string };
       };
       if (!response.ok) throw new Error(payload.error?.message || 'Não foi possível carregar os feedbacks.');
       const rows = (payload.feedbacks ?? []).map((item) => ({
@@ -200,7 +200,8 @@ function InboxView({
       if (requestId !== requestSequence.current) return;
       setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
       setKnownChannels((previous) => Array.from(new Set([...previous, ...rows.map((row) => String(row.source || row.channel || 'support'))])));
-      setKnownCategories((previous) => Array.from(new Set([...previous, ...rows.map((row) => row.category).filter((value): value is string => Boolean(value?.trim()))])));
+      if (Array.isArray(payload.categories)) setKnownCategories(payload.categories.filter((value) => typeof value === 'string' && Boolean(value.trim())));
+      else setKnownCategories((previous) => Array.from(new Set([...previous, ...rows.map((row) => row.category).filter((value): value is string => Boolean(value?.trim()))])));
       setNextOffset(payload.pagination?.nextOffset ?? null);
     } catch (error) {
       if (requestId !== requestSequence.current) return;
