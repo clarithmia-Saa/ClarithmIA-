@@ -82,8 +82,6 @@ export default createHandler({
       const expanded = [...new Set(urgencyValues.flatMap(value => value === 'high' ? ['high','critical'] : [value]))];
       query.set('urgency_level', expanded.length === 1 ? 'eq.' + expanded[0] : 'in.(' + expanded.join(',') + ')');
     }
-    const categoryValues = parseMulti('category', [], 50);
-    if (categoryValues.length) throw badRequest('INVALID_CATEGORY', 'The category filter is invalid.');
     const rawCategories = url.searchParams.get('category');
     if (rawCategories) {
       const categories = [...new Set(rawCategories.split(',').map(value => value.trim()).filter(Boolean))];
