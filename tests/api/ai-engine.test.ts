@@ -489,7 +489,7 @@ describe('central AI provider engine', () => {
 
   it('repairs missing or truncated direct-batch rows and validates exact source text', async () => {
     restoreEnv = setEnv({
-      AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
+      AI_TEST_ALLOW_GROQ: 'true', AI_PROVIDER_ORDER: 'groq', GROQ_API_KEY: 'groq-test-key',
       AI_GROQ_REAL_DATA_ENABLED: 'true', AI_GROQ_ZDR_CONFIRMED: 'true',
     });
     const inputRows = Array.from({ length: 12 }, (_, index) => (index + 1) + '. "Texto original completo ' + (index + 1) + '."');
