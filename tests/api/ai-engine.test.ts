@@ -523,10 +523,10 @@ describe('central AI provider engine', () => {
     assert.match(result.answer, /todos os 12 itens recebidos/);
     assert.match(result.answer, /urgência Crítica/i);
     assert.equal(call, 2);
-    assert.match(capturedPrompts[0] ?? '', /Texto original completo 12/);
+    assert.match(capturedPrompts[0] ?? '', /Toda a equipe está impedida de enviar propostas/);
     assert.match(capturedPrompts[0] ?? '', /"scope":"recent_sample"/);
     assert.match(capturedPrompts[1] ?? '', /Missing source items/);
-    assert.match(capturedPrompts[1] ?? '', /Texto original completo 12/);
+    assert.match(capturedPrompts[1] ?? '', /Toda a equipe está impedida de enviar propostas/);
     assert.ok((repairTokenBudgets[0] ?? 2200) < 2200, 'repair token cap should scale with the missing rows instead of reserving the full maximum');
   });
 
