@@ -504,7 +504,7 @@ function FeedbackDetailModal({
           {loadingAiDraft && <div className="fd-section"><small>{t.language === 'PT' ? 'Carregando sugestão de resposta…' : 'Loading reply suggestion…'}</small></div>}
           {replyStatusMessage && (
             <div className={`fd-reply-status ${replyStatusTone}`} role={replyStatusTone === 'error' ? 'alert' : 'status'} aria-live="polite">
-              <Icon name={replyStatusTone === 'error' ? 'alert' : 'info'} size={15} />
+              <Icon name={replyStatusTone === 'error' ? 'alert' : 'fileText'} size={15} />
               <span>{replyStatusMessage}</span>
             </div>
           )}
