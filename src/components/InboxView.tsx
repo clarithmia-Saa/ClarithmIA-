@@ -138,6 +138,7 @@ function InboxView({
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
   const [urgencyFilter, setUrgencyFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [intentFilter, setIntentFilter] = useState<string>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('all');
   const [actionFilter, setActionFilter] = useState<string>('all');
@@ -170,6 +171,7 @@ function InboxView({
       if (sentimentFilter !== 'all') params.set('sentiment', sentimentFilter);
       if (urgencyFilter !== 'all') params.set('urgency', urgencyFilter);
       if (categoryFilter !== 'all') params.set('category', categoryFilter);
+      if (intentFilter !== 'all') params.set('intent', intentFilter);
       if (channelFilter !== 'all') params.set('source', channelFilter);
       if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
       if (actionFilter !== 'all') params.set('action', actionFilter);
@@ -203,7 +205,7 @@ function InboxView({
     } finally {
       if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [t.language, sentimentFilter, urgencyFilter, categoryFilter, channelFilter, periodFilter, actionFilter]);
+  }, [t.language, sentimentFilter, urgencyFilter, categoryFilter, intentFilter, channelFilter, periodFilter, actionFilter]);
 
   useEffect(() => {
     let active = true;
@@ -390,6 +392,15 @@ function InboxView({
           <InboxFilterDropdown label={t.inbox.filterCategory} value={categoryFilter} onChange={setCategoryFilter} options={[
             { id: 'all', label: t.inbox.filterAll },
             ...knownCategories.map((category) => ({ id: category, label: category })),
+          ]} />
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Intenção' : 'Intent'} value={intentFilter} onChange={setIntentFilter} options={[
+            { id: 'all', label: t.inbox.filterAll },
+            { id: 'complaint', label: t.language === 'PT' ? 'Crítica' : 'Complaint' },
+            { id: 'question', label: t.language === 'PT' ? 'Pergunta' : 'Question' },
+            { id: 'praise', label: t.language === 'PT' ? 'Elogio' : 'Praise' },
+            { id: 'feature_request', label: t.language === 'PT' ? 'Solicitação de funcionalidade' : 'Feature request' },
+            { id: 'cancellation', label: t.language === 'PT' ? 'Cancelamento' : 'Cancellation' },
+            { id: 'other', label: t.language === 'PT' ? 'Outro' : 'Other' },
           ]} />
           <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
             { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
