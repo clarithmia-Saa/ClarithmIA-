@@ -98,17 +98,25 @@ export default createHandler({
     }
 
     const action = url.searchParams.get('action');
+    const status = url.searchParams.get('status');
+    const team = url.searchParams.get('team');
     const supportedActions = ['ticket', 'reply_saved', 'resolved', 'escalated', 'assigned', 'roadmap'];
     if (action && !supportedActions.includes(action)) throw badRequest('INVALID_ACTION_FILTER', 'The action filter is invalid.');
-    if (action) {
+    if (status && !['open', 'resolved'].includes(status)) throw badRequest('INVALID_STATUS_FILTER', 'The status filter is invalid.');
+    if (team && !['product', 'engineering', 'support', 'design'].includes(team)) throw badRequest('INVALID_TEAM_FILTER', 'The team filter is invalid.');
+    if (action || status || team) {
       const stateUrl = supabaseUrl + '/rest/v1/inbox_feedback_state?' + new URLSearchParams({
         organization_id: 'eq.' + identity.orgId,
-        select: 'feedback_id,ticket_reference,assigned_team,is_escalated,is_roadmap,is_resolved',
+        select: 'feedback_id,ticket_reference,assigned_team,assigned_user_id,is_escalated,is_roadmap,is_resolved',
       }).toString();
       const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({
         upstream: 'Supabase', url: stateUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
       });
-      let matchingIds: number[] = [];
+      let matchingIds: number[] | null = null;
+      const intersect = (ids: number[]) => {
+        const unique = [...new Set(ids.filter(Number.isSafeInteger))];
+        matchingIds = matchingIds === null ? unique : matchingIds.filter(id => unique.includes(id));
+      };
       if (action === 'reply_saved') {
         const replyUrl = supabaseUrl + '/rest/v1/inbox_replies?' + new URLSearchParams({
           organization_id: 'eq.' + identity.orgId, status: 'eq.draft', reply_type: 'eq.manual', select: 'feedback_id',
@@ -116,18 +124,32 @@ export default createHandler({
         const replyResult = await fetchJson<Array<{ feedback_id: number }>>({
           upstream: 'Supabase', url: replyUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
         });
-        matchingIds = [...new Set((replyResult.data ?? []).map(row => Number(row.feedback_id)).filter(Number.isSafeInteger))];
-      } else {
-        matchingIds = (stateResult.data ?? []).filter(row =>
+        intersect((replyResult.data ?? []).map(row => Number(row.feedback_id)));
+      }
+      const stateRows = stateResult.data ?? [];
+      if (action && action !== 'reply_saved') {
+        intersect(stateRows.filter(row =>
           action === 'ticket' ? Boolean(row.ticket_reference) :
           action === 'resolved' ? row.is_resolved === true :
           action === 'escalated' ? row.is_escalated === true :
-          action === 'assigned' ? Boolean(row.assigned_team) :
+          action === 'assigned' ? Boolean(row.assigned_team || row.assigned_user_id) :
           action === 'roadmap' ? row.is_roadmap === true : false
-        ).map(row => Number(row.feedback_id)).filter(Number.isSafeInteger);
+        ).map(row => Number(row.feedback_id)));
       }
-      if (matchingIds.length === 0) return { body: { feedbacks: [], pagination: { limit: rawLimit, offset: rawOffset, nextOffset: null, hasMore: false }, persistedTo: 'supabase' } };
-      query.set('id', 'in.(' + matchingIds.join(',') + ')');
+      if (team) intersect(stateRows.filter(row => row.assigned_team === team).map(row => Number(row.feedback_id)));
+      if (status === 'resolved') intersect(stateRows.filter(row => row.is_resolved === true).map(row => Number(row.feedback_id)));
+      if (status === 'open') {
+        const resolvedIds = stateRows.filter(row => row.is_resolved === true).map(row => Number(row.feedback_id)).filter(Number.isSafeInteger);
+        if (team || (action && action !== 'reply_saved')) {
+          intersect(stateRows.filter(row => row.is_resolved !== true).map(row => Number(row.feedback_id)));
+        } else if (resolvedIds.length) {
+          query.set('id', 'not.in.(' + [...new Set(resolvedIds)].join(',') + ')');
+        }
+      }
+      if (matchingIds !== null) {
+        if (matchingIds.length === 0) return { body: { feedbacks: [], pagination: { limit: rawLimit, offset: rawOffset, nextOffset: null, hasMore: false }, persistedTo: 'supabase' } };
+        query.set('id', 'in.(' + matchingIds.join(',') + ')');
+      }
     }
 
     const endpoint = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + query.toString();
