@@ -67,28 +67,32 @@ export default createHandler({
       if (!/^[a-z0-9_-]{1,40}$/i.test(source)) throw badRequest('INVALID_SOURCE', 'The source parameter is invalid.');
       query.set('source', 'eq.' + source);
     }
-    const sentiment = url.searchParams.get('sentiment');
-    if (sentiment) {
-      if (!['positive','neutral','negative','mixed'].includes(sentiment)) throw badRequest('INVALID_SENTIMENT', 'The sentiment parameter is invalid.');
-      query.set('sentiment_label', 'eq.' + sentiment);
+    const parseMulti = (key: string, allowed: string[], max = 20) => {
+      const raw = url.searchParams.get(key);
+      if (!raw) return [];
+      const values = [...new Set(raw.split(',').map(value => value.trim()).filter(Boolean))];
+      if (!values.length || values.length > max || values.some(value => !allowed.includes(value))) throw badRequest('INVALID_' + key.toUpperCase(), 'The ' + key + ' filter is invalid.');
+      return values;
+    };
+    const sentimentValues = parseMulti('sentiment', ['positive','neutral','negative','mixed']);
+    if (sentimentValues.length === 1) query.set('sentiment_label', 'eq.' + sentimentValues[0]);
+    else if (sentimentValues.length > 1) query.set('sentiment_label', 'in.(' + sentimentValues.join(',') + ')');
+    const urgencyValues = parseMulti('urgency', ['low','medium','high']);
+    if (urgencyValues.length) {
+      const expanded = [...new Set(urgencyValues.flatMap(value => value === 'high' ? ['high','critical'] : [value]))];
+      query.set('urgency_level', expanded.length === 1 ? 'eq.' + expanded[0] : 'in.(' + expanded.join(',') + ')');
     }
-    const urgency = url.searchParams.get('urgency');
-    if (urgency) {
-      if (!['low', 'medium', 'high'].includes(urgency)) throw badRequest('INVALID_URGENCY', 'The urgency parameter is invalid.');
-      query.set('urgency_level', urgency === 'high' ? 'in.(high,critical)' : 'eq.' + urgency);
+    const categoryValues = parseMulti('category', [], 50);
+    if (categoryValues.length) throw badRequest('INVALID_CATEGORY', 'The category filter is invalid.');
+    const rawCategories = url.searchParams.get('category');
+    if (rawCategories) {
+      const categories = [...new Set(rawCategories.split(',').map(value => value.trim()).filter(Boolean))];
+      if (!categories.length || categories.length > 50 || categories.some(value => value.length > 80 || /[\\,().:*%*_'"]/g.test(value))) throw badRequest('INVALID_CATEGORY', 'The category filter is invalid.');
+      query.set('category', categories.length === 1 ? 'eq.' + categories[0] : 'in.(' + categories.join(',') + ')');
     }
-    const category = url.searchParams.get('category')?.trim();
-    if (category) {
-      if (category.length > 80 || /[\\,().:*%*_'"]/g.test(category)) throw badRequest('INVALID_CATEGORY', 'The category parameter is invalid.');
-      query.set('category', 'eq.' + category);
-    }
-
-    const intent = url.searchParams.get('intent');
-    if (intent) {
-      if (!['complaint', 'question', 'praise', 'feature_request', 'cancellation', 'other'].includes(intent)) throw badRequest('INVALID_INTENT', 'The intent parameter is invalid.');
-      query.set('analysis_details->intent->>label', 'eq.' + intent);
-    }
-
+    const intentValues = parseMulti('intent', ['complaint','question','praise','feature_request','cancellation','other']);
+    if (intentValues.length === 1) query.set('analysis_details->intent->>label', 'eq.' + intentValues[0]);
+    else if (intentValues.length > 1) query.set('analysis_details->intent->>label', 'in.(' + intentValues.join(',') + ')');
     const since = url.searchParams.get('since');
     if (since) {
       const timestamp = Date.parse(since);
@@ -97,72 +101,40 @@ export default createHandler({
       query.set('received_at', 'gte.' + new Date(timestamp).toISOString());
     }
 
-    const action = url.searchParams.get('action');
-    const status = url.searchParams.get('status');
-    const team = url.searchParams.get('team');
-    const supportedActions = ['ticket', 'reply_saved', 'resolved', 'escalated', 'assigned', 'roadmap'];
-    if (action && !supportedActions.includes(action)) throw badRequest('INVALID_ACTION_FILTER', 'The action filter is invalid.');
-    if (status && !['open', 'resolved'].includes(status)) throw badRequest('INVALID_STATUS_FILTER', 'The status filter is invalid.');
-    if (team && !['product', 'engineering', 'support', 'design'].includes(team)) throw badRequest('INVALID_TEAM_FILTER', 'The team filter is invalid.');
-    if (action || status || team) {
+    const actionValues = parseMulti('action', ['ticket','reply_saved','resolved','escalated','assigned','roadmap']);
+    const statusValues = parseMulti('status', ['open','resolved']);
+    const teamValues = parseMulti('team', ['product','engineering','support','design']);
+    if (actionValues.length || statusValues.length || teamValues.length) {
       const matching = { value: null as number[] | null };
-      const intersect = (ids: number[]) => {
-        const unique = [...new Set(ids.filter(Number.isSafeInteger))];
-        matching.value = matching.value === null ? unique : matching.value.filter(id => unique.includes(id));
-      };
-
-      if (action) {
-        if (action === 'reply_saved') {
-          const replyUrl = supabaseUrl + '/rest/v1/inbox_replies?' + new URLSearchParams({
-            organization_id: 'eq.' + identity.orgId, status: 'eq.draft', reply_type: 'eq.manual', select: 'feedback_id',
-          }).toString();
-          const replyResult = await fetchJson<Array<{ feedback_id: number }>>({
-            upstream: 'Supabase', url: replyUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
-          });
-          intersect((replyResult.data ?? []).map(row => Number(row.feedback_id)));
-        } else {
-          const stateUrl = supabaseUrl + '/rest/v1/inbox_feedback_state?' + new URLSearchParams({
-            organization_id: 'eq.' + identity.orgId,
-            select: 'feedback_id,ticket_reference,assigned_team,assigned_user_id,is_escalated,is_roadmap,is_resolved',
-          }).toString();
-          const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; assigned_user_id: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({
-            upstream: 'Supabase', url: stateUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
-          });
-          intersect((stateResult.data ?? []).filter(row =>
-            action === 'ticket' ? Boolean(row.ticket_reference) :
-            action === 'resolved' ? row.is_resolved === true :
-            action === 'escalated' ? row.is_escalated === true :
-            action === 'assigned' ? Boolean(row.assigned_team || row.assigned_user_id) :
-            action === 'roadmap' ? row.is_roadmap === true : false
-          ).map(row => Number(row.feedback_id)));
+      const intersect = (ids: number[]) => { const unique = [...new Set(ids.filter(Number.isSafeInteger))]; matching.value = matching.value === null ? unique : matching.value.filter(id => unique.includes(id)); };
+      const union = (...groups: number[][]) => [...new Set(groups.flat())];
+      if (actionValues.length) {
+        const stateUrl = supabaseUrl + '/rest/v1/inbox_feedback_state?' + new URLSearchParams({ organization_id: 'eq.' + identity.orgId, select: 'feedback_id,ticket_reference,assigned_team,assigned_user_id,is_escalated,is_roadmap,is_resolved' }).toString();
+        const stateResult = await fetchJson<Array<{ feedback_id: number; ticket_reference: string | null; assigned_team: string | null; assigned_user_id: string | null; is_escalated: boolean; is_roadmap: boolean; is_resolved: boolean }>>({ upstream: 'Supabase', url: stateUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log });
+        const states = stateResult.data ?? [];
+        const actionIds = actionValues.map(action => action === 'reply_saved' ? null : states.filter(row => action === 'ticket' ? Boolean(row.ticket_reference) : action === 'resolved' ? row.is_resolved === true : action === 'escalated' ? row.is_escalated === true : action === 'assigned' ? Boolean(row.assigned_team || row.assigned_user_id) : row.is_roadmap === true).map(row => Number(row.feedback_id)));
+        if (actionValues.includes('reply_saved')) {
+          const replyUrl = supabaseUrl + '/rest/v1/inbox_replies?' + new URLSearchParams({ organization_id: 'eq.' + identity.orgId, status: 'eq.draft', reply_type: 'eq.manual', select: 'feedback_id' }).toString();
+          const replyResult = await fetchJson<Array<{ feedback_id: number }>>({ upstream: 'Supabase', url: replyUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log });
+          actionIds[actionValues.indexOf('reply_saved')] = (replyResult.data ?? []).map(row => Number(row.feedback_id));
         }
+        intersect(union(...actionIds.filter((ids): ids is number[] => ids !== null)));
       }
-
-      if (status || team) {
-        const ticketUrl = supabaseUrl + '/rest/v1/inbox_tickets?' + new URLSearchParams({
-          organization_id: 'eq.' + identity.orgId,
-          select: 'feedback_id,status,assigned_team',
-        }).toString();
-        const ticketResult = await fetchJson<Array<{ feedback_id: number; status: string; assigned_team: string | null }>>({
-          upstream: 'Supabase', url: ticketUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log,
-        });
+      if (statusValues.length || teamValues.length) {
+        const ticketUrl = supabaseUrl + '/rest/v1/inbox_tickets?' + new URLSearchParams({ organization_id: 'eq.' + identity.orgId, select: 'feedback_id,status,assigned_team' }).toString();
+        const ticketResult = await fetchJson<Array<{ feedback_id: number; status: string; assigned_team: string | null }>>({ upstream: 'Supabase', url: ticketUrl, headers: { apikey: serviceKey, authorization: 'Bearer ' + serviceKey }, deadlineAt, log });
         const tickets = ticketResult.data ?? [];
-        if (team) intersect(tickets.filter(row => row.assigned_team === team).map(row => Number(row.feedback_id)));
-        if (status === 'resolved') intersect(tickets.filter(row => ['resolved', 'closed'].includes(row.status)).map(row => Number(row.feedback_id)));
-        if (status === 'open') {
-          const resolvedIds = tickets.filter(row => ['resolved', 'closed'].includes(row.status)).map(row => Number(row.feedback_id));
-          const openIds = tickets.filter(row => ['open', 'in_progress', 'waiting'].includes(row.status)).map(row => Number(row.feedback_id));
-          if (team) intersect(openIds);
-          else if (resolvedIds.length) query.set('id', 'not.in.(' + [...new Set(resolvedIds)].join(',') + ')');
+        if (teamValues.length) intersect(tickets.filter(row => teamValues.includes(row.assigned_team ?? '')).map(row => Number(row.feedback_id)));
+        if (statusValues.length) {
+          const statusIds = union(...statusValues.map(status => status === 'resolved' ? tickets.filter(row => ['resolved','closed'].includes(row.status)).map(row => Number(row.feedback_id)) : tickets.filter(row => ['open','in_progress','waiting'].includes(row.status)).map(row => Number(row.feedback_id))));
+          intersect(statusIds);
         }
       }
-
       if (matching.value !== null) {
         if (matching.value.length === 0) return { body: { feedbacks: [], pagination: { limit: rawLimit, offset: rawOffset, nextOffset: null, hasMore: false }, persistedTo: 'supabase' } };
         query.set('id', 'in.(' + matching.value.join(',') + ')');
       }
     }
-
     const endpoint = supabaseUrl + '/rest/v1/' + encodeURIComponent(optionalEnv('SUPABASE_FEEDBACK_TABLE') ?? 'feedback') + '?' + query.toString();
     const result = await fetchJson<FeedbackRow[]>({
       upstream: 'Supabase',
