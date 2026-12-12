@@ -1073,7 +1073,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
       try {
         const repairTokenBudget = Math.min(1400, Math.max(400, Math.ceil(missingItems.reduce((total, item) => total + item.text.length, 0) / 3.5) + missingItems.length * 120));
         const repair = await generate(repairPrompt, false, deadlineAt, true, { maxCompletionTokens: repairTokenBudget }, workspaceId);
-        result = { ...result, text: normalizeDirectBatchTable(result.text + '\n\n' + repair.text, directBatchItems) };
+        result = { ...result, text: normalizeDirectBatchUrgency(normalizeDirectBatchTable(result.text + '\n\n' + repair.text, directBatchItems), directBatchItems) };
         missingItems = missingDirectBatchItems(result.text, directBatchItems);
       } catch {
         // Preserve the original answer but mark it incomplete below.
