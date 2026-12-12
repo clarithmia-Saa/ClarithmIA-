@@ -136,10 +136,13 @@ function InboxView({
   onActionsChange: (updater: (prev: ActionsMap) => ActionsMap) => void;
 }) {
   const [sentimentFilter, setSentimentFilter] = useState<FeedbackSentiment | 'all'>('all');
+  const [urgencyFilter, setUrgencyFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [periodFilter, setPeriodFilter] = useState<string>('all');
   const [actionFilter, setActionFilter] = useState<string>('all');
   const [knownChannels, setKnownChannels] = useState<string[]>([]);
+  const [knownCategories, setKnownCategories] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const requestSequence = useRef(0);
@@ -165,6 +168,8 @@ function InboxView({
       const params = new URLSearchParams({ limit: '50', offset: String(offset) });
       if (query.trim()) params.set('q', query.trim());
       if (sentimentFilter !== 'all') params.set('sentiment', sentimentFilter);
+      if (urgencyFilter !== 'all') params.set('urgency', urgencyFilter);
+      if (categoryFilter !== 'all') params.set('category', categoryFilter);
       if (channelFilter !== 'all') params.set('source', channelFilter);
       if (periodFilter !== 'all') params.set('since', new Date(Date.now() - Number(periodFilter) * 86400000).toISOString());
       if (actionFilter !== 'all') params.set('action', actionFilter);
@@ -189,6 +194,7 @@ function InboxView({
       if (requestId !== requestSequence.current) return;
       setFeedbacks((previous) => append ? [...previous, ...rows] : rows);
       setKnownChannels((previous) => Array.from(new Set([...previous, ...rows.map((row) => String(row.source || row.channel || 'support'))])));
+      setKnownCategories((previous) => Array.from(new Set([...previous, ...rows.map((row) => row.category).filter((value): value is string => Boolean(value?.trim()))])));
       setNextOffset(payload.pagination?.nextOffset ?? null);
     } catch (error) {
       if (requestId !== requestSequence.current) return;
@@ -197,7 +203,7 @@ function InboxView({
     } finally {
       if (requestId === requestSequence.current) { setLoading(false); setLoadingMore(false); }
     }
-  }, [t.language, sentimentFilter, channelFilter, periodFilter, actionFilter]);
+  }, [t.language, sentimentFilter, urgencyFilter, categoryFilter, channelFilter, periodFilter, actionFilter]);
 
   useEffect(() => {
     let active = true;
@@ -375,7 +381,17 @@ function InboxView({
             }))} />
           </div>
           <div className="inbox-filter-secondary-row">
-<InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
+<InboxFilterDropdown label={t.inbox.filterUrgency} value={urgencyFilter} onChange={setUrgencyFilter} options={[
+            { id: 'all', label: t.inbox.filterAll },
+            { id: 'high', label: t.inbox.urgencyHigh },
+            { id: 'medium', label: t.inbox.urgencyMedium },
+            { id: 'low', label: t.inbox.urgencyLow },
+          ]} />
+          <InboxFilterDropdown label={t.inbox.filterCategory} value={categoryFilter} onChange={setCategoryFilter} options={[
+            { id: 'all', label: t.inbox.filterAll },
+            ...knownCategories.map((category) => ({ id: category, label: category })),
+          ]} />
+          <InboxFilterDropdown label={t.language === 'PT' ? 'Período' : 'Period'} value={periodFilter} onChange={setPeriodFilter} options={[
             { id: 'all', label: t.language === 'PT' ? 'Todo o período' : 'All time' },
             { id: '7', label: t.language === 'PT' ? 'Últimos 7 dias' : 'Last 7 days' },
             { id: '30', label: t.language === 'PT' ? 'Últimos 30 dias' : 'Last 30 days' },
