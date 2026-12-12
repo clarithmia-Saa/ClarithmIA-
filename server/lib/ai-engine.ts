@@ -882,10 +882,35 @@ function normalizeDirectBatchTable(answer: string, items: DirectBatchItem[]): st
     if (!existing || (complete && !existing.complete)) rows.set(number, { line: normalizedLine, complete });
   }
 
-  const prefix = lines.slice(0, headerIndex);
-  const merged = [...prefix, header, separator, ...[...rows.values()].map((row) => row.line)];
+  // Direct batches must not retain unrelated greetings or workspace boilerplate from model output.
+  const merged = [header, separator, ...[...rows.values()].map((row) => row.line)];
   if (prose.length) merged.push('', ...prose);
   return merged.join('\n');
+}
+
+function normalizeDirectBatchUrgency(answer: string, items: DirectBatchItem[]): string {
+  const criticalScope = /\b(?:toda a equipe|toda equipe|toda a organizacao|todos os usuarios|all users|entire team)\b/;
+  const operationalBlock = /\b(?:impedid[oa]s?|bloquead[oa]s?|sem conseguir|nao consegue|parad[oa]s?|unable to|blocked|prevented from)\b/;
+  const lines = answer.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index]!.match(/^\s*\|\s*(\d+)\s*\|/);
+    if (!match) continue;
+    const item = items.find((candidate) => candidate.number === Number(match[1]));
+    if (!item) continue;
+    const source = normalizedEvidenceText(item.text);
+    const broadBlockage = criticalScope.test(source) && operationalBlock.test(source);
+    const deadline = /\b(?:prazo contratual|contractual deadline)\b/.test(source) &&
+      /\b(?:hoje|today|ainda hoje|by end of day)\b/.test(source);
+    if (!broadBlockage || !deadline) continue;
+    const cells = directBatchTableCells(lines[index]!);
+    if (cells.length < 3) continue;
+    const last = cells.length - 1;
+    const analysis = cells[last] ?? '';
+    if (!/\b(?:urg[eê]ncia|urgency)\s*:?\s*(?:baixa|m[eé]dia|alta|cr[ií]tica)\b/i.test(analysis)) continue;
+    cells[last] = analysis.replace(/((?:urg[eê]ncia|urgency)\s*:?\s*)(?:baixa|m[eé]dia|alta|cr[ií]tica)\b/i, '$1Crítica');
+    lines[index] = '| ' + cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ') + ' |';
+  }
+  return lines.join('\n');
 }
 
 function missingDirectBatchItems(answer: string, items: DirectBatchItem[]): DirectBatchItem[] {
@@ -1043,7 +1068,7 @@ export async function answerWorkspaceQuestion(message: string, context: unknown,
     result = await generate(compactPrompt, false, deadlineAt, !privacySafeGeneralTask, { maxCompletionTokens: 1200 }, workspaceId);
   }
   if (isDirectBatch) {
-    result = { ...result, text: normalizeDirectBatchTable(normalizeDirectBatchSentiment(result.text, directBatchItems), directBatchItems) };
+    result = { ...result, text: normalizeDirectBatchUrgency(normalizeDirectBatchTable(normalizeDirectBatchSentiment(result.text, directBatchItems), directBatchItems), directBatchItems) };
     let missingItems = missingDirectBatchItems(result.text, directBatchItems);
     if (missingItems.length && deadlineAt - Date.now() > 1800) {
       const repairPrompt = [
