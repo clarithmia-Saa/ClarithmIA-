@@ -36,6 +36,26 @@ describe('GET /api/feedback — server-side filters', () => {
     assert.equal(query.get('offset'), '40');
   });
 
+  it('returns a tenant-scoped category catalog independent of the current feedback page', async () => {
+    const mock = mockFetch((url) => {
+      if (url.hostname !== 'db.test' || url.pathname !== '/rest/v1/feedback') return new Response('unexpected request', { status: 500 });
+      if (url.searchParams.get('select') === 'category') {
+        assert.equal(url.searchParams.get('organization_id'), 'eq.org_test_default');
+        assert.equal(url.searchParams.get('limit'), '1000');
+        return jsonResponse([{ category: 'Billing' }, { category: 'Product' }, { category: 'Billing' }, { category: null }]);
+      }
+      return jsonResponse([]);
+    });
+    restoreFetch = mock.restore;
+    const response = await feedback(new Request('https://app.test/api/feedback?limit=20', {
+      headers: { 'x-api-key': INTERNAL_KEY },
+    }));
+    assert.equal(response.status, 200);
+    const body = await response.json() as { feedbacks: unknown[]; categories: string[] };
+    assert.deepEqual(body.categories, ['Billing', 'Product']);
+    assert.deepEqual(body.feedbacks, []);
+  });
+
   it('rejects invalid source and sentiment instead of silently ignoring filters', async () => {
     const invalidSource = await feedback(new Request(
       'https://app.test/api/feedback?source=bad%2Cfilter',
